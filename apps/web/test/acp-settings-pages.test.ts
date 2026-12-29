@@ -98,10 +98,11 @@ test('the page of an agent that was removed, or never was, says so', () => {
   assert.ok(page('acp-ghost').includes(translate('error.agent_not_found', { agent: 'acp-ghost' })))
 })
 
-test('removed agents have a tab of their own, and none before there is one', () => {
+test('removed agents have a tab of their own, which says so while there is none', () => {
   const page = (removed: AcpAgentListDto['removed'], at = '/') => text(html(createElement(OtherAgentsPage), clientOf({ isAdmin: true, removed }), at))
   const kimi = { key: 'acp-kimi', name: 'Kimi', source: 'command', registryId: null, removedAt: 1, conversations: 3, tokens: 1, schedules: 2 } as const
-  assert.ok(!page([]).includes(translate('acp.list.removed')))
+  const none = page([], '/?section=removed')
+  assert.ok(none.includes(translate('acp.list.removed.none')) && !none.includes('Goose'), none)
   const added = page([kimi])
   assert.ok(added.includes(translate('acp.list.removed')) && added.includes('Goose') && !added.includes('Kimi'), added)
   const removed = page([kimi], '/?section=removed')
@@ -118,7 +119,8 @@ test('each of the four outcomes has its sentence, and a failure the stage it sto
     assert.equal(said({ outcome: 'failed', failure: refused('acp_start_failed', stage) }), `${translate(sentence)} spawn goose ENOENT`)
   }
   const printed = said({ outcome: 'failed', failure: { ...refused('acp_start_failed'), stderr: 'last line' } })
-  assert.ok(printed.endsWith(`${translate('acp.check.output')} last line`), printed)
+  // Its last lines are folded under it.
+  assert.ok(printed.endsWith(translate('acp.check.output')), printed)
 })
 
 test('an agent keeps what refused it, and only one nobody asked is asked when its page opens', () => {
@@ -137,10 +139,16 @@ test('an agent keeps what refused it, and only one nobody asked is asked when it
   assert.ok(!page({ state: 'disabled', enabled: false }).includes('spawn goose ENOENT'))
 
   // What everyone reads is older than that failure: the header says the same as the tab all the same.
-  const client = clientOf({ isAdmin: true })
-  client.setQueryData(['acp-agents'], { agents: [agentOf({ state: 'check_failed', failure })], removed: [] } satisfies AcpAgentListDto)
-  const late = text(html(createElement(CliSettingsPage, { agent: KEY }), client))
-  assert.equal(late.split(translate('acp.state.failed')).length - 1, 2, late)
+  const late = (stage: AcpCheckStage) => {
+    const client = clientOf({ isAdmin: true })
+    client.setQueryData(['acp-agents'], { agents: [agentOf({ state: 'check_failed', failure: refused('acp_start_failed', stage) })], removed: [] } satisfies AcpAgentListDto)
+    return text(html(createElement(CliSettingsPage, { agent: KEY }), client))
+  }
+  // The tab says how far it went: one that started is not said not to.
+  for (const [stage, sentence] of [['start', 'acp.stands.failed'], ['initialize', 'acp.stands.silent'], ['session', 'acp.stands.mute']] as const) {
+    const page = late(stage)
+    assert.ok(page.includes(translate('acp.state.failed')) && page.includes(translate(sentence, { label: 'Goose' })), page)
+  }
 })
 
 const fields = (env: Record<string, string>, client = clientOf({ isAdmin: true })) =>

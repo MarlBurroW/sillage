@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { disabledAgents, paste, sentAndKept, startStack, translator } from './checks/harness.mjs'
 import { draftAgent, openAs, scriptedAgents, sheetsClosed } from './checks/scripted-agents.mjs'
+import { agentPages } from './checks/settings-pages.mjs'
 
 /**
  * The sign-in of an added agent (docs/ACP-AGENTS.md), against the scripted agent, by each of its
@@ -57,6 +58,7 @@ try {
     const button = (name, within = page) => within.getByRole('button', { name: t(name), exact: true })
     const said = (name, values) => page.getByText(t(name, values), { exact: true })
     const field = (name) => dialog().getByLabel(name, { exact: true })
+    const phone = tour.isMobile === true
     const sent = async (method, path, data) => {
       const response = await request[method](path, { data })
       assert.ok(response.ok(), await response.text())
@@ -76,21 +78,51 @@ try {
       await dialog().waitFor()
     }
     const go = () => button('acp.signIn.action', dialog()).click()
-    /** How it ended, read, then closed: the page says the same, and the window that comes next starts again. */
+    /**
+     * How it ended, read, then closed: the page says the same, and the window that comes next starts again.
+     * On a computer the window closes by itself and leaves its last word in a corner.
+     */
     const finish = async (standing) => {
-      await dialog().getByText(t(standing), { exact: true }).waitFor()
       await page.evaluate(() => {
-        window.methodsSeen = 0
-        new MutationObserver(() => { window.methodsSeen += document.querySelectorAll('[role=dialog] [role=radio]').length }).observe(document.body, { childList: true, subtree: true })
+        const methods = () => document.querySelector('[role=dialog] [role=radio]') !== null
+        let shown = methods()
+        window.methodsBack = 0
+        new MutationObserver(() => {
+          const now = methods()
+          if (now && !shown) window.methodsBack++
+          shown = now
+        }).observe(document.body, { childList: true, subtree: true })
       })
-      await button('common.close', dialog()).last().click()
+      await (phone ? dialog() : page).getByText(t(standing), { exact: true }).first().waitFor()
+      if (phone) await button('common.close', dialog()).last().click()
+      await dialog().waitFor({ state: 'detached' })
       await sheetsClosed(page)
-      assert.equal(await page.evaluate(() => window.methodsSeen), 0, 'the window goes as it is, without a blink of the methods')
-      await said('acp.state.ready').first().waitFor()
+      assert.equal(await page.evaluate(() => window.methodsBack), 0, 'the window goes as it is, without a blink of the methods')
+      await agentPages(page, t, phone).ready((await sent('get', '/api/acp-agents')).agents.find(({ key }) => page.url().includes(`/settings/${key}`)).name)
       await said(standing).waitFor({ state: 'detached' })
     }
     const screen = () => dialog().getByRole('region', { name: t('acp.signIn.screen') })
     const shows = (words) => screen().getByText(words).waitFor()
+    /** Why it stopped, with the last words of the program: folded under it on a computer. */
+    const stoppedWith = async (code) => {
+      const error = `The sign-in command stopped with code ${code}.`
+      if (phone) {
+        await dialog().getByText(error, { exact: true }).waitFor()
+        return screen().textContent()
+      }
+      await dialog().getByRole('button', { name: t('signIn.output'), exact: true }).click()
+      const words = await dialog().getByLabel(t('signIn.output'), { exact: true }).textContent()
+      assert.ok(words.startsWith(error), words)
+      return words
+    }
+    /** The sentence under the name of a line goes on below it, and leaves the icon on its line. */
+    const iconOnItsLine = async (words) => {
+      const [icon, name] = await page.locator('li', { hasText: words }).evaluate((row) => [row.querySelector('svg'), [...row.querySelectorAll('span')].find((node) => node.childElementCount === 0 && node.textContent)].map((node) => {
+        const { top, bottom } = node.getBoundingClientRect()
+        return { top, bottom }
+      }))
+      assert.ok(icon.top < name.bottom && name.top < icon.bottom, `the icon stands at ${icon.top}, its name at ${name.top}`)
+    }
     /** Until the page holds these words nowhere: neither in what it sent, nor in what it read. */
     const forgets = async (words) => {
       for (let tries = 0; (await sentAndKept(page)).includes(words); tries++) {
@@ -139,6 +171,7 @@ try {
     await page.keyboard.press('Escape')
     await dialog().waitFor({ state: 'detached' })
     await said('acp.signIn.running').waitFor()
+    await iconOnItsLine(t('acp.signIn.running'))
     await shot('left')
     // A screen may show what was typed: it goes with the page of the agent.
     assert.ok((await sentAndKept(page)).includes('Word:'))
@@ -173,14 +206,11 @@ try {
     await shows('Word:')
     await field(t('acp.signIn.answer')).fill('open sesame')
     await field(t('acp.signIn.answer')).press('Enter')
-    await dialog().getByText(t('acp.signIn.saved'), { exact: true }).waitFor()
-    await shot('saved', page)
-    // The sentence under the name goes on below it, and leaves the icon on its line.
-    const [icon, name] = await page.locator('li', { hasText: t('acp.signIn.saved') }).evaluate((row) => [row.querySelector('svg'), [...row.querySelectorAll('span')].find((node) => node.childElementCount === 0)].map((node) => {
-      const { top, bottom } = node.getBoundingClientRect()
-      return { top, bottom }
-    }))
-    assert.ok(icon.top < name.bottom && name.top < icon.bottom, `the icon stands at ${icon.top}, its name at ${name.top}`)
+    if (phone) {
+      await dialog().getByText(t('acp.signIn.saved'), { exact: true }).waitFor()
+      await shot('saved', page)
+      await iconOnItsLine(t('acp.signIn.saved'))
+    }
     await finish('acp.signIn.saved')
 
     // One that fails says why, and starts again from its method.
@@ -190,8 +220,7 @@ try {
     await field(t('acp.signIn.answer')).fill('wrong')
     await button('acp.signIn.enter', dialog()).click()
     await dialog().getByText(t('acp.signIn.failed')).waitFor()
-    await dialog().getByText('The sign-in command stopped with code 1.', { exact: true }).waitFor()
-    await shows('Word: wrong')
+    assert.match(await stoppedWith(1), /Word: wrong/)
     await shot('failed', page)
     // Begun again from elsewhere since: that one is shown, and goes on.
     const { startedAt } = await sent('post', `/api/acp-agents/${terminal.key}/sign-in`, { methodId: 'login' })
@@ -257,7 +286,12 @@ try {
     await sent('post', '/api/mcp/servers', { name: `tracker-${tour.name}`, transport: { type: 'http', url: 'https://tracker.example/mcp', headers: { Authorization: `{{secret.${secret}}}` } } })
     await begin()
     assert.equal(await dialog().getByRole('link', { name: t('acp.signIn.link') }).getAttribute('href'), 'https://login.example.test/keys')
-    await button('common.save', dialog()).click()
+    if (phone) await button('common.save', dialog()).click()
+    else {
+      // The foot of the window says what is missing.
+      assert.equal(await button('common.save', dialog()).isDisabled(), true)
+      await dialog().getByText(t('acp.signIn.missing', { name: 'API key' }), { exact: true }).waitFor()
+    }
     assert.equal(await field('API key').evaluate((node) => node.validity.valueMissing), true)
     await paste(field('API key'), `${KEY}-1\nsecond line`)
     assert.deepEqual(await field('API key').evaluate((node) => [node.tagName, getComputedStyle(node).webkitTextSecurity]), ['TEXTAREA', 'disc'])
@@ -344,8 +378,7 @@ try {
     assert.equal(await answer.inputValue(), 'two words')
     await page.unroute('**/sign-in/input')
     await answer.press('Enter')
-    await dialog().getByText('The sign-in command stopped with code 4.', { exact: true }).waitFor()
-    const pieces = (await screen().textContent()).split('\n').filter((row) => row.startsWith('piece: ')).map((row) => decodeURIComponent(row.slice('piece: '.length)))
+    const pieces = (await stoppedWith(4)).split('\n').filter((row) => row.startsWith('piece: ')).map((row) => decodeURIComponent(row.slice('piece: '.length)))
     assert.deepEqual(pieces, ['\x1b[B', '\x1b', ' ', '\x7f', '\x1b[A', 'two words', '\r'])
     await button('common.close', dialog()).last().click()
 

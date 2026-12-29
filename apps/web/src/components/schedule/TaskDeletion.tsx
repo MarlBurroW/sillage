@@ -1,5 +1,6 @@
 import type { ScheduledTaskDto } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { ConfirmDialog } from '../ui'
 import type { useTaskControls } from './use-task-controls'
 
@@ -13,6 +14,7 @@ export function TaskDeletion({ task, remove, open, onOpenChange, onDeleted }: {
   onDeleted?: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   return (
     <ConfirmDialog
       open={open}
@@ -23,7 +25,7 @@ export function TaskDeletion({ task, remove, open, onOpenChange, onDeleted }: {
       busy={remove.isPending}
       onConfirm={() => remove.mutate(task.id, { onSettled: () => onOpenChange(false), onSuccess: onDeleted })}
     >
-      <p>{t('schedule.delete.body')}</p>
+      <p>{t(phone ? 'schedule.delete.body' : task.webhook ? 'automations.delete.webhook' : 'automations.delete.body')}</p>
     </ConfirmDialog>
   )
 }

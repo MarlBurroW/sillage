@@ -346,7 +346,8 @@ try {
   log('second browser named in the link dialog; its popup shows the name')
 
   // Renaming from Settings › Your browser; names stay distinct within the account.
-  await settings.locator('[data-user-browser-list] li').first().locator('[data-user-browser-rename-open]').click()
+  await settings.locator('[data-user-browser-list] li').first().locator('[data-user-browser-menu]').click()
+  await settings.locator('[data-user-browser-rename-open]').click()
   const renameField = settings.locator('[data-user-browser-rename]')
   await renameField.fill('pc DE test')
   await renameField.press('Enter')

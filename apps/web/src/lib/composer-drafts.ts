@@ -54,11 +54,39 @@ export function readDraft(key: string): ComposerDraft {
   return drafts.get(key) ?? EMPTY
 }
 
+/** The conversation a project, or nobody's, does not have yet. */
+export const newDraftKey = (projectId: string | null): string => `new:${projectId ?? ''}`
+
+/** Whether something is being written there. */
+export const hasDraft = (key: string): boolean => drafts.get(key) !== undefined
+
 export function saveDraft(key: string, draft: ComposerDraft): void {
   // An empty draft is not a draft: retaining it grows the table with every visited conversation and
   // masks fork `initialText`.
   if (draft.text.length === 0 && draft.attachments.length === 0 && !draft.citations?.length) drafts.delete(key)
   else drafts.set(key, draft)
+}
+
+/**
+ * What was being written goes on under another key, for a page that gives way to another one. After
+ * what that one already held: neither is lost. False when there was nothing.
+ */
+export function moveDraft(from: string, to: string): boolean {
+  const moved = drafts.get(from)
+  if (!moved || from === to) return false
+  const there = readDraft(to)
+  const before = there.text && moved.text ? `${there.text}\n\n` : there.text
+  const both = <T>(first: T[] = [], second: T[] = []): T[] => [...new Set([...first, ...second])]
+  saveDraft(to, {
+    text: before + moved.text,
+    attachments: both(there.attachments, moved.attachments),
+    mentions: both(there.mentions, moved.mentions),
+    skills: both(there.skills, moved.skills),
+    citations: both(there.citations, moved.citations),
+    entities: [...there.entities ?? [], ...(moved.entities ?? []).map((span) => ({ ...span, start: span.start + before.length, end: span.end + before.length }))],
+  })
+  drafts.delete(from)
+  return true
 }
 
 /**

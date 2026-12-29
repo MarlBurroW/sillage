@@ -1,43 +1,18 @@
-import {
-  CircleCheck, CircleDashed, CirclePause, CircleX, Clock, ExternalLink, GitMerge, GitPullRequest,
-  GitPullRequestClosed, History, Pause, Play, Settings2, Square,
-} from 'lucide-react'
+import { ExternalLink, GitPullRequest, History, Pause, Play, Settings2, Square } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   conversationPath, watchPullRequestSchema, type PullRequestWatchDto as Watch,
 } from '@sillage/protocol'
 import { formatDateTime, formatMoment } from '../../lib/dates'
-import { translate, useTranslate } from '../../lib/i18n'
+import { useTranslate } from '../../lib/i18n'
 import { useChangePullRequestWatch, usePullRequestProject, useWatchPullRequest, watching } from '../../lib/pull-requests'
-import { Badge, Banner, Button, ConfirmDialog, Field, Select, cx } from '../ui'
+import { Badge, Banner, Button, ConfirmDialog, Field, Select } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { usePhoneLayout } from '../../lib/viewport'
 import { GitHubAccessHint } from './PullRequestSettings'
-
-export function watchStatus(watch: Watch) {
-  return watch.merge ? translate(`pr.merge.${watch.merge}`) : translate(`pr.state.${watch.state}`)
-}
-
-function checkStatus(watch: Watch) {
-  return watch.checks === 'none' || watch.checks === 'unknown'
-    ? translate(`pr.checks.${watch.checks}`) : translate(`worktrees.pr.checks.${watch.checks}`)
-}
-
-export function WatchIcon({ watch, size = 15 }: { watch?: Watch; size?: number }) {
-  const Icon = !watch ? GitPullRequest : watch.state === 'paused' ? CirclePause : watch.state === 'merged' ? GitMerge
-    : watch.state === 'closed' || watch.state === 'stopped' ? GitPullRequestClosed : GitPullRequest
-  return <Icon size={size} className={cx('shrink-0', watch?.issue || watch?.state === 'paused' ? 'text-caution'
-    : watch?.state === 'active' ? 'text-accent' : 'text-ink-faint')} />
-}
-
-export function WatchChecks({ watch, compact }: { watch: Watch; compact?: boolean }) {
-  const Icon = { failure: CircleX, success: CircleCheck, pending: Clock, none: CircleDashed, unknown: CircleDashed }[watch.checks]
-  const label = checkStatus(watch)
-  return <span className="inline-flex items-center gap-1 text-xs text-ink-soft" title={label}>
-    <Icon size={13} className={cx('shrink-0', watch.checks === 'failure' && 'text-critical', watch.checks === 'success' && 'text-positive')} />
-    <span className={compact ? 'sr-only' : undefined}>{label}</span>
-  </span>
-}
+import { WatchChecks, WatchIcon, watchStatus } from './watch-marks'
+import { WatchWindow } from './WatchWindow'
 
 function WatchActions({ watch }: { watch: Watch }) {
   const t = useTranslate()
@@ -104,9 +79,7 @@ function WatchDetails({ watch, showSession }: { watch: Watch; showSession: boole
   </>
 }
 
-interface Session { projectId: string; conversationId: string; suggested?: string }
-
-function StartWatch({ session, onStarted }: { session: Session; onStarted: (id: string) => void }) {
+function StartWatch({ session, onStarted }: { session: WatchSession; onStarted: (id: string) => void }) {
   const t = useTranslate()
   const [url, setUrl] = useState(session.suggested ?? '')
   const project = usePullRequestProject(session.projectId)
@@ -130,12 +103,21 @@ function StartWatch({ session, onStarted }: { session: Session; onStarted: (id: 
   </form>
 }
 
-export function WatchDialog({ watches, initial, session, onClose }: {
+/** The conversation it is opened from: it may start to follow one more. */
+export interface WatchSession { projectId: string; conversationId: string; suggested?: string }
+
+export interface WatchDialogProps {
   watches: Watch[]
   initial?: string
-  session?: Session
+  session?: WatchSession
   onClose: () => void
-}) {
+}
+
+export function WatchDialog(props: WatchDialogProps) {
+  return usePhoneLayout() ? <WatchSheet {...props} /> : <WatchWindow {...props} />
+}
+
+function WatchSheet({ watches, initial, session, onClose }: WatchDialogProps) {
   const t = useTranslate()
   const [selected, setSelected] = useState(initial ?? 'new')
   const watch = watches.find((entry) => entry.id === selected)

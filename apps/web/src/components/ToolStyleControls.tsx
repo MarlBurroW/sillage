@@ -7,7 +7,7 @@ import { TurnActivity } from './chat/TurnActivity'
 import { cx } from './ui'
 
 // L’aperçu emploie les vrais composants, sans conversation ni accès à une sortie distante.
-const preview: ToolItem[] = [
+export const TOOL_SAMPLE: ToolItem[] = [
   { kind: 'tool', id: 'preview-sillage', name: 'sillage/read_memory', ts: 0, input: { file: 'project.md' }, output: 'project.md', outputBytes: null, status: 'done', durationMs: 120, parentToolCallId: null },
   { kind: 'tool', id: 'preview-mcp', name: 'github/issue_read', ts: 0, input: { query: '#58' }, output: '#58', outputBytes: null, status: 'done', durationMs: 350, parentToolCallId: null },
   { kind: 'tool', id: 'preview-native', name: 'Read', ts: 0, input: { file_path: 'src/App.tsx' }, output: 'export function App() { … }', outputBytes: null, status: 'running', durationMs: null, parentToolCallId: null },
@@ -28,9 +28,9 @@ export function ToolStyleControls() {
     <div className="rounded-md border border-line bg-canvas p-3" data-tool-style-preview>
       <p className="mb-2 text-xs text-ink-faint">{t('toolStyle.preview')}</p>
       <p className="mb-3 text-sm">{t('toolStyle.sample')}</p>
-      <ToolCallGroup tools={preview} complete={false} conversationId="appearance-preview" />
+      <ToolCallGroup tools={TOOL_SAMPLE} complete={false} conversationId="appearance-preview" />
       {/* The activity line changes too: what kind of work, not which tool. */}
-      {style === 'sober' ? <TurnActivity label={toolActivity(preview.at(-1)!)} /> : null}
+      {style === 'sober' ? <TurnActivity label={toolActivity(TOOL_SAMPLE.at(-1)!)} /> : null}
     </div>
   </div>
 }

@@ -29,3 +29,31 @@
 /* Marks touch: the surface between them does the separating, not a stroke. */
 .consumption-segment { margin-top: 2px; min-height: 1px; }
 .consumption-segment:first-child { margin-top: 0; border-radius: 4px 4px 0 0; }
+
+@layer components {
+  .consumption-card > .survey-head { flex-wrap: wrap; row-gap: 0; }
+  .consumption-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 20px; margin: 0 4px 0 auto; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); font-variant-numeric: tabular-nums; }
+  .consumption-legend > li { display: flex; align-items: center; gap: 6px; }
+  .consumption-legend b { font-weight: 500; color: var(--sg-ink); }
+  .consumption-card.desk-card > .survey-head + .consumption-plot { border-top: 0; }
+  .consumption-plot { display: flex; gap: 12px; box-sizing: content-box; height: 220px; padding: 14px 19px 38px; }
+  .consumption-axis { position: relative; flex-shrink: 0; width: 3.25rem; font-size: 0.6875rem; line-height: 1rem; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
+  .consumption-axis > span { position: absolute; right: 0; translate: 0 50%; white-space: nowrap; }
+  .consumption-area { position: relative; flex: 1; min-width: 0; }
+  .consumption-area > i { position: absolute; left: 0; right: 0; height: 1px; background: var(--sg-line); }
+  .consumption-area > i[data-base] { background: var(--sg-line-strong); }
+  .consumption-bars { position: absolute; inset: 0; display: flex; border-radius: 4px; touch-action: pan-y; }
+  .consumption-bars > [data-bucket] { display: flex; flex: 1 1 0; align-items: flex-end; justify-content: center; min-width: 0; }
+  .consumption-bars > [data-read] { background: color-mix(in oklch, var(--sg-ink) 7%, transparent); }
+  .consumption-bars > [data-bucket] > span { position: relative; display: flex; flex-direction: column; gap: 2px; width: min(24px, 68%); min-height: 2px; }
+  .consumption-bars > [data-bucket] > span > b { flex: 1 1 0; min-height: 1px; }
+  .consumption-bars > [data-bucket] > span > b:first-of-type { border-radius: 4px 4px 0 0; }
+  .consumption-bars em { position: absolute; bottom: 100%; left: 50%; translate: -50% -4px; font: 500 0.6875rem/1rem var(--font-sans); white-space: nowrap; color: var(--sg-ink-soft); font-variant-numeric: tabular-nums; }
+  .consumption-dates > span { position: absolute; top: calc(100% + 6px); translate: -50% 0; font-size: 0.6875rem; line-height: 1rem; white-space: nowrap; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
+
+  .consumption-part { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem; align-items: center; gap: 10px; width: 100%; padding-right: 16px; }
+  .consumption-part > :first-child { height: 4px; }
+  .consumption-part i { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+  .consumption-part > :last-child { text-align: right; }
+  @media (forced-colors: active) { .consumption-bars b, .consumption-part i, .consumption-bars > [data-read] { forced-color-adjust: none; } }
+}

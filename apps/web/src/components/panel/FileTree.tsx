@@ -1,9 +1,9 @@
-import { TooltipButton } from '../ui/Tooltip'
 import {
   ChevronsDownUp,
   Ellipsis,
   FilePlus2,
   FolderPlus,
+  FolderTree as TreeIcon,
   Loader,
   RefreshCw,
   Search,
@@ -11,10 +11,14 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TreeEntryDto } from '@sillage/protocol'
 import { useEditorTabs } from '../../lib/editor-tabs'
+import { giveFocus } from '../../lib/focus-ring'
 import { useTranslate } from '../../lib/i18n'
+import { setPanelTree, usePanelTree } from '../../lib/panel'
+import { MOD } from '../../lib/keys'
+import { useRovingIn } from '../../lib/roving-focus'
 import { useRefreshTree } from '../../lib/tree'
 import {
   clearSelection,
@@ -26,17 +30,15 @@ import {
   useTreeView,
 } from '../../lib/tree-view'
 import { carriesExternalFiles, enqueueUploads, registerTreeRefresh } from '../../lib/uploads'
-import { fieldAttributes } from '../../lib/field-kind'
 import { usePhoneLayout } from '../../lib/viewport'
-import { ContextMenu, cx } from '../ui'
-import { HeldMenu } from '../ui/ContextMenu'
+import { ContextMenu, IconButton, Menu, MenuItem, MenuSeparator, PageNotice, PageStrip, StripSearch, cx } from '../ui'
 import { DeleteDialog } from './file-tree/DeleteDialog'
 import { copyModifier, DRAG_TYPE, readDragged } from './file-tree/drag'
 import { handleTreeKey } from './file-tree/keyboard'
 import { EntryMenuItems, RootMenuItems } from './file-tree/menus'
 import { entryAt } from './file-tree/rows-dom'
 import { ContentResults, SearchResults } from './file-tree/SearchResults'
-import { RootAction, SelectionBar } from './file-tree/SelectionBar'
+import { SelectionBar } from './file-tree/SelectionBar'
 import { targetFolderOf } from './file-tree/shared'
 import { Level } from './file-tree/TreeLevel'
 import { UploadQueue } from './file-tree/UploadQueue'
@@ -48,42 +50,21 @@ import { useTreeActions } from './file-tree/useTreeActions'
  */
 const followed = new Map<string, string>()
 
-export function FileTree({
-  scope,
-  onOpenFile,
-}: {
+/** Everything the explorer keeps, whichever way it is drawn: its search and its commands stand beside the tree on a large screen, over it on a phone. */
+export function useFileTree({ scope, onOpenFile }: {
   scope: string
   /** Close the column when overlaying the editor so opened files become visible. */
   onOpenFile: () => void
 }) {
-  const t = useTranslate()
-  const phone = usePhoneLayout()
   const { active: activePath, paths: openPaths } = useEditorTabs(scope)
   const [query, setQuery] = useState('')
   /** Search file contents rather than names. */
   const [inContent, setInContent] = useState(false)
-  /** Row the tree's menu opens for, or null for the empty space (the root). */
-  const [menuEntry, setMenuEntry] = useState<TreeEntryDto | null>(null)
-  /** The same menu as the empty space, from a button: a full tree leaves a phone no empty space to hold. */
-  const [rootMenu, setRootMenu] = useState<{ box: DOMRect; item: Element; open: boolean } | null>(null)
   const list = useRef<HTMLDivElement>(null)
-  const typeahead = useRef({ text: '', at: 0 })
   /** Nested file-drag hover depth for outlining the whole column. */
   const [dragDepth, setDragDepth] = useState(0)
   const target = useTreeView(scope, targetFolderOf)
-  const {
-    actions,
-    error,
-    busy,
-    notice,
-    setNotice,
-    pendingDelete,
-    setPendingDelete,
-    deleteEntries,
-    picker,
-    uploadInto,
-    openPicker,
-  } = useTreeActions({ scope, onOpenFile, openPaths, list, onDropped: () => setDragDepth(0) })
+  const files = useTreeActions({ scope, onOpenFile, openPaths, list, onDropped: () => setDragDepth(0) })
 
   // Files arriving in collapsed directories have no watches: this refresh makes them appear on opening.
   const refresh = useRefreshTree(scope)
@@ -101,11 +82,83 @@ export function FileTree({
   // A name input left open would come back with the column, unfocused.
   useEffect(() => () => setTreeDraft(scope, null), [scope])
 
-  const startDraft = (kind: 'file' | 'directory') => {
-    if (target) setExpanded(scope, target, true)
-    setTreeDraft(scope, { mode: 'create', parent: target, kind })
+  return {
+    ...files, scope, refresh, query, setQuery, inContent, setInContent, list, target, dragDepth, setDragDepth,
+    /** In the folder of the selected entry, or at the root. */
+    create: (kind: 'file' | 'directory') => {
+      // Search results replace the tree, where the name input appears.
+      setQuery('')
+      if (target) setExpanded(scope, target, true)
+      setTreeDraft(scope, { mode: 'create', parent: target, kind })
+    },
+    upload: () => {
+      if (target) setExpanded(scope, target, true)
+      files.openPicker(target)
+    },
   }
+}
 
+/** On a phone, nothing goes from line to line but the finger. */
+const NOWHERE = { current: null }
+
+export type FileTreeState = ReturnType<typeof useFileTree>
+
+/** The line over the tree and the editor: which folder is shown, its search, a new file, and « Plus ». */
+export function FilesStrip({ tree, folder, more, onQuickOpen }: {
+  tree: FileTreeState
+  /** The way to choose the folder. */
+  folder?: ReactNode
+  /** What the editor adds to « Plus ». */
+  more?: ReactNode
+  onQuickOpen?: () => void
+}) {
+  const t = useTranslate()
+  const treeOpen = usePanelTree()
+  const { target, inContent } = tree
+  return (
+    <PageStrip label={t('filetree.title')} className="files-strip">
+      {folder}
+      <StripSearch value={tree.query} label={t(inContent ? 'filetree.content.placeholder' : 'filetree.search.label')} placeholder={t(inContent ? 'filetree.content.placeholder' : 'filetree.search.placeholder')}
+        onChange={(value) => {
+          tree.setQuery(value)
+          // What it finds shows in the tree's place.
+          if (value && !treeOpen) setPanelTree(true, false)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown') return
+          event.preventDefault()
+          giveFocus(tree.actions.rows()[0] ?? tree.list.current?.querySelector<HTMLElement>('.tree-line'))
+        }} />
+      <IconButton size="sm" label={t('filetree.content.toggle')} aria-pressed={inContent} onClick={() => tree.setInContent(!inContent)}><TextSearch size={16} /></IconButton>
+      {/* The tooltip names where it goes, which follows the selection. */}
+      <IconButton size="sm" label={target ? t('filetree.header.newFileIn', { folder: target }) : t('filetree.root.newFile')} onClick={() => tree.create('file')}><FilePlus2 size={16} /></IconButton>
+      <Menu trigger={<IconButton size="sm" label={t('filetree.header.more')}>{tree.busy ? <Loader size={16} className="animate-spin" /> : <Ellipsis size={16} />}</IconButton>}>
+        <MenuItem opensField icon={<FolderPlus size={16} />} onSelect={() => tree.create('directory')}>{target ? t('filetree.header.newFolderIn', { folder: target }) : t('filetree.root.newFolder')}</MenuItem>
+        <MenuItem icon={<Upload size={16} />} onSelect={tree.upload}>{target ? t('filetree.header.uploadIn', { folder: target }) : t('filetree.root.upload')}</MenuItem>
+        <MenuSeparator />
+        {onQuickOpen ? <MenuItem icon={<Search size={16} />} shortcut={`${MOD} P`} onSelect={onQuickOpen}>{t('editor.quickOpen.title')}</MenuItem> : null}
+        <MenuItem icon={<ChevronsDownUp size={16} />} onSelect={() => collapseAll(tree.scope)}>{t('filetree.header.collapse')}</MenuItem>
+        <MenuItem icon={<RefreshCw size={16} />} onSelect={tree.refresh}>{t('filetree.header.refresh')}</MenuItem>
+        <MenuItem icon={<TreeIcon size={16} />} onSelect={() => setPanelTree(!treeOpen)}>{t(treeOpen ? 'panel.tree.hide' : 'panel.tree.show')}</MenuItem>
+        {more}
+      </Menu>
+    </PageStrip>
+  )
+}
+
+/** The tree, or what the search found, and all that happens to its files: drops, uploads, menus, questions. */
+export function TreeBody({ tree, head, children }: { tree: FileTreeState; head?: ReactNode; children?: ReactNode }) {
+  const t = useTranslate()
+  const phone = usePhoneLayout()
+  const {
+    scope, actions, error, notice, setNotice, pendingDelete, setPendingDelete, deleteEntries, picker, uploadInto,
+    query, setQuery, inContent, list, dragDepth, setDragDepth, refresh,
+  } = tree
+  const typeahead = useRef({ text: '', at: 0 })
+  // The selection goes with the arrows: its line is the one they left, and the one Tab comes back to.
+  useRovingIn(phone ? NOWHERE : list, { items: '[data-tree-path], .tree-line, .tree-source button', answering: '[data-tree-path]', current: '[data-tree-path][aria-selected=true]' })
+  /** Row the tree's menu opens for, or null for the empty space (the root). */
+  const [menuEntry, setMenuEntry] = useState<TreeEntryDto | null>(null)
   const searching = query.trim().length >= 2
   const rootItems = (
     <RootMenuItems
@@ -173,111 +226,11 @@ export function FileTree({
         }}
       />
 
-      {/* On a phone the bar above names the page, and the button beside the search holds these. */}
-      {phone ? null : <div className="flex items-center gap-1 px-2 pb-1">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-ink-soft">
-          <span className="truncate">{t('filetree.title')}</span>
-          {busy ? <Loader size={11} className="animate-spin text-ink-faint" /> : null}
-        </span>
-        {/*
-         * Creation targets the selected entry's directory or root. Tooltips name this changing
-         * destination because buttons stay fixed.
-         */}
-        <RootAction
-          label={target ? t('filetree.header.newFileIn', { folder: target }) : t('filetree.root.newFile')}
-          icon={<FilePlus2 size={13} />}
-          onClick={() => startDraft('file')}
-        />
-        <RootAction
-          label={
-            target ? t('filetree.header.newFolderIn', { folder: target }) : t('filetree.root.newFolder')
-          }
-          icon={<FolderPlus size={13} />}
-          onClick={() => startDraft('directory')}
-        />
-        <RootAction
-          label={target ? t('filetree.header.uploadIn', { folder: target }) : t('filetree.root.upload')}
-          icon={<Upload size={13} />}
-          onClick={() => {
-            if (target) setExpanded(scope, target, true)
-            openPicker(target)
-          }}
-        />
-        <RootAction
-          label={t('filetree.header.collapse')}
-          icon={<ChevronsDownUp size={13} />}
-          onClick={() => collapseAll(scope)}
-        />
-        <RootAction label={t('filetree.header.refresh')} icon={<RefreshCw size={13} />} onClick={refresh} />
-      </div>}
-      <div className={cx('flex items-center', phone ? 'py-1 pr-1 pl-3' : 'gap-1 px-2 pb-1.5')}>
-        <div className="relative min-w-0 flex-1">
-          <Search
-            size={13}
-            className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-ink-faint phone:left-3 phone:size-4"
-          />
-          <input
-            {...fieldAttributes('search')}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setQuery('')
-              // Navigate down search results without returning to the mouse.
-              if (event.key === 'ArrowDown') {
-                event.preventDefault()
-                actions.rows()[0]?.focus()
-              }
-            }}
-            placeholder={t(inContent ? 'filetree.content.placeholder' : 'filetree.search.placeholder')}
-            aria-label={t(inContent ? 'filetree.content.placeholder' : 'filetree.search.label')}
-            className={cx(
-              'h-9 w-full rounded-md border border-line bg-sunken pr-6 pl-7',
-              'text-[0.8125rem] text-ink placeholder:text-ink-faint',
-              'outline-none focus:border-accent',
-              // The field has its own clear button: the browser's would make two.
-              '[&::-webkit-search-cancel-button]:hidden',
-              'phone:h-11 phone:rounded-xl phone:border-transparent phone:bg-surface-high phone:pr-10 phone:pl-9',
-            )}
-          />
-          {query ? (
-            <TooltipButton
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label={t('filetree.search.clear')}
-              className="absolute top-1/2 right-1 -translate-y-1/2 rounded p-0.5 text-ink-faint hover:text-ink phone:right-0 phone:grid phone:size-11 phone:place-items-center"
-            >
-              <X size={12} />
-            </TooltipButton>
-          ) : null}
-        </div>
-        <TooltipButton
-          type="button"
-          aria-label={t('filetree.content.toggle')}
-          aria-pressed={inContent}
-          onClick={() => setInContent(!inContent)}
-          className={cx(
-            'flex size-11 shrink-0 items-center justify-center rounded md:size-9 pointer-coarse:size-11',
-            inContent ? 'bg-accent-wash text-ink' : 'text-ink-faint hover:bg-surface-high hover:text-ink',
-          )}
-        >
-          <TextSearch size={phone ? 20 : 14} />
-        </TooltipButton>
-        {phone ? (
-          <TooltipButton
-            type="button"
-            aria-label={t('filetree.header.more')}
-            aria-haspopup="menu"
-            onClick={(event) => setRootMenu({ box: event.currentTarget.getBoundingClientRect(), item: event.currentTarget, open: true })}
-            className="flex size-11 shrink-0 items-center justify-center text-ink-faint"
-          >
-            <Ellipsis size={20} />
-          </TooltipButton>
-        ) : null}
-      </div>
+      {head}
 
-      <SelectionBar actions={actions} />
+      {phone ? <SelectionBar actions={actions} /> : null}
 
+      {phone ? <>
       {error ? (
         <p className="mx-2 mb-1 sg-notice sg-notice-critical px-2 py-1 text-xs">
           {error instanceof Error ? error.message : t('filetree.error.generic')}
@@ -305,6 +258,10 @@ export function FileTree({
           </button>
         </p>
       ) : null}
+      </> : <>
+        {error ? <PageNotice tone="critical">{error instanceof Error ? error.message : t('filetree.error.generic')}</PageNotice> : null}
+        {notice ? <PageNotice tone={notice.tone === 'critical' ? 'critical' : 'info'} action={<IconButton size="sm" label={t('uploads.dismiss')} onClick={() => setNotice(null)}><X size={16} /></IconButton>}>{notice.text}</PageNotice> : null}
+      </>}
 
       {/*
        * Search replaces rather than filters the tree: opening/closing directories around matches
@@ -346,9 +303,10 @@ export function FileTree({
           <EntryMenuItems entry={menuEntry} actions={actions} />
         ) : rootItems}
       </ContextMenu>
-      {rootMenu ? <HeldMenu {...rootMenu} onOpenChange={(open) => setRootMenu({ ...rootMenu, open })}>{rootItems}</HeldMenu> : null}
+      {children}
 
       <UploadQueue scope={scope} />
+      {phone ? null : <SelectionBar actions={actions} />}
 
       <DeleteDialog
         pending={pendingDelete}

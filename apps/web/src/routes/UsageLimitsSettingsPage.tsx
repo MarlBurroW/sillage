@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { Hourglass, MessageSquareText, RotateCcw } from 'lucide-react'
+import { useLayoutEffect, useState } from 'react'
 import { DEFAULT_USAGE_LIMIT_RESUME_MESSAGE, MAX_USAGE_LIMIT_RESUME_HOURS, MAX_USAGE_LIMIT_RESUME_MESSAGE_CHARS } from '@sillage/protocol'
-import { Banner, Field } from '../components/ui'
-import { SettingsForm, SettingsHeader } from '../components/settings/SettingsKit'
+import { Banner, Field, FieldRow, NumberField, PageState, RowBelow, RowCause, Switch, TextArea } from '../components/ui'
+import { SettingsForm, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useUpdateUsageLimitResume, useUserSettings } from '../lib/user-settings'
+import { usePhoneLayout } from '../lib/viewport'
 
 /**
  * Resuming sessions a subscription limit stopped mid-turn.
@@ -14,7 +16,9 @@ import { useUpdateUsageLimitResume, useUserSettings } from '../lib/user-settings
  */
 export function UsageLimitsSettingsPage() {
   const t = useTranslate()
-  const { data: settings } = useUserSettings()
+  const phone = usePhoneLayout()
+  const query = useUserSettings()
+  const { data: settings } = query
   const update = useUpdateUsageLimitResume()
 
   const [enabled, setEnabled] = useState(false)
@@ -29,12 +33,33 @@ export function UsageLimitsSettingsPage() {
   }
   // Follow the server until edited, like the session limit: otherwise the form is empty while the
   // settings load.
-  useEffect(reset, [stored])
+  useLayoutEffect(reset, [stored])
 
   const parsedHours = Number(hours.replace(',', '.'))
   const hoursValid = Number.isFinite(parsedHours) && parsedHours >= 0.25 && parsedHours <= MAX_USAGE_LIMIT_RESUME_HOURS
   const messageValid = message.length <= MAX_USAGE_LIMIT_RESUME_MESSAGE_CHARS
   const dirty = stored !== undefined && (enabled !== stored.enabled || parsedHours !== stored.maxHours || message !== stored.message)
+  const save = () => update.mutate({ enabled, maxHours: parsedHours, message })
+
+  if (!phone) return (
+    <>
+      <SettingsHeader title={t('usageLimits.section.title')} description={t('usageLimits.section.description')} hint={t('usageLimits.notify.hint')} />
+      <PageState query={query} rows={3} titled failed={t('usageLimits.loadError')}>
+        <SettingsForm rows title={t('usageLimits.resume.title')} dirty={dirty} busy={update.isPending} invalid={!hoursValid || !messageValid} onSubmit={save} onReset={reset}>
+          <SettingsRow icon={<RotateCcw size={16} />} title={t('usageLimits.resume.short')} hint={t('usageLimits.resume.enabled.hint')}>
+            <Switch label={t('usageLimits.resume.enabled')} checked={enabled} onCheckedChange={setEnabled} />
+          </SettingsRow>
+          <FieldRow fit icon={<Hourglass size={16} />} label={t('usageLimits.resume.giveUp')} hint={t('usageLimits.resume.maxHours.hint')}>
+            <NumberField value={hours === '' ? null : parsedHours} onChange={(next) => setHours(String(next))} min={0.25} max={MAX_USAGE_LIMIT_RESUME_HOURS} step={0.25} unit={t('units.hours')} disabled={!enabled} />
+          </FieldRow>
+          <FieldRow wide icon={<MessageSquareText size={16} />} label={t('usageLimits.resume.message')} hint={t('usageLimits.resume.message.hint')}>
+            <TextArea rows={3} value={message} disabled={!enabled} placeholder={DEFAULT_USAGE_LIMIT_RESUME_MESSAGE} maxLength={MAX_USAGE_LIMIT_RESUME_MESSAGE_CHARS} onChange={(event) => setMessage(event.target.value)} />
+          </FieldRow>
+          {update.error ? <RowBelow><RowCause live tone="critical">{update.error.message}</RowCause></RowBelow> : null}
+        </SettingsForm>
+      </PageState>
+    </>
+  )
 
   return (
     <div className="flex flex-col gap-4">
@@ -46,7 +71,7 @@ export function UsageLimitsSettingsPage() {
         dirty={dirty}
         busy={update.isPending}
         invalid={!hoursValid || !messageValid}
-        onSubmit={() => update.mutate({ enabled, maxHours: parsedHours, message })}
+        onSubmit={save}
         onReset={reset}
         extra={update.isSuccess && !dirty ? <span className="text-xs text-ink-faint">{t('usageLimits.resume.saved')}</span> : null}
       >

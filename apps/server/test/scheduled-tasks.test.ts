@@ -37,7 +37,7 @@ import { SecretStore } from '../src/secrets/store.js'
 import { TaskScheduler, buildRunPrompt } from '../src/scheduler/task-scheduler.js'
 import { runCheck, runScript, signalCheckTree, verdictOf } from '../src/scheduler/check.js'
 import { parseCheckNotice } from '../src/scheduler/check-notice.js'
-import { approveScheduleCheck, createScheduledTask, deleteScheduledTask, updateScheduledTask } from '../src/scheduler/tasks.js'
+import { approveScheduleCheck, createScheduledTask, deleteScheduledTask, listTaskRuns, taskToDto, updateScheduledTask } from '../src/scheduler/tasks.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import type { LaunchConfigs } from '../src/sessions/agent-requests-models.js'
 import { ScheduleRequests } from '../src/sessions/agent-requests-schedules.js'
@@ -383,6 +383,28 @@ test('run now refuses to double a run in flight and leaves the schedule alone', 
   assert.equal(reload(created.id).nextRunAt, created.nextRunAt)
   await assert.rejects(scheduler.runNow(created.id), /still in progress/)
   assert.equal(runs().length, 1)
+})
+
+test('a task comes with its latest runs and their number, and the ones before are read a page at a time', async (t) => {
+  const h = await harness(t)
+  const row = h.task({ kind: 'interval', minutes: 60 })
+  h.db.insert(scheduledRuns).values(Array.from({ length: 45 }, (_, index) => ({
+    id: `run-${index + 1}`,
+    taskId: row.id,
+    status: 'succeeded' as const,
+    trigger: 'schedule' as const,
+    scheduledFor: (index + 1) * MINUTE,
+    startedAt: (index + 1) * MINUTE,
+  }))).run()
+
+  const dto = taskToDto(h.db, h.reload(row.id), 'https://sillage.example')
+  assert.equal(dto.runCount, 45)
+  assert.deepEqual([dto.runs.length, dto.runs[0]!.id, dto.runs.at(-1)!.id], [20, 'run-45', 'run-26'])
+
+  const second = listTaskRuns(h.db, row.id, dto.runs.at(-1)!.startedAt)
+  assert.deepEqual([second.length, second[0]!.id, second.at(-1)!.id], [20, 'run-25', 'run-6'])
+  const last = listTaskRuns(h.db, row.id, second.at(-1)!.startedAt)
+  assert.deepEqual([last.length, last.at(-1)!.id], [5, 'run-1'])
 })
 
 test('deleting a task archives its threads and hands them back to the ordinary list', async (t) => {

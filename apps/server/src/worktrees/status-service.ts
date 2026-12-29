@@ -120,7 +120,8 @@ export class WorktreeStatusService {
     this.cache.set(project.id, entry)
 
     const current = entry.value
-    if (current && !entry.stale && Date.now() - current.computedAt < TTL_MS) return current
+    // A second reader during a calculation gets the list that calculation replaces: not a fresh one.
+    if (current && !entry.stale && !entry.pending && Date.now() - current.computedAt < TTL_MS) return current
 
     if (!entry.pending) {
       // Clear the flag when calculation starts: invalidations arriving during calculation

@@ -112,8 +112,11 @@ try {
       page.on('pageerror', (error) => errors.push(error.message))
       const dialog = page.getByRole('dialog', { name: 'Nouveautés' })
       const slide = (label) => dialog.getByRole('region', { name: label, exact: true })
-      /** The slide the track shows, from its scroll position. */
-      const shown = () => dialog.locator('.snap-x').evaluate((track) => (track.scrollLeft % track.clientWidth < 1 ? Math.round(track.scrollLeft / track.clientWidth) : -1))
+      /** The slide in view: a phone's track by its scroll position, a computer's one page by its name. */
+      const shown = () => phone
+        ? dialog.locator('.snap-x').evaluate((track) => (track.scrollLeft % track.clientWidth < 1 ? Math.round(track.scrollLeft / track.clientWidth) : -1))
+        : dialog.getByRole('region').evaluate((page) => parseInt(page.getAttribute('aria-label'), 10) - 1)
+      const next = dialog.getByRole('button', { name: 'Suivant' })
       const absent = async () => {
         // The plan runs once the settings and the version arrive: give it the time to.
         await page.waitForLoadState('networkidle')
@@ -147,6 +150,8 @@ try {
         // Layout B: the capture on the left of the copy.
         const [figure, heading] = await Promise.all([slide(`1 sur ${of}`).locator('figure').boundingBox(), slide(`1 sur ${of}`).getByRole('heading').boundingBox()])
         assert.ok(figure.x + figure.width <= heading.x, 'capture beside the copy')
+        // The keyboard starts on what turns the page.
+        await settled(() => next.evaluate((key) => key === document.activeElement), `${tag}: the focus on Suivant`)
       }
       await page.screenshot({ path: join(shots, `slide-1-${tag}.png`) })
       for (const [offset, title] of later.entries()) {
@@ -155,8 +160,15 @@ try {
         await slide(`${offset + 2} sur ${of}`).getByRole('heading', { name: title }).waitFor()
         await page.screenshot({ path: join(shots, `slide-${offset + 2}-${tag}.png`) })
       }
-      await dialog.getByRole('button', { name: 'Suivant' }).click()
+      const before = await next.boundingBox()
+      await next.click()
       await settled(async () => (await shown()) === of - 1, `${tag}: notes slide`)
+      if (!phone) {
+        // The keys stand still from page to page, and keep the focus.
+        const after = await dialog.getByRole('button', { name: 'C’est noté' }).boundingBox()
+        assert.ok(after.y === before.y && after.x + after.width === before.x + before.width, `the key moved: ${JSON.stringify([before, after])}`)
+        assert.equal(await page.evaluate(() => document.activeElement.textContent), 'C’est noté')
+      }
       await slide(`${of} sur ${of}`).getByRole('heading', { name: 'Et aussi' }).waitFor()
       const installed = dialog.locator('article').filter({ has: page.getByRole('heading', { name: 'Sillage 0.63.0', exact: true }) })
       await installed.getByText('Installée', { exact: true }).waitFor()
@@ -175,6 +187,8 @@ try {
         await dialog.waitFor()
         await page.keyboard.press('ArrowRight')
         await settled(async () => (await shown()) === 1, `${tag}: arrow key`)
+        await page.keyboard.press('ArrowLeft')
+        await settled(async () => (await shown()) === 0, `${tag}: and back`)
         await page.keyboard.press('Escape')
         await dialog.waitFor({ state: 'detached' })
         await seen('0.63.0')

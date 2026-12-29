@@ -10,18 +10,11 @@ import { useTreeSync } from '../../lib/tree'
 import { PanelPage, usePhonePanel } from '../phone/PanelPage'
 import { Button, ScreenButton, cx } from '../ui'
 import { useKeptContent } from '../ui/KeptContent'
-import { ActiveFile, EditorPane } from './EditorPane'
-import { FileTree } from './FileTree'
+import { ActiveFile, EditorMore, EditorPane } from './EditorPane'
+import { FilesStrip, TreeBody, useFileTree } from './FileTree'
+import { PhoneFileTree } from './PhoneFileTree'
 
-/**
- * Tree and editor together. Formerly separate tabs forced leaving the tree to view files, requiring
- * defensive double-clicking and feeling like nested tabs. Below NARROW_PX they cannot fit side by
- * side: overlay the tree and close it on file selection, as on fullscreen touch panels.
- */
-/** Keep aligned with the 35rem min/max container-query thresholds below. */
-const NARROW_PX = 560
-
-/** Which of the two a pane too narrow for both shows: nothing to edit leaves the tree. */
+/** Which of the two a phone shows: nothing to edit leaves the tree. */
 export function useFilesView(scope: string): 'tree' | 'editor' {
   const treeOpen = usePanelTree()
   const { data: user } = useCurrentUser()
@@ -30,6 +23,11 @@ export function useFilesView(scope: string): 'tree' | 'editor' {
   return treeOpen || (active === null && drafts.length === 0) ? 'tree' : 'editor'
 }
 
+/**
+ * The tree and the editor together, so that going through files never means leaving the one being
+ * read. Side by side from 560 px of panel, one above the other under it (panel.css); a phone has two
+ * pages instead.
+ */
 export function FilesPane({ scope, title, folder, mark, onQuickOpen }: {
   scope: string
   /** What the bar of a phone says over the tree: the name of the pane, unless a page has its own. */
@@ -42,41 +40,15 @@ export function FilesPane({ scope, title, folder, mark, onQuickOpen }: {
   const t = useTranslate()
   const phone = usePhonePanel() !== null
   const view = useFilesView(scope)
-  const treeOpen = usePanelTree()
   const { data: user } = useCurrentUser()
   const drafts = useEditorDraftPaths(user?.id ?? '', scope)
   const { active } = useEditorTabs(scope)
-  const host = useRef<HTMLDivElement>(null)
-  const column = useRef<HTMLDivElement>(null)
   // Turning a tablet or narrowing a window changes the frame: the caret, the undo history and the
   // place in the file stay with the editor.
   const { place: file, keep } = useKeptContent()
 
   useTreeSync(scope)
-  useEffect(restoreTreeWidth, [])
-
-  /**
-   * Measure on click rather than continuous state: width only decides whether to close the column;
-   * observation would rerender the tree every resize frame.
-   */
-  const closeIfOverlaid = () => {
-    const width = host.current?.getBoundingClientRect().width ?? 0
-    if (width < NARROW_PX) setPanelTree(false, false)
-  }
-
-  /**
-   * Column starts at container left, so pointer x minus that edge is width. Remeasure on every
-   * event because the parent panel resizes independently and window changes during dragging could
-   * invalidate initial space.
-   */
-  const handle = resizeHandle({
-    widthAt: (clientX) => clientX - (host.current?.getBoundingClientRect().left ?? 0),
-    current: () => column.current?.getBoundingClientRect().width ?? null,
-    apply: (width, persist) =>
-      setTreeWidth(width, host.current?.getBoundingClientRect().width ?? 0, persist),
-  })
-
-  const recover = (className?: string) => drafts.length > 0 ? <div className={cx('px-2 py-1', className)}>
+  const recover = drafts.length > 0 ? <div className="px-2 py-1">
     <Button size="sm" variant="secondary" className="w-full" onClick={() => setPanelTree(false, false)}>
       {t('editor.drafts.recover', { count: drafts.length })}
     </Button>
@@ -90,60 +62,60 @@ export function FilesPane({ scope, title, folder, mark, onQuickOpen }: {
           <ScreenButton label={t('editor.tabs.open')} onClick={() => setPanelTree(false, false)}><Files aria-hidden /></ScreenButton>
         )}>
           <div className="min-h-0 flex-1 overflow-auto overscroll-contain py-1">
-            {recover()}
-            <FileTree scope={scope} onOpenFile={() => setPanelTree(false, false)} />
+            {recover}
+            <PhoneFileTree scope={scope} onOpenFile={() => setPanelTree(false, false)} />
           </div>
         </PanelPage>
       </div>
       <div className={cx('min-h-0 min-w-0 flex-1', view !== 'editor' && 'hidden')}>
         <EditorPane scope={scope} file={file} onQuickOpen={onQuickOpen} />
       </div>
-    </> : (
-      // Relative positioning anchors overlaid tree columns to this frame.
-      <div ref={host} className="@container relative flex min-h-0 min-w-0 flex-1">
-        {treeOpen ? (
-          <div
-            ref={column}
-            className={cx(
-              'min-h-0 shrink-0 overflow-auto overscroll-contain border-r border-line py-1',
-              // Place beside the editor when space permits, otherwise overlay. Add surface background
-              // only when overlaid, avoiding an unexplained lighter rectangle otherwise. Clamp width
-              // in CSS too for panels shrunk after dragging.
-              '@min-[35rem]:w-[min(var(--tree-width,15rem),60%)]',
-              '@max-[35rem]:absolute @max-[35rem]:inset-y-0 @max-[35rem]:left-0 @max-[35rem]:z-10',
-              '@max-[35rem]:w-full @max-[35rem]:bg-surface @max-[35rem]:shadow-card',
-            )}
-          >
-            {recover('@min-[35rem]:hidden')}
-            <FileTree scope={scope} onOpenFile={closeIfOverlaid} />
-          </div>
-        ) : null}
-
-        {/*
-         * Handles only beside editors: overlays share no space and touch handles would intercept
-         * scrolling mid-screen.
-         */}
-        {treeOpen ? (
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t('panel.tree.resize.aria')}
-            tabIndex={0}
-            onPointerDown={handle.onPointerDown}
-            onKeyDown={handle.onKeyDown}
-            className={cx(RESIZE_HANDLE, 'relative z-10 -ml-1 shrink-0 @max-[35rem]:hidden')}
-          />
-        ) : null}
-
-        {/*
-         * min-w-0 prevents flex content sizing from forcing editor width onto the panel instead of
-         * scrolling internally.
-         */}
-        <div data-files-editor className={cx('min-h-0 min-w-0 flex-1', treeOpen && '@max-[35rem]:invisible')}>
-          <EditorPane scope={scope} file={file} />
-        </div>
-      </div>
-    )}
+    </> : <Explorer scope={scope} title={title} folder={folder} file={file} onQuickOpen={onQuickOpen} />}
     {keep(<ActiveFile scope={scope} />)}
   </>
 }
+
+/** The same beside a page, or on a page of its own. */
+function Explorer({ scope, title, folder, file, onQuickOpen }: { scope: string; title?: ReactNode; folder?: ReactNode; file: ReactNode; onQuickOpen?: () => void }) {
+  const t = useTranslate()
+  const treeOpen = usePanelTree()
+  const tree = useFileTree({ scope, onOpenFile: noop })
+  const { data: user } = useCurrentUser()
+  const drafts = useEditorDraftPaths(user?.id ?? '', scope)
+  const { paths } = useEditorTabs(scope)
+  const host = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLDivElement>(null)
+  useEffect(restoreTreeWidth, [])
+
+  /**
+   * The column starts at the left of the frame, so its width is how far the pointer is from there.
+   * Measured at each event: the panel around changes size on its own.
+   */
+  const handle = resizeHandle({
+    widthAt: (clientX) => clientX - (host.current?.getBoundingClientRect().left ?? 0),
+    current: () => column.current?.getBoundingClientRect().width ?? null,
+    apply: (width, persist) => setTreeWidth(width, host.current?.getBoundingClientRect().width ?? 0, persist),
+  })
+
+  return (
+    <PanelPage title={typeof title === 'string' ? title : t('panel.tab.files')}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <FilesStrip tree={tree} folder={folder} onQuickOpen={onQuickOpen} more={user ? <EditorMore scope={scope} userId={user.id} /> : null} />
+        <div className="files-frame">
+          <div ref={host} data-tree={treeOpen || undefined} data-bare={paths.length === 0 && drafts.length === 0 ? '' : undefined} className="files">
+            {treeOpen ? <>
+              <div ref={column} className="files-tree"><TreeBody tree={tree} /></div>
+              {/* Only side by side: one above the other, they share the height. */}
+              <div role="separator" aria-orientation="vertical" aria-label={t('panel.tree.resize.aria')} tabIndex={0}
+                onPointerDown={handle.onPointerDown} onKeyDown={handle.onKeyDown} className={cx(RESIZE_HANDLE, 'files-grip')} />
+            </> : null}
+            <div data-files-editor className="files-editor"><EditorPane scope={scope} file={file} /></div>
+          </div>
+        </div>
+      </div>
+    </PanelPage>
+  )
+}
+
+/** The tree stays where it is when a file opens: they are both in sight. */
+const noop = () => {}

@@ -3,10 +3,28 @@ import type { CardDto, CardExternalDto, CardNoteDto } from '@sillage/protocol'
 import { ask } from '../../lib/ask'
 import { useDetachCard, usePublishCard } from '../../lib/board-link'
 import { useCardDraft, useCardNoteDraft } from '../../lib/card-drafts'
+import { cardHref } from '../../lib/card-refs'
 import { useAddCardNote, useCardNoteSaving, useCardSaving, useDeleteCard, useDeleteCardNote, useUpdateCard } from '../../lib/cards'
+import { copyText } from '../../lib/clipboard'
 import { translate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
+import { pushToast } from '../../lib/toasts'
 import { columnLabel } from './columns'
+
+/** What is asked before a card goes, from its page as from the board. */
+export function askRemoveCard(card: CardDto): Promise<boolean> {
+  const issue = card.external && !card.external.detached ? card.external : null
+  return ask(issue
+    ? { title: translate('board.github.remove.confirm', { number: card.number }), body: translate('board.github.remove.confirm.body', { issue: issue.number }), confirmLabel: translate('board.files.removeConfirm.action') }
+    : { title: translate('board.card.remove.confirm', { number: card.number }), body: translate('board.card.remove.confirm.body'), confirmLabel: translate('shell.delete') })
+}
+
+/** The address of a card, to send it to someone: said either way, a browser may refuse. */
+export function copyCardLink(projectId: string, number: number): void {
+  const link = `${window.location.origin}${cardHref(projectId, number)}`
+  const say = (text: string) => pushToast({ kind: 'said', about: 'card-link', text }, { ttlMs: 5000 })
+  void copyText(link).then((ok) => say(ok ? translate('board.card.linkCopied', { number }) : translate('board.card.linkNotCopied', { link })))
+}
 
 /** What a card's page can do, whatever it looks like: the drawer of a computer or the phone's screen. */
 export function useCardDetails(card: CardDto, projectId: string, onRemoved?: () => void) {
@@ -44,10 +62,7 @@ export function useCardDetails(card: CardDto, projectId: string, onRemoved?: () 
   }
 
   const remove = async () => {
-    const question = issue
-      ? { title: translate('board.github.remove.confirm', { number: card.number }), body: translate('board.github.remove.confirm.body', { issue: issue.number }), confirmLabel: translate('board.files.removeConfirm.action') }
-      : { title: translate('board.card.remove.confirm', { number: card.number }), body: translate('board.card.remove.confirm.body'), confirmLabel: translate('shell.delete') }
-    if (!await ask(question)) return
+    if (!await askRemoveCard(card)) return
     deleteCard.mutate(card.id, { onSuccess: onRemoved })
   }
 

@@ -1,0 +1,345 @@
+/*
+ * The tool panel beside a page or over it, on every screen but a phone's: its widths, its rail, and
+ * what its tools have in common. Its bar and strips are those of a page (styles/desk-frame.css).
+ */
+@reference '../../styles/index.css';
+
+/* 1. Its place. What the person chose (lib/panel.ts) is held within the room there is now. */
+.tool-panel {
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--sg-line);
+  background: var(--sg-canvas);
+}
+.tool-panel, .tool-panel-ground { width: clamp(27.5rem, var(--panel-beside, round(48%, 1px)), calc(100% - 26rem)); }
+.tool-panel[data-place='beside'] { position: relative; flex-shrink: 0; height: 100%; }
+/* On its way out it is over the page, which has its whole width back already. */
+.tool-panel:is([data-place='leaving'], [data-place='over']) { position: absolute; inset: 0 0 0 auto; padding-top: env(safe-area-inset-top); }
+.tool-panel[data-place='over'] { width: clamp(min(27.5rem, 100% - 1.5rem), var(--panel-over, 35rem), calc(100% - 1.5rem)); }
+.tool-panel[data-place='full'] { z-index: 40; width: auto; border-left: 0; padding-top: env(safe-area-inset-top); }
+/* The page has its final width while the panel slides: its bar and its ground go on under it. */
+.tool-panel-ground {
+  position: absolute;
+  inset: 0 0 0 auto;
+  border-left: 1px solid transparent;
+  background:
+    linear-gradient(var(--sg-line), var(--sg-line)) 0 calc(var(--sg-bar) - 1px) / 100% 1px no-repeat,
+    var(--sg-gradient-surface) 0 0 / 100% var(--sg-bar) no-repeat,
+    var(--sg-canvas);
+  pointer-events: none;
+}
+.tool-panel-body { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container: tool-panel / inline-size; }
+@media (prefers-reduced-motion: reduce) {
+  .tool-panel { transition: opacity 110ms linear; }
+  .tool-panel.translate-x-full { translate: none; opacity: 0; }
+}
+
+/* 2. The rail: the keys of a bar, one under the other, the first on the line of the bar's own. */
+.tool-rail {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: calc(2.75rem + 1px);
+  padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+  border-right: 1px solid var(--sg-line);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.tool-rail > .desk-key[aria-pressed='true'] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); color: var(--sg-ink); }
+.tool-rail > .desk-key[aria-pressed='true']::before { content: ''; position: absolute; inset: 0 auto 0 calc((var(--sg-key) - 2.75rem) / 2); width: 2px; background: var(--sg-accent); }
+.tool-rail > .desk-key > .desk-key-count { top: 0; right: 0; min-width: 1rem; height: 1rem; padding: 0 4px; border-radius: 8px; background: var(--sg-accent-wash); box-shadow: none; color: var(--sg-ink); line-height: 1rem; font-weight: 500; }
+@media (forced-colors: active) { .tool-rail > .desk-key[aria-pressed='true']::before { background: Highlight; } }
+
+/* 3. What several tools are made of */
+/* The words of a strip's first button stand on the edge of what is under it, not its box. */
+.tool-panel .desk-strip > .desk-strip-button:first-child { margin-left: -8px; }
+/* Tabs of what is open: a line of 36 under the strip, 28 px each. */
+.tool-tabs {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--sg-line);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  @media (pointer: coarse) { height: 2.75rem; }
+}
+.tool-tab {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: var(--sg-control-low);
+  border-radius: 6px;
+  color: var(--sg-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  transition: background-color var(--sg-t-touch) ease-out;
+}
+.tool-tab { @variant hover { background: var(--sg-surface-high); } }
+.tool-tab[data-on] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); color: var(--sg-ink); }
+/* Where a tab dragged over it would go. */
+.tool-tab[data-drop]::before { content: ''; position: absolute; inset: 4px auto 4px -3px; width: 2px; background: var(--sg-accent); }
+.tool-tab[data-lifted] { z-index: 10; background: var(--sg-surface-high); box-shadow: var(--sg-shadow-md); }
+.tool-tab-name { display: flex; align-items: center; gap: 6px; max-width: 13.75rem; height: 100%; padding: 0 4px 0 8px; border-radius: 6px; white-space: nowrap; outline-offset: -2px; }
+.tool-tab-name:last-child { padding-right: 8px; }
+.tool-tab-place { max-width: 6rem; overflow: hidden; color: var(--sg-ink-faint); font-size: 0.6875rem; text-overflow: ellipsis; }
+.tool-tab-dot { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--sg-ink-soft); }
+.tool-tab-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 4px;
+  border-radius: 4px;
+  color: var(--sg-ink-faint);
+  opacity: 0;
+}
+.tool-tab-close { @variant hover { background: color-mix(in oklch, var(--sg-ink) 10%, transparent); color: var(--sg-ink); } }
+.tool-tab:is(:hover, :focus-within, [data-on]) .tool-tab-close { opacity: 1; }
+@media (pointer: coarse) {
+  .tool-tab-close { position: relative; opacity: 1; }
+  .tool-tab-close::before { content: ''; position: absolute; inset: -8px; }
+}
+
+/* The line under a text or a screen: where one is, in what state. */
+.tool-status {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 16px;
+  height: 2rem;
+  padding: 0 12px 0 16px;
+  border-top: 1px solid var(--sg-line);
+  color: var(--sg-ink-faint);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  @media (pointer: coarse) { height: 2.75rem; padding-right: 8px; }
+}
+.tool-status-key { position: relative; flex-shrink: 0; border-radius: 4px; outline-offset: 2px; }
+.tool-status-key { @variant hover { color: var(--sg-ink); } }
+.tool-status-key::before { content: ''; position: absolute; inset: -8px -6px; }
+.tool-status-keys { display: flex; flex-shrink: 0; gap: 4px; margin-left: -8px; }
+
+/* The foot of a tool that waits for something: a message, a choice. */
+.tool-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--sg-bar);
+  padding: 8px 12px 8px 16px;
+  border-top: 1px solid var(--sg-line);
+  background: var(--sg-surface);
+  color: var(--sg-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.tool-foot > :is(button, a):not([data-glyph]):last-child { margin-right: 4px; }
+.tool-foot-where { margin-left: 8px; }
+.tool-foot :is(.tool-foot-say, .tool-foot-where) { white-space: nowrap; }
+.tool-foot .tool-status-keys { margin-left: 0; }
+
+/* A tool has no mark: its notices start where its title does. */
+.tool-panel .desk-notice:not([data-box]) { padding-block: 8px; padding-left: 16px; }
+.tool-panel .desk-notice:not([data-box]) > svg { margin-right: 0; }
+/* A notice with several ways out: they take a line of their own as soon as the words need it. */
+.tool-notice-wide { flex-wrap: wrap; }
+.tool-panel .tool-notice-wide > .desk-notice-words { flex-basis: 12rem; }
+.tool-notice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 4. Files: the tree and the editor, one above the other, side by side as soon as both fit. */
+.files-strip > .desk-search { flex: 1 1 7.5rem; margin: 0 4px; }
+.files-frame { flex: 1; min-width: 0; min-height: 0; container: tool-files / inline-size; }
+.files { position: relative; display: grid; grid-template: minmax(0, 1fr) / 100%; height: 100%; }
+.files[data-tree] { grid-template: minmax(0, 40%) minmax(0, 1fr) / 100%; }
+.files-tree { min-width: 0; min-height: 0; padding: 4px 0 0; border-bottom: 1px solid var(--sg-line); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.files-grip { display: none; }
+.files-editor {
+  min-width: 0;
+  min-height: 0;
+  container: tool-editor / inline-size;
+  /* The text of the editor (editor-setup.ts). */
+  --editor-text: 0.75rem;
+  --editor-line: 1.25rem;
+  --editor-ground: var(--sg-canvas);
+  --editor-gutter-rule: 0;
+}
+.files-editor .cm-content { padding: 8px 0; }
+.files-editor .cm-line { padding: 0 16px 0 4px; }
+.files-editor .cm-lineNumbers .cm-gutterElement { min-width: 2.25rem; padding: 0 4px 0 8px; }
+/* Nothing is open: the tree has all the room. */
+@container tool-files (max-width: 34.99875rem) {
+  .files[data-tree][data-bare] { grid-template: minmax(0, 1fr) / 100%; }
+  .files[data-tree][data-bare] > .files-editor { display: none; }
+  .files[data-bare] > .files-tree { border-bottom: 0; }
+}
+@container tool-files (min-width: 35rem) {
+  .files[data-tree] { grid-template: 100% / min(var(--tree-width, 14.5rem), 60%) minmax(0, 1fr); }
+  .files-tree { border-right: 1px solid var(--sg-line); border-bottom: 0; }
+  .files-grip { position: absolute; z-index: 10; top: 0; bottom: 0; left: calc(min(var(--tree-width, 14.5rem), 60%) - 4px); display: block; }
+}
+/* Under that, « Abandonner les modifications », the longer of the two languages, would push « Enregistrer » out. */
+@container tool-editor (max-width: 40rem) {
+  /* Its words stay for a screen reader and the tooltip. */
+  .tool-foot-lean > :last-child, .tool-foot-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* A line of the tree: 28, the name where the folder's arrow stands, its letter 16 from the edge, its key over it. */
+.files-tree [data-tree-entry] { position: relative; }
+.files-tree [data-tree-entry] { @variant hover { background: var(--sg-surface-high); } }
+.files-tree :is([data-tree-entry][data-selected], [data-tree-path][data-selected]) { background: color-mix(in oklch, var(--sg-accent-wash) 40%, transparent); }
+.files-tree :is([data-tree-entry][data-open], [data-tree-path][data-open]) { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); box-shadow: inset 2px 0 0 var(--sg-accent); }
+.files-tree :is([data-tree-entry][data-open], [data-tree-path][data-open]) .tree-name { color: var(--sg-ink); }
+.files-tree [data-tree-path] { gap: 8px; height: 1.75rem; padding: 0 16px 0 calc(16px + 16px * var(--depth, 0)); font-size: 0.75rem; line-height: 1rem; @media (pointer: coarse) { height: 2.75rem; } }
+.files-tree .tree-fold { width: 1rem; height: 0.875rem; }
+.files-tree :is(.tree-blank, .tree-folder) { display: none; }
+/* Its letter says it; a folder has none, and keeps the tint of what it holds. */
+.files-tree [data-tree-path]:not([data-tree-dir]) .tree-name { color: inherit; }
+.files-tree .tree-letter { font-size: 0.6875rem; font-weight: 500; }
+.files-tree .tree-key {
+  position: absolute;
+  right: 12px;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--sg-surface-high);
+  box-shadow: -12px 0 12px -4px var(--sg-surface-high);
+  @media (pointer: coarse) { right: 0; background: none; box-shadow: none; }
+}
+@media (pointer: coarse) { .files-tree .tree-letter { margin-right: 28px; } }
+.files-tree .tree-say { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 16px 6px calc(16px + 16px * var(--depth, 0)); color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
+.files-tree .tree-source { display: flex; align-items: center; gap: 8px; height: 1.75rem; padding: 0 16px; color: var(--sg-ink-soft); font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+.files-tree .tree-line { display: flex; align-items: center; gap: 8px; width: 100%; height: 1.75rem; padding: 0 16px; font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1rem; text-align: left; outline-offset: -2px; @media (pointer: coarse) { height: 2.75rem; } }
+.files-tree .tree-line { @variant hover { background: var(--sg-surface-high); } }
+/* What is selected, and what one can do with all of it: the foot of the tree. */
+.files-tree .tree-selection { position: sticky; z-index: 10; bottom: 0; display: flex; align-items: center; gap: 4px; min-height: var(--sg-strip); margin: auto 0 0; padding: 0 12px 0 16px; border: 0; border-top: 1px solid var(--sg-line); border-radius: 0; background: var(--sg-surface); }
+.files-tree .tree-uploads { padding: 8px 16px; font-size: 0.75rem; }
+
+/* 5. Lines: what most tools list */
+.tool-scroll { flex: 1; min-width: 0; min-height: 0; padding-bottom: env(safe-area-inset-bottom); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* Over the whole screen, a line keeps its name and its keys in one glance: the width of a page of lines (`PageBody` manage). */
+.tool-panel[data-place='full'] :is(.tool-list, .board-body) { padding-inline: max(0px, (100% - 56rem) / 2); }
+.tool-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 3.5rem;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--sg-line);
+  color: var(--sg-ink);
+  @media (pointer: coarse) { min-height: 3.75rem; }
+}
+.tool-line { @variant hover { background: color-mix(in oklch, var(--sg-surface-high) 60%, transparent); } }
+.tool-line-icon { display: grid; flex-shrink: 0; place-items: center; width: 1rem; color: var(--sg-ink-faint); }
+.tool-line-icon svg { width: 1rem; height: 1rem; }
+.tool-line-icon .tool-fold { width: 0.875rem; height: 0.875rem; }
+.tool-line-main { flex: 1; min-width: 0; padding: 8px 0; text-align: left; }
+/* The whole line answers, under its keys. */
+button.tool-line-main::after { content: ''; position: absolute; inset: 0; }
+button.tool-line-main { outline: 0; }
+button.tool-line-main:focus-visible::after { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
+.tool-line-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+.tool-line-name > .font-mono { font-size: 0.75rem; }
+.tool-line-detail { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.tool-line-detail > :not(.truncate) { flex-shrink: 0; }
+/* A command loses its end after what is said of it. */
+.tool-line-detail > .font-mono { flex-shrink: 0.05; font-size: 0.6875rem; }
+.tool-line-detail > .font-mono:not(:last-child) { max-width: 66%; }
+.tool-line-ends { position: relative; z-index: 1; display: flex; flex-shrink: 0; align-items: center; gap: 4px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
+.tool-line-ends > [data-glyph]:last-child { margin-right: -6px; }
+.tool-line-state { display: inline-flex; align-items: center; gap: 6px; }
+.tool-line-state > svg { width: 13px; height: 13px; }
+.tool-fold { flex-shrink: 0; color: var(--sg-ink-faint); transition: rotate var(--sg-t-touch) ease-out; }
+.tool-fold[data-open] { rotate: 90deg; }
+
+.tool-head { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 2.25rem; padding: 0 12px 0 16px; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--sg-ink-soft); @media (pointer: coarse) { height: 2.75rem; padding-right: 8px; } }
+.tool-head > button.tool-head-fold { display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; margin-left: -4px; padding: 0 4px; border-radius: 4px; outline-offset: -2px; font-weight: inherit; }
+
+/* A file: 32, its letter, its name, where it is; its keys come over the end of it. */
+.tool-file { position: relative; display: flex; align-items: center; height: 2rem; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); @media (pointer: coarse) { height: 2.75rem; } }
+.tool-file { @variant hover { background: var(--sg-surface-high); } }
+.tool-file[data-current] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); box-shadow: inset 2px 0 0 var(--sg-accent); color: var(--sg-ink); }
+.tool-file-open { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 100%; padding: 0 16px; text-align: left; outline-offset: -2px; }
+.tool-letter { flex-shrink: 0; width: 10px; font: 500 0.6875rem/1rem var(--font-mono); }
+.tool-file-keys { position: absolute; right: 12px; display: flex; border-radius: 6px; background: var(--sg-surface-high); box-shadow: -12px 0 12px -4px var(--sg-surface-high); opacity: 0; @media (pointer: coarse) { right: 8px; } }
+.tool-file[data-current] .tool-file-keys { background: color-mix(in oklch, var(--sg-accent-wash) 70%, var(--sg-surface)); box-shadow: none; }
+/* With the pointer, from the keyboard, and while a menu opened from one of them is there: a line one has only pressed keeps its figures. */
+.tool-file:is(:hover, :has(:focus-visible), :has(.tool-file-keys [aria-expanded='true'])) .tool-file-keys { opacity: 1; }
+@media (pointer: fine) { .tool-file:is(:hover, :has(:focus-visible)):has(.tool-file-keys) .tool-changed { visibility: hidden; } }
+@media (pointer: coarse) {
+  /* Always there, they take their own room: a line has from one key to three. */
+  .tool-file .tool-file-keys { position: static; flex-shrink: 0; margin-right: 8px; opacity: 1; background: none; box-shadow: none; }
+  .tool-file:has(.tool-file-keys) .tool-file-open { padding-right: 8px; }
+}
+/* What was changed, on its own ground, as wide as its longest line. */
+.tool-change { border-block: 1px solid var(--sg-line); background: color-mix(in oklch, var(--sg-sunken) 60%, transparent); }
+.tool-change + .tool-change { border-top: 0; }
+.tool-say { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+
+/* 6. History: files under their turn, their lines under them */
+.history-turn { gap: 8px; }
+.history-turn > .tool-line-icon { width: 0.875rem; }
+.history-file > .tool-file-open { padding-left: 38px; }
+.history-pass { display: flex; align-items: center; min-height: 1.75rem; padding: 4px 16px 4px 60px; color: var(--sg-ink-soft); font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+.history-say { padding-left: 60px; }
+.tool-bones { display: flex; flex-direction: column; gap: 12px; padding: 16px; .files-tree & { padding-top: 12px; } }
+
+/* 7. Terminals: their tabs are in the strip, what is typed starts on the edge of the words above */
+.tool-tabs:is(.desk-strip *) { flex: 0 1 auto; height: 100%; margin-left: -4px; padding: 0; border: 0; }
+.terms-strip > .desk-search { flex: 0 1 12.5rem; min-width: 6rem; margin-right: 0; }
+.terms-found { flex-shrink: 0; margin: 0 4px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; }
+.tool-tab-state { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; }
+.tool-tab-state[data-unseen] { outline: 2px solid var(--sg-accent); outline-offset: 1px; }
+.tool-rename { width: 6rem; height: 1.5rem; margin: 0 4px; padding: 0 6px; border: 1px solid var(--sg-accent); border-radius: 4px; background: var(--sg-field); color: var(--sg-ink); font-size: 0.75rem; line-height: 1rem; }
+.tool-panel .sg-terminal { padding: 0; }
+.tool-panel .sg-terminal > .xterm { height: 100%; padding: 12px 16px; }
+/* Its ground is the one under it, up to the edge of the panel. */
+.tool-panel .sg-terminal .xterm-viewport { background-color: transparent; }
+.terms-paste { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--sg-line); background: var(--sg-surface); }
+/* On screen and waiting: another one is at work, or there is nothing for it to do. */
+.tool-panel [data-glyph][aria-disabled='true'] { opacity: 0.4; }
+.tool-panel [data-glyph][aria-disabled='true'] { @variant hover { background: none; color: var(--sg-ink-faint); } }
+.tool-panel .desk-strip > [data-glyph][aria-pressed='true'], .tool-panel .tool-line-ends > [data-glyph][aria-pressed='true'] { background: var(--sg-surface-high); color: var(--sg-accent-text); }
+
+/* 8. Agents: what one launched stands 16 px further in than its own line */
+.tool-line[style*='--depth'], section[style*='--depth'] > .tool-line { padding-left: calc(16px + 16px * var(--depth, 0)); }
+.workflow-phase { padding-left: calc(16px + 16px * var(--depth, 0)); }
+.workflow-phase[data-upcoming] { color: var(--sg-ink-faint); }
+.tool-output { padding: 12px 0 12px 28px; border-bottom: 1px solid var(--sg-line); font-size: 0.75rem; line-height: 1.125rem; }
+.tool-output-command { margin-bottom: 8px; padding: 0 16px; }
+.tool-output-text { padding: 0 16px; }
+.agent-strip-icon { display: grid; flex-shrink: 0; place-items: center; width: 1rem; margin: 0 2px 0 4px; }
+.agent-strip-name { flex: 0 1 auto; min-width: 4rem; overflow: hidden; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.agent-strip-about { flex: 0 8 auto; min-width: 0; margin-left: 4px; overflow: hidden; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; text-overflow: ellipsis; white-space: nowrap; }
+.agent-strip > .tool-line-state { flex-shrink: 0; margin: 0 4px; font-size: 0.75rem; line-height: 1rem; }
+
+/* 9. Preview: the page of the dev server, as it is, with the ground of the panel around it. */
+.preview-body { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.preview-frame { display: flex; flex: 1; min-height: 0; padding: 16px; background: var(--sg-sunken); }
+.preview-frame > iframe { flex: 1; min-width: 0; border: 0; border-radius: var(--radius-md); background: #fff; }
+.preview-wait { margin: auto; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+@container tool-panel (max-width: 27.5rem) { .preview-frame { padding: 8px; } }
+
+
+/* The search of an open file, over it: what replaces has a line of its own, a panel being narrow. */
+.tool-panel .editor-find { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px; min-height: var(--sg-strip); padding: 7px 12px 7px 16px; border-bottom: 1px solid var(--sg-line); }
+.tool-panel .editor-find .desk-search { flex: 1 1 8rem; min-width: 5.625rem; }
+.tool-panel .editor-find > .flex-1 { display: none; }
+.tool-panel .editor-find-count { min-width: 3.5rem; margin: 0 4px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tool-panel .editor-find-replace { display: flex; flex: 1 0 100%; order: 1; align-items: center; gap: 4px; }
+
+/* Windows high contrast takes every ground away: what is current gets a line of its own, a dot keeps its colour. */
+@media (forced-colors: active) {
+  :is(.tool-file[data-current], .tool-tab[data-on]), .files-tree :is([data-tree-entry], [data-tree-path]):is([data-open], [data-selected]) { outline: 2px solid Highlight; outline-offset: -2px; }
+  .tool-tab-dot, .tool-tab-state { forced-color-adjust: none; }
+  /* Shorter than its line, whose outline it would cut. */
+  .files-tree .tree-key > button { height: calc(1.75rem - 6px); }
+}

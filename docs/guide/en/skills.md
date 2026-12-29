@@ -38,8 +38,9 @@ Sillage, do not have the library.
    ({{ui:skills.discovery.where}}): {{ui:skills.discovery.sources}} (the sources already added) or,
    for an administrator, {{ui:skills.discovery.directory}} (the public directory, including
    repositories not added yet; at least two characters).
-3. Read a result's description, then click {{ui:skills.search.install}}. The dialog shows the
-   skill's files; choose the {{ui:skills.field.destination}} and click {{ui:skills.install.submit}}.
+3. Read a result's description, then click {{ui:skills.catalog.install}}. The dialog has the whole
+   description, and the skill's instructions when it comes from one of your sources; choose the
+   {{ui:skills.field.destination}} and click {{ui:skills.install.submit}}.
 
 Installing from a repository adds it as a source, so the skill can be updated later. Only an
 administrator can add a source, so only an administrator installs from the public directory.
@@ -54,12 +55,16 @@ every CLI receives it, and the original stays where it is.
 
 Open a skill from the {{ui:skills.tabs.installed}} tab. You edit its {{ui:skills.field.name}} (also its
 folder name and its command), its {{ui:skills.field.description}} and its instructions, then
-{{ui:skills.editor.save}} (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too). Supporting files, such as scripts,
-references and assets, are listed under {{ui:skills.files.title}}: create, upload or delete them.
-Agents read these only when they need them.
+{{ui:skills.editor.save}} (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too, <kbd>⌘</kbd>+<kbd>S</kbd> on a Mac). Supporting
+files, such as scripts, references and assets, are listed beside the instructions (under
+{{ui:skills.files.title}} on a phone): create, upload or delete them. On a computer you edit several of
+them and save once, for all. Agents read these only when they need them.
+
+If the `SKILL.md` of a skill is damaged, or its name no longer matches its folder, the list and the
+page of the skill say so and offer to repair it.
 
 The skill's actions menu offers {{ui:skills.action.disable}} (the skill stays in the library but is not
-delivered), {{ui:skills.action.export}}, {{ui:skills.action.duplicate}}, {{ui:skills.action.move}}
+delivered; on a computer, the switch on its line in the list does it too), {{ui:skills.action.export}}, {{ui:skills.action.duplicate}}, {{ui:skills.action.move}}
 (for example from a project to the global library) and {{ui:skills.action.delete}}. Open sessions
 follow changes to the library on their own, with no restart on your side: Antigravity and Copilot
 restart their process before the next turn, keeping the conversation. A note on the page warns when
@@ -73,7 +78,7 @@ skills by the project's owner.
 
 A skill installed from a source remembers where it came from. In the {{ui:skills.tabs.updates}} tab,
 an administrator clicks {{ui:skills.updates.check}}: Sillage lists the skills whose source has a newer version, and
-{{ui:skills.badge.update}} marks them in the list. Click {{ui:skills.updates.review}} to compare, then
+a tag marks them in the list. Click {{ui:skills.updates.review}} to compare, then
 {{ui:skills.update.apply}}, or tick several and update the selection. A skill you
 changed locally ({{ui:skills.badge.modified}}) is left out of bulk updates: review it on its own, since
 applying the update overwrites your changes. Imported files have no source and are updated by hand.

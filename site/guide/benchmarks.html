@@ -93,14 +93,16 @@ no variant learns from another. Costs multiply: variants times runs per variant.
 <h2 id="launch-a-benchmark" data-alternate="lancer-un-benchmark">Launch a benchmark<a class="anchor" href="#launch-a-benchmark" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>Choose <span class="ui-path"><span class="ui">Benchmarks</span></span> in the rail (in its <span class="ui-path"><span class="ui">More</span></span> menu unless you keep it in
-view), then <span class="ui-path"><span class="ui">New benchmark</span></span>.</li>
+view). The page lists your benchmarks and finds them by name, prompt or variant.
+Click <span class="ui-path"><span class="ui">New benchmark</span></span>.</li>
 <li>Give it a <span class="ui-path"><span class="ui">Name</span></span> and write the <span class="ui-path"><span class="ui">Prompt</span></span>: the same request
 every variant receives. Say what to produce and where.</li>
 <li>Optionally add <span class="ui-path"><span class="ui">Starting files</span></span>: files every run receives with the prompt, as
 attachments of its first message. Pictures, such as a reference image, show under the prompt
 on the benchmark's page.</li>
-<li>Under <span class="ui-path"><span class="ui">Variants</span></span>, add one row per configuration to compare: the CLI, the
-model and the effort. Vary one thing at a time to read the result.
+<li>Under <span class="ui-path"><span class="ui">Variants</span></span>, add one variant per configuration to compare: the CLI, the
+model and the effort. Click a variant to set or name it. Vary one thing at a time to read the
+result.
 <span class="ui-path"><span class="ui">Add models</span></span> adds several models at once, and <span class="ui-path"><span class="ui">Presets</span></span>
 loads or saves a lineup. Drag variants to order them, or sort them by price, effort or CLI. A
 launch takes up to 12 variants, a benchmark holds up to 24.</li>
@@ -112,6 +114,8 @@ exit code 0 means it passed, anything else that it failed. The final answer is i
 by <code>SILLAGE_RESPONSE_FILE</code>.</li>
 <li>Click <span class="ui-path"><span class="ui">Launch the benchmark</span></span>.</li>
 </ol>
+<p>You can leave the form to read a session or another benchmark: what you wrote is there when you come
+back, until you reload Sillage. On a computer, <span class="ui-path"><span class="ui">Start over</span></span> empties it.</p>
 <aside class="callout callout-note" data-label="Note">
 <p>Runs are unattended. A permission mode that asks blocks the run until you answer in its
 conversation, and Activity shows it meanwhile. The clock stops during that wait: it shows in its
@@ -127,30 +131,32 @@ its runs, conversations and measurements; the runs' folders stay in the discussi
 Lineups can be saved as presets that keep the variants, their names, the run settings and the
 comparisons, and optionally the prompt and the check script.</p>
 <h2 id="read-the-results" data-alternate="lire-les-resultats">Read the results<a class="anchor" href="#read-the-results" aria-label="Link to this section">#</a></h2>
-<p>The benchmark's page has tabs:</p>
+<p>On a computer, the benchmark's page opens on <span class="ui-path"><span class="ui">Compare</span></span> as soon as one run is
+over. Its tabs:</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Measurements</span></span>: a table with, for each variant, the median over its successful
 runs of <span class="ui-path"><span class="ui">Duration</span></span>, <span class="ui-path"><span class="ui">First text</span></span>, tokens in and out,
 cache reads and writes, <span class="ui-path"><span class="ui">Cost</span></span>, tool calls, tool errors and characters, and
 the check's pass rate. A dash means the CLI reported nothing, not zero. Cost is the API
 equivalent from public prices: on a subscription it is not a charge. Sort by any measure.</li>
-<li><span class="ui-path"><span class="ui">Chart</span></span>: one measure at a time across the variants: bars for the median, dots
-for the individual runs.</li>
-<li>History, which appears after <span class="ui-path"><span class="ui">Rerun</span></span>: the earlier runs of the same benchmark.
+<li><span class="ui-path"><span class="ui">Chart</span></span>: one chart per measure, with every variant: bars for the median, dots
+for the individual runs. On a phone, one measure at a time.</li>
+<li><span class="ui-path"><span class="ui">History</span></span>, which appears after <span class="ui-path"><span class="ui">Rerun</span></span>: the earlier runs of the same benchmark.
 <span class="ui-path"><span class="ui">Rerun</span></span> launches the benchmark again as it was, same prompt, files, script and
 variants, so you can see how a new CLI release changes the result.</li>
 <li><span class="ui-path"><span class="ui">Compare</span></span>, once there are two variants or more: pick two to four variants and
-compare them measure by measure against a baseline, with the winner of each measure. <span class="ui-path"><span class="ui">Save the comparison</span></span> keeps a
-comparison with the benchmark: the shared page features it and the slideshow gives it a slide.
-A benchmark keeps up to 8.</li>
+compare them measure by measure against a baseline, with the winner of each measure. The keys
+above the columns add or remove a variant, and a column's menu makes it the baseline.
+<span class="ui-path"><span class="ui">Save the comparison</span></span> keeps a comparison with the benchmark: the shared page features it
+and the slideshow gives it a slide. A benchmark keeps up to 8.</li>
 </ul>
-<p><span class="ui-path"><span class="ui">Export the results</span></span> downloads the results, <span class="ui-path"><span class="ui">Measurements as CSV</span></span> or
-<span class="ui-path"><span class="ui">Everything as JSON</span></span>. <span class="ui-path"><span class="ui ui-long">Add a variant, for a model that came out since</span></span> adds a variant to a benchmark that
+<p>In <span class="ui-path"><span class="ui">More</span></span>, <span class="ui-path"><span class="ui">Measurements as CSV</span></span> and <span class="ui-path"><span class="ui">Everything as JSON</span></span> download the
+results. <span class="ui-path"><span class="ui ui-long">Add a variant, for a model that came out since</span></span> adds a variant to a benchmark that
 exists, for a model that came out since: its runs are marked with the date they were added, since
 they may have run on another CLI release. <span class="ui-path"><span class="ui">New benchmark from this one</span></span> starts a new benchmark from
 this one.</p>
-<p>Under the prompt, one line sums up how the benchmark runs. Beside it, <span class="ui-path"><span class="ui">Variants</span></span>
-reorders, renames or removes variants, and <span class="ui-path"><span class="ui">Settings</span></span> changes the runs per
+<p><span class="ui-path"><span class="ui">Prompt and settings</span></span> recalls what was asked and how the benchmark runs (on a phone, at the top of
+<span class="ui-path"><span class="ui">Measurements</span></span>). From there, <span class="ui-path"><span class="ui">Variants</span></span> reorders, renames or removes variants, and <span class="ui-path"><span class="ui">Settings</span></span> changes the runs per
 variant, the parallel runs and the maximum duration: more runs per variant queue new ones, even on a
 finished benchmark.</p>
 <h2 id="compare-the-outputs" data-alternate="comparer-les-productions">Compare the outputs<a class="anchor" href="#compare-the-outputs" aria-label="Link to this section">#</a></h2>

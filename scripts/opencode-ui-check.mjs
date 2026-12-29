@@ -108,7 +108,8 @@ try {
     // Completed calls stay visible while the tool sequence is active.
     assert.equal(await page.locator('[data-folded="true"]').count(), 0)
     await page.getByText('echo sortie-en-flux', { exact: false }).first().waitFor()
-    await page.getByText('Voir le fil du sous-agent', { exact: true }).waitFor()
+    // A row under the step on a phone, a key at the end of its line on a larger screen.
+    await page.getByRole('button', { name: 'Voir le fil du sous-agent', exact: true }).waitFor()
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'le fil ne déborde pas')
 
     // Permission: send the decision with the selected scope, then close the card.
@@ -128,7 +129,7 @@ try {
 
     // Question: opencode expects answers in order, keyed by index.
     await page.getByText('Majuscules ou minuscules ?', { exact: true }).waitFor()
-    await page.locator('button[aria-pressed]', { hasText: 'Majuscules' }).click()
+    await page.locator('.sg-request :is([data-choice], [aria-pressed])', { hasText: 'Majuscules' }).click()
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('/questions/question')),
       page.getByRole('button', { name: 'Envoyer', exact: true }).click(),

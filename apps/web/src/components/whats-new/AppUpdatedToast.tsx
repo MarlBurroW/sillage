@@ -34,8 +34,8 @@ export function AppUpdatedToast({ id, notice }: { id: string; notice: AppUpdated
       detail={summary ? <span className="line-clamp-2 whitespace-normal">{summary}</span> : null}
       open={{ label: t('whatsNew.toast.open'), run: open }}
     >
-      <div className="mt-2.5 flex gap-2">
-        <Button size="sm" onClick={open}>{t('whatsNew.toast.open')}</Button>
+      <div className="desk-toast-keys">
+        <Button size="low" variant="secondary" onClick={open}>{t('whatsNew.toast.open')}</Button>
       </div>
     </ToastFrame>
   )

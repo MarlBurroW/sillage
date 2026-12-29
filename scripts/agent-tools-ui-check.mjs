@@ -85,10 +85,15 @@ try {
       const page = await context.newPage()
       page.on('pageerror', (error) => errors.push(`${name}/${theme}: ${error.message}`))
 
-      await page.goto(`${base}/settings/outils-agents`)
+      await page.goto(`${base}/settings/${first ? 'navigateurs-sillage' : 'outils-agents'}`)
+      // The browsers say that the engine is missing, and lead to where it is installed.
+      if (first) await page.getByRole('link', { name: "L'installer dans Outils des agents", exact: true }).click()
       const toggle = page.getByRole('switch', { name: 'Navigateur', exact: true })
       await toggle.waitFor()
       if (first) {
+        await page.waitForURL(`${base}/settings/outils-agents`)
+        // Whatever the switch says: signing in to a site needs the engine before any agent does.
+        await page.getByRole('button', { name: /^Installer/ }).waitFor()
         assert.equal(await toggle.getAttribute('aria-checked'), 'false')
         await toggle.click()
         await page.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Navigateur"]')?.getAttribute('aria-checked') === 'true')

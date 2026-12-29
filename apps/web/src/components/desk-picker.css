@@ -1,0 +1,28 @@
+/* The window that finds a folder of the machine (components/DeskPicker.tsx). */
+@reference '../styles/index.css';
+
+.pick-path { display: flex; align-items: center; gap: 8px; height: var(--sg-control); padding-right: 6px; border: 1px solid var(--sg-line-strong); border-radius: 8px; background: var(--sg-sunken); }
+:root[data-theme='light'] .pick-path { background: var(--sg-surface); }
+.pick-path:focus-within { border-color: var(--sg-accent); }
+.pick-path:has([aria-invalid='true']) { border-color: var(--sg-critical); }
+.pick-path > input { flex: 1; min-width: 0; height: 100%; padding-left: 11px; font-family: var(--font-mono); line-height: 1.25rem; color: var(--sg-ink); outline: 0; @media not (pointer: coarse) { font-size: 0.8125rem; } }
+.pick-path > input::placeholder { color: var(--sg-ink-faint); }
+.pick-refusal { margin: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-critical-text); }
+.pick-way { display: flex; align-items: center; gap: 4px; }
+/* A deep folder scrolls here: its own end is what one reads. */
+.pick-crumbs { display: flex; flex: 1; align-items: center; min-width: 0; margin-left: -8px; overflow-x: auto; scrollbar-width: none; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.pick-crumbs > svg { flex-shrink: 0; color: var(--sg-ink-faint); }
+.pick-crumbs > button { display: flex; flex-shrink: 0; align-items: center; gap: 6px; max-width: 12rem; height: var(--sg-control-low); padding: 0 8px; border-radius: 6px; outline-offset: -2px; white-space: nowrap; transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+.pick-crumbs > button:hover { background: var(--sg-surface-high); color: var(--sg-ink); }
+.pick-crumbs > button[aria-current] { font-weight: 500; color: var(--sg-ink); }
+.pick-rule { flex-shrink: 0; width: 1px; height: 1rem; margin: 0 4px; background: var(--sg-line); }
+.pick-list { height: min(18.5rem, 100dvh - 22rem); min-height: 9.5rem; padding: 4px; border: 1px solid var(--sg-line); border-radius: 12px; background: var(--sg-sunken); overflow-y: auto; overscroll-behavior: contain; }
+.pick-row, .pick-new { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--sg-control); padding: 0 12px; border-radius: 8px; outline-offset: -2px; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; text-align: left; color: var(--sg-ink); }
+.pick-row > svg, .pick-new > svg { flex-shrink: 0; color: var(--sg-ink-faint); }
+.pick-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-row:is(:hover, :focus-visible) { background: var(--sg-surface-high); }
+.pick-row[data-quiet] { font-weight: 400; color: var(--sg-ink-faint); }
+.pick-row[aria-disabled='true'] { color: var(--sg-ink-faint); cursor: default; }
+.pick-row[aria-disabled='true']:hover { background: none; }
+.pick-new > input { flex: 1; min-width: 0; height: var(--sg-control-low); padding: 0 8px; border: 1px solid var(--sg-accent); border-radius: 6px; background: var(--sg-surface); font-weight: 400; color: var(--sg-ink); outline: 0; }
+.pick-said { margin: 0; padding: 16px 12px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }

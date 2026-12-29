@@ -1,0 +1,281 @@
+/*
+ * What the pages of the settings have of their own on larger screens; what every page shares is in
+ * desk-frame.css, and a phone reads neither.
+ */
+@layer components {
+  /* 1. A value one slides to (`Slide`): its number has a place of its own, or the track would move under the pointer. */
+  .desk-slide { display: flex; align-items: center; gap: 12px; width: min(20rem, 50cqi); }
+  .desk-slide > output { flex-shrink: 0; width: 3rem; font-size: 0.8125rem; line-height: 1.25rem; text-align: right; white-space: nowrap; color: var(--sg-ink-soft); }
+  .desk-slide > input {
+    flex: 1;
+    min-width: 0;
+    height: 1.25rem;
+    margin: 0;
+    appearance: none;
+    border-radius: 10px;
+    background: none;
+    cursor: pointer;
+    --desk-slide-track: linear-gradient(to right, var(--sg-accent) var(--desk-slide), color-mix(in oklch, var(--sg-ink) 20%, var(--sg-surface)) var(--desk-slide));
+    @media (pointer: coarse) { height: var(--sg-control-low); }
+  }
+  .desk-slide > input:disabled { cursor: default; opacity: 0.45; }
+  .desk-slide > input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--desk-slide-track); }
+  .desk-slide > input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--desk-slide-track); }
+  .desk-slide > input::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 2px solid var(--sg-surface); border-radius: 50%; background: var(--sg-ink); box-shadow: 0 0 0 1px var(--sg-line-strong); transition: scale var(--sg-t-touch) ease-out; }
+  .desk-slide > input::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 16px; border: 2px solid var(--sg-surface); border-radius: 50%; background: var(--sg-ink); box-shadow: 0 0 0 1px var(--sg-line-strong); }
+  .desk-slide > input:active::-webkit-slider-thumb { scale: 1.12; }
+  /* All the way round: a gradient of two stops would cross grey. */
+  .desk-slide > input[data-hue] { --desk-slide-track: linear-gradient(to right in oklch longer hue, oklch(0.7 0.17 0), oklch(0.7 0.17 360)); }
+  .desk-slide > input[data-hue]::-webkit-slider-runnable-track { height: 6px; border-radius: 4px; }
+  .desk-slide > input[data-hue]::-moz-range-track { height: 6px; border-radius: 4px; }
+  .desk-slide > input[data-hue]::-webkit-slider-thumb { margin-top: -5px; }
+  @media (forced-colors: active) {
+    .desk-slide > input { appearance: auto; forced-color-adjust: none; accent-color: Highlight; }
+  }
+
+  /* A list or a picker in a line that is not a `FieldRow`: the width fields have in one. */
+  .desk-set-field { width: min(20rem, 50cqi); }
+
+  /* The arrow of a line that leaves the app, only while one is on it: the address already said so. */
+  @media (hover: hover) and (pointer: fine) { .desk-row:not(:hover, :focus-within) .desk-row-out { opacity: 0; } }
+
+  /* The rows of the voice, over a conversation: a panel of 480 px is their page. */
+  [data-voice-options] { @variant roomy { container: desk-body / inline-size; } }
+
+  /* 2. A thing with its picture, at the head of its page: what the radio plays, the version that runs. */
+  .desk-now { display: flex; align-items: center; gap: 16px; padding: 19px; }
+  .desk-now-name { font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: var(--sg-ink); }
+  .desk-now-detail { font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+  .desk-cover { display: flex; flex-shrink: 0; align-items: flex-end; justify-content: center; gap: 4px; width: 64px; height: 64px; padding-bottom: 20px; border-radius: 12px; background: color-mix(in oklch, var(--sg-accent) 18%, var(--sg-surface-high)); }
+  .desk-cover > i { width: 4px; height: 6px; border-radius: 2px; background: var(--sg-accent); transform-origin: bottom; }
+  .desk-cover > i:nth-child(2) { height: 16px; }
+  .desk-cover > i:nth-child(3) { height: 24px; }
+  .desk-cover > i:nth-child(4) { height: 12px; }
+  .desk-cover > i:nth-child(5) { height: 18px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .desk-cover[data-on] > i { animation: desk-cover 900ms ease-in-out infinite alternate; }
+    .desk-cover[data-on] > i:nth-child(2) { animation: desk-cover 700ms ease-in-out infinite alternate; }
+    .desk-cover[data-on] > i:nth-child(3) { animation: desk-cover 1100ms ease-in-out infinite alternate; }
+    .desk-cover[data-on] > i:nth-child(4) { animation: desk-cover 800ms ease-in-out infinite alternate; }
+  }
+
+  /* 3. Appearance: the choices, and beside them what they change, which stays in sight. */
+  .desk-looks { display: grid; grid-template-columns: minmax(368px, 1fr) minmax(320px, 432px); gap: 24px; align-items: start; }
+  .desk-looks-side { position: sticky; top: 24px; }
+  .desk-looks .desk-row { gap: 12px; }
+  .desk-looks .desk-slide { width: 160px; gap: 8px; }
+  /* « Default » comes and goes: what it stands over keeps its place. */
+  .desk-looks .desk-group-head { min-height: 1rem; }
+  .desk-looks .desk-group-action { margin-block: calc((1rem - var(--sg-control-low)) / 2); }
+  /* Its own column at its narrowest: the choices give way before a name breaks inside a word. */
+  @container desk-body (max-width: 400px) { .desk-looks .desk-seg-item { padding-inline: 8px; } }
+  @container desk-body (max-width: 760px) {
+    .desk-looks { grid-template-columns: minmax(0, 1fr); row-gap: 32px; }
+    .desk-looks-side { position: static; order: -1; }
+    .desk-looks .desk-row { gap: 16px; }
+    .desk-looks .desk-slide { width: min(20rem, 44cqi); gap: 12px; }
+  }
+
+  /* One look among several (`Picks`): a line each, or a picture over a name, three to a row. */
+  .desk-picks { display: grid; padding: 4px; }
+  .desk-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: var(--sg-control);
+    padding: 0 15px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+    color: var(--sg-ink-soft);
+    transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out;
+    @media (hover: hover) and (pointer: fine) { &:hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+    &[aria-checked='true'] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); font-weight: 500; color: var(--sg-ink); }
+    @media (forced-colors: active) { &[aria-checked='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
+  }
+  /* All of them end on one line, however little of its own share a name takes. */
+  .desk-pick-detail { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; font-size: 0.75rem; line-height: 1rem; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; color: var(--sg-ink-faint); }
+  .desk-pick-on { flex-shrink: 0; visibility: hidden; color: var(--sg-accent-text); }
+  [aria-checked='true'] > .desk-pick-on { visibility: visible; }
+  .desk-picks[data-pictured] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .desk-picks[data-pictured] > .desk-pick { flex-direction: column; justify-content: flex-start; height: auto; padding: 10px 8px 8px; font-size: 0.8125rem; text-align: center; }
+  .desk-picks-note { padding: 10px 19px; }
+
+  .desk-mini { display: flex; width: 100%; height: 64px; overflow: hidden; border-radius: 6px; background: var(--mini-canvas); box-shadow: 0 0 0 1px var(--sg-line-strong); }
+  [aria-checked='true'] > .desk-mini { box-shadow: 0 0 0 2px var(--sg-accent); }
+  .desk-mini > i { display: flex; flex-direction: column; gap: 4px; --mini-line: color-mix(in oklch, var(--mini-words) 40%, transparent); }
+  .desk-mini > i:nth-child(1) { width: 9%; background: var(--mini-surface); }
+  .desk-mini > i:nth-child(2) { width: 30%; padding: 8px 5px; border-inline: 1px solid var(--mini-line); background: var(--mini-surface); }
+  .desk-mini > i:nth-child(3) { flex: 1; padding: 10px 8px; }
+  .desk-mini b { height: 3px; border-radius: 2px; background: var(--mini-words); }
+  .desk-mini > i:nth-child(2) > b:first-child { background: var(--mini-accent); }
+  .desk-mini > i:nth-child(2) > b:last-child { width: 60%; }
+  .desk-mini > i:nth-child(3) > b:nth-child(1) { width: 46%; height: 8px; margin-left: auto; border-radius: 2px; background: var(--mini-surface); box-shadow: 0 0 0 1px var(--mini-line); }
+  .desk-mini > i:nth-child(3) > b:nth-child(3) { width: 78%; }
+  .desk-mini > i:nth-child(3) > b:nth-child(4) { width: 34%; background: var(--mini-accent); }
+
+  /* Six at once would be a carousel: the one chosen moves, and the one looked at. */
+  .desk-beat { display: grid; place-items: center; width: 100%; height: 56px; }
+  .desk-pick:not(:hover, :focus-visible, [aria-checked='true']) > .desk-beat *,
+  .desk-picks[data-still] > .desk-pick:not(:hover) > .desk-beat * { animation-play-state: paused !important; }
+  .desk-swatches { display: flex; gap: 4px; }
+  .desk-swatches > i { width: 10px; height: 10px; border-radius: 50%; }
+
+  .desk-look { height: 560px; overflow: hidden; background: var(--sg-canvas); }
+  .desk-look-in { display: flex; height: 100%; }
+  .desk-look-thread { container: desk-look / inline-size; display: flex; flex: 1; flex-direction: column; gap: 12px; min-width: 0; padding: 20px 20px 12px; }
+  .desk-look-thread > * { flex-shrink: 0; }
+  /* Under a larger text the answer is cut short, never what comes after it. */
+  .desk-look-flow { display: flex; flex-direction: column; flex-shrink: 1; gap: 12px; min-height: 0; overflow: hidden; > *, > .desk-look-work > * { flex-shrink: 0; } }
+  .desk-look-ask { max-width: 86%; padding: 10px 14px; border-radius: 12px 12px 6px 12px; }
+  /* The whole window in small: its column and its field show too. */
+  .desk-look-in[data-whole] { zoom: 0.8; }
+  .desk-look-in[data-whole] > .desk-look-thread { padding: 16px; }
+  .desk-look-list { flex-shrink: 0; width: 256px; overflow: hidden; border-right: 1px solid var(--sg-line); container-type: inline-size; background: var(--sg-gradient-surface); background-color: var(--sg-surface); }
+  .desk-look-list > .desk-group-title { height: 40px; padding: 0 14px; }
+  .desk-look-field { display: flex; align-items: center; gap: 8px; height: 44px; margin: auto 0 0; padding: 0 8px 0 14px; border: 1px solid var(--sg-line-strong); border-radius: 12px; background: var(--sg-surface); font-size: 0.875rem; color: var(--sg-ink-faint); }
+  .desk-look-field > svg { box-sizing: content-box; padding: 6px; border-radius: 50%; background: var(--sg-surface-high); }
+  .desk-look-work { display: contents; }
+  /* Beside the sessions, a server's tool has no room for what it was given: a letter of it would say nothing. */
+  @container desk-look (max-width: 22rem) {
+    .desk-look-work .sg-tool:is(.sg-tool-sillage, .sg-tool-mcp) > .sg-tool-heading {
+      > .sg-tool-label ~ .flex-1 { display: none; }
+      > .sg-tool-state { margin-left: auto; }
+    }
+  }
+  /* As narrow as it gets by itself, 4 px more on each side spare a file's name its last letter. */
+  @container desk-look (max-width: 23rem) { .desk-look-in:not([data-whole]) > .desk-look-thread > * { margin-inline: -4px; } }
+  @container desk-body (max-width: 760px) {
+    .desk-look { height: 344px; }
+    .desk-look-in[data-prose] .desk-look-work { display: none; }
+    /* There is always more than fits: it fades rather than cut a line through. */
+    .desk-look-flow { mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+  }
+
+  /* 4. The windows one signs in with */
+  .desk-sign-busy { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+  .desk-sign-busy > svg { flex-shrink: 0; }
+  .desk-sign-steps { display: flex; flex-direction: column; gap: 16px; }
+  .desk-sign-steps > li { display: flex; gap: 12px; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+  .desk-sign-steps > li > i { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; border: 1px solid var(--sg-accent); border-radius: 50%; font-size: 0.6875rem; font-style: normal; font-weight: 600; color: var(--sg-accent-text); }
+  .desk-sign-steps > li > div { flex: 1; min-width: 0; }
+  .desk-sign-steps > li > div > a { display: flex; width: fit-content; margin-top: 8px; }
+  .desk-sign-code { display: grid; justify-items: center; gap: 16px; padding: 8px 0; text-align: center; }
+  .desk-sign-code > p { text-wrap: balance; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+  .desk-sign-code > code { max-width: 100%; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; letter-spacing: 0.05em; color: var(--sg-ink); }
+  .desk-sign-code > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+  /* 5. The models of a provider, hundreds at times: what narrows them stays over them */
+  .desk-models-head { position: sticky; top: -20px; z-index: 10; display: flex; flex-direction: column; gap: 12px; margin: -20px -20px 0; padding: 20px 20px 12px; border-bottom: 1px solid var(--sg-line); background: var(--sg-surface); }
+  .desk-models { min-height: min(20rem, 40dvh); margin: -8px -8px 0; }
+  .desk-models .desk-check { width: 100%; min-height: 36px; padding: 6px 8px; }
+  .desk-models-none { padding: 8px; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+  .desk-lock { display: grid; place-items: center; width: var(--sg-control-low); height: var(--sg-control-low); border-radius: 6px; color: var(--sg-ink-faint); }
+
+  /* 6. What an agent runs, whole under its line, and the windows that add one */
+  .desk-said { max-width: 100%; font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); overflow-wrap: anywhere; }
+  .desk-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; font-size: 0.8125rem; line-height: 1.25rem; }
+  .desk-dl > dt { color: var(--sg-ink-faint); }
+  .desk-dl > dd { overflow-wrap: anywhere; color: var(--sg-ink); }
+  .desk-entries-head { position: sticky; top: -20px; z-index: 10; display: flex; flex-direction: column; gap: 12px; margin: -20px -20px 0; padding: 20px 20px 12px; background: var(--sg-surface); }
+  .desk-entries-room { min-height: min(26rem, 50dvh); margin: -12px -8px 0; }
+  .desk-entry { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 0 8px; border-radius: 6px; scroll-margin: 76px 0 8px; text-align: left; transition: background-color var(--sg-t-touch) ease-out; }
+  .desk-entry:not([data-off]) { @variant hover { background: var(--sg-surface-high); } }
+  .desk-entry[data-off] > * { opacity: 0.55; }
+  .desk-entry-mark { display: grid; place-items: center; flex-shrink: 0; width: 16px; color: var(--sg-ink-faint); }
+  .desk-entry-name { display: block; overflow: hidden; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink); }
+  .desk-entry-detail { display: block; overflow: hidden; font-size: 0.75rem; line-height: 1rem; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink-faint); }
+  .desk-entry-end { display: inline-flex; align-items: center; flex-shrink: 0; gap: 6px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+
+  /* An account by its first letter, wider than the icon it stands for so that the names stay on their line. */
+  .desk-initial { display: grid; place-items: center; width: 24px; height: 24px; margin: -4px; border-radius: 50%; background: var(--sg-surface-high); font-size: 0.6875rem; line-height: 1rem; font-weight: 600; color: var(--sg-ink-soft); }
+
+  /* What a key may start: a CLI per line, its models and its efforts in columns. */
+  .desk-rules { border: 1px solid var(--sg-line); border-radius: 8px; }
+  .desk-rule { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 9rem; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 12px; }
+  .desk-rule + .desk-rule { border-top: 1px solid var(--sg-line); }
+  .desk-check.desk-allowed { display: grid; flex-shrink: 0; min-height: 32px; margin: 0; padding: 4px 8px; border-radius: 6px; outline-offset: -2px; font-size: 0.8125rem; }
+  .desk-check.desk-allowed { @variant hover { background: var(--sg-surface-high); } }
+
+  /* Sillage itself: its version, what waits, and every release on a line. */
+  .desk-hero { display: flex; align-items: center; gap: 16px; padding: 19px; }
+  .desk-hero-mark { display: grid; place-items: center; flex-shrink: 0; width: 64px; height: 64px; border-radius: 12px; background: var(--sg-surface-high); }
+  .desk-hero-name { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; color: var(--sg-ink); }
+  .desk-hero-say { display: flex; align-items: center; gap: 6px; min-height: 1.25rem; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+  .desk-hero-why { display: flex; flex-direction: column; gap: 8px; padding: 14px 19px; border-top: 1px solid var(--sg-line); }
+  .desk-hero-news { padding: 0 19px 19px 99px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+  /* On the line of the words of the cause above. */
+  .desk-hero-why + .desk-hero-news { padding-left: 39px; }
+  .desk-hero-steps { display: flex; flex-direction: column; gap: 4px; }
+  .desk-hero-steps > li { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+  .desk-hero-steps > li[data-now] { color: var(--sg-ink); }
+  @container desk-body (max-width: 640px) { .desk-hero { flex-wrap: wrap; justify-content: flex-end; } .desk-hero-news { padding-left: 19px; } }
+  /* The two switches of an alert keep their columns: its name takes a second line. */
+  @container desk-body (max-width: 640px) {
+    [data-notification-alerts] .desk-tr { column-gap: 8px; }
+    [data-notification-alerts] .desk-tr:not([data-head], [data-group]) { height: auto; min-height: 2.75rem; padding-block: 6px; }
+    [data-notification-alerts] .desk-tr[data-group] { padding-left: calc(1rem + 27px); }
+    [data-notification-alerts] .desk-tr[data-head] > .desk-td { gap: 4px; }
+  }
+  .desk-faces { display: flex; align-items: center; gap: 6px; margin-right: 4px; }
+  .desk-faces .desk-initial { position: relative; width: var(--sg-control-low); height: var(--sg-control-low); margin: 0; transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+  .desk-faces a { @variant hover { background: color-mix(in oklch, var(--sg-accent) 24%, var(--sg-surface-high)); color: var(--sg-ink); } }
+  .desk-release { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 19px; text-align: left; font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; color: var(--sg-ink-soft); outline-offset: -2px; transition: background-color var(--sg-t-touch) ease-out; }
+  .desk-release { @variant hover { background: color-mix(in oklch, var(--sg-surface-high) 55%, transparent); } }
+  .desk-release > svg { flex-shrink: 0; margin-right: -4px; color: var(--sg-ink-faint); transition: rotate var(--sg-t-touch) ease-out; }
+  .desk-release[aria-expanded='true'] > svg { rotate: 90deg; }
+  .desk-release > b { flex-shrink: 0; min-width: 52px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--sg-ink); }
+  .desk-release > time { flex-shrink: 0; width: 92px; text-align: right; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .desk-list > li:first-child .desk-release { border-radius: 11px 11px 0 0; }
+  .desk-release-notes { padding: 0 19px 16px 47px; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+  .desk-release-notes > [data-ghost] { margin-left: -8px; }
+  :is(.desk-hero-news, .desk-release-notes) .sg-reading { font-size: inherit; line-height: inherit; }
+
+  /*
+   * How an agent stands is asked when its page opens, and each answer is a sentence of its own: where one
+   * may take a second line, its row has the room of two from the start and what is under it never moves.
+   */
+  @container desk-body (max-width: 32.49875rem) {
+    .desk-row-main:has(> .desk-row-title .desk-standing) { display: flex; flex-direction: column; justify-content: center; min-height: calc(3.5rem + 8px); }
+  }
+
+  /* 7. What a whole is made of: figures, and one bar in parts */
+  .desk-shares { padding: 15px 19px 17px; }
+  .desk-shares-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .desk-shares-figures > .desk-figure { padding: 0; border: 0; border-radius: 0; background: none; }
+  .desk-shares-figures .desk-figure-detail { display: none; }
+  /* What a figure warns about, on its line: the mark takes its own 16 px, whatever a finger needs around it. */
+  .desk-shares-figures small > [data-info] { margin: calc((1rem - var(--desk-info)) / 2) calc((1rem - var(--desk-info)) / 2) calc((1rem - var(--desk-info)) / 2) calc(8px + (1rem - var(--desk-info)) / 2); vertical-align: -3px; }
+  .desk-shares-bar { display: flex; gap: 2px; height: 8px; margin-top: 16px; }
+  .desk-shares-bar > i { flex: 0 1 0; min-width: 3px; border-radius: 2px; background: color-mix(in oklch, var(--sg-ink) 10%, var(--sg-surface)); }
+  .desk-shares-bar > i:first-child { border-radius: 4px 2px 2px 4px; }
+  .desk-shares-bar > i:last-child { border-radius: 2px 4px 4px 2px; }
+  .desk-shares-bar > i:only-child { border-radius: 4px; }
+  .desk-shares-legend { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 14px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+  .desk-shares-legend span { display: flex; align-items: center; gap: 8px; border-radius: 4px; }
+  .desk-shares-legend i { width: 8px; height: 8px; border-radius: 2px; }
+  .desk-shares-legend b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--sg-ink); }
+  .desk-shares [data-part='0'] { background: var(--sg-accent); }
+  .desk-shares [data-part='1'] { background: color-mix(in oklch, var(--sg-accent) 72%, var(--sg-surface)); }
+  .desk-shares [data-part='2'] { background: color-mix(in oklch, var(--sg-accent) 46%, var(--sg-surface)); }
+  .desk-shares [data-part='3'] { background: color-mix(in oklch, var(--sg-ink-faint) 60%, var(--sg-surface)); }
+  .desk-qr { display: flex; align-items: center; gap: 24px; }
+  .desk-qr > span { flex-shrink: 0; width: 152px; height: 152px; padding: 10px; border-radius: 8px; background: #fff; }
+  @container desk-body (max-width: 520px) { .desk-qr { flex-direction: column; align-items: flex-start; } .desk-qr > div { width: 100%; } }
+  .desk-weight { display: inline-flex; align-items: center; gap: 12px; }
+  .desk-weight > .desk-meter { width: 120px; }
+  @container desk-body (max-width: 560px) { .desk-weight > .desk-meter { width: 56px; } }
+  @media (forced-colors: active) { .desk-shares i { forced-color-adjust: none; } }
+}
+
+/* `truncate` is a utility: only from here is it undone. */
+@layer utilities {
+  .desk-picks[data-pictured] > .desk-pick > .truncate { max-width: 100%; white-space: normal; text-wrap: balance; }
+  @container desk-body (max-width: 640px) {
+    [data-notification-alerts] .desk-tr[data-head] .truncate { white-space: normal; line-height: 0.75rem; }
+  }
+}
+
+@keyframes desk-cover { from { scale: 1 0.45; } to { scale: 1 1; } }

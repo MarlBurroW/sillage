@@ -58,7 +58,7 @@ export function usePhoneEntries(space: NavSpace | null, openAppearance: () => vo
   const counted = (counts: { awaiting: number; running: number; unread: number }) => ({
     waiting: counts.awaiting,
     tone: counts.unread > 0 ? 'unread' as const : counts.running > 0 ? 'running' as const : null,
-    state: countsLabel(counts, t) || undefined,
+    state: countsLabel(counts, t, true) || undefined,
   })
 
   add('discussions', { to: sessionsPath(null), current: space === 'discussions', ...counted(activity.personal) })

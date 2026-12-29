@@ -1,5 +1,5 @@
 ---
-source: 111e3458f6f1
+source: 316e06d88b0f
 title: Piloter Sillage depuis tes propres outils
 nav: API et MCP externe
 summary: Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.
@@ -35,7 +35,9 @@ n’exposent pas l’app.
 2. Clique sur {{ui:apiTokens.new}}. Le même jeton sert à un script et à un client MCP.
 3. Donne-lui un {{ui:apiTokens.label.label}} : ce qui s’en sert. Le nom s’affiche sur les tâches
    qu’il lance.
-4. Coche les {{ui:apiTokens.scopes.label}}. Toutes sont cochées au départ, sauf la création de
+4. Choisis sa {{ui:apiTokens.lifetime.label}} : {{ui:apiTokens.lifetime.none}}, ou une expiration
+   de 30, 90 ou 365 jours.
+5. Coche les {{ui:apiTokens.scopes.label}}. Toutes sont cochées au départ, sauf la création de
    projets et la portée sans surveillance :
 
    | Portée | Autorise |
@@ -47,21 +49,18 @@ n’exposent pas l’app.
    | {{ui:apiTokens.scopeLabel.autonomous}} | Autoriser une configuration sans garde-fous |
    | {{ui:apiTokens.scopeLabel.tools}} | Les outils de projet : historique, board, mémoire, consignes, worktrees, planification, lancement de sessions, en REST et en MCP |
 
-5. Sous {{ui:apiTokens.projects.label}}, règle {{ui:apiTokens.projects.access}} sur
+6. Règle {{ui:apiTokens.projects.access}} sur
    {{ui:apiTokens.projects.all}} (chaque projet que tu vois) ou {{ui:apiTokens.projects.selected}}.
    Un jeton restreint ainsi ne peut pas créer de projets, et atteint moins de choses s’il fuite.
-6. Choisis sa {{ui:apiTokens.lifetime.label}} : {{ui:apiTokens.lifetime.none}}, ou une expiration
-   de 30, 90 ou 365 jours.
-7. Règle ce que les sessions qu’il lance peuvent utiliser : CLI, modèles et effort autorisés, un
-   plafond de budget par session facultatif (Claude seulement, {{ui:apiTokens.policy.budget}}), et,
-   sous {{ui:apiTokens.defaults.title}}, le CLI, le modèle, l’effort et les
-   {{ui:apiTokens.permission.label}} utilisés quand le client n’en choisit pas. Les
+7. Sous {{ui:apiTokens.policy.title}}, règle ce que les sessions qu’il lance peuvent utiliser. Les
    [agents ajoutés par un administrateur](added-agents.md) sont à part, sous
    {{ui:acp.agents.others}}, et désactivés au départ.
-8. Quand le jeton peut lancer des sessions, ouvre si tu veux {{ui:apiTokens.webhook.label}} :
-   l’adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
+8. Quand le jeton peut lancer des sessions, ouvre {{ui:apiKeys.more}} pour le reste : le CLI, le
+   modèle, l’effort et les {{ui:apiTokens.permission.label}} utilisés quand le client n’en choisit
+   pas, un plafond de budget par session facultatif (Claude seulement,
+   {{ui:apiTokens.policy.budget}}) et une {{ui:apiTokens.webhook.label}}. Cette adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
    arrêtée, et signée avec un secret affiché à la création.
-9. Clique sur {{ui:apiTokens.create.action}} et copie le jeton tout de suite. Seule son empreinte
+9. Clique sur {{ui:apiKeys.create}} ({{ui:apiTokens.create.action}} sur un téléphone) et copie le jeton tout de suite. Seule son empreinte
    est conservée : il ne peut pas être affiché de nouveau.
 
 {{ui:apiTokens.edit.action}} change les permissions et les valeurs par défaut d’un jeton sans
@@ -114,10 +113,10 @@ C’est l’inverse de [brancher des serveurs MCP](mcp-servers.md) : un agent ai
 comme serveur. Les outils sont filtrés par les portées du jeton et limités à ses projets.
 
 **En HTTP**, pour un client sur une autre machine. Sous
-{{ui:settings.title > settings.section.api}}, {{ui:apiTokens.mcpGuide.toggle}} montre les trois
+{{ui:settings.title > settings.section.api}}, {{ui:apiKeys.tab.client}} ({{ui:apiTokens.mcpGuide.toggle}} sur un téléphone) montre les trois
 réglages dont tout client a besoin : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 `https://<ton-adresse>/api/v1/mcp`, et l’authentification, un en-tête
-`Authorization: Bearer <jeton>`. Pour Claude Code :
+`Authorization: Bearer <jeton>`. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :
 
 ```bash
 claude mcp add --transport http sillage https://<ton-adresse>/api/v1/mcp \

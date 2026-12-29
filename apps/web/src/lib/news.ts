@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { foldForMatch, type NewsArticle, type NewsDto, type NewsFeed, type NewsPreferences, type UserSettingsDto } from '@sillage/protocol'
+import type { NewsArticle, NewsDto, NewsFeed, NewsPreferences, UserSettingsDto } from '@sillage/protocol'
 import { api } from './api'
 import { queryKeys } from './query-keys'
+import { hasWords, typedWords } from './typed-words'
 
 export function useNews(enabled = true) {
   return useQuery({
@@ -55,11 +56,8 @@ export function useNewsBrowser<T>(items: T[], describe: (item: T) => string, pag
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const matches = useMemo(() => {
-    const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
-    return items.filter((item) => {
-      const text = foldForMatch(describe(item))
-      return terms.every((term) => text.includes(term))
-    })
+    const words = typedWords(query)
+    return items.filter((item) => hasWords(words, describe(item)))
   }, [items, describe, query])
   const pages = Math.max(1, Math.ceil(matches.length / pageSize))
   const current = Math.min(page, pages - 1)

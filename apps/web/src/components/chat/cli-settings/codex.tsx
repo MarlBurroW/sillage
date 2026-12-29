@@ -142,7 +142,7 @@ export function codexSettings(ctx: SettingsContext<CodexConfig>): SettingsModel 
           setting({
             key: 'mode',
             label: t('composer.setting.mode'),
-            icon: <Compass size={15} />,
+            icon: <Compass size={15} className="roomy:size-4" />,
             options: modes,
             value: config.collaborationMode,
             onChange: (collaborationMode) => change({ ...config, collaborationMode }),
@@ -155,7 +155,7 @@ export function codexSettings(ctx: SettingsContext<CodexConfig>): SettingsModel 
     setting({
       key: 'approval',
       label: t('composer.setting.approval'),
-      icon: <ShieldCheck size={15} />,
+      icon: <ShieldCheck size={15} className="roomy:size-4" />,
       options: approvalList,
       value: approvalValue,
       onChange: (choice) => {
@@ -170,7 +170,7 @@ export function codexSettings(ctx: SettingsContext<CodexConfig>): SettingsModel 
           setting({
             key: 'reviewer',
             label: t('composer.setting.reviewer'),
-            icon: <ShieldUser size={15} />,
+            icon: <ShieldUser size={15} className="roomy:size-4" />,
             options: reviewerList,
             value: reviewerValue,
             onChange: (choice) => change({ ...config, approvalsReviewer: choice === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : choice }),
@@ -180,7 +180,7 @@ export function codexSettings(ctx: SettingsContext<CodexConfig>): SettingsModel 
     setting({
       key: 'sandbox',
       label: t('composer.setting.sandbox'),
-      icon: <Box size={15} />,
+      icon: <Box size={15} className="roomy:size-4" />,
       options: sandboxList,
       value: config.sandbox,
       onChange: (sandbox) => change({ ...config, sandbox }),
@@ -190,7 +190,7 @@ export function codexSettings(ctx: SettingsContext<CodexConfig>): SettingsModel 
           setting({
             key: 'speed',
             label: t('composer.setting.speed'),
-            icon: <Zap size={15} />,
+            icon: <Zap size={15} className="roomy:size-4" />,
             options: speedList,
             value: speed,
             // Sent on every turn: applied live.
@@ -204,7 +204,7 @@ export function codexSettings(ctx: SettingsContext<CodexConfig>): SettingsModel 
           setting({
             key: 'network',
             label: t('composer.setting.network'),
-            icon: <Globe size={15} />,
+            icon: <Globe size={15} className="roomy:size-4" />,
             options: networkList,
             value: config.networkAccess || CLI_DEFAULT_CHOICE,
             onChange: (choice) => change({ ...config, networkAccess: choice === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : choice }),

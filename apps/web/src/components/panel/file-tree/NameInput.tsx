@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useTranslate } from '../../../lib/i18n'
 import { fieldAttributes } from '../../../lib/field-kind'
-import { INDENT_PX } from './shared'
+import { INDENT, indentOf } from './shared'
+import { cx } from '../../ui'
 
 /**
  * Name input for creation and rename. Select the basename without extension because renaming
@@ -25,10 +26,11 @@ export function NameInput({
 
   return (
     <div
-      className="flex h-7 items-center gap-1.5 pr-2"
-      style={{ paddingLeft: depth * INDENT_PX + 6 }}
+      data-tree-naming=""
+      className={cx('flex h-7 items-center gap-1.5 pr-2', INDENT)}
+      style={indentOf(depth)}
     >
-      <span className="w-3 shrink-0" />
+      <span className="tree-blank w-3 shrink-0" />
       <img src={icon} alt="" aria-hidden className="size-4 shrink-0" />
       <input
         {...fieldAttributes('code')}
@@ -48,14 +50,14 @@ export function NameInput({
           else onCancel()
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            const name = value.trim()
-            if (name) onCommit(name)
-            else onCancel()
-          }
-          if (event.key === 'Escape') onCancel()
+          const name = value.trim()
+          if (event.key === 'Enter' && name) onCommit(name)
+          else if (event.key === 'Enter' || event.key === 'Escape') onCancel()
+          else return
+          // The key is the field's: its line takes the focus at once, and Enter would press it and open the file.
+          event.preventDefault()
         }}
-        className="h-6 min-w-0 flex-1 rounded border border-accent bg-sunken px-1 text-[0.8125rem] text-ink outline-none"
+        className="h-6 min-w-0 flex-1 rounded border border-accent bg-sunken px-1 text-13 text-ink outline-none roomy:text-xs"
       />
     </div>
   )

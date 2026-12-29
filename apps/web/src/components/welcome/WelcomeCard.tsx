@@ -81,9 +81,9 @@ const CARD_ICONS: Record<WelcomeCard, LucideIcon> = {
 }
 
 const THEME_ICONS: Record<Theme, ReactNode> = {
-  light: <Sun size={15} />,
-  dark: <Moon size={15} />,
-  'dark-contrast': <Contrast size={15} />,
+  light: <Sun size={15} className="roomy:size-4" />,
+  dark: <Moon size={15} className="roomy:size-4" />,
+  'dark-contrast': <Contrast size={15} className="roomy:size-4" />,
 }
 
 const ambienceKey = (tint: number): MessageKey => (tint === 0 ? 'appearance.presets.neutral' : tint <= 0.25 ? 'appearance.presets.soft' : 'appearance.presets.sillage')
@@ -162,7 +162,7 @@ function WelcomeFrame({ item, canDecide, title, icon, detail, children, error, k
     : { label: t(item.status === 'skipped' ? 'welcome.status.skipped' : 'welcome.status.superseded'), positive: false }
   return (
     <RequestCard data-welcome-card={item.card} icon={icon ?? (isWelcomeCard(item.card) ? CARD_ICONS[item.card] : ToggleRight)} title={title} detail={detail}
-      pending={pending} canAnswer={canDecide} outcome={outcome} error={error}>
+      pending={pending} canAnswer={canDecide} outcome={outcome} error={error} kept={keepsContent && item.status === 'answered' && canDecide}>
       {(pending || (keepsContent && item.status === 'answered')) && canDecide ? children : null}
     </RequestCard>
   )
@@ -210,7 +210,7 @@ function ProfileCard({ conversationId, item, canDecide }: CardProps) {
       <div className="mt-3">
         <CardGrid columns={1}>
           {WELCOME_PROFILES.map((profile) => (
-            <ChoiceCard key={profile} compact selected={chosen === profile} icon={<ProfileIcon profile={profile} size={15} />}
+            <ChoiceCard key={profile} compact selected={chosen === profile} icon={<ProfileIcon profile={profile} size={15} className="roomy:size-4" />}
               label={t(`welcome.profile.${profile}` as const)} hint={t(`welcome.profile.${profile}.hint` as const)}
               onClick={() => {
                 if (answer.request.busy || !settings) return
@@ -260,10 +260,10 @@ function AppearanceCard({ conversationId, item, canDecide }: CardProps) {
 }
 
 const PERMISSIONS: { value: PermissionChoice; icon: ReactNode }[] = [
-  { value: 'manual', icon: <Shield size={15} /> },
-  { value: 'auto', icon: <ShieldCheck size={15} /> },
-  { value: 'acceptEdits', icon: <FileText size={15} /> },
-  { value: 'bypass', icon: <Zap size={15} /> },
+  { value: 'manual', icon: <Shield size={15} className="roomy:size-4" /> },
+  { value: 'auto', icon: <ShieldCheck size={15} className="roomy:size-4" /> },
+  { value: 'acceptEdits', icon: <FileText size={15} className="roomy:size-4" /> },
+  { value: 'bypass', icon: <Zap size={15} className="roomy:size-4" /> },
 ]
 
 /** The first-run policy, written to every CLI's defaults as on that screen. */
@@ -327,7 +327,7 @@ function FeaturesCard({ conversationId, item, canDecide }: CardProps) {
           <button type="button" aria-expanded={showOff} onClick={() => setShowOff((open) => !open)} data-welcome-features-off
             className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-sm text-ink-soft hover:text-ink pointer-coarse:py-2">
             {t(off.length === 1 ? 'welcome.features.offCount.one' : 'welcome.features.offCount', { count: off.length })}
-            <ChevronDown size={15} className={cx('shrink-0 transition-transform', showOff && 'rotate-180')} aria-hidden />
+            <ChevronDown size={15} className={cx('roomy:size-4', 'shrink-0 transition-transform', showOff && 'rotate-180')} aria-hidden />
           </button>
           {showOff ? <FeatureNames ids={off} on={false} /> : null}
         </div>
@@ -358,7 +358,7 @@ function FeatureNames({ ids, on }: { ids: FeatureId[]; on: boolean }) {
             <Hint label={label} content={t(`features.${id}.hint`)}>
               <button type="button" className={cx('inline-flex max-w-full items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-xs transition-colors hover:border-line-strong sm:gap-1.5 sm:px-2 sm:py-1 sm:text-sm',
                 on ? 'bg-surface text-ink' : 'text-ink-faint hover:text-ink-soft')}>
-                <Icon size={13} className={cx('shrink-0', on && 'text-accent')} aria-hidden />
+                <Icon size={13} className={cx('roomy:size-3.5', 'shrink-0', on && 'text-accent')} aria-hidden />
                 <span className="truncate">{label}</span>
               </button>
             </Hint>
@@ -379,13 +379,13 @@ function ProjectsCard({ conversationId, item, canDecide }: CardProps) {
   const chosen = draft ?? defaults
   const choose = (patch: Partial<ProjectDefaults>) => setDraft({ ...chosen, ...patch })
   const instructions: { value: ProjectDefaults['instructionsMode']; icon: ReactNode }[] = [
-    { value: 'auto', icon: <Sparkles size={15} /> },
-    { value: 'sillage', icon: <Layers size={15} /> },
-    { value: 'repo', icon: <FolderGit2 size={15} /> },
+    { value: 'auto', icon: <Sparkles size={15} className="roomy:size-4" /> },
+    { value: 'sillage', icon: <Layers size={15} className="roomy:size-4" /> },
+    { value: 'repo', icon: <FolderGit2 size={15} className="roomy:size-4" /> },
   ]
   const memory: { value: ProjectDefaults['memoryMode']; icon: ReactNode }[] = [
-    { value: 'sillage', icon: <Brain size={15} /> },
-    { value: 'native', icon: <FileText size={15} /> },
+    { value: 'sillage', icon: <Brain size={15} className="roomy:size-4" /> },
+    { value: 'native', icon: <FileText size={15} className="roomy:size-4" /> },
   ]
   const message = t('welcome.projects.message', {
     instructions: t(`onboarding.memory.instructions.${chosen.instructionsMode}` as const),
@@ -509,7 +509,7 @@ function AddressCard({ conversationId, item, canDecide }: CardProps) {
         ) : (
           <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-3 py-2">
             <span className="flex min-w-0 items-center gap-2">
-              <Globe size={15} className="shrink-0 text-ink-faint" />
+              <Globe size={15} className="shrink-0 text-ink-faint roomy:size-4" />
               <span className="min-w-0 break-all font-mono text-sm text-ink" data-welcome-address>{url}</span>
             </span>
             {state}
@@ -520,7 +520,7 @@ function AddressCard({ conversationId, item, canDecide }: CardProps) {
           {qr ? <img src={qr} alt={t('onboarding.address.install.qr')} width={88} height={88} className="hidden size-22 shrink-0 rounded-md sm:block" /> : null}
           <div className="min-w-0 text-sm">
             <p className="flex items-center gap-1.5 font-semibold text-ink">
-              <Smartphone size={15} className="shrink-0" /> {t('onboarding.address.install.title')}
+              <Smartphone size={15} className="shrink-0 roomy:size-4" /> {t('onboarding.address.install.title')}
               <InfoHint label={t('onboarding.address.install.title')} size={13}>{t('onboarding.address.install.why')}</InfoHint>
             </p>
             <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-xs leading-relaxed text-ink-soft">
@@ -597,7 +597,7 @@ function RecapCard({ conversationId, item, canDecide }: CardProps) {
       <ul className="mt-3 flex flex-col divide-y divide-line rounded-lg border border-line">
         {lines.map((line) => (
           <li key={line.label} className="flex items-center gap-3 px-3 py-2">
-            <line.icon size={15} className="shrink-0 text-positive" aria-hidden />
+            <line.icon size={15} className="shrink-0 text-positive roomy:size-4" aria-hidden />
             <span className="min-w-0 flex-1 text-sm">{line.label}</span>
             <span className="min-w-0 truncate text-xs text-ink-faint">{line.detail}</span>
           </li>
@@ -605,7 +605,7 @@ function RecapCard({ conversationId, item, canDecide }: CardProps) {
         {/* On is not ready: each opens its setup, as « To set up » does in Settings › Features. */}
         {toSetUp.length > 0 ? (
           <li className="flex items-center gap-3 px-3 py-2" data-welcome-recap-to-set-up>
-            <Wrench size={15} className="shrink-0 text-accent" aria-hidden />
+            <Wrench size={15} className="shrink-0 text-accent roomy:size-4" aria-hidden />
             <span className="min-w-0 flex-1 text-sm">{t('features.setup.todo')}</span>
             <span className="flex min-w-0 flex-wrap justify-end gap-x-3 text-xs pointer-coarse:gap-x-5">
               {toSetUp.map((id) => (

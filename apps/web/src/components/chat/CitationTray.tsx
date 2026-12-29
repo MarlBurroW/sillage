@@ -28,7 +28,7 @@ export function CitationTray({
         const ref = citationRef(citation)
         return (
           <li key={citation.id} className="flex items-center gap-2 rounded-md border border-line bg-surface-high py-1 pr-1 pl-2 text-xs">
-            <MessageSquareQuote size={13} className="shrink-0 text-ink-faint" aria-hidden />
+            <MessageSquareQuote size={13} className="shrink-0 text-ink-faint roomy:size-3.5" aria-hidden />
             <button
               type="button"
               onClick={onOpen ? () => onOpen(citation) : undefined}
@@ -48,7 +48,7 @@ export function CitationTray({
               className="min-h-7 min-w-0 flex-1 rounded bg-transparent px-1 text-ink outline-none placeholder:text-ink-faint focus-visible:ring-1 focus-visible:ring-accent"
             />
             <IconButton type="button" size="sm" label={t('citations.remove', { ref })} onClick={() => onRemove(citation.id)}>
-              <X size={13} />
+              <X size={13} className="roomy:size-3.5" />
             </IconButton>
           </li>
         )

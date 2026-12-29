@@ -33,7 +33,7 @@ do not need.
    **Your browser**.
 2. Sillage installs Playwright MCP (a few MB) by itself and reuses a Chrome, Chromium or Edge
    found on the machine. When there is none, an administrator downloads a Chromium (about 170 MB):
-   under **Browser tools** at the bottom of the same page, click
+   under **Agents’ browser** at the bottom of the same page, click
    **Install**, or click **Install Chromium (about 170 MB)** in a
    conversation's **Browser** tab. **Ready** appears once both
    parts are there. In a Docker container, the browser also needs
@@ -62,7 +62,7 @@ tab the agent works in carries its mark.
 1. Open **The panel › Browser**. While no browser is open, click
    **Open the browser**. The agent opens it itself when it first browses.
 2. Follow the agent. A tool call in the thread offers **Watch the browser**. While the agent
-   is at work, a line above the page says so and the page ignores your clicks.
+   is at work, a line under the page (above it on a phone) says so and the page ignores your clicks.
 3. To sign in, pass a bot check or fill something in, act on the page, or click
    **Take over** while the agent is at work. You have the hand: the agent's actions wait,
    and it is told why. It can still read the page.
@@ -194,7 +194,7 @@ needs fixing on the server, **Details** next to it names the version, the file o
 library at fault. The agent reads the same reason and can tell you. An administrator can fix these:
 
 - **The profile was last opened with a more recent browser.** An older one could erase its sign-ins,
-  so Sillage does not open it. Update the browser in **Browser tools**, under
+  so Sillage does not open it. Update the browser in **Agents’ browser**, under
   **Settings › Agent tools**.
 - **Another process uses the browser's data.** A browser was started on it outside Sillage: end that
   process on the server.

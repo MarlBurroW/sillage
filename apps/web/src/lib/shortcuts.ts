@@ -12,7 +12,7 @@ import { APPLE_KEYS, asksMenu, bare, digitOf, keyOf, MOD, modPressed, ownsKeys, 
 export { MOD }
 
 /** Where the list of shortcuts puts it. */
-export type ShortcutPlace = 'everywhere' | 'conversation' | 'lists' | 'windows'
+export type ShortcutPlace = 'everywhere' | 'conversation' | 'terminal' | 'lists' | 'windows'
 
 export type ShortcutId =
   | 'palette'
@@ -31,20 +31,29 @@ export type ShortcutId =
   | 'goToRequest'
   | 'pickAnswer'
   | 'scrollThread'
+  | 'terminalCopy'
+  | 'terminalPaste'
+  | 'terminalInterrupt'
+  | 'terminalSearch'
+  | 'terminalZoom'
+  | 'terminalLink'
+  | 'terminalLeave'
   | 'moveInList'
   | 'openLine'
+  | 'openAside'
+  | 'save'
   | 'runAction'
   | 'leaveLayer'
 
 /** A key as it is printed: the ones that change with the platform or the language by name, the others as they are. */
-type Cap = 'mod' | 'shift' | 'alt' | 'escape' | 'enter' | (string & {})
+type Cap = 'mod' | 'control' | 'shift' | 'alt' | 'escape' | 'enter' | 'click' | (string & {})
 
 export interface Shortcut {
   id: ShortcutId
   place: ShortcutPlace
   /** As they are printed, side by side. */
   keys: readonly Cap[]
-  /** The combinations that do it, where `keys` is not one of them: several of the same kind, or none, a key pressed twice. */
+  /** The combinations that do it, where `keys` is not one of them: several of the same kind, or none: a key pressed twice, a click. */
   ways?: readonly (readonly Cap[])[]
   label: MessageKey
 }
@@ -70,8 +79,20 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'goToRequest', place: 'conversation', keys: ['↑'], label: 'shortcuts.goToRequest' },
   { id: 'pickAnswer', place: 'conversation', keys: ['1', '2', '3'], ways: [['1'], ['2'], ['3']], label: 'shortcuts.pickAnswer' },
   { id: 'scrollThread', place: 'conversation', keys: ['pageUp', 'pageDown'], ways: [['pageUp'], ['pageDown']], label: 'shortcuts.scrollThread' },
+  // A shell keeps its own keys: Ctrl C stops a command there, and copying is asked for otherwise.
+  { id: 'terminalCopy', place: 'terminal', keys: APPLE_KEYS ? ['mod', 'C'] : ['mod', 'shift', 'C'], label: 'shortcuts.terminalCopy' },
+  { id: 'terminalPaste', place: 'terminal', keys: ['mod', 'V'], label: 'shortcuts.terminalPaste' },
+  { id: 'terminalInterrupt', place: 'terminal', keys: ['control', 'C'], label: 'shortcuts.terminalInterrupt' },
+  { id: 'terminalSearch', place: 'terminal', keys: ['mod', 'shift', 'F'], label: 'shortcuts.terminalSearch' },
+  { id: 'terminalZoom', place: 'terminal', keys: ['mod', '+', '−', '0'], ways: [['mod', '+'], ['mod', '-'], ['mod', '0']], label: 'shortcuts.terminalZoom' },
+  // A click on a local address opens the preview beside the conversation.
+  { id: 'terminalLink', place: 'terminal', keys: ['mod', 'click'], ways: [], label: 'shortcuts.terminalLink' },
+  // Tab and F6 are the shell's: without a mouse, this is the only way out.
+  { id: 'terminalLeave', place: 'terminal', keys: ['shift', 'F6'], label: 'shortcuts.terminalLeave' },
   { id: 'moveInList', place: 'lists', keys: ['↑', '↓'], ways: [['↑'], ['↓']], label: 'shortcuts.moveInList' },
   { id: 'openLine', place: 'lists', keys: ['enter'], label: 'shortcuts.openLine' },
+  { id: 'openAside', place: 'lists', keys: ['mod', 'enter'], label: 'shortcuts.openAside' },
+  { id: 'save', place: 'windows', keys: ['mod', 'S'], label: 'shortcuts.save' },
   { id: 'runAction', place: 'windows', keys: ['mod', 'enter'], label: 'shortcuts.runAction' },
   { id: 'leaveLayer', place: 'windows', keys: ['escape'], label: 'shortcuts.leaveLayer' },
 ]
@@ -80,10 +101,13 @@ export const SHORTCUTS: readonly Shortcut[] = [
 export function capOf(key: Cap, apple = APPLE_KEYS): string {
   switch (key) {
     case 'mod': return apple ? '⌘' : 'Ctrl'
+    // The one a Mac has beside ⌘: a shell reads it there as everywhere else.
+    case 'control': return apple ? '⌃' : 'Ctrl'
     case 'shift': return apple ? '⇧' : translate('shortcuts.key.shift')
     case 'alt': return apple ? '⌥' : 'Alt'
     case 'escape': return translate('shortcuts.key.escape')
     case 'enter': return '⏎'
+    case 'click': return translate('shortcuts.key.click')
     case 'pageUp': return translate('shortcuts.key.pageUp')
     case 'pageDown': return translate('shortcuts.key.pageDown')
     default: return key
@@ -103,7 +127,7 @@ export function shortcutKeys(id: ShortcutId): string {
  * pressed twice, which it has no way to say.
  */
 export function ariaKeys(id: ShortcutId): string | undefined {
-  const named: Record<string, string> = { mod: APPLE_KEYS ? 'Meta' : 'Control', shift: 'Shift', alt: 'Alt', escape: 'Escape', enter: 'Enter', pageUp: 'PageUp', pageDown: 'PageDown', '↑': 'ArrowUp', '↓': 'ArrowDown' }
+  const named: Record<string, string> = { mod: APPLE_KEYS ? 'Meta' : 'Control', control: 'Control', shift: 'Shift', alt: 'Alt', escape: 'Escape', enter: 'Enter', pageUp: 'PageUp', pageDown: 'PageDown', '↑': 'ArrowUp', '↓': 'ArrowDown' }
   const { keys, ways = [keys] } = byId.get(id)!
   return ways.map((way) => way.map((key) => named[key] ?? key).join('+')).join(' ') || undefined
 }
@@ -118,6 +142,7 @@ const PRESSES: { [id in ShortcutId]?: (event: PressedKey, apple: boolean) => boo
   toggleColumn: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === 'b',
   togglePanel: (event, apple) => modPressed(event, apple) && !event.altKey && keyOf(event) === '.',
   settings: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === ',',
+  save: (event, apple) => modPressed(event, apple) && !event.altKey && !event.shiftKey && keyOf(event) === 's',
   regions: (event) => event.key === 'F6' && bare(event),
   openMenu: asksMenu,
   focusComposer: (event) => bare(event) && event.key === '/',
@@ -156,9 +181,10 @@ export function layerOpen(): boolean {
 export function answers(event: KeyboardEvent, id: ShortcutId): boolean {
   if (!pressed(event, id) || event.defaultPrevented || event.isComposing || ownsKeys(event.target) || windowOpen()) return false
   if (WRITES.has(id)) return !typing(event.target) && !layerOpen()
-  // ⌥↑ goes to the start of the paragraph in every field of a Mac.
-  if (id === 'stepSession') return !(APPLE_KEYS && typing(event.target))
-  // ↑ moves the caret in a field, and comes back to what was sent before in the message's: only an empty one has no use for it.
+  // ⌥↑ goes to the start of the paragraph in every field of a Mac, ↑ moves the caret and comes back to
+  // what was sent before in the message's: only an empty message, where opening a session leaves the
+  // caret, has no use for them.
+  if (id === 'stepSession') return !(APPLE_KEYS && typing(event.target)) || isEmptyComposer(event.target)
   if (id === 'goToRequest') return !typing(event.target) || isEmptyComposer(event.target)
   return true
 }
@@ -185,16 +211,24 @@ export function setShortcutHelpOpen(next: boolean): void {
 /** How long the first Escape waits for the second. */
 export const STOP_WINDOW_MS = 2000
 
-/** Two presses of one key close to each other. Told the time rather than reading it. */
-export function createTwice(limit = STOP_WINDOW_MS): { press: (at: number) => 'first' | 'second'; forget: () => void } {
+/**
+ * Two presses of one key close to each other. Told the time rather than reading it. A press may be told
+ * late, after what came between the two: `forget` with its time makes nothing of the ones before it.
+ */
+export function createTwice(limit = STOP_WINDOW_MS): { press: (at: number) => 'first' | 'second' | null; forget: (at?: number) => void } {
   let first: number | null = null
+  let forgotten = -Infinity
   return {
     press(at) {
+      if (at <= forgotten) return null
       const second = first !== null && at - first <= limit
       first = second ? null : at
       return second ? 'second' : 'first'
     },
-    forget() { first = null },
+    forget(at) {
+      first = null
+      if (at !== undefined) forgotten = at
+    },
   }
 }
 
@@ -217,16 +251,17 @@ export function useEscapeTwice({ active, onStop }: { active: boolean; onStop: ()
     const twice = createTwice()
     let timer: ReturnType<typeof setTimeout> | undefined
     let covered = false
-    const forget = () => {
+    const forget = (at?: number) => {
       clearTimeout(timer)
-      twice.forget()
+      twice.forget(at)
       setWaiting(false)
     }
+    const onPointerDown = (event: PointerEvent) => forget(event.timeStamp)
     // Before anyone answers: what this very press closes is gone by the time it gets here.
     const before = (event: KeyboardEvent) => { if (event.key === 'Escape') covered = layerOpen() }
     const onKeyDown = (event: KeyboardEvent) => {
       if (!pressed(event, 'stopTurn')) {
-        if (!/^(Meta|Control|Alt|Shift)$/.test(event.key)) forget()
+        if (!/^(Meta|Control|Alt|Shift)$/.test(event.key)) forget(event.timeStamp)
         return
       }
       if (event.repeat || covered || !answers(event, 'stopTurn')) return
@@ -235,23 +270,26 @@ export function useEscapeTwice({ active, onStop }: { active: boolean; onStop: ()
       // Once everyone has had it: a listener added after this one may still say it was for itself.
       setTimeout(() => {
         if (event.defaultPrevented) return
+        // On a busy page, a letter typed since is heard before this.
+        const press = twice.press(at)
+        if (press === null) return
         clearTimeout(timer)
-        if (twice.press(at) === 'second') {
+        if (press === 'second') {
           setWaiting(false)
           stop.current()
           return
         }
         setWaiting(true)
-        timer = setTimeout(forget, STOP_WINDOW_MS)
+        timer = setTimeout(() => forget(), STOP_WINDOW_MS)
       })
     }
     window.addEventListener('keydown', before, { capture: true })
     window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('pointerdown', forget, { capture: true })
+    window.addEventListener('pointerdown', onPointerDown, { capture: true })
     return () => {
       window.removeEventListener('keydown', before, { capture: true })
       window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('pointerdown', forget, { capture: true })
+      window.removeEventListener('pointerdown', onPointerDown, { capture: true })
       forget()
     }
   }, [active])

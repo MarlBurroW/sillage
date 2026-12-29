@@ -152,7 +152,7 @@ function AgentRow({ entry, plan, checking, opensItself }: { entry: BuiltinAvaila
   const status = !entry.installed ? (
     <Badge tone="neutral">{entry.reason === 'disabled' ? t('agent.unavailable.disabled') : t('onboarding.agents.missing')}</Badge>
   ) : checking ? (
-    <Badge tone="neutral" icon={<Loader size={12} className="animate-spin" />}>{t('onboarding.agents.checking')}</Badge>
+    <Badge tone="neutral" icon={<Loader size={12} className="motion-safe:animate-spin" />}>{t('onboarding.agents.checking')}</Badge>
   ) : plan ? (
     <Badge tone="positive" icon={<Check size={12} />}>{t('onboarding.agents.cli.connected', { plan })}</Badge>
   ) : (

@@ -26,7 +26,7 @@ export function ProjectMenuItems({
 
   return (
     <>
-      <Item icon={<Pencil size={14} />} onSelect={onRename}>
+      <Item icon={<Pencil size={14} />} opensField onSelect={onRename}>
         {t('shell.rename')}
       </Item>
       <Item icon={<SquareKanban size={14} />} onSelect={() => navigate(`/p/${project.id}/board`)}>
@@ -45,7 +45,7 @@ export function ProjectMenuItems({
       {/* Labels and rows are plain blocks shared by both primitives. */}
       <MenuLabel>
         <span className="flex items-center gap-1.5">
-          <Palette size={11} /> {t('shell.color')}
+          <Palette size={11} className="roomy:size-3" /> {t('shell.color')}
         </span>
       </MenuLabel>
       <MenuSwatchRow>

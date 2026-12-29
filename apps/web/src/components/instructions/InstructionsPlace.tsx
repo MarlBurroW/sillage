@@ -12,13 +12,13 @@ import {
 } from '../../lib/instructions'
 import { LAYER_ICONS, LayerCard, LayerCards, instructionsSettingsPath, linesLabel, type InstructionsLayer } from './layers'
 import { Logo } from '../Logo'
-import { ChoiceList, ConfirmDialog, IconButton, type Choice } from '../ui'
+import { ChoiceList, ConfirmDialog, type Choice } from '../ui'
 
 /**
  * Where instructions live, recognisable before reading: the Sillage mark for database rows, a code
  * file for the repository's own file. Same shape everywhere it appears, so the mode is learnt once.
  */
-function InstructionsPlaceIcon({ mode, size = 14, className }: { mode: InstructionsMode; size?: number; className?: string }) {
+export function InstructionsPlaceIcon({ mode, size = 14, className }: { mode: InstructionsMode; size?: number; className?: string }) {
   return mode === 'sillage' ? <Logo size={size} className={className} /> : <FileCode size={size} className={className} />
 }
 
@@ -33,15 +33,6 @@ export function useInstructionsName(projectId: string | undefined): string {
   const t = useTranslate()
   const place = useInstructionsPlace(projectId)
   return place ? t('conversation.instructions.place', { place: instructionsPlaceLabel(t, place) }) : t('conversation.instructions')
-}
-
-/** Toolbar button showing, before any click, where an added instruction would go. */
-export function InstructionsButton({ projectId, onOpen }: { projectId: string; onOpen: () => void }) {
-  return (
-    <IconButton label={useInstructionsName(projectId)} onClick={onOpen}>
-      <ProjectInstructionsIcon projectId={projectId} size={18} />
-    </IconButton>
-  )
 }
 
 /** Names the repository file: the mode is only clear once one knows which file the agents read. */

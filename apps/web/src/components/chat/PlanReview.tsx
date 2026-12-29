@@ -1,4 +1,5 @@
 import { ClipboardCheck } from 'lucide-react'
+import type { Settled } from '../../lib/asked-step'
 import type { PlanItem } from '../../lib/chat-fold'
 import { decidePlan } from '../../lib/conversations'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
@@ -24,7 +25,7 @@ export function PlanReview({
   canDecide,
 }: {
   conversationId: string
-  item: PlanItem
+  item: Settled<PlanItem>
   canDecide: boolean
 }) {
   const t = useTranslate()
@@ -50,7 +51,7 @@ export function PlanReview({
 
   const phone = usePhoneLayout()
   // On a phone the plan is read where it is, as long as it is, and its answers follow the reader.
-  const plan = phone && pending ? <Markdown text={item.plan} /> : <ClampedBlock max="24rem" title={t('plan.review.title')} decisive={pending} className="sg-request-well p-2.5"><Markdown text={item.plan} /></ClampedBlock>
+  const plan = phone && pending ? <Markdown text={item.plan} /> : <ClampedBlock max={phone ? '24rem' : '20rem'} title={t('plan.review.title')} decisive={pending} className="sg-request-well p-2.5 roomy:px-4 roomy:py-3"><Markdown text={item.plan} /></ClampedBlock>
 
   return (
     <RequestCard
@@ -59,9 +60,10 @@ export function PlanReview({
       pending={pending}
       canAnswer={canDecide}
       outcome={item.status === 'pending' ? null : { label: STATUS_LABEL[item.status], positive: item.status === 'approved' }}
+      tookMs={item.tookMs}
       error={pending ? error : null}
     >
-      {pending ? <div className="mt-2.5 min-w-0 phone:mt-3">{plan}</div> : <div className="mt-1"><RequestFold label={t('plan.review.read')}>{plan}</RequestFold></div>}
+      {pending || !phone ? <div className="mt-2.5 min-w-0 phone:mt-3">{plan}</div> : <div className="mt-1"><RequestFold label={t('plan.review.read')}>{plan}</RequestFold></div>}
 
       {pending && canDecide ? (
         <RequestActions long pinned>

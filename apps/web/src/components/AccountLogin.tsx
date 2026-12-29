@@ -2,7 +2,7 @@ import { ExternalLink, KeyRound, LogOut, Smartphone } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { AntigravityAuthMethod, DeviceLoginStatusDto } from '@sillage/protocol'
 import { Banner, Button, Field, cx } from './ui'
-import { ApiRequestError } from '../lib/api'
+import { refusalOf } from '../lib/api'
 import {
   ACCOUNT_SOURCES,
   useAccountLoginStatus,
@@ -21,10 +21,7 @@ import { useTranslate, type MessageKey } from '../lib/i18n'
  * screen.
  */
 
-const errorOf = (error: unknown): string | null =>
-  error instanceof ApiRequestError ? error.message : null
-
-interface DeviceCodeText {
+export interface DeviceCodeText {
   instructions: MessageKey
   /** Link to the page where the code is typed. */
   open: MessageKey
@@ -40,7 +37,7 @@ interface DeviceCodeText {
  * address. Every CLI has an entry, null when it signs in otherwise, so a new CLI cannot fall through
  * to Antigravity's form unnoticed: that form calls Antigravity's routes.
  */
-const DEVICE_CODE_TEXT: Record<HomeAccountAgent, DeviceCodeText | null> = {
+export const DEVICE_CODE_TEXT: Record<HomeAccountAgent, DeviceCodeText | null> = {
   codex: {
     instructions: 'codexAccounts.device.instructions',
     open: 'accounts.device.open',
@@ -105,7 +102,7 @@ function DeviceCodeSignIn({ agent, account, bare, text }: Required<SignInProps> 
     start.mutate({ type: 'apiKey', apiKey: apiKey.trim() }, { onSuccess: () => { setKeyForm(false); setApiKey('') } })
   }
 
-  const failure = errorOf(start.error) ?? errorOf(stop.error) ?? (status?.state === 'failed' ? status.error : null)
+  const failure = refusalOf(start.error) ?? refusalOf(stop.error) ?? (status?.state === 'failed' ? status.error : null)
 
   if (status?.state === 'pending') {
     return (
@@ -138,7 +135,7 @@ function DeviceCodeSignIn({ agent, account, bare, text }: Required<SignInProps> 
       <div className={cx('flex flex-col gap-2', !bare && 'border-t border-line pt-3')}>
         {failure ? <Banner>{failure}</Banner> : null}
         <div>
-          <Button size="sm" variant="ghost" icon={<LogOut size={15} />} disabled={stop.isPending} onClick={() => stop.mutate()}>
+          <Button size="sm" variant="ghost" icon={<LogOut size={15} className="roomy:size-4" />} disabled={stop.isPending} onClick={() => stop.mutate()}>
             {t('accounts.action.logout')}
           </Button>
         </div>
@@ -147,7 +144,7 @@ function DeviceCodeSignIn({ agent, account, bare, text }: Required<SignInProps> 
   }
 
   const deviceCode = (
-    <Button size="sm" icon={<Smartphone size={15} />} disabled={start.isPending} onClick={() => start.mutate(source.deviceCodeBody ?? { type: 'deviceCode' })}>
+    <Button size="sm" icon={<Smartphone size={15} className="roomy:size-4" />} disabled={start.isPending} onClick={() => start.mutate(source.deviceCodeBody ?? { type: 'deviceCode' })}>
       {start.isPending ? t('accounts.device.pending', { cli: source.cli }) : t('accounts.device.action')}
     </Button>
   )
@@ -182,7 +179,7 @@ function DeviceCodeSignIn({ agent, account, bare, text }: Required<SignInProps> 
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           {deviceCode}
-          <Button size="sm" variant="secondary" icon={<KeyRound size={15} />} onClick={() => setKeyForm(true)}>
+          <Button size="sm" variant="secondary" icon={<KeyRound size={15} className="roomy:size-4" />} onClick={() => setKeyForm(true)}>
             {t('accounts.apiKey.open')}
           </Button>
         </div>
@@ -207,7 +204,7 @@ function GoogleSignIn({ account, bare }: Omit<Required<SignInProps>, 'agent'>) {
   const [project, setProject] = useState('')
   const [location, setLocation] = useState('global')
   const [callbackUrl, setCallbackUrl] = useState('')
-  const failure = errorOf(start.error) ?? errorOf(stop.error) ?? errorOf(callback.error) ?? (status?.state === 'failed' ? status.error : null)
+  const failure = refusalOf(start.error) ?? refusalOf(stop.error) ?? refusalOf(callback.error) ?? (status?.state === 'failed' ? status.error : null)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     start.mutate({ method, ...(apiKey ? { apiKey } : {}), ...(project ? { project, location } : {}) }, { onSuccess: () => setApiKey('') })
@@ -227,7 +224,7 @@ function GoogleSignIn({ account, bare }: Omit<Required<SignInProps>, 'agent'>) {
         </form>
       </> : null}
       <Button size="sm" variant="ghost" disabled={stop.isPending} onClick={() => stop.mutate()}>{t('common.cancel')}</Button>
-    </> : account.status === 'ready' ? <Button size="sm" variant="ghost" icon={<LogOut size={15} />} disabled={stop.isPending} onClick={() => stop.mutate()}>{t('accounts.action.logout')}</Button> : <form onSubmit={submit} className="flex flex-col gap-3">
+    </> : account.status === 'ready' ? <Button size="sm" variant="ghost" icon={<LogOut size={15} className="roomy:size-4" />} disabled={stop.isPending} onClick={() => stop.mutate()}>{t('accounts.action.logout')}</Button> : <form onSubmit={submit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-sm">{t('antigravityAccounts.method')}
         <select className="min-h-11 rounded-md border border-line bg-surface px-3" value={method} onChange={(event) => { setMethod(event.target.value as AntigravityAuthMethod); setApiKey('') }}>
           {Object.entries(ANTIGRAVITY_METHODS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
@@ -238,7 +235,7 @@ function GoogleSignIn({ account, bare }: Omit<Required<SignInProps>, 'agent'>) {
         <Field label={t('antigravityAccounts.project')} kind="code" value={project} onChange={(event) => setProject(event.target.value)} required />
         <Field label={t('antigravityAccounts.location')} kind="code" value={location} onChange={(event) => setLocation(event.target.value)} required />
       </> : null}
-      <Button type="submit" size="sm" icon={<KeyRound size={15} />} disabled={start.isPending}>{t(start.isPending ? 'accounts.apiKey.pending' : 'accounts.apiKey.action')}</Button>
+      <Button type="submit" size="sm" icon={<KeyRound size={15} className="roomy:size-4" />} disabled={start.isPending}>{t(start.isPending ? 'accounts.apiKey.pending' : 'accounts.apiKey.action')}</Button>
     </form>}
   </div>
 }

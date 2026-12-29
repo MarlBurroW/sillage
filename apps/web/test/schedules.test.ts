@@ -9,7 +9,7 @@ function task(id: string, projectId: string | null, extra: Partial<ScheduledTask
   return {
     id, projectId, userId: 'u', name: id, agent: 'claude', config: { agent: 'claude' } as ScheduledTaskDto['config'], prompt: '',
     cadence: { kind: 'interval', minutes: 60 }, executionMode: 'fresh', overlapPolicy: 'skip', maxDurationMinutes: 30,
-    enabled: true, lastRunAt: null, nextRunAt: null, createdAt: 0, updatedAt: 0, runs: [], webhook: null, check: null,
+    enabled: true, lastRunAt: null, nextRunAt: null, createdAt: 0, updatedAt: 0, runs: [], runCount: 0, webhook: null, check: null,
     decisionsEnabled: false, decisionMaxHours: 24, ...extra,
   }
 }
@@ -51,12 +51,12 @@ test('the rail entry counts runs going on and checks awaiting approval, not fail
   assert.deepEqual(automationCounts(undefined), { awaiting: 0, running: 0, unread: 0 })
 })
 
-test('the run strip keeps the latest twelve in chronological order without changing history', () => {
+test('a line of runs keeps the latest in chronological order without changing history', () => {
   const runs = Array.from({ length: 15 }, (_, i) => ({ ...run('succeeded'), id: String(i) }))
-  const recent = recentScheduleRuns(runs)
-  assert.equal(recent.length, 12)
-  assert.equal(recent[0], runs[11])
+  const recent = recentScheduleRuns(runs, 5)
+  assert.equal(recent.length, 5)
+  assert.equal(recent[0], runs[4])
   assert.equal(recent.at(-1), runs[0])
   assert.equal(runs[0]?.id, '0')
-  assert.deepEqual(recentScheduleRuns([]), [])
+  assert.deepEqual(recentScheduleRuns([], 5), [])
 })

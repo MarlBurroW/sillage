@@ -181,7 +181,7 @@ try {
   await page.getByRole('menuitem', { name: '3 colonnes' }).waitFor()
   await page.screenshot({ path: join(shots, 'wall-display-menu.png') })
   await page.getByRole('menuitem', { name: 'Indicateurs' }).click()
-  const bandSettings = page.getByRole('dialog', { name: 'Indicateurs d’Activité' })
+  const bandSettings = page.getByRole('dialog', { name: 'Indicateurs', exact: true })
   const onSwitches = bandSettings.getByRole('switch', { checked: true })
   // One by one, each seen off before the next: a switch answers a moment after its press, and asked
   // too soon the one just clicked still counts as on.
@@ -192,8 +192,12 @@ try {
   await page.locator('[data-wall-indicators]').waitFor({ state: 'detached' })
   await bandSettings.getByRole('button', { name: 'Rétablir les défauts' }).click()
   await page.locator('[data-wall-indicators]').waitFor({ state: 'attached' })
+  // What it sets is behind it: it stands aside, over a wall that is not blurred.
+  assert.ok(await bandSettings.evaluate((node) => node.getBoundingClientRect().left > innerWidth / 2), 'the settings of the band leave the wall in sight')
+  assert.equal(await page.locator('.sg-scrim').evaluate((node) => getComputedStyle(node).backdropFilter), 'none', 'nothing blurs what is being set')
   await bandSettings.getByRole('button', { name: 'Terminé' }).click()
   await bandSettings.waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Affichage')
   await display.click()
   await page.getByRole('menuitem', { name: 'Infos des cartes' }).click()
   const cardSettings = page.getByRole('dialog', { name: 'Infos des cartes' })
@@ -218,10 +222,10 @@ try {
   await expectTiles(awaiting.length + running.length)
 
   // A row opens its session over the wall, composer included; the wall stays as it is behind.
-  await row('awaiting', awaiting[0].id).locator('a.sidebar-session-link').click()
+  await row('awaiting', awaiting[0].id).locator('.desk-open').click()
   await expectSearch(`?tile=${awaiting[0].id}`)
   await front(awaiting[0]).locator('[data-composer-input]').waitFor()
-  await page.waitForFunction((id) => document.querySelector(`[data-activity-section="awaiting"] [data-sidebar-session="${id}"]`)?.classList.contains('sidebar-current'), awaiting[0].id)
+  await page.waitForFunction((id) => document.querySelector(`[data-activity-section="awaiting"] [data-sidebar-session="${id}"]`)?.hasAttribute('data-current'), awaiting[0].id)
   await expectTiles(awaiting.length + running.length)
   assert.equal(await page.locator('.wall-desk').evaluate((node) => node.inert), true, 'the wall behind only shows')
   // In place, the window keeps nothing of its journey: a transform or a layer left on would shut the
@@ -231,9 +235,17 @@ try {
     return transform === 'none' && willChange === 'auto' && contain === 'none'
   }))
   await page.screenshot({ path: join(shots, 'wall-session.png') })
+  // The column beside it is alive: Escape closes the window from there too, and leaves the focus on its line.
+  await row('awaiting', awaiting[0].id).locator('.desk-open').focus()
+  await page.keyboard.press('Escape')
+  await noFront()
+  await expectSearch('')
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-nav-column], .wall-tile') !== null), true, 'the focus stays with the session that was in front')
+  await row('awaiting', awaiting[0].id).locator('.desk-open').click()
+  await front(awaiting[0]).locator('[data-composer-input]').waitFor()
   // Another row changes the session in front, even one that has no tile on this wall.
   const quietUnread = unread.find((entry) => entry.status === 'idle')
-  await row('unread', quietUnread.id).locator('a.sidebar-session-link').click()
+  await row('unread', quietUnread.id).locator('.desk-open').click()
   await expectSearch(`?tile=${quietUnread.id}`)
   await front(quietUnread).waitFor()
   await expectTiles(awaiting.length + running.length)

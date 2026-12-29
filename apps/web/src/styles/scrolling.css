@@ -48,29 +48,6 @@
   }
 
   /*
-   * The bar of a page that has one of its own. On a phone, the height and the place of the menu
-   * button are the same everywhere: nothing moves from a page to the next, with a rule under the
-   * bar or tabs.
-   */
-  .page-bar {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 8px;
-    min-height: var(--header-height);
-    padding: 3px 8px;
-    border-bottom: 1px solid transparent;
-
-    @variant roomy {
-      gap: 12px;
-      height: var(--sg-bar);
-      padding: 0 16px 0 24px;
-      background: var(--sg-gradient-surface);
-      background-color: var(--sg-surface);
-    }
-  }
-
-  /*
    * Tabs that stay in reach while their page scrolls: under the page's own bar when it has one
    * (`--sticky-top`), out to the edges of the screen (`--page-x`, the page's side padding), on the
    * colour the page is painted with.

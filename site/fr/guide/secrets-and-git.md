@@ -26,7 +26,8 @@ Desktop, le compte unique est administrateur.
 
 Chaque secret stocké liste les serveurs MCP qui l’utilisent (**Référencé par aucun serveur MCP** quand aucun ne
 le fait) et sa date de mise à jour. Un secret est en écriture seule : pour corriger une faute, écris
-toute la valeur de nouveau sous le même nom. En supprimer un fait refuser de démarrer les serveurs qui
+toute la valeur de nouveau avec **Remplacer** (sur un téléphone, ajoute un secret du
+même nom). **Copier la référence** donne ce qu’il faut coller dans un serveur. En supprimer un fait refuser de démarrer les serveurs qui
 le référencent, en nommant le secret manquant.
 
 Les valeurs sont chiffrées au repos avec une clé stockée à côté de la base, donc une copie volée de la
@@ -56,7 +57,8 @@ Tu ajoutes un accès par hôte de forge.
 5. Colle le **Jeton**, un jeton d’accès personnel avec la portée `repo`, et
    clique sur **Enregistrer l'accès**.
 
-Le jeton est chiffré au repos. Sans lui, seuls les dépôts publics se clonent et aucun push ne passe.
+Le jeton est chiffré au repos. Quand il expire, **Remplacer le jeton** en met un nouveau à
+sa place ; sur un téléphone, ajoute un accès pour le même hôte. Sans lui, seuls les dépôts publics se clonent et aucun push ne passe.
 Supprimer un accès (**Supprimer**) laisse en place les dépôts déjà clonés, mais
 leurs fetch et leurs push cessent de s’authentifier.
 

@@ -1,5 +1,5 @@
 ---
-source: a4f6e2f4b241
+source: 22959d864233
 title: Regrouper sessions et cartes par topic
 nav: Topics
 summary: Range les sessions et les cartes d’un projet par topic, avec un nom et une couleur, et filtre le board sur un topic.
@@ -24,7 +24,7 @@ Les sessions sans topic restent en haut de la liste.
 2. Tape un nom et appuie sur <kbd>Entrée</kbd>. Un nom fait 60 caractères au plus.
 
 Tu peux aussi en créer un là où tu ranges quelque chose : {{ui:shell.topics.newFor}} dans le choix
-{{ui:draft.topic}} d’une nouvelle conversation, ou dans le menu {{ui:shell.topics.moveTo}} d’une
+{{ui:draft.topic}} sous le champ d’une nouvelle conversation, ou dans le menu {{ui:shell.topics.moveTo}} d’une
 session, qui range cette session dans le nouveau topic.
 
 ## Mettre une session dans un topic
@@ -40,8 +40,8 @@ session, qui range cette session dans le nouveau topic.
 
 ## Gérer un topic
 
-Le plus à droite de l’en-tête d’un topic démarre une conversation déjà rangée dedans. Le menu à côté
-contient le reste :
+Survole l’en-tête d’un topic : le plus à sa droite démarre une conversation déjà rangée dedans, et le
+menu à côté, qu’un clic droit sur l’en-tête ouvre aussi, contient le reste :
 
 - {{ui:shell.topics.newSession}} démarre une conversation déjà rangée dedans.
 - {{ui:shell.topics.cards}} ouvre le board filtré sur ce topic.

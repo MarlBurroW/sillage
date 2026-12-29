@@ -213,7 +213,7 @@ try {
   await headerPage.goto(`${base}/discussions/${conversationId}`)
   await headerPage.locator('[data-conversation-toolbar]').getByRole('button', { name: 'Créer un projet' }).click()
   await headerPage.waitForURL(/\/projects\/new$/)
-  await headerPage.getByLabel('Nom', { exact: true }).waitFor()
+  await headerPage.getByLabel('Nom du projet', { exact: true }).waitFor()
   await headerPage.close()
 
   // An event as the daemon would have journaled it; the page reads it on its next load.
@@ -390,6 +390,8 @@ try {
     return features?.radio === false && features?.voice === true && features?.benchmarks === true
   })
   // The answered overview keeps where to change things, not a count that has moved since.
+  // Behind the line that an answered request leaves in the thread.
+  await featuresCard.getByRole('button', { name: /Ce que Sillage sait faire/ }).click()
   await featuresCard.getByText('Tout se change dans Réglages › Fonctionnalités.').waitFor()
   assert.equal(await featuresCard.getByText(/sur 27 activées/).count(), 0)
 
@@ -425,7 +427,7 @@ try {
   await nudge.scrollIntoViewIfNeeded()
   await delay(400)
   await page.screenshot({ path: join(shots, 'desktop-9-usage-nudge.png') })
-  await nudge.click()
+  await nudge.getByRole('button').click()
   await page.locator('[data-usage-resume-nudge="done"]').getByText('Reprise après une limite activée').waitFor()
   assert.equal((await (await context.request.get(`${base}/api/me/settings`)).json()).usageLimitResume.enabled, true)
 
@@ -608,18 +610,22 @@ try {
   await page.getByText('Dans ~/projects', { exact: true }).waitFor()
   const origin = page.getByRole('radiogroup', { name: 'Origine du workspace' })
   assert.equal(await origin.count(), 0, 'no choice of origin')
-  assert.equal(await page.getByLabel('Dossier des projets').count(), 0, 'no folder field')
-  await page.getByLabel('Nom', { exact: true }).fill('Carnet de recettes')
+  assert.equal(await page.getByLabel(/^Dossier des projets/).count(), 0, 'no folder to choose')
+  await page.getByLabel('Nom du projet', { exact: true }).fill('Carnet de recettes')
   await delay(300)
   await page.screenshot({ path: join(shots, 'desktop-13-first-project.png') })
   // « More options » keeps the name and shows the whole form, the sample still left out.
   await page.locator('[data-project-more]').click()
   await origin.waitFor()
-  assert.equal(await page.getByLabel('Nom', { exact: true }).inputValue(), 'Carnet de recettes')
+  assert.equal(await page.getByLabel('Nom du projet', { exact: true }).inputValue(), 'Carnet de recettes')
   assert.equal(await origin.getByRole('radio', { name: /Projet d’essai/ }).count(), 0, 'no sample choice either')
   assert.equal(await origin.getByRole('radio').count(), 3, 'the other three origins')
   const { homeDir } = await (await context.request.get(`${base}/api/system/instance`)).json()
-  assert.equal(await page.getByLabel('Dossier des projets').inputValue(), `${homeDir}/projects`)
+  // Nothing there yet: the window that finds another folder keeps that one, and shows where it will be.
+  await page.getByRole('button', { name: 'Dossier des projets, ~/projects' }).click()
+  assert.equal(await page.getByLabel('Chemin absolu du dossier').inputValue(), `${homeDir}/projects`)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   // Created for real, through the short form, in a folder that does not exist yet: the server makes
   // it, one level deep (never in the real home: the remembered folder points into this check's data).
   const parentDir = join(data, 'mes-projets')
@@ -711,14 +717,15 @@ try {
   // finds by that word (fourth audit: nothing in Settings led back to it).
   await page.goto(`${base}/settings`)
   await page.getByLabel('Rechercher un réglage').fill('profil')
-  await page.locator('[data-settings-list]').getByRole('link', { name: 'Fonctionnalités' }).click()
-  const profileChoice = page.getByRole('combobox', { name: 'Choisir un profil' })
+  await page.locator('[data-settings-list]').getByRole('link', { name: 'Fonctionnalités' }).first().click()
+  // In the page's bar, which says the one in effect.
+  const profileChoice = page.getByRole('button', { name: /^Profil : / })
   await profileChoice.waitFor()
-  assert.equal(await profileChoice.textContent(), 'Je ne suis pas technique')
+  assert.equal((await profileChoice.textContent()).trim(), 'Profil : Je ne suis pas technique')
   await delay(300)
   await page.screenshot({ path: join(shots, 'desktop-15-profile-setting.png') })
   await profileChoice.click()
-  await page.getByRole('option', { name: /^Je suis à l’aise avec la technique/ }).click()
+  await page.getByRole('menuitemradio', { name: /^Je suis à l’aise avec la technique/ }).click()
   const savedProfile = async () => (await (await context.request.get(`${base}/api/me/settings`)).json()).onboarding.answers.profile
   for (let i = 0; i < 50 && (await savedProfile()) !== 'technical'; i++) await delay(100)
   assert.equal(await savedProfile(), 'technical')

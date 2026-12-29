@@ -24,7 +24,7 @@ export function NewsTicker() {
     <aside aria-label={t('news.title')} data-news-ticker
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHovered(true) }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHovered(false) }}
       onFocus={(e) => setFocused(e.target.matches(':focus-visible'))} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}
-      className="my-2 flex min-w-0 items-start gap-2 border-l-2 border-line-strong py-1 pl-3 text-xs">
+      className="my-2 flex min-w-0 items-start gap-2 border-l-2 border-line-strong py-1 pl-3 text-xs roomy:my-0 roomy:border-l-0 roomy:pl-[22px]">
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex flex-wrap items-center gap-x-2 text-ink-faint">
           <Link to="/settings/veille" className="inline-flex items-center gap-1 hover:text-ink"><Rss size={12} />{t('news.title')}</Link>

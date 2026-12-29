@@ -404,6 +404,22 @@ test('terminate stops a running turn and its CLI, and expires what was queued', 
   assert.equal(h.log.turnShownOpen('c'), false, 'the thread no longer shows the turn running')
 })
 
+test('a cold start says running once: what its CLI reports before taking the message does not take it back', async (t) => {
+  const h = await harness(t, { cold: 'idle' })
+  const said: string[] = []
+  const { events } = h.sessions as unknown as { events: { status: (update: { conversationId: string; status: string }) => void } }
+  const status = events.status.bind(events)
+  events.status = (update) => { said.push(update.status); status(update) }
+  h.sendGates.set('cold', async () => {
+    h.runners.get('cold')!.ctx.emit({ type: 'background.updated', tasks: [] })
+    h.runners.get('cold')!.ctx.emit({ type: 'loops.updated', loops: [] })
+  })
+  await h.run('cold', 'a')
+  assert.deepEqual([...new Set(said)], ['running'])
+  h.runners.get('cold')!.ctx.setStatus('idle')
+  assert.equal(said.at(-1), 'idle', 'the end of the turn is still said')
+})
+
 test('the idle reaper stops quiet CLIs and spares turns and background work', async (t) => {
   // 30 ms of inactivity.
   const h = await harness(t, { quiet: 'idle', busy: 'idle', bg: 'idle' }, { idleMin: 0.0005 })

@@ -310,14 +310,20 @@ function sameCorners({ top, right, bottom, left }: Corners, here: Box, there: Bo
   return { face: corners, card: corners, window: corners }
 }
 
+/** In pixels: a share of the box, as a project's mark has it, stays a share once read. */
+function radiusOf(style: CSSStyleDeclaration, corner: string, { width, height }: Pick<Box, 'width' | 'height'>): number {
+  const read = style.getPropertyValue(corner)
+  return read.includes('%') ? parseFloat(read) / 100 * Math.min(width, height) : parseFloat(read)
+}
+
 /** What a box leaves to what is inside: its corners, less its line. */
 function roundWithin(box: Box, style: CSSStyleDeclaration): Rounded {
-  return { box: withinLines(box, style), radii: RADII.map((corner) => Math.max(0, parseFloat(style.getPropertyValue(corner)) - parseFloat(style.borderTopWidth))) }
+  return { box: withinLines(box, style), radii: RADII.map((corner) => Math.max(0, radiusOf(style, corner, box) - parseFloat(style.borderTopWidth))) }
 }
 
 /** How round each corner of a box shows: as it is, or as the corner that cuts it there. */
 function roundness(style: CSSStyleDeclaration, { x, y, width, height }: Box, rounded?: Rounded): number[] {
-  const own = RADII.map((corner) => parseFloat(style.getPropertyValue(corner)))
+  const own = RADII.map((corner) => radiusOf(style, corner, { width, height }))
   if (!rounded) return own
   const { box, radii } = rounded
   const [left, top, right, bottom] = [x - box.x, y - box.y, box.x + box.width - x - width, box.y + box.height - y - height].map((gap) => Math.abs(gap) < 0.5)

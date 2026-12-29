@@ -96,7 +96,7 @@ try {
     // A phone has the list as a page of its own, where beside the page it is a column.
     const path = `/p/${project.id}/${mobile ? 'sessions' : 'c/new'}`
     // The rows of no topic: dropped on another topic's row, a session changes topic instead of place.
-    const rows = page.locator(mobile ? 'section[data-topic=""] [data-phone-session]' : '[data-sidebar-session][aria-roledescription="sortable"]')
+    const rows = page.locator(mobile ? 'section[data-topic=""] [data-phone-session]' : '[data-sidebar-session][data-sortable]')
     const domOrder = () => rows.evaluateAll((elements) => elements.map((element) => element.dataset.sidebarSession ?? element.dataset.phoneSession))
     const drag = async (from, to) => {
       const a = await rows.nth(from).boundingBox()

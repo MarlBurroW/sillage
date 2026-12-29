@@ -32,7 +32,7 @@ do not need.
    {{ui:agentTools.family.userBrowser}}.
 2. Sillage installs Playwright MCP (a few MB) by itself and reuses a Chrome, Chromium or Edge
    found on the machine. When there is none, an administrator downloads a Chromium (about 170 MB):
-   under {{ui:agentTools.browser.title}} at the bottom of the same page, click
+   under {{ui:agentTools.browser.own}} at the bottom of the same page, click
    {{ui:agentTools.browser.install}}, or click {{ui:browser.access.noEngine.action}} in a
    conversation's {{ui:panel.tab.browser}} tab. {{ui:agentTools.browser.readyShort}} appears once both
    parts are there. In a Docker container, the browser also needs
@@ -61,7 +61,7 @@ tab the agent works in carries its mark.
 1. Open {{ui:tour.step.panel.title > panel.tab.browser}}. While no browser is open, click
    {{ui:browser.open}}. The agent opens it itself when it first browses.
 2. Follow the agent. A tool call in the thread offers {{ui:toolcall.browser.view}}. While the agent
-   is at work, a line above the page says so and the page ignores your clicks.
+   is at work, a line under the page (above it on a phone) says so and the page ignores your clicks.
 3. To sign in, pass a bot check or fill something in, act on the page, or click
    {{ui:browser.takeOver}} while the agent is at work. You have the hand: the agent's actions wait,
    and it is told why. It can still read the page.
@@ -193,7 +193,7 @@ needs fixing on the server, {{ui:browser.error.details}} next to it names the ve
 library at fault. The agent reads the same reason and can tell you. An administrator can fix these:
 
 - **The profile was last opened with a more recent browser.** An older one could erase its sign-ins,
-  so Sillage does not open it. Update the browser in {{ui:agentTools.browser.title}}, under
+  so Sillage does not open it. Update the browser in {{ui:agentTools.browser.own}}, under
   {{ui:settings.title > settings.section.agentTools}}.
 - **Another process uses the browser's data.** A browser was started on it outside Sillage: end that
   process on the server.

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useQueryClient, type QueryKey, type QueryState } from '@tanstack/react-query'
 import { isAnswered } from './local-store'
 
 /**
@@ -15,4 +15,22 @@ export function useAnswered(key: QueryKey): boolean {
     () => isAnswered(client, key),
     () => false,
   )
+}
+
+/**
+ * Whether each of these queries has spoken, if only to fail: for what is placed once and stays where it
+ * was put, which has to know them all first. A first failure counts, as does a page out of reach: one
+ * list that cannot be read must not hold back the others. What the device kept counts too.
+ */
+export function useHeard(keys: readonly QueryKey[]): boolean {
+  const client = useQueryClient()
+  return useSyncExternalStore(
+    (listener) => client.getQueryCache().subscribe((event) => { if (event.type === 'updated') listener() }),
+    () => keys.every((key) => hasSpoken(client.getQueryState(key))),
+    () => false,
+  )
+}
+
+export function hasSpoken(state: Pick<QueryState, 'data' | 'fetchFailureCount' | 'errorUpdateCount' | 'fetchStatus'> | undefined): boolean {
+  return state !== undefined && (state.data !== undefined || state.fetchFailureCount > 0 || state.errorUpdateCount > 0 || state.fetchStatus === 'paused')
 }

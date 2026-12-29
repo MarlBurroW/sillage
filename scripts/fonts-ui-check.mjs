@@ -27,6 +27,11 @@ let browser
 let appearance = { theme: 'dark', syntax: 'sillage', values: {} }
 const errors = []
 
+const isPhone = (page) => page.viewportSize().width < 768
+/** The families of a slot: samples in a grid on a phone, a list of radios on a computer. */
+const slot = (page, name) => page.getByRole(isPhone(page) ? 'group' : 'radiogroup', { name, exact: true })
+const option = (page) => (isPhone(page) ? 'button' : 'radio')
+
 async function mount(page) {
   await page.goto(origin + '/__fonts_check')
   await page.evaluate(async () => {
@@ -64,7 +69,7 @@ async function mount(page) {
           React.createElement(TooltipProvider, null, React.createElement(Screen)))))
   })
   await page.getByRole('navigation', { name: 'Catégories d’apparence' }).getByRole('link', { name: 'Polices', exact: true }).click()
-  await page.getByRole('group', { name: 'Police de l\'interface', exact: true }).waitFor()
+  await slot(page, 'Police de l\'interface').waitFor()
 }
 
 async function openContext(width) {
@@ -104,11 +109,11 @@ try {
 
   const first = await openContext(1440)
   await mount(first.page)
-  const sans = first.page.getByRole('group', { name: 'Police de l\'interface', exact: true })
-  const mono = first.page.getByRole('group', { name: 'Police du code', exact: true })
-  assert.equal(await sans.getByRole('button').count(), 11)
-  assert.equal(await mono.getByRole('button').count(), 9)
-  assert.equal(await sans.locator('[aria-pressed="true"]').innerText().then((text) => text.includes('Système')), true)
+  const sans = slot(first.page, 'Police de l\'interface')
+  const mono = slot(first.page, 'Police du code')
+  assert.equal(await sans.getByRole('radio').count(), 11)
+  assert.equal(await mono.getByRole('radio').count(), 9)
+  assert.equal(await sans.locator('[aria-checked="true"]').innerText().then((text) => text.includes('Système')), true)
   const systemSans = await family(first.page, '#sample-text')
   assert.match(systemSans, /^ui-sans-serif/, 'The default stays the platform stack')
 
@@ -117,10 +122,10 @@ try {
   assert.ok(await loaded(first.page, 'Manrope Variable'), 'Previews load their family')
   await first.page.screenshot({ path: `${output}/fonts-desktop-system.png`, fullPage: true })
 
-  await sans.getByRole('button', { name: /Inter/ }).click()
+  await sans.getByRole('radio', { name: /Inter/ }).click()
   assert.match(await family(first.page, '#sample-text'), /^"Inter Variable", ui-sans-serif/)
   await waitSaved('sans', 'inter')
-  await mono.getByRole('button', { name: /JetBrains Mono/ }).click()
+  await mono.getByRole('radio', { name: /JetBrains Mono/ }).click()
   assert.match(await family(first.page, '#sample-code'), /^"JetBrains Mono Variable"/)
   await waitSaved('mono', 'jetbrains-mono')
   assert.equal(await first.page.evaluate(() => localStorage.getItem('sillage.fontSans')), 'inter')
@@ -137,7 +142,7 @@ try {
   const phoneWidth = await second.page.evaluate(() => document.documentElement.scrollWidth)
   assert.ok(phoneWidth <= 390, `No horizontal overflow on a phone (${phoneWidth}px)`)
 
-  await second.page.getByRole('group', { name: 'Police de l\'interface', exact: true }).getByRole('button', { name: /Système/ }).click()
+  await slot(second.page, 'Police de l\'interface').getByRole(option(second.page), { name: /Système/ }).click()
   assert.equal(await family(second.page, '#sample-text'), systemSans)
   assert.equal(await second.page.evaluate(() => document.documentElement.style.getPropertyValue('--sg-font-sans')), '')
   assert.equal(await second.page.evaluate(() => localStorage.getItem('sillage.fontSans')), null)

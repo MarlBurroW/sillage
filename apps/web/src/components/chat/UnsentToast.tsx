@@ -23,7 +23,7 @@ export function UnsentToast({ id, notice }: { id: string; notice: UnsentNotice }
       detail={notice.text ? conversation?.title : null}
       open={open}
     >
-      {open ? <div className="mt-2.5 flex gap-2"><Button size="sm" onClick={open.run}>{open.label}</Button></div> : null}
+      {open ? <div className="desk-toast-keys"><Button size="low" variant="secondary" onClick={open.run}>{open.label}</Button></div> : null}
     </ToastFrame>
   )
 }

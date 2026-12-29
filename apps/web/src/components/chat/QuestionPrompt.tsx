@@ -1,13 +1,23 @@
 import { Check, MessageCircleQuestion } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import type { AgentQuestion } from '@sillage/protocol'
+import type { Settled } from '../../lib/asked-step'
 import type { QuestionItem } from '../../lib/chat-fold'
 import { answerQuestion } from '../../lib/conversations'
 import { fieldAttributes } from '../../lib/field-kind'
+import { giveFocus } from '../../lib/focus-ring'
 import { useTranslate } from '../../lib/i18n'
+import { keptUnder, useKeeping } from '../../lib/kept-text'
 import { usePhoneLayout } from '../../lib/viewport'
 import { Button, cx, inputClass } from '../ui'
+import { QuestionChoices } from './QuestionChoices'
 import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
+
+/** An answer not sent yet, by question. */
+interface Written {
+  choices: Record<string, string[]>
+  other: Record<string, string>
+}
 
 /**
  * Agent questions. Display and submit multiple questions together like the CLI. Offer free text
@@ -19,11 +29,12 @@ export function QuestionPrompt({
   canDecide,
 }: {
   conversationId: string
-  item: QuestionItem
+  item: Settled<QuestionItem>
   canDecide: boolean
 }) {
-  const [choices, setChoices] = useState<Record<string, string[]>>({})
-  const [other, setOther] = useState<Record<string, string>>({})
+  const written = `question:${conversationId}:${item.id}`
+  const [choices, setChoices] = useState(() => keptUnder<Written>(written)?.choices ?? {})
+  const [other, setOther] = useState(() => keptUnder<Written>(written)?.other ?? {})
   const t = useTranslate()
   const { answer, busy, button, error, setError } = useRequestAnswer<'answered' | 'cancelled'>()
   const fields = useRef<HTMLDivElement>(null)
@@ -35,9 +46,11 @@ export function QuestionPrompt({
   }
 
   const pending = item.status === 'pending'
-  // On a phone the question asked is the title itself; what the CLI calls it goes under it.
+  // Going to look at another session before answering is the point of a question that waits.
+  useKeeping(written, pending && Object.keys({ ...choices, ...other }).length > 0 ? { choices, other } satisfies Written : undefined)
+  // The question asked is the title itself; what the CLI calls it goes under it.
   const phone = usePhoneLayout()
-  const only = phone && pending && item.questions.length === 1 ? item.questions[0]! : null
+  const only = pending && item.questions.length === 1 ? item.questions[0]! : null
   // Codex and others may ask without stopping: said here, as it changes how soon to answer.
   const async = pending && !item.blocking ? t('question.prompt.async') : null
 
@@ -54,7 +67,6 @@ export function QuestionPrompt({
   }
 
   const answers = pending ? collect() : item.answers
-  const missing = item.questions.findIndex((question) => (answers[question.id]?.length ?? 0) === 0)
 
   const toggle = (question: AgentQuestion, label: string) => {
     setError(null)
@@ -74,16 +86,34 @@ export function QuestionPrompt({
   }
 
   // Send stays available, as on the other cards: a greyed button does not say which answer it waits for.
-  const submit = () => {
+  const submit = (given = answers) => {
+    const missing = item.questions.findIndex((question) => (given[question.id]?.length ?? 0) === 0)
     if (missing !== -1) {
       setError(t(item.questions.length > 1 ? 'question.missing.one' : 'question.missing'))
       fields.current?.children[missing]?.querySelector<HTMLElement>('button, input')?.focus()
       return
     }
-    void answer('answered', () => answerQuestion(conversationId, item.id, 'answered', answers))
+    void answer('answered', () => answerQuestion(conversationId, item.id, 'answered', given))
   }
 
-  const options = (question: AgentQuestion): ReactNode => question.options.map((option) => {
+  /** Enter goes on to what is left to answer, and sends once nothing is. */
+  const goOn = (given: Record<string, string[]>) => {
+    const next = item.questions.findIndex((question) => (given[question.id]?.length ?? 0) === 0)
+    if (next === -1) return submit(given)
+    fields.current?.children[next]?.querySelector<HTMLElement>('[data-choice], input')?.focus()
+  }
+
+  const enter = (question: AgentQuestion, selected: string[]) => {
+    setError(null)
+    setChoices((current) => ({ ...current, [question.id]: selected }))
+    const free = other[question.id]?.trim()
+    goOn({ ...answers, [question.id]: free ? [...selected, free] : selected })
+  }
+
+  const options = (question: AgentQuestion): ReactNode => !phone ? (
+    <QuestionChoices question={question} selected={pending ? choices[question.id] ?? [] : answers[question.id] ?? []} disabled={!pending || !canDecide || busy}
+      onToggle={(label) => toggle(question, label)} onEnter={(selected) => enter(question, selected)} />
+  ) : question.options.map((option) => {
     const selected = (answers[question.id] ?? []).includes(option.label)
     return (
       <button
@@ -125,9 +155,11 @@ export function QuestionPrompt({
     <RequestCard
       icon={MessageCircleQuestion}
       title={only ? only.question
-        : phone && pending ? t('question.prompt.several', { count: item.questions.length })
-        : t(pending ? 'question.prompt.title' : 'question.prompt.pastTitle')}
-      detail={only?.header ? <><span>{only.header}</span>{async ? <span>{async}</span> : null}</> : async}
+        : pending ? t('question.prompt.several', { count: item.questions.length })
+        : t('question.prompt.pastTitle')}
+      answered={item.questions.flatMap((question) => question.secret ? [] : item.answers[question.id] ?? []).join(' · ') || null}
+      tookMs={item.tookMs}
+      detail={only?.header ? <><span>{only.header}</span>{async ? <span>{async}</span> : null}</> : async ?? (only && !phone ? t('question.prompt.title') : null)}
       info={item.blocking ? null : t('question.prompt.asyncHint')}
       pending={pending}
       canAnswer={canDecide}
@@ -154,6 +186,17 @@ export function QuestionPrompt({
                       onChange={(event) => {
                         setError(null)
                         setOther((current) => ({ ...current, [question.id]: event.target.value }))
+                      }}
+                      onKeyDown={phone ? undefined : (event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                          event.preventDefault()
+                          if (answers[question.id]?.length) goOn(answers)
+                        } else if (event.key === 'ArrowUp') {
+                          const choices = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[data-choice]')
+                          if (!choices?.length) return
+                          event.preventDefault()
+                          giveFocus(choices[choices.length - 1], { ring: true })
+                        }
                       }}
                       disabled={busy}
                       placeholder={t(question.options.length > 0 ? 'question.other.placeholderWithOptions' : 'question.other.placeholder')}
@@ -184,7 +227,7 @@ export function QuestionPrompt({
 
       {pending && canDecide ? (
         <RequestActions>
-          <Button size="sm" {...button('answered')} onClick={submit}>{t('question.submit')}</Button>
+          <Button size="sm" {...button('answered')} onClick={() => submit()}>{t('question.submit')}</Button>
           <Button size="sm" variant="ghost" {...button('cancelled')} onClick={() => void answer('cancelled', () => answerQuestion(conversationId, item.id, 'cancelled', {}))}>
             {t('question.skip')}
           </Button>

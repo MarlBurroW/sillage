@@ -32,6 +32,14 @@ test('then the secondary pieces of the context, the words of the action, and at 
   assert.equal(fitBar(thread(keyless - (300 - 180) - 80 - 1)).tight, true)
 })
 
+test('of a context longer than a title may be, the secondary pieces leave as soon as it is cut', () => {
+  const branch = { context: 520, contextMain: 380, tabs: 0, tabIcons: 0, words: 0 }
+  assert.equal(fitBar(thread(360 + KEY_PITCH, branch)).secondary, true)
+  assert.equal(fitBar(thread(360 + KEY_PITCH - 1, branch)).secondary, false)
+  // Under a title that takes that room anyway, they are in nobody's way.
+  assert.equal(fitBar(thread(300 + KEY_PITCH, { ...branch, title: 300, context: 290, contextMain: 200 })).secondary, true)
+})
+
 test('a narrower bar never brings anything back', () => {
   let last = steps(fitBar(thread(1200)))
   for (let room = 1199; room > 0; room -= 1) {

@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useState, type RefObject } from 'react'
 import type { AgentConfig, AgentKind } from '@sillage/protocol'
 import { agentLabel } from '../lib/agent-identities'
@@ -6,10 +7,13 @@ import { startingConfig, useLaunchMemory } from '../lib/card-launch'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
 import { useUserSettings } from '../lib/user-settings'
+import { usePhoneLayout } from '../lib/viewport'
 import { AgentIcon } from './AgentIcon'
 import { useAgentSettings } from './chat/agent-settings'
-import { ComposerQuickSettings, ComposerSettingsButton } from './chat/ComposerSettings'
-import { Banner, Segmented } from './ui'
+import { ComposerQuickSettings, ComposerSettingsButton, SettingsSurface, chipValue, valueLabel, type SettingGroup } from './chat/ComposerSettings'
+import { EffortSlider } from './chat/EffortSlider'
+import { RefreshButton, SettingNotice, SettingOptions, SettingsBody, SettingsHeading } from './chat/SettingsPanel'
+import { Banner, FieldLabel, Segmented, Select, cx, inputClass } from './ui'
 
 /** No pins beside the model chip: the full settings button is right next to it. */
 const NO_PINS: string[] = []
@@ -24,6 +28,7 @@ export function useAgentLaunch({ projectId, busy, inputRef }: {
   inputRef: RefObject<HTMLTextAreaElement | null>
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: projects } = useProjects()
   const { data: userSettings } = useUserSettings()
   const { data: availability } = useAgentAvailability()
@@ -53,7 +58,28 @@ export function useAgentLaunch({ projectId, busy, inputRef }: {
     inputRef,
   }
 
-  const controls = <>
+  const said = <>
+    {blocked ? <Banner>{blocked}</Banner> : null}
+    {settings.catalogError ? <p className="text-xs text-ink-faint">{t('board.launch.catalogError')}</p> : null}
+  </>
+  const model = settings.groups.find((group) => group.key === 'model')
+  // In a window, two fields like the others under their names: the ones of the composer inside.
+  const controls = !phone ? <>
+    <div className="grid grid-cols-2 gap-4">
+      <div className="min-w-0">
+        <FieldLabel>{t('board.launch.agent')}</FieldLabel>
+        <Select placeholder={t('board.launch.agent')} value={agent} disabled={busy || installed.length < 2} onChange={setChosenAgent}
+          options={(installed.length > 0 ? installed : [agent]).map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} size={16} /> }))} />
+      </div>
+      <div className="min-w-0">
+        <FieldLabel action={<span className="-mr-1.5 flex [&>button]:size-(--sg-control-low)"><ComposerSettingsButton {...settingsProps} /></span>}>{model?.label ?? t('composer.settings.title')}</FieldLabel>
+        {model ? <ModelField model={model} effort={settings.groups.find((group) => group.key === 'effort')} busy={busy} inputRef={inputRef} />
+          // An added agent may offer no model: what it does offer stands behind the key above.
+          : <div className={cx(inputClass, 'flex items-center text-ink-faint')}>{t('board.launch.noModel')}</div>}
+      </div>
+    </div>
+    {said}
+  </> : <>
     <div className="flex flex-wrap items-center gap-1.5">
       {installed.length > 1 ? (
         <Segmented
@@ -68,9 +94,32 @@ export function useAgentLaunch({ projectId, busy, inputRef }: {
       <ComposerQuickSettings {...settingsProps} />
       <ComposerSettingsButton {...settingsProps} />
     </div>
-    {blocked ? <Banner>{blocked}</Banner> : null}
-    {settings.catalogError ? <p className="text-xs text-ink-faint">{t('board.launch.catalogError')}</p> : null}
+    {said}
   </>
 
   return { config, blocked, usable, memory, remember, controls }
+}
+
+/** The model with its effort as a field: it opens the panel of the composer's own key. */
+function ModelField({ model, effort, busy, inputRef }: { model: SettingGroup; effort?: SettingGroup; busy: boolean; inputRef: RefObject<HTMLTextAreaElement | null> }) {
+  const t = useTranslate()
+  const title = effort ? t('composer.settings.modelEffort') : model.label
+  return (
+    <SettingsSurface label={title} inputRef={inputRef} disabled={busy} quick side="bottom" trigger={
+      <button type="button" disabled={busy} aria-label={t('composer.settings.quick', { setting: title, value: [valueLabel(model, t), effort ? valueLabel(effort, t) : null].filter(Boolean).join(' · ') })}
+        className={cx(inputClass, 'desk-control flex w-full items-center gap-2 text-left data-[state=open]:border-accent')}>
+        <span className="min-w-0 flex-1 truncate">{chipValue(model, t)}{effort ? <span className="text-ink-faint"> {chipValue(effort, t)}</span> : null}</span>
+        <ChevronDown aria-hidden size={16} className="shrink-0 text-ink-faint" />
+      </button>
+    }>
+      {(close) => <>
+        <SettingsHeading title={title} onClose={() => close()} action={model.refresh ? <RefreshButton group={model} refresh={model.refresh} /> : null} />
+        <SettingsBody>
+          <SettingNotice group={model} />
+          <SettingOptions group={model} disabled={busy} dense onPick={model.onChange} />
+        </SettingsBody>
+        {effort ? <section aria-label={effort.label} className="shrink-0 border-t border-line p-3"><EffortSlider group={effort} model={model} disabled={busy} /></section> : null}
+      </>}
+    </SettingsSurface>
+  )
 }

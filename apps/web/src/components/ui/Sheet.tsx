@@ -7,13 +7,16 @@ import {
 import { giveFocus } from '../../lib/focus-ring'
 import { useTranslate } from '../../lib/i18n'
 import { modPressed } from '../../lib/keys'
+import { lessMotion } from '../../lib/less-motion'
 import { useExit } from '../../lib/overlay-exit'
-import { useBackClosesLayers, useOverlayHistory } from '../../lib/overlay-history'
+import { stayOnPage, useBackClosesLayers, useOverlayHistory } from '../../lib/overlay-history'
 import { useSheetDrag } from '../../lib/use-sheet-drag'
 import { KEYBOARD_MOVE, keyboardIsOpen, lowerKeyboard, useKeyboardOpen, usePhoneLayout } from '../../lib/viewport'
 import { Button, IconButton, buttonClass } from './Button'
 import { cx } from './cx'
 import { InfoHint } from './InfoHint'
+import { whatOpens } from './Menu'
+import { emptiesSearch } from './PageStrip'
 import { STOOD_DOWN } from './stand-down'
 import { TabStrip, type TabItem } from './TabStrip'
 
@@ -207,7 +210,7 @@ function useKeyboardFollow(content: RefObject<HTMLElement | null>, enabled: bool
       settled = place()
       const taller = settled.height - before.height
       const travel = before.bottom - settled.bottom + (sheet ? 0 : taller)
-      if ((Math.abs(travel) > 24 || (sheet && Math.abs(taller) > 24)) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if ((Math.abs(travel) > 24 || (sheet && Math.abs(taller) > 24)) && !lessMotion()) {
         const shape = (height: number) => sheet ? { height: `${height}px`, maxHeight: `${height}px` } : {}
         const own = movement = node.animate([
           { transform: `translateY(${travel}px)`, ...shape(before.height) },
@@ -263,7 +266,8 @@ function firstPlace(layer: HTMLElement): HTMLElement {
   const foot = layer.querySelector('.sg-sheet-footer')
   const inside = [...layer.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')]
     .find((node) => usable(node) && !node.closest('.sg-sheet-header, .sg-sheet-footer'))
-  return find(layer, '[data-first]') ?? find(layer, FIELD) ?? inside ?? (foot ? actionOf(foot) ?? find(foot, 'button, a[href]') : undefined) ?? layer
+  // A group marked first (pills) gives it to the one of its choices the keyboard stops at.
+  return find(layer, '[data-first]') ?? find(layer, '[data-first] :is(button, input, [tabindex])') ?? find(layer, FIELD) ?? inside ?? (foot ? actionOf(foot) ?? find(foot, 'button, a[href]') : undefined) ?? layer
 }
 
 /** Where the keyboard starts in a window that is nothing but its foot: its main action, else the button that submits it, else the last one. */
@@ -284,23 +288,14 @@ function commandOf(foot: Element): HTMLButtonElement | undefined {
     ?? buttons.find((node) => node.getAttribute('type') === 'submit' && !node.matches('[data-ghost]'))
 }
 
-/** What had the focus last. A button turned off by the window it opens loses it before the window is drawn. */
-let left: Element | null = null
-if (typeof document !== 'undefined') document.addEventListener?.('focusout', (event) => { left = event.target as Element })
-
 /**
  * What had the focus when the window opened, or what stands in for it once it is gone: its line, then
  * the page's title. A menu entry gives way to the key of its menu.
  */
 function useOpener(enabled: boolean): () => HTMLElement | null {
   const [opener] = useState(() => {
-    // Drawn as text by a test, there is nothing to come back to.
-    if (typeof HTMLElement === 'undefined') return null
-    const active = document.activeElement === document.body && left?.matches(':disabled') ? left : document.activeElement
-    const menu = active?.closest('[role=menu]')
-    const key = menu ? document.getElementById(menu.getAttribute('aria-labelledby') ?? '') : active
-    if (!enabled || !(key instanceof HTMLElement) || key === document.body) return null
-    return { key, line: key.closest<HTMLElement>('.desk-row, .desk-tr, [role=row], [role=treeitem], li') }
+    const key = enabled ? whatOpens() : null
+    return key && { key, line: key.closest<HTMLElement>('.desk-row, .desk-tr, [role=row], [role=treeitem], li') }
   })
   return () => {
     const there = (node: HTMLElement | null | undefined) => node?.isConnected && node.checkVisibility() ? node : null
@@ -349,6 +344,7 @@ function OpenContent({
   }
   const keep = () => {
     setAsking(false)
+    stayOnPage()
     const back = asked.current
     // Once the foot has its actions again: the one pressed may have been Cancel.
     if (!phone) requestAnimationFrame(() => { if (content.current) giveFocus(back instanceof HTMLElement && back.isConnected && !back.matches('[data-sheet-close]') ? back : firstPlace(content.current)) })
@@ -359,7 +355,7 @@ function OpenContent({
   }
 
   useSheetDrag(content, { toward: 'down', enabled: phone && !busy, onDismiss: () => dismiss(), scrim: () => scrim.current })
-  useOverlayHistory(true, () => dismiss())
+  useOverlayHistory(true, () => dismiss(), { asks: () => !busy && (dirty ?? typed()) })
   useSheetStrip(phone)
   useKeyboardFollow(content, touch, phone)
 
@@ -471,7 +467,7 @@ function OpenContent({
           }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event)
-            if (busy || sticky) event.preventDefault()
+            if (busy || sticky || emptiesSearch(event)) event.preventDefault()
           }}
         >
           {phone ? <div className="sg-grabber" data-sheet-handle aria-hidden="true" /> : null}
@@ -616,11 +612,11 @@ export function Header<T extends string = string>({ title, detail, hint, icon, o
  * The parts of a window under its tabs. All are there, one in sight: the body keeps the height of the
  * tallest, and what was typed in one is still there on the way back.
  */
-export function Panes<T extends string>({ value, panes, className }: { value: T; panes: Record<T, ReactNode>; className?: string }) {
+export function Panes<T extends string>({ value, panes }: { value: T; panes: Record<T, ReactNode> }) {
   return (
     <div className="grid">
       {(Object.entries(panes) as [T, ReactNode][]).map(([id, pane]) => (
-        <div key={id} inert={id !== value} className={cx('col-start-1 row-start-1 min-w-0', id !== value && 'invisible phone:hidden', className)}>{pane}</div>
+        <div key={id} inert={id !== value} className={cx('col-start-1 row-start-1 min-w-0', id !== value && 'invisible phone:hidden')}>{pane}</div>
       ))}
     </div>
   )

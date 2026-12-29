@@ -87,17 +87,20 @@ try {
   assert.equal(await page.getByRole('tab', { name: 'Comptes', exact: true }).getAttribute('aria-selected'), 'true')
   await page.getByText('Aucun compte supplémentaire').waitFor()
   await page.getByRole('button', { name: 'Ajouter un compte' }).click()
-  await page.getByLabel('Nom').fill('Boulot')
-  await page.getByRole('button', { name: 'Créer le compte' }).click()
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Boulot')
+  // Its sign-in opens at once, and asks Codex for a code by itself.
+  await page.getByRole('button', { name: 'Créer et connecter' }).click()
+  const signIn = page.getByRole('dialog', { name: 'Connecter Boulot', exact: true })
+  await signIn.waitFor()
   await page.getByText('Non connecté').waitFor()
   const listed = await (await context.request.get(`${base}/api/codex-accounts`)).json()
   assert.equal(listed.accounts[0].status, 'pending')
   const id = listed.accounts[0].id
 
   // API key: Codex writes it in account home without contacting OpenAI.
-  await page.getByRole('button', { name: 'Utiliser une clé API' }).click()
-  await page.getByLabel('Clé API').fill('sk-test-bogus-key')
-  await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
+  await signIn.getByRole('button', { name: 'Utiliser plutôt une clé API' }).click()
+  await signIn.locator('input[type=password]').fill('sk-test-bogus-key')
+  await signIn.getByRole('button', { name: 'Se connecter', exact: true }).click()
   // The host CLI's sign-in sits above with its own “Connecté” badge, and the key field is labelled
   // “Clé API” too: read the account's row, once its sign-in window has closed by itself.
   const saved = page.getByRole('region', { name: 'Comptes enregistrés' })
@@ -125,8 +128,9 @@ try {
   // address, still linked from older notifications and bookmarks, leads to the Accounts tab.
   await page.goto(`${base}/settings/comptes-codex`)
   await page.waitForURL(/\/settings\/codex\?section=accounts$/)
-  // Use the card button, not navigation sign-out, which closes the Sillage session.
-  await page.getByRole('button', { name: 'Déconnecter ce compte' }).click()
+  // Use the row's menu, not navigation sign-out, which closes the Sillage session.
+  await page.getByRole('button', { name: 'Actions de Boulot', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Déconnecter ce compte', exact: true }).click()
   await page.getByText('Non connecté').waitFor({ timeout: 30000 }).catch(async (err) => {
     await page.screenshot({ path: '/tmp/sillage-codex-accounts-failure.png' })
     console.log('état après déconnexion :', JSON.stringify(await (await context.request.get(`${base}/api/codex-accounts`)).json()))
@@ -137,17 +141,17 @@ try {
 
   // Device code: Codex returns URL/code, screen displays them, cancel.
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-  await page.getByRole('button', { name: "Se connecter par code d'appareil" }).click()
-  await page.getByText('Ouvrir la page de connexion').waitFor({ timeout: 30000 })
+  await signIn.getByText('Ouvrir la page de connexion').waitFor({ timeout: 30000 })
   const code = await page.locator('code').first().textContent()
   assert.match(code, /^[A-Z0-9]{4}-[A-Z0-9]{5}$/, code)
   const status = await (await context.request.get(`${base}/api/codex-accounts/${id}/login`)).json()
   assert.equal(status.state, 'pending')
   assert.ok(status.verificationUrl.startsWith('https://'))
   await page.screenshot({ path: '/tmp/sillage-codex-accounts-device.png' })
-  await page.getByRole('button', { name: 'Annuler' }).click()
-  await page.getByRole('button', { name: "Se connecter par code d'appareil" }).waitFor()
-  assert.equal((await (await context.request.get(`${base}/api/codex-accounts/${id}/login`)).json()).state, 'idle')
+  await signIn.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await signIn.waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).waitFor()
+  assert.equal((await (await context.request.get(`${base}/api/codex-accounts/${id}/login`)).json()).state, 'idle', 'closing the window stops the CLI')
 
   // Phone: screen fits the width.
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block' })

@@ -5,7 +5,9 @@ import { copyText } from '../../lib/clipboard'
 import { useCreatePreviewShare, usePreviewShares, useRevokePreviewShare } from '../../lib/previews'
 import { formatDayTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import { Banner, Button, IconButton, Segmented } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { FormDialog } from '../settings/SettingsKit'
+import { CopyKey, Banner, Button, FieldLabel, IconButton, ListCard, ListRow, PageNotice, Segmented } from '../ui'
 import * as Sheet from '../ui/Sheet'
 
 type Hours = (typeof PREVIEW_SHARE_HOURS)[number]
@@ -16,6 +18,7 @@ type Hours = (typeof PREVIEW_SHARE_HOURS)[number]
  */
 export function PreviewShareDialog({ port, label, onClose }: { port: number; label: string; onClose: () => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: shares = [] } = usePreviewShares()
   const create = useCreatePreviewShare()
   const revoke = useRevokePreviewShare()
@@ -24,6 +27,36 @@ export function PreviewShareDialog({ port, label, onClose }: { port: number; lab
   const forPort = shares.filter((share) => share.port === port)
   const active = forPort.filter((share) => share.revokedAt === null && share.expiresAt > now)
   const ended = forPort.filter((share) => !active.includes(share))
+  const lifetime = (
+    <Segmented<string>
+      fill={!phone}
+      label={t('previewShare.lifetime')}
+      value={String(hours)}
+      onChange={(value) => setHours(Number(value) as Hours)}
+      options={PREVIEW_SHARE_HOURS.map((value) => ({ value: String(value), label: t(`previewShare.hours.${value}`), text: t(`previewShare.hours.${value}`) }))}
+    />
+  )
+
+  if (!phone) return (
+    <FormDialog open onOpenChange={(open) => { if (!open) onClose() }} title={t('previewShare.title')} hint={t('previewShare.description', { port, label })}
+      submitLabel={t('previewShare.create')} busy={create.isPending} dirty={false} onSubmit={() => create.mutate({ port, hours })}>
+      <div data-preview-share-dialog className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel>{t('previewShare.lifetime')}</FieldLabel>
+          {lifetime}
+        </div>
+        <PageNotice box>{t('previewShare.warning')}</PageNotice>
+        {create.error ? <PageNotice box tone="critical">{create.error.message}</PageNotice> : null}
+        {revoke.error ? <PageNotice box tone="critical">{revoke.error.message}</PageNotice> : null}
+        {active.length ? (
+          <ListCard title={t('previewShare.active')} count={active.length} oneStop>
+            {active.map((share) => <ShareLine key={share.id} share={share} onRevoke={() => revoke.mutate(share.id)} revoking={revoke.isPending && revoke.variables === share.id} />)}
+          </ListCard>
+        ) : null}
+        {ended.length ? <ListCard title={t('previewShare.ended')} count={ended.length} oneStop>{ended.map((share) => <ShareLine key={share.id} share={share} />)}</ListCard> : null}
+      </div>
+    </FormDialog>
+  )
 
   return (
     <Sheet.Root open onOpenChange={(open) => { if (!open) onClose() }}>
@@ -33,12 +66,7 @@ export function PreviewShareDialog({ port, label, onClose }: { port: number; lab
           <Sheet.Description className="text-xs text-ink-faint">{t('previewShare.description', { port, label })}</Sheet.Description>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-ink-soft">{t('previewShare.lifetime')}</span>
-            <Segmented<string>
-              label={t('previewShare.lifetime')}
-              value={String(hours)}
-              onChange={(value) => setHours(Number(value) as Hours)}
-              options={PREVIEW_SHARE_HOURS.map((value) => ({ value: String(value), label: t(`previewShare.hours.${value}`), text: t(`previewShare.hours.${value}`) }))}
-            />
+            {lifetime}
             <Button onClick={() => create.mutate({ port, hours })} disabled={create.isPending}>{t('previewShare.create')}</Button>
           </div>
           {create.error ? <Banner tone="critical">{create.error.message}</Banner> : null}
@@ -62,14 +90,27 @@ export function PreviewShareDialog({ port, label, onClose }: { port: number; lab
   )
 }
 
+function shareStatus(share: PreviewShareDto, t: ReturnType<typeof useTranslate>): string {
+  if (share.revokedAt !== null) return t('previewShare.revokedAt', { date: formatDayTime(share.revokedAt) })
+  return t(share.expiresAt <= Date.now() ? 'previewShare.expiredAt' : 'previewShare.expiresAt', { date: formatDayTime(share.expiresAt) })
+}
+
+/** The same on larger screens, as a row of a list. An ended link has nothing left to copy nor to revoke. */
+function ShareLine({ share, onRevoke, revoking }: { share: PreviewShareDto; onRevoke?: () => void; revoking?: boolean }) {
+  const t = useTranslate()
+  return (
+    <ListRow data-preview-share off={!onRevoke} title={<span className="font-mono text-xs">{share.url.replace(/^https?:\/\/|\/$/g, '')}</span>} detail={shareStatus(share, t)}
+      trailing={onRevoke ? <>
+        <CopyKey text={share.url} label={t('previewShare.copy')} />
+        <Button variant="danger" size="low" busy={revoking} onClick={onRevoke}>{t('previewShare.revoke')}</Button>
+      </> : undefined} />
+  )
+}
+
 function ShareRow({ share, onRevoke, revoking }: { share: PreviewShareDto; onRevoke?: () => void; revoking?: boolean }) {
   const t = useTranslate()
   const [copied, setCopied] = useState(false)
-  const status = share.revokedAt !== null
-    ? t('previewShare.revokedAt', { date: formatDayTime(share.revokedAt) })
-    : share.expiresAt <= Date.now()
-      ? t('previewShare.expiredAt', { date: formatDayTime(share.expiresAt) })
-      : t('previewShare.expiresAt', { date: formatDayTime(share.expiresAt) })
+  const status = shareStatus(share, t)
   return (
     <div data-preview-share className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2">
       <div className="min-w-0 flex-1">

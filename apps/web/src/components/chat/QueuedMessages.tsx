@@ -1,12 +1,14 @@
 import { Clock, FastForward, Paperclip, Pencil, Play, RotateCw, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { parseSessionMessage } from '@sillage/protocol'
 import type { QueuedMessage } from '../../lib/chat-fold'
 import { cancelQueuedMessage, resumeQueuedMessage, steerQueuedMessage } from '../../lib/conversations'
+import { focusComposer } from '../../lib/composer-focus'
 import { prefillComposer } from '../../lib/composer-ref'
 import { isOutgoing } from '../../lib/outbox'
 import { ConfirmDialog, IconButton, cx } from '../ui'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { OutgoingFooter } from './OutgoingFooter'
 
 /**
@@ -29,6 +31,7 @@ export function QueuedMessages({
   running: boolean
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,6 +58,60 @@ export function QueuedMessages({
     setConfirmToken(null)
     void run(queueId, () => resumeQueuedMessage(conversationId, queueId, recoveryToken), t('queued.resume.failed'))
   }
+
+  const steer = ({ queueId }: QueuedMessage) => void run(queueId, () => steerQueuedMessage(conversationId, queueId), t('queued.steer.failed'))
+  const remove = ({ queueId }: QueuedMessage) => void run(queueId, () => cancelQueuedMessage(conversationId, queueId), t('queued.remove.failed'))
+  const edit = ({ queueId, text }: QueuedMessage) => void run(queueId, async () => {
+    await cancelQueuedMessage(conversationId, queueId)
+    prefillComposer(text)
+  }, t('queued.edit.failed'))
+  // Not with attachments: the queue keeps only their count, so they would be lost.
+  const editable = (message: QueuedMessage) => canCancel && message.recovery !== 'uncertain' && message.attachmentCount === 0 && !parseSessionMessage(message.text)
+  const attached = ({ attachmentCount: count }: QueuedMessage) => count > 0 ? t(count > 1 ? 'queued.attachments.many' : 'queued.attachments.one', { count }) : null
+
+  const confirmation = confirmMessage ? (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => { if (!open) setConfirmToken(null) }}
+      title={t('queued.resend.title')}
+      confirmLabel={t('queued.resend')}
+      onConfirm={() => resume(confirmMessage)}
+    >
+      <p>{t('queued.resend.detail')}</p>
+      <p className="line-clamp-3 break-words whitespace-pre-wrap">{parseSessionMessage(confirmMessage.text)?.body ?? confirmMessage.text}</p>
+    </ConfirmDialog>
+  ) : null
+
+  // Its line leaves with its keys: one goes on in the message.
+  const andWrite = (act: () => void) => (event: MouseEvent<HTMLElement>) => {
+    act()
+    focusComposer(event.currentTarget)
+  }
+  if (!phone) return (
+    <div className="thread-queue">
+      {messages.map((message) => (
+        <div key={message.queueId} data-queued-message="" className={cx('thread-queued', busy === message.queueId && 'opacity-50')}>
+          <QueuedText text={message.text} />
+          {isOutgoing(message) ? <OutgoingFooter id={message.queueId} /> : <div className="thread-wait">
+            <span className={cx('min-w-0 flex-1', message.recovery && 'font-medium text-ink')}>
+              {[message.recovery ? t(message.recovery === 'uncertain' ? 'queued.uncertain' : 'queued.held') : t(running ? 'queued.waiting.one' : 'queued.title'), attached(message)].filter(Boolean).join(', ')}
+            </span>
+            {canCancel && message.recovery && message.recoveryToken ? (
+              <IconButton size="sm" label={t(message.recovery === 'uncertain' ? 'queued.resend' : 'queued.resume')} disabled={busy !== null}
+                onClick={message.recovery === 'uncertain' ? () => setConfirmToken(message.recoveryToken ?? null) : andWrite(() => resume(message))} className="text-accent">
+                {message.recovery === 'uncertain' ? <RotateCw size={14} /> : <Play size={14} />}
+              </IconButton>
+            ) : null}
+            {canSteer && !message.recovery ? <IconButton size="sm" label={t('queued.steer')} disabled={busy !== null} onClick={andWrite(() => steer(message))}><FastForward size={14} /></IconButton> : null}
+            {editable(message) ? <IconButton size="sm" label={t('queued.edit')} disabled={busy !== null} onClick={() => edit(message)}><Pencil size={14} /></IconButton> : null}
+            {canCancel ? <IconButton size="sm" label={t('queued.remove')} disabled={busy !== null} onClick={andWrite(() => remove(message))}><X size={14} /></IconButton> : null}
+          </div>}
+        </div>
+      ))}
+      {confirmation}
+      {error ? <p role="alert" className="text-xs text-critical">{error}</p> : null}
+    </div>
+  )
 
   return (
     <div className="flex flex-col items-end gap-1.5">
@@ -90,12 +147,7 @@ export function QueuedMessages({
             {message.attachmentCount > 0 ? (
               <p className="mt-1 flex items-center gap-1 text-[0.6875rem] text-ink-faint">
                 <Paperclip size={11} />
-                {t(
-                  message.attachmentCount > 1
-                    ? 'queued.attachments.many'
-                    : 'queued.attachments.one',
-                  { count: message.attachmentCount },
-                )}
+                {attached(message)}
               </p>
             ) : null}
           </div>
@@ -117,35 +169,20 @@ export function QueuedMessages({
               label={t('queued.steer')}
               size="sm"
               disabled={busy !== null}
-              onClick={() =>
-                void run(
-                  message.queueId,
-                  () => steerQueuedMessage(conversationId, message.queueId),
-                  t('queued.steer.failed'),
-                )
-              }
+              onClick={() => steer(message)}
               className="text-accent hover:bg-accent-wash hover:text-accent"
             >
               <FastForward size={15} />
             </IconButton>
           ) : null}
 
-          {/* Back to the composer to rework it. Not with attachments: the queue keeps only their count, so they would be lost. */}
-          {canCancel && message.recovery !== 'uncertain' && message.attachmentCount === 0 && !parseSessionMessage(message.text) ? (
+          {/* Back to the composer to rework it. */}
+          {editable(message) ? (
             <IconButton
               label={t('queued.edit')}
               size="sm"
               disabled={busy !== null}
-              onClick={() =>
-                void run(
-                  message.queueId,
-                  async () => {
-                    await cancelQueuedMessage(conversationId, message.queueId)
-                    prefillComposer(message.text)
-                  },
-                  t('queued.edit.failed'),
-                )
-              }
+              onClick={() => edit(message)}
               className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
             >
               <Pencil size={13} />
@@ -157,13 +194,7 @@ export function QueuedMessages({
               label={t('queued.remove')}
               size="sm"
               disabled={busy !== null}
-              onClick={() =>
-                void run(
-                  message.queueId,
-                  () => cancelQueuedMessage(conversationId, message.queueId),
-                  t('queued.remove.failed'),
-                )
-              }
+              onClick={() => remove(message)}
               className="opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
             >
               <X size={14} />
@@ -172,18 +203,7 @@ export function QueuedMessages({
         </div>
       ))}
 
-      {confirmMessage ? (
-        <ConfirmDialog
-          open
-          onOpenChange={(open) => { if (!open) setConfirmToken(null) }}
-          title={t('queued.resend.title')}
-          confirmLabel={t('queued.resend')}
-          onConfirm={() => resume(confirmMessage)}
-        >
-          <p>{t('queued.resend.detail')}</p>
-          <p className="line-clamp-3 break-words whitespace-pre-wrap">{parseSessionMessage(confirmMessage.text)?.body ?? confirmMessage.text}</p>
-        </ConfirmDialog>
-      ) : null}
+      {confirmation}
 
       {error ? (
         <p role="alert" className="max-w-[85%] text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">
@@ -201,14 +221,14 @@ export function QueuedMessages({
 function QueuedText({ text }: { text: string }) {
   const t = useTranslate()
   const envelope = parseSessionMessage(text)
-  if (!envelope) return <p className="text-sm whitespace-pre-wrap text-ink-soft">{text}</p>
+  if (!envelope) return <p className="text-sm whitespace-pre-wrap text-ink-soft roomy:text-base roomy:break-words">{text}</p>
 
   return (
     <>
       <p className="text-[0.6875rem] text-ink-faint">
         {t('sessionMessage.queued.from', { title: envelope.title || envelope.from })}
       </p>
-      <p className="text-sm whitespace-pre-wrap text-ink-soft">{envelope.body}</p>
+      <p className="text-sm whitespace-pre-wrap text-ink-soft roomy:text-base roomy:break-words">{envelope.body}</p>
     </>
   )
 }

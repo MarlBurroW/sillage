@@ -10,6 +10,8 @@ import { MenuContent, MenuRoot, menuScrollClass, separatorClass, useAfterMenu } 
 export interface ToolbarEntry<K extends string = string> {
   key: K
   label: string
+  /** More about it, for the pointer that rests on its row: the station of the radio. */
+  title?: string
   icon: ReactNode
   run: () => void
   /** A switch that is on: focus mode, the card shown, the side question open. */
@@ -65,7 +67,7 @@ export function MoreItems<K extends string>({ entries, nameOf, onPin, onCustomiz
   return (
     <>
       {entries.map((entry) => (
-        <DropdownMenu.Item key={entry.key} disabled={entry.disabled} data-more-entry={entry.key}
+        <DropdownMenu.Item key={entry.key} disabled={entry.disabled} title={entry.title} data-more-entry={entry.key}
           onSelect={() => { if (entry.afterClose) after(entry.run); else entry.run() }}
           className={cx(
             'sg-menu-row group flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md py-1 pr-1 pl-2.5 text-sm outline-none pointer-coarse:min-h-12',

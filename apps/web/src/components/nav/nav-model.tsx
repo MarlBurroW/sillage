@@ -3,7 +3,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { useMatch } from 'react-router-dom'
 import { useFollowedActivity, type ActivityCounts } from '../../lib/activity'
 import { usePublishAwaiting } from '../../lib/awaiting'
-import { benchmarkState, useBenchmarks, useWaitingRuns } from '../../lib/benchmarks'
+import { benchmarkState, useBenchmarks } from '../../lib/benchmarks'
 import { useAllConversations } from '../../lib/conversations'
 import { useStatusFeed } from '../../lib/conversation-status'
 import { useFeature } from '../../lib/features'
@@ -48,8 +48,7 @@ function useModel() {
     return waiting ? { ...counts, awaiting: counts.awaiting + waiting } : counts
   }
   const runningBenchmarks = benchmarks?.filter((benchmark) => benchmarkState(benchmark) === 'running') ?? []
-  // A run that asked something stalls its measurement: it waits on the user like any session.
-  const waitingRuns = useWaitingRuns(benchmarks)
+  const { waitingRuns } = activity
   // One question, however many sessions the restart cut.
   const cutSessions = activity.cutSessions.length
   // Automations keep to their own entry: runs are not followed sessions, so the total leaves them out.

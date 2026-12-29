@@ -4,6 +4,8 @@ import type { CardLinkDto } from '@sillage/protocol'
 import { columnLabel } from '../board/columns'
 import { cx } from '../ui'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
+import { SuggestionList } from './SuggestionList'
 
 /** Card suggestions after #, above input like files because phone keyboards cover the bottom. */
 export function CardPicker({
@@ -25,6 +27,11 @@ export function CardPicker({
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView({ block: 'nearest' })
   }, [active])
+
+  if (!usePhoneLayout()) {
+    return <SuggestionList label={t('card.picker.aria')} empty={loading ? null : t('card.picker.empty')} active={active} onHover={onHover} onPick={(index) => onPick(cards[index]!)}
+      items={cards.map((card) => ({ key: card.id, icon: <SquareKanban size={15} className="roomy:size-4" />, mark: `#${card.number}`, name: card.title, detail: columnLabel(card.column) }))} />
+  }
 
   if (!loading && cards.length === 0) {
     return (

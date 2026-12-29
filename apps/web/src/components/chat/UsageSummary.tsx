@@ -3,6 +3,7 @@ import type { RateLimitState } from '../../lib/chat-fold'
 import { formatDateTime } from '../../lib/dates'
 import { translate, useTranslate } from '../../lib/i18n'
 import { quotaWindowLabel } from '../../lib/usage'
+import { usePhoneLayout } from '../../lib/viewport'
 import { formatCount, formatTokens, formatUsd } from '../../lib/format'
 import { cx } from '../ui'
 
@@ -59,6 +60,7 @@ export function UsageSummary({
   cacheReadTokens,
 }: UsageSummaryProps) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   // Cache dominates actual usage: excluding it would show dozens of tokens instead of tens of thousands.
   const tokens = inputTokens + outputTokens + cacheCreationTokens + cacheReadTokens
   const showCost = account?.billedBySubscription === false && costUsd > 0
@@ -74,7 +76,7 @@ export function UsageSummary({
             cacheRead: formatCount(cacheReadTokens),
           })}
         >
-          {t('usage.tokens.total', { count: formatTokens(tokens) })}
+          {t(phone ? 'usage.tokens.total' : 'usage.tokens.full', { count: formatTokens(tokens) })}
         </span>
       ) : null}
 

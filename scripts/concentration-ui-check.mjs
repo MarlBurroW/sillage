@@ -140,7 +140,9 @@ try {
       assert.equal(await composer.inputValue(), 'Brouillon conservé pendant la lecture')
       if (phone) assert.equal(await toolbar.count(), 0, 'The session’s line leaves with its tools')
       else assert.equal(await page.locator('aside[aria-label]').first().getAttribute('inert'), '')
-      assert.equal(await page.getByRole('region', { name: 'Worktree de la conversation' }).count(), 0)
+      // The bar leaves in a short slide.
+      await page.locator('[data-session-place]').first().waitFor({ state: 'hidden' })
+      assert.equal(await page.locator('[data-session-place]:visible').count(), 0)
       assert.equal(await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).isVisible(), false)
       // Only Add, Settings and Send at rest. A phone's field is as bare outside this mode, and keeps its microphone.
       if (!phone) assert.equal(await page.locator('form button:visible').count(), 3)

@@ -47,6 +47,9 @@ async function ready(url, child) {
 }
 
 
+/** The parts of a sentence, whatever stands between them. */
+const sentenceOf = (text) => text.replace(/·/g, ' ').replace(/\s+/g, ' ').trim()
+
 async function checkResults(page, base, profile) {
   const variants = ['Opus', 'Sonnet', 'Codex'].map((label, index) => ({
     id: `v${index}`, label, config: { agent: index === 2 ? 'codex' : 'claude', model: label, effort: 'medium' },
@@ -80,28 +83,33 @@ async function checkResults(page, base, profile) {
     // A menu closed by the page before gives its place in the history back a moment later.
     await page.waitForFunction(() => !history.state?.sg?.depth)
     await page.evaluate(() => { localStorage.removeItem('sillage.benchmark.blind.comparison'); localStorage.removeItem('sillage.benchmark.outputs') })
-    await page.goto(base + '/benchmarks/comparison')
+    const wide = size === 'desktop'
+    await page.goto(base + '/benchmarks/comparison?tab=measures')
+    // Wide, what was asked and how it runs is in a window; a phone reads it above the measures.
+    if (wide) await page.locator('[data-benchmark-brief-open]').click()
     const facts = page.locator('[data-benchmark-facts]')
     await facts.waitFor()
-    assert.equal((await facts.innerText()).replace(/\s+/g, ' '), '3 variantes · 2 runs chacune · 10 en parallèle · 20 min max par run')
-    // Wide, the two buttons sit on the sentence's line; on a phone they wrap below it, never past the edge.
+    assert.equal(sentenceOf(await facts.innerText()), '3 variantes 2 runs chacune 10 en parallèle 20 min max par run')
+    // The buttons stand under the sentence, never past the edge.
     const sentence = await facts.boundingBox()
     const buttons = await page.locator('[data-benchmark-settings-edit]').boundingBox()
-    if (size === 'desktop') assert.ok(Math.abs(sentence.y + sentence.height / 2 - buttons.y - buttons.height / 2) < 4, 'the buttons sit on the sentence line')
-    else assert.ok(buttons.y >= sentence.y + sentence.height, 'the buttons wrap below the sentence')
+    assert.ok(buttons.y >= sentence.y + sentence.height, 'the buttons stand below the sentence')
     assert.ok(buttons.x + buttons.width <= viewport.width, 'the buttons stay on screen')
+    if (wide) { await page.keyboard.press('Escape'); await facts.waitFor({ state: 'detached' }) }
     const run = page.locator('[data-benchmark-run]').first()
     await run.waitFor()
     // Large counts read compact ("62,2 k"); the exact value stays in the tooltip.
-    assert.match(await run.locator('td[data-metric="inputTokens"]').getAttribute('title'), /62[\s\u202f\u00a0]?237/)
+    const tokens = page.locator('[data-benchmark-run] td[data-metric="inputTokens"]').first()
+    if (wide) { await tokens.hover(); await page.getByRole('tooltip').getByText(/62[\s\u202f\u00a0]?237/).waitFor(); await page.mouse.move(0, 0) }
+    else assert.match(await run.locator('td[data-metric="inputTokens"]').getAttribute('title'), /62[\s\u202f\u00a0]?237/)
     const codex = page.locator('[data-benchmark-run]').nth(4)
     assert.equal((await codex.locator('td[data-metric="costUsd"]').textContent()).trim(), '—')
     await page.screenshot({ path: join(shots, `${profile}-${size}-measures.png`) })
 
     for (const format of ['csv', 'json']) {
-      // On a phone, in the « ⋯ » of the bar.
-      if (size === 'mobile') await page.locator('[data-benchmark-more]').click()
-      else await page.getByRole('button', { name: 'Exporter les résultats', exact: true }).click()
+      // In the « ⋯ » of the bar, at every width.
+      if (wide) await page.locator('.desk-bar-keys').getByRole('button', { name: 'Plus', exact: true }).click()
+      else await page.locator('[data-benchmark-more]').click()
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         page.getByRole('menuitem', { name: format === 'csv' ? 'Mesures en CSV' : 'Tout en JSON', exact: true }).click(),
@@ -120,13 +128,16 @@ async function checkResults(page, base, profile) {
     }
 
     await page.getByRole('tab', { name: 'Graphique', exact: true }).click()
-    await page.getByRole('combobox', { name: 'Mesure', exact: true }).click()
-    await page.getByRole('option', { name: 'Tokens entrée', exact: true }).click()
-    assert.match(await page.locator('[data-chart-row="Opus"]').getAttribute('aria-label'), /62[\s\u202f\u00a0]?237/)
+    // Wide, every measure has its chart; a phone shows the one it is asked.
+    const bar = async (measure, variant) => {
+      if (wide) return page.getByRole('region', { name: measure, exact: true }).locator(`[data-chart-row="${variant}"]`)
+      await page.getByRole('combobox', { name: 'Mesure', exact: true }).click()
+      await page.getByRole('option', { name: measure, exact: true }).click()
+      return page.locator(`[data-chart-row="${variant}"]`)
+    }
+    assert.match(await (await bar('Tokens entrée', 'Opus')).getAttribute('aria-label'), /62[\s\u202f\u00a0]?237/)
     await page.screenshot({ path: join(shots, `${profile}-${size}-tokens.png`) })
-    await page.getByRole('combobox', { name: 'Mesure', exact: true }).click()
-    await page.getByRole('option', { name: 'Coût', exact: true }).click()
-    assert.match(await page.locator('[data-chart-row="Codex"]').getAttribute('aria-label'), /—/)
+    assert.match(await (await bar('Coût', 'Codex')).getAttribute('aria-label'), /—/)
 
     await page.getByRole('tab', { name: 'Productions', exact: true }).click()
     const outputs = page.locator('[data-benchmark-deliverables]')
@@ -137,20 +148,24 @@ async function checkResults(page, base, profile) {
     assert.ok(Math.abs(a.y - b.y) < 2, 'different filenames of the same kind share a row')
     assert.ok(b.x > a.x + a.width, 'variants occupy neighboring columns')
     // A card shows one thing at a time: the other pages of a variant are in its own menu.
-    await outputs.locator('[data-output-column]').first().getByRole('button', { name: 'Choisir ce que montre cette carte' }).click()
-    await page.getByRole('menuitem', { name: /about\.html/ }).waitFor()
+    await outputs.locator('[data-output-column]').first().getByRole('button', { name: /^Choisir ce que montre cette carte/ }).click()
+    await page.getByRole(wide ? 'menuitemradio' : 'menuitem', { name: /about\.html/ }).waitFor()
     await page.keyboard.press('Escape')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal scrolling stays inside the comparison')
     await page.screenshot({ path: join(shots, `${profile}-${size}-outputs.png`) })
-    await outputs.getByRole('radio', { name: 'Run 2', exact: true }).click()
+    if (wide) { await page.locator('[data-output-display]').click(); await page.getByRole('menuitemcheckbox', { name: 'Run 2', exact: true }).click(); await page.keyboard.press('Escape') }
+    else await outputs.getByRole('radio', { name: 'Run 2', exact: true }).click()
+    await page.waitForFunction(() => /preview-v1-2/.test(document.querySelector('iframe[title="piano.html"]')?.src ?? ''))
     assert.match(await piano.getAttribute('src'), /preview-v1-2/)
 
-    await page.getByRole('button', { name: 'Évaluer à l’aveugle', exact: true }).click()
+    if (wide) { await page.locator('.desk-bar-keys').getByRole('button', { name: 'Plus', exact: true }).click(); await page.getByRole('menuitem', { name: 'Évaluer à l’aveugle', exact: true }).click() }
+    else await page.getByRole('button', { name: 'Évaluer à l’aveugle', exact: true }).click()
     await page.locator('[data-benchmark-blind]').waitFor()
-    assert.ok(!(await page.locator('[data-benchmark-blind] [data-output-column]').allTextContents()).some((text) => text.includes('Sonnet')), 'blind headings hide the model')
-    const blindIndex = page.locator('[data-benchmark-blind] iframe[title="index.html"]').first()
-    const blindPiano = page.locator('[data-benchmark-blind] iframe[title="piano.html"]')
-    assert.ok(Math.abs((await blindIndex.boundingBox()).y - (await blindPiano.boundingBox()).y) < 2)
+    await page.locator('[data-output-column="Variante A"]').waitFor()
+    assert.ok(!(await page.locator('[data-output-column]').allTextContents()).some((text) => text.includes('Sonnet')), 'blind headings hide the model')
+    // Letters are drawn at random, and three cards may take two lines: the first two are neighbours whoever they are.
+    const [first, second] = [0, 1].map((place) => outputs.locator('[data-output-column] iframe').nth(place))
+    assert.ok(Math.abs((await first.boundingBox()).y - (await second.boundingBox()).y) < 2)
     await page.getByRole('button', { name: 'Révéler les variantes', exact: true }).click()
   }
 }
@@ -217,7 +232,14 @@ try {
       await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Parallélisme configurable')
       await page.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Test')
       await page.locator('[data-benchmark-variant]').first().waitFor()
-      for (const invalid of ['0', '1.5', '121', '']) {
+      if (size === 'desktop') {
+        // The field keeps itself within its bounds: what is out of them is brought back on leaving it.
+        for (const [typed, kept] of [['0', '1'], ['1.5', '2'], ['121', '120'], ['', '120']]) {
+          await field.fill(typed)
+          await field.blur()
+          await page.waitForFunction(([name, value]) => document.querySelector(`[data-run-setting="${name}"] input`)?.value === value, ['concurrency', kept])
+        }
+      } else for (const invalid of ['0', '1.5', '121', '']) {
         await field.fill(invalid)
         assert.ok(await page.getByRole('button', { name: 'Lancer le benchmark', exact: true }).isDisabled())
       }
@@ -228,21 +250,24 @@ try {
       await page.screenshot({ path: join(shots, profile + '-' + size + '-form.png') })
       await page.getByRole('button', { name: 'Lancer le benchmark', exact: true }).click()
       await page.getByRole('heading', { name: 'Parallélisme configurable', exact: true }).waitFor()
+      const wide = size === 'desktop'
+      const brief = async () => { if (wide) await page.locator('[data-benchmark-brief-open]').click() }
       // Scrolling the page must take the tabs away with it: pinned, they covered what was being read.
       assert.notEqual(await page.getByRole('tablist').evaluate((list) => getComputedStyle(list).position), 'sticky')
       // The brief reads as one sentence, and each button names what it changes.
       const facts = page.locator('[data-benchmark-facts]')
-      assert.match((await facts.innerText()).replace(/\s+/g, ' '), /^\d+ variantes? · 1 run chacune · 7 en parallèle · 20 min max par run$/)
+      await brief()
+      assert.match(sentenceOf(await facts.innerText()), /^\d+ variantes? 1 run chacune 7 en parallèle 20 min max par run$/)
       const edit = page.locator('[data-benchmark-settings-edit]')
       assert.equal(await edit.innerText(), 'Réglages')
       assert.equal(await page.locator('[data-benchmark-lineup-edit]').innerText(), 'Variantes')
       // One dialog adjusts the three run settings, in one request.
       await edit.click()
-      const dialog = page.getByRole('dialog')
+      const dialog = page.getByRole('dialog').filter({ hasNot: facts })
       const fields = {
         repetitions: dialog.getByRole('spinbutton', { name: 'Runs par variante', exact: true }),
         concurrency: dialog.getByRole('spinbutton', { name: 'Exécutions simultanées', exact: true }),
-        duration: dialog.getByRole('spinbutton', { name: 'Durée maximale (min)', exact: true }),
+        duration: dialog.getByRole('spinbutton', { name: wide ? 'Durée maximale' : 'Durée maximale (min)', exact: true }),
       }
       assert.deepEqual([await fields.repetitions.inputValue(), await fields.concurrency.inputValue(), await fields.duration.inputValue()], ['1', '7', '20'])
       const save = dialog.getByRole('button', { name: 'Enregistrer', exact: true })
@@ -260,7 +285,9 @@ try {
       await save.click()
       await dialog.waitFor({ state: 'detached' })
       // A limit past an hour reads in hours; the sentence wraps between its parts, never past the screen.
-      assert.match((await facts.innerText()).replace(/\s+/g, ' '), /· 3 runs chacune · 2 en parallèle · 1 h 30 min max par run$/)
+      if (wide && !await facts.isVisible()) await brief()
+      await facts.getByText(/1 h 30/).waitFor()
+      assert.match(sentenceOf(await facts.innerText()), / 3 runs chacune 2 en parallèle 1 h 30 min max par run$/)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       await page.screenshot({ path: join(shots, profile + '-' + size + '-brief.png') })
       await edit.click()

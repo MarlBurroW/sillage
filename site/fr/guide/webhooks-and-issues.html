@@ -94,8 +94,8 @@ l’automatisation n’appartient alors à aucun projet et toi seul la vois (voi
 <li>Sous <span class="ui-path"><span class="ui">Démarre</span></span>, choisis <span class="ui-path"><span class="ui">Par un webhook</span></span>.</li>
 <li>Choisis un <span class="ui-path"><span class="ui">Modèle</span></span> : <span class="ui-path"><span class="ui">Webhook générique</span></span>, ou un
 préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une
-nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un <span class="ui-path"><span class="ui">Nom</span></span> et un
-<span class="ui-path"><span class="ui">Prompt</span></span>, puis clique sur <span class="ui-path"><span class="ui">Créer et configurer</span></span>.</li>
+nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un <span class="ui-path"><span class="ui">Nom</span></span>, puis clique
+sur <span class="ui-path"><span class="ui">Créer et configurer</span></span>.</li>
 <li>Sur la page de l’automatisation, sous <span class="ui-path"><span class="ui">Configuration</span></span>, ouvre
 <span class="ui-path"><span class="ui">Connexion</span></span>. Donne au service l’<span class="ui-path"><span class="ui">URL</span></span> et le
 <span class="ui-path"><span class="ui">Secret</span></span> (<span class="ui-path"><span class="ui">Afficher le secret</span></span>). Pour GitHub : Settings du
@@ -107,7 +107,7 @@ tes conditions attendent.</li>
 contrôle, quiconque obtient l’adresse peut démarrer des sessions sur le projet : réserve cela
 aux tests.</li>
 </ol>
-<p><span class="ui-path"><span class="ui ui-long">Nouvelle adresse et nouveau secret</span></span> remplace l’adresse et le secret ; l’ancienne adresse cesse de
+<p>Tu peux remplacer l’adresse et le secret à tout moment au même endroit ; l’ancienne adresse cesse de
 fonctionner aussitôt, pense à mettre à jour le service appelant.</p>
 <h2 id="decider-quels-appels-demarrent-une-session" data-alternate="decide-which-calls-start-a-session">Décider quels appels démarrent une session<a class="anchor" href="#decider-quels-appels-demarrent-une-session" aria-label="Lien vers cette section">#</a></h2>
 <p>Sous <span class="ui-path"><span class="ui">Configuration</span></span>, la page de l’automatisation a cinq sections :
@@ -123,10 +123,8 @@ sable (sans réseau, sans fichiers, 100 ms au plus) qui renvoie <code>null</code
 <li><strong>Prompt.</strong> Ce que chaque session reçoit. Cite l’appel avec <code>{{payload.…}}</code> et les valeurs du
 script avec <code>{{vars.nom}}</code>. Clique sur un champ dans le banc d’essai pour l’insérer.</li>
 <li><strong>Agent.</strong> Le CLI, le modèle, l’effort et les permissions de la session que chaque appel ouvre.</li>
-<li><strong>Garde-fous.</strong> La <span class="ui-path"><span class="ui">Durée maximale (min)</span></span> de la session, ce qui se passe
-<span class="ui-path"><span class="ui ui-long">Si le tir précédent tourne encore</span></span> (<span class="ui-path"><span class="ui">sauter</span></span> abandonne l’appel,
-<span class="ui-path"><span class="ui">attendre</span></span> le met en file, en fusionnant les appels en attente sur le même
-sujet), si l’agent peut te demander une décision (voir plus bas), le champ
+<li><strong>Garde-fous.</strong> Combien de temps une session peut durer, ce qui se passe quand une autre tourne encore
+(l’appel est ignoré, ou attend son tour, et les appels en attente sur le même sujet sont fusionnés), si l’agent peut te demander une décision (voir plus bas), le champ
 <span class="ui-path"><span class="ui">Sujet</span></span>, l’en-tête <span class="ui-path"><span class="ui ui-long">En-tête d’identifiant de livraison</span></span> (pour ignorer un
 appel qu’un service envoie deux fois), et <span class="ui-path"><span class="ui ui-long">Lancements par heure avant la pause</span></span> (10 par défaut). Au-delà, l’automatisation se met en pause et te
 prévient dans Notifications, comme une tâche en échec (l’interrupteur
@@ -136,17 +134,19 @@ Les sessions qui marquent leurs propres publications GitHub ou GitLab sont recon
 dans une limite de chaîne de lancements, pour empêcher les boucles.</li>
 </ul>
 <h2 id="tester-avant-de-t-y-fier" data-alternate="test-before-you-rely-on-it">Tester avant de t’y fier<a class="anchor" href="#tester-avant-de-t-y-fier" aria-label="Lien vers cette section">#</a></h2>
-<p>Ouvre la vue <strong><span class="ui-path"><span class="ui">Tester</span></span></strong> de l’automatisation. Le
-<span class="ui-path"><span class="ui">Banc d’essai</span></span> prend un appel d’exemple ou un appel reçu, et montre en direct ce que
+<p>Le <span class="ui-path"><span class="ui">Banc d’essai</span></span> est à côté des réglages sur un écran large, et sous l’onglet
+<strong><span class="ui-path"><span class="ui">Tester</span></span></strong> partout. Il prend un appel d’exemple ou un appel reçu, et montre en direct ce que
 tes réglages en feraient : le verdict, le premier message que la session recevrait, et le résultat
 du script. Rien n’est lancé. <span class="ui-path"><span class="ui">Copier en curl</span></span> donne la commande qui envoie l’appel pour
 de vrai, signature comprise, ce qui peut démarrer une session.</p>
-<p>La vue <strong><span class="ui-path"><span class="ui">Historique</span></span></strong> est le <span class="ui-path"><span class="ui">Journal</span></span> : les 100
-derniers appels reçus, chacun avec son verdict (<span class="ui-path"><span class="ui">Lancé</span></span>,
+<p>L’onglet <strong><span class="ui-path"><span class="ui">Passages</span></span></strong> (<span class="ui-path"><span class="ui">Historique</span></span> sur un téléphone) garde les
+100 derniers appels reçus, chacun avec son verdict (<span class="ui-path"><span class="ui">Lancé</span></span>,
 <span class="ui-path"><span class="ui">Filtré</span></span>, <span class="ui-path"><span class="ui">Doublon</span></span>,
 <span class="ui-path"><span class="ui">Refusé</span></span>, <span class="ui-path"><span class="ui">Disjoncteur</span></span> et d’autres) et un
 lien vers la session qu’il a ouverte. <span class="ui-path"><span class="ui ui-long">Relancer cet appel pour de vrai</span></span> renvoie un appel reçu, et
-<span class="ui-path"><span class="ui">Essayer</span></span> le charge dans le banc d’essai.</p>
+<span class="ui-path"><span class="ui">Essayer sur le banc</span></span> le charge dans le banc d’essai.</p>
+<p>Les modifications s’enregistrent ensemble, avec <span class="ui-path"><span class="ui">Enregistrer</span></span> en haut de la page ou
+<kbd>Ctrl</kbd>+<kbd>S</kbd>.</p>
 <h2 id="entretenir-les-issues-d-un-depot-github" data-alternate="maintain-a-github-repository-s-issues">Entretenir les issues d’un dépôt GitHub<a class="anchor" href="#entretenir-les-issues-d-un-depot-github" aria-label="Lien vers cette section">#</a></h2>
 <p>Relie le board du projet à un dépôt GitHub, et ses issues apparaissent comme des cartes. La
 maintenance va plus loin : une nouvelle issue ouvre une session sur sa carte, et les commentaires
@@ -179,11 +179,12 @@ personne regarde. Si tu l’autorises, l’agent peut demander une décision : 
 bloquer, puis reprend dans sa session dès que tu réponds. Cela n’a rien à voir avec les demandes de
 permission d’un CLI.</p>
 <ol>
-<li>Active <span class="ui-path"><span class="ui ui-long">L'agent peut te demander de trancher</span></span> : dans la section <span class="ui-path"><span class="ui">Garde-fous</span></span>
-d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet
-<span class="ui-path"><span class="ui">Maintenance</span></span> du board. Les automatisations personnelles ne le proposent
-pas : les questions attendent dans l’Activité d’un projet.</li>
-<li>Règle <span class="ui-path"><span class="ui ui-long">Attente maximale d’une réponse (heures)</span></span> (de 1 à 168). Passé ce délai, le choix par défaut de la
+<li>Active-le : <span class="ui-path"><span class="ui ui-long">Peut te demander une décision</span></span> (<span class="ui-path"><span class="ui ui-long">L'agent peut te demander de trancher</span></span> sur un téléphone), dans
+la section <span class="ui-path"><span class="ui">Garde-fous</span></span> d’une tâche planifiée ou d’une automatisation par
+webhook, ou <span class="ui-path"><span class="ui ui-long">L'agent peut te demander de trancher</span></span> dans l’onglet <span class="ui-path"><span class="ui">Maintenance</span></span> du
+board. Les automatisations personnelles ne le proposent pas : les questions attendent dans
+l’Activité d’un projet.</li>
+<li>Règle combien de temps une réponse est attendue (de 1 à 168 heures). Passé ce délai, le choix par défaut de la
 question s’applique, ou l’agent apprend que personne n’a répondu.</li>
 </ol>
 <p>La question parvient au compte qui possède la tâche ou le lien du board, sous forme de toast

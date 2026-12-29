@@ -13,18 +13,20 @@ interface MenuProps {
   trigger: ReactNode
   children: ReactNode
   align?: 'start' | 'end'
+  /** Beside its button rather than under it, in a rail. */
+  side?: 'bottom' | 'right'
   onOpenChange?: (open: boolean) => void
   /** Lists that can grow (saved presets, recent items) scroll within the space left on screen. */
   scrollable?: boolean
 }
 
-export function Menu({ trigger, children, align = 'end', onOpenChange, scrollable = false }: MenuProps) {
+export function Menu({ trigger, children, align = 'end', side = 'bottom', onOpenChange, scrollable = false }: MenuProps) {
   // Rows are taller under a finger: there, any menu may outgrow the screen.
   const scrolls = useMediaQuery('(pointer: coarse)') || scrollable
   return (
     <MenuRoot trigger={trigger} onOpenChange={onOpenChange}>
       <DropdownMenu.Portal>
-        <MenuContent align={align} collisionPadding={scrolls ? screenPadding() : undefined} onPointerDownOutside={onlyCloses}
+        <MenuContent align={align} side={side} collisionPadding={scrolls ? screenPadding() : undefined} onPointerDownOutside={onlyCloses}
           className={cx('min-w-44', scrolls ? menuScrollClass : 'overflow-hidden')}>
           {children}
         </MenuContent>
@@ -37,20 +39,24 @@ export function Menu({ trigger, children, align = 'end', onOpenChange, scrollabl
 export function MenuContent({ className, ...props }: ComponentPropsWithRef<typeof DropdownMenu.Content>) {
   const after = useContext(AfterMenu)
   return (
-    <DropdownMenu.Content sideOffset={4} {...props} className={cx(menuClass, className)}
-      onCloseAutoFocus={(event) => {
-        const run = after.current
-        after.current = null
-        if (run || focusMovedOn()) event.preventDefault()
-        run?.()
-      }} />
+    <DropdownMenu.Content sideOffset={props.side === 'right' ? 8 : 4} {...props} className={cx(menuClass, className)} onCloseAutoFocus={(event) => { leaveMenu(event, after) }} />
   )
 }
 
 /** Closes the menu an entry belongs to. */
 const CloseMenu = createContext(() => {})
 /** What an entry left to do once its menu is gone. */
-const AfterMenu = createContext<{ current: (() => void) | null }>({ current: null })
+export const AfterMenu = createContext<{ current: (() => void) | null }>({ current: null })
+
+/** As a menu gives the focus back: not over what one of its entries opened. True when nothing was. */
+export function leaveMenu(event: Event, after: { current: (() => void) | null }): boolean {
+  const run = after.current
+  after.current = null
+  const free = !run && !focusMovedOn()
+  if (!free) event.preventDefault()
+  run?.()
+  return free
+}
 
 /**
  * For an entry that opens a panel beside the button of its menu: what it is given runs once the menu
@@ -60,6 +66,39 @@ const AfterMenu = createContext<{ current: (() => void) | null }>({ current: nul
 export function useAfterMenu(): (run: () => void) => void {
   const after = useContext(AfterMenu)
   return useCallback((run) => { after.current = run }, [after])
+}
+
+/** What a menu opened from, by a right click or a held finger: it has no key of its own to come back to. */
+const openedFrom = new WeakMap<Element, Element>()
+
+/** For the content of such a menu: `from` is read as it opens. */
+export const opensFrom = (from: () => Element | null) => (menu: HTMLElement | null) => {
+  const item = menu && from()
+  if (item) openedFrom.set(menu, item)
+}
+
+/** What a window opened by an entry comes back to: the key of its menu, or the line it was opened on. */
+export function menuKey(entry: Element): Element | null {
+  let key: Element | null = entry
+  for (let menu = key.closest('[role=menu]'); menu; menu = key?.closest('[role=menu]') ?? null) {
+    key = openedFrom.get(menu) ?? document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
+  }
+  return key
+}
+
+/** What had the focus last. A button turned off by the window it opens loses it before the window is drawn. */
+let left: { node: Element; menu: Element | null } | null = null
+// Its menu is read while it is still in it: an entry that changes the list it stands in goes alone, before the menu.
+if (typeof document !== 'undefined') document.addEventListener?.('focusout', ({ target }) => { left = { node: target as Element, menu: (target as Element).closest?.('[role=menu]') ?? null } })
+
+/** For a window or a panel, asked as it opens: the control it was opened with, a menu entry giving way to the key of its menu. */
+export function whatOpens(): HTMLElement | null {
+  // Drawn as text by a test, there is nothing to come back to.
+  if (typeof HTMLElement === 'undefined') return null
+  // Opened once its menu was gone (`useAfterMenu`), it finds the focus nowhere: it was in that menu.
+  const active = document.activeElement === document.body && (left?.menu || left?.node.matches(':disabled')) ? left.menu ?? left.node : document.activeElement
+  const key = active && menuKey(active)
+  return key instanceof HTMLElement && key !== document.body ? key : null
 }
 
 /** An entry may have opened a field or a window, which has the focus by the time its menu is gone. */
@@ -195,6 +234,30 @@ export function MenuCheckboxItem({
   )
 }
 
+/** One choice among a few, the current one ticked: choosing closes the menu. Each may say what it means under its name. */
+export function MenuChoices<T extends string>({ label, value, onChange, options }: {
+  label: string
+  value: T | null
+  onChange: (value: T) => void
+  options: { value: T; label: ReactNode; hint?: string }[]
+}) {
+  return (
+    <DropdownMenu.RadioGroup aria-label={label} value={value ?? ''} onValueChange={(chosen) => onChange(chosen as T)}>
+      {options.map((option) => (
+        <DropdownMenu.RadioItem key={option.value} value={option.value} className={cx(itemClass('neutral'), 'sg-menu-check relative pl-7 pointer-coarse:pl-8')}>
+          <DropdownMenu.ItemIndicator className="sg-menu-icon absolute left-2 flex items-center">
+            <Check size={13} className="roomy:size-4" />
+          </DropdownMenu.ItemIndicator>
+          <span className="min-w-0">
+            <span className="block">{option.label}</span>
+            {option.hint ? <span className="block max-w-72 text-xs text-ink-faint">{option.hint}</span> : null}
+          </span>
+        </DropdownMenu.RadioItem>
+      ))}
+    </DropdownMenu.RadioGroup>
+  )
+}
+
 export function MenuSeparator() {
   return <DropdownMenu.Separator className={separatorClass} />
 }
@@ -227,6 +290,8 @@ export function MenuSwatch({
     <DropdownMenu.Item asChild onSelect={onSelect}>
       <button
         type="button"
+        role="menuitemradio"
+        aria-checked={selected}
         aria-label={label}
         title={label}
         className={swatchClass(selected)}
@@ -237,20 +302,19 @@ export function MenuSwatch({
 }
 
 export function MenuSwatchRow({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2 pointer-coarse:gap-5 pointer-coarse:px-4 pointer-coarse:py-3">{children}</div>
+  return <div role="group" className="flex flex-wrap items-center gap-1.5 px-2.5 pt-1 pb-2 pointer-coarse:gap-5 pointer-coarse:px-4 pointer-coarse:py-3">{children}</div>
 }
 
 /**
  * A nested list, for choosing among a project's own items (moving a session to a topic). Radix
  * opens it on hover, arrow key or tap, so touch reaches it like any row.
  */
-export function MenuSub({ icon, label, hint, children }: { icon?: ReactNode; label: ReactNode; hint?: ReactNode; children: ReactNode }) {
+export function MenuSub({ icon, label, children }: { icon?: ReactNode; label: ReactNode; children: ReactNode }) {
   return (
     <DropdownMenu.Sub>
       <DropdownMenu.SubTrigger className={subTriggerClass}>
         {icon ? <span className="sg-menu-icon shrink-0">{icon}</span> : null}
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {hint ? <span className="max-w-28 shrink truncate text-xs text-ink-faint">{hint}</span> : null}
         <ChevronRight size={13} className="shrink-0 text-ink-faint roomy:size-3.5" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>

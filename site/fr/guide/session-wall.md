@@ -50,27 +50,30 @@ Tenir ces chiffres à jour ne coûte rien. Les sessions Claude Code et Codex rap
 leur compte en travaillant, et le mur lit de lui-même les connexions des CLI et les comptes Codex,
 Grok, Copilot et Antigravity, au plus toutes les quelques minutes tant qu’il est ouvert. Un
 abonnement Claude ajouté par jeton fait exception : le lire coûte un court tour de modèle sur ce
-même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Sa jauge affiche un tiret
-jusqu’à ce qu’une session tourne dessus, ou que tu cliques dessus.
+même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Il affiche
+**Pas encore lu** (un tiret sur un téléphone) jusqu’à ce qu’une session tourne dessus, ou
+que tu cliques dessus.
 
 **Affichage › Indicateurs** choisit ce que montre le bandeau et dans quel ordre :
 **Quotas des abonnements**, **Aujourd’hui**, et la
 **Mémoire** et le **Disque** de la machine, qui mènent à
 **Ressources**. Les jauges prennent le format **Barre**,
 **Anneau** ou **Texte**, et les quotas montrent la fenêtre
-**La plus chargée** ou **Toutes**. Sur un téléphone, le bandeau
-montre ce qui tient ; touche-le pour la liste complète. Tout éteint, le bandeau disparaît.
+**La plus chargée** ou **Toutes**. Le bandeau montre ce qui tient sur
+sa ligne : clique sur le nombre au bout (touche le bandeau sur un téléphone) pour voir le reste. Tout
+éteint, le bandeau disparaît.
 
 ## Lire une tuile
 
 Une tuile est une petite conversation : son projet avec son logo, son worktree, son CLI et son titre,
 ta dernière demande, la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
-montre sa demande (**Attente de réponse**) ; **Répondre** ouvre une décision qu’elle te
-soumet.
+montre sa demande (**Attente de réponse**). Une décision qu’elle te soumet montre aussi ses réponses :
+clique sur l’une d’elles, sa fenêtre s’ouvre avec cette réponse déjà choisie ; rien ne part avant
+**Envoyer**. Sur un téléphone, **Répondre** l’ouvre.
 
 Une ligne sous la tuile ajoute ce que tu veux savoir de chaque session : au départ
 **Modèle**, **Compte**, **Coût** et
-**Jetons**. **Affichage › Infos des cartes** choisit ce
+**Tokens**. **Affichage › Infos des cartes** choisit ce
 qu’elle montre et dans quel ordre, avec entre autres **Effort**,
 **Contexte utilisé**, **Tours**, **Commits et fichiers à fusionner**, **Pull request** et
 **Carte du board**. Ce choix suit ton compte sur tous tes appareils. Ce qu’une session n’a
@@ -96,8 +99,9 @@ une demande, réponds à une question, écris, change de modèle.
 - **Ouvrir en pleine page** quitte le mur pour la page de la session.
 - Sur téléphone, la session s’ouvre comme une page à part, et la flèche en haut à gauche ramène au mur.
 
-Clavier : <kbd>1</kbd> à <kbd>9</kbd> ouvrent une session, <kbd>Échap</kbd> la referme, et dans une
-vue enregistrée <kbd>/</kbd> va à la requête.
+Clavier : <kbd>1</kbd> à <kbd>9</kbd> ouvrent une session, <kbd>Échap</kbd> la referme, <kbd>Ctrl</kbd>
+<kbd>J</kbd> (<kbd>Cmd</kbd> <kbd>J</kbd> sur Mac) passe à la prochaine qui t’attend, et dans une vue
+enregistrée <kbd>/</kbd> va à la requête.
 
 ## Filtrer avec une requête
 

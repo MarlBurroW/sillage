@@ -13,6 +13,7 @@ import type {
   WorktreeStatusListDto,
 } from '@sillage/protocol'
 import { api } from './api'
+import { translate } from './i18n'
 import { queryKeys } from './query-keys'
 
 /**
@@ -42,13 +43,18 @@ export function useWorktreeStatuses(projectId: string | null | undefined) {
  * to its latest work. Null for main-tree sessions, which need no extra label: contrast identifies
  * others.
  */
-export function useConversationWorktree(conversation: Pick<ConversationDto, 'id' | 'projectId'>): WorktreeStatusDto | null {
+export function useConversationWorktree(conversation: Pick<ConversationDto, 'id' | 'projectId'> & { worktreeId?: string | null }): WorktreeStatusDto | null {
   const { data } = useWorktreeStatuses(conversation.projectId)
-  return useMemo(() => (data ? conversationWorktree(data, conversation.id) : null), [data, conversation.id])
+  const own = conversation.worktreeId
+  return useMemo(() => (data ? conversationWorktree(data, conversation.id, own) : null), [data, conversation.id, own])
 }
 
-/** Same choice outside React, for views that read several projects at once. */
-export function conversationWorktree(list: WorktreeStatusListDto, conversationId: string): WorktreeStatusDto | null {
+/**
+ * Same choice outside React, for views that read several projects at once. A list read between the
+ * creation of a tree and that of its session has the first without knowing the second: `worktreeId`,
+ * the folder the session was given, still finds it.
+ */
+export function conversationWorktree(list: WorktreeStatusListDto, conversationId: string, worktreeId?: string | null): WorktreeStatusDto | null {
   let edited: WorktreeStatusDto | null = null
   let editedAt = -1
   for (const tree of list.worktrees) {
@@ -60,7 +66,7 @@ export function conversationWorktree(list: WorktreeStatusListDto, conversationId
       editedAt = link.lastActiveAt
     }
   }
-  return edited
+  return edited ?? (worktreeId ? list.worktrees.find((tree) => tree.id === worktreeId) : undefined) ?? null
 }
 
 /**
@@ -223,4 +229,19 @@ export function useBulkCleanWorktrees(projectId: string) {
   )
 
   return { run, progress, items, error }
+}
+
+type TreeFigure =
+  | 'worktrees.modified' | 'worktrees.untracked' | 'worktrees.ahead' | 'worktrees.behind' | 'worktrees.kept' | 'worktrees.files'
+  | 'worktrees.clean.sessions' | 'worktrees.clean.services' | 'worktrees.clean.terminals'
+  | 'worktrees.bulk.confirm' | 'worktrees.bulk.selected' | 'worktrees.bulk.branches' | 'worktrees.bulk.sessions' | 'worktrees.bulk.done'
+
+/** So many files, commits, sessions: what trees hold and what their cleaning takes away, in words. */
+export function treeFigure(of: TreeFigure, count: number): string {
+  return translate(`${of}.${count > 1 ? 'many' : 'one'}`, { count })
+}
+
+/** The session living in a tree: its folder is the tree, so its tools read the tree's files and changes. */
+export function treeSession(tree: WorktreeStatusDto): string | null {
+  return tree.state === 'missing' ? null : tree.conversations.find((entry) => entry.link === 'worktree')?.id ?? null
 }

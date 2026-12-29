@@ -1,0 +1,669 @@
+/*
+ * What a thread holds, on every screen but a phone's. One left edge for the prose; the lines of what the
+ * agent did start on it with their arrow, their name 22 px further in, and touch each other. 12 px between
+ * blocks, 28 before what somebody wrote. Nothing here takes room when the pointer comes.
+ *
+ * Unlayered, like tools.css, whose rules it completes. One class a rule wherever it can be: a card of the
+ * wall draws the same rows lower (wall.css).
+ */
+@variant roomy {
+  /* 1. The column, and what separates its blocks */
+  .sg-conversation-content.sg-conversation-width {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    max-width: min(calc((var(--sg-conversation-width) - 96) * 1px), 100% - 48px);
+    padding: 24px 0;
+  }
+  .sg-conversation-content > * + * {
+    margin-top: 12px;
+  }
+  .sg-conversation-content > [data-by='user'] + *,
+  .sg-conversation-content > * + [data-by='agent']:not(:has(> .group > .sg-thinking:first-child)) {
+    margin-top: 12px;
+  }
+  .sg-conversation-content > * + [data-by='user']:not(:has(> .group > .thread-rule)) {
+    margin-top: 28px;
+  }
+  /* Lines that follow each other share their rules. A message made of reasoning alone is one of them, and one that opens on it touches what is above. */
+  .sg-conversation-content > :is(.step, .step-mark, .sg-tools-inline, .sg-tools-sober, [data-by='agent']:has(> .group > .sg-thinking:last-child)) + :is(.step, .step-mark, .thread-note, .sg-tools-inline, .sg-tools-sober, [data-by='agent']:has(> .group > .sg-thinking:first-child)) {
+    margin-top: 0;
+  }
+  /* A path is a button, a box of its own: it stands in its line as a word in code does, without pushing the next one away. */
+  .sg-conversation-content .sg-markdown .sg-file {
+    margin-block: calc(-0.1em - 1px);
+  }
+
+  /* 2. A line: a call, a sequence of them, reasoning, a plan, the changes of a turn */
+  .step {
+    position: relative;
+    min-width: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--sg-ink-faint);
+  }
+  .step-top {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 36px;
+    border-bottom: 1px solid var(--sg-line);
+  }
+  .step-line,
+  .sg-tool-heading,
+  .sg-tool-group-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: left;
+    color: var(--sg-ink-faint);
+    border-radius: 0;
+  }
+  .step-line {
+    flex: 1;
+    height: 100%;
+  }
+  .sg-tool {
+    position: relative;
+    border-bottom: 0;
+  }
+  .sg-tool-heading,
+  .sg-tool-group-heading {
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-bottom: 1px solid var(--sg-line);
+    /* Its sweep stays inside; its arrow, once turned down, reaches 2 px past the edge it stands on. */
+    overflow: clip;
+    overflow-clip-margin: 2px;
+  }
+  .step-line > .step-arrow,
+  .sg-tool-heading > svg:first-child,
+  .sg-tool-group-heading > svg:first-child {
+    flex-shrink: 0;
+    margin: 0 5px 0 -5px;
+    color: var(--sg-ink-faint);
+    transition: rotate var(--sg-t-touch) ease-out;
+  }
+  .step-line[aria-expanded='true'] > .step-arrow {
+    rotate: 90deg;
+  }
+  .step-line[data-still] {
+    padding-left: 22px;
+  }
+  :is(.step-top, .sg-tool-heading, .sg-tool-group-heading):not(:has(> [data-still])) {
+    @variant hover {
+      background: linear-gradient(to right, transparent, var(--sg-surface-high) 8%, var(--sg-surface-high) 92%, transparent);
+    }
+  }
+  .step-line:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid var(--sg-accent);
+    outline-offset: -2px;
+  }
+  .step-name,
+  .sg-tool-label,
+  .sg-tool-group-heading > .font-medium {
+    flex-shrink: 0;
+    font-weight: 500;
+    color: var(--sg-ink);
+  }
+  .step-name {
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .step-detail {
+    flex: 1;
+    min-width: 0;
+  }
+  .step-time,
+  .sg-tool-time,
+  .sg-tool-duration {
+    flex-shrink: 0;
+    min-width: 44px;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--sg-ink-faint);
+  }
+  .step-keys,
+  .sg-tool-key {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    color: var(--sg-ink-faint);
+  }
+  .step-keys {
+    gap: 2px;
+    margin: 0 -7px 0 8px;
+  }
+  .step-keys > .sg-tool-counts {
+    margin: 0 6px 0 4px;
+  }
+  /* A button with an edge of its own stops where the lines do. */
+  .sg-request-past > .step-top > .step-keys:has(> :last-child:not([data-ghost])) {
+    margin-right: 0;
+  }
+  .sg-tool-key {
+    position: absolute;
+    top: 0;
+    right: -7px;
+    height: 35px;
+    min-height: 0;
+  }
+  .sg-tool[data-keyed] > .sg-tool-heading {
+    padding-right: 34px;
+  }
+  /* Comes under the pointer, in the empty part of the line. */
+  @media (hover: hover) and (pointer: fine) {
+    .step-hidden {
+      opacity: 0;
+      transition: opacity var(--sg-t-touch) ease-out;
+    }
+    .step:is(:hover, :focus-within) .step-hidden {
+      opacity: 1;
+    }
+  }
+  .step-key {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    margin-right: 2px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    white-space: nowrap;
+    color: var(--sg-ink-soft);
+    outline-offset: -2px;
+  }
+  .step-key {
+    @variant hover {
+      background: var(--sg-surface-high);
+      color: var(--sg-ink);
+    }
+  }
+  /* Where what a call launched stands, under its line. */
+  .step-under {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 0 6px 22px;
+    border-bottom: 1px solid var(--sg-line);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--sg-ink-soft);
+  }
+  .step-changes[data-restored] > .step-top {
+    opacity: 0.6;
+  }
+  .step-mark {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    border-bottom: 1px solid var(--sg-line);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--sg-ink-soft);
+  }
+  .step-mark > button {
+    margin-right: -8px;
+  }
+
+  /* 3. What a line opens on, under its name */
+  .step-body,
+  .sg-tool-detail {
+    position: relative;
+    border-top: 0;
+    border-bottom: 1px solid var(--sg-line);
+    padding: 8px 0 10px 22px;
+    background: none;
+  }
+  .step-body {
+    color: var(--sg-ink-soft);
+  }
+  .step-prose,
+  .sg-thinking-body {
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+  }
+  :is(.step-prose, .sg-thinking-body) .sg-reading {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .step-file {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: calc(100% + 8px);
+    height: 28px;
+    margin-left: -8px;
+    padding: 0 8px;
+    border-radius: 6px;
+    text-align: left;
+    color: var(--sg-ink);
+    outline-offset: -2px;
+  }
+  .step-file {
+    @variant hover {
+      background: var(--sg-surface-high);
+    }
+  }
+  @media (pointer: coarse) {
+    .step-file {
+      height: 44px;
+    }
+  }
+  /* The other form of the same content, in its corner. */
+  .sg-tool-views {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    z-index: 1;
+    min-height: 26px;
+    background: var(--sg-canvas);
+  }
+  .sg-tool-views > .desk-seg-item {
+    height: 22px;
+    font-size: 0.6875rem;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .sg-tool-views {
+      opacity: 0;
+      transition: opacity var(--sg-t-touch) ease-out;
+    }
+    .sg-tool-detail:is(:hover, :focus-within) > .sg-tool-views {
+      opacity: 1;
+    }
+  }
+
+  /* 4. The calls: their looks keep what they draw around the lines */
+  .sg-tool-label {
+    max-width: 48%;
+    flex-shrink: 1;
+  }
+  .sg-tool-counts {
+    font: inherit;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+    gap: 8px;
+  }
+  .sg-tool-list {
+    gap: 0;
+  }
+  .sg-tools-inline > .sg-tool-group-heading + .sg-tool-list {
+    margin-left: 22px;
+  }
+  /* Where a call comes from is said by its mark, not by a border hung on the edge of the prose. */
+  .sg-tool:is(.sg-tools-inline, .sg-tools-timeline, .sg-tools-intent, .sg-tools-console):is(.sg-tool-sillage, .sg-tool-mcp) {
+    border-left: 0;
+    background: none;
+  }
+  .sg-tool-running > .sg-tool-heading {
+    background: none;
+  }
+  .sg-tool-running > .sg-tool-heading::after {
+    display: none;
+  }
+  .sg-tool-running .sg-tool-label {
+    color: var(--sg-accent-text);
+  }
+  :is(.sg-tools-cards, .sg-tools-classic, .sg-tools-console) :is(.sg-tool-heading, .sg-tool-group-heading),
+  :is(.sg-tools-cards, .sg-tools-classic, .sg-tools-console) > :is(.sg-tool-heading, .sg-tool-group-heading) {
+    padding-inline: 8px;
+    border-bottom: 0;
+  }
+  :is(.sg-tools-cards, .sg-tools-classic, .sg-tools-console) > :is(.sg-tool-heading, .sg-tool-group-heading) > svg:first-child {
+    margin: 0;
+  }
+  :is(.sg-tools-cards, .sg-tools-classic, .sg-tools-console) .sg-tool-key {
+    right: 4px;
+  }
+  .sg-tools-cards > .sg-tool-list,
+  .sg-tools-classic > .sg-tool-list {
+    gap: 6px;
+  }
+  :is(.sg-tools-cards, .sg-tools-classic, .sg-tools-console).sg-tool > .sg-tool-detail {
+    padding-inline: 30px 8px;
+    border-bottom: 0;
+  }
+  .sg-tools-console .sg-tool-heading {
+    height: 32px;
+    min-height: 32px;
+    font-size: 0.6875rem;
+  }
+  .sg-tools-sober > .sg-tool-group-heading {
+    border-bottom: 0;
+  }
+  .sg-tools-sober > .sg-tool-list {
+    margin: 0 0 0 6px;
+    padding-left: 15px;
+  }
+  /* Nothing moves while the agent waits for an answer: what it was doing is on hold with it. */
+  [data-on-hold] .sg-tool-running > .sg-tool-heading::before {
+    display: none;
+  }
+  [data-on-hold] .sg-tool-running .animate-spin {
+    animation: none;
+  }
+
+  /* 5. Reasoning is a line like the others, and prose once open */
+  .sg-thinking {
+    margin-top: 0;
+  }
+  .sg-thinking-body {
+    margin: 0;
+    padding: 0;
+    border-left: 0;
+    font-style: normal;
+  }
+
+  /* 6. Under a message: when, then what can be done with it */
+  .thread-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 16px;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    white-space: nowrap;
+    color: var(--sg-ink-faint);
+  }
+  .thread-meta[data-align='end'] {
+    justify-content: flex-end;
+  }
+  /* The hour stays on the edge of the message, what one can do with it comes before. */
+  .thread-meta[data-align='end'] > time {
+    order: 1;
+  }
+  .group.relative > .thread-meta {
+    margin-top: -4px;
+  }
+  .thread-act {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 4px;
+    outline-offset: 2px;
+  }
+  .thread-act {
+    @variant hover {
+      color: var(--sg-ink);
+    }
+  }
+  .thread-act::before {
+    content: '';
+    position: absolute;
+    inset: -6px -4px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .thread-act:not([data-shown]) {
+      opacity: 0;
+      transition: opacity var(--sg-t-touch) ease-out;
+    }
+    .group:is(:hover, :focus-within) > .thread-meta > .thread-act {
+      opacity: 1;
+    }
+    /* What was written on the way to the answer: over the gap below it, only while it is pointed at. */
+    .thread-meta[data-floating] {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      z-index: 1;
+      margin-top: -2px;
+      padding-right: 8px;
+      background: var(--sg-canvas);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--sg-t-touch) ease-out;
+    }
+    .group:is(:hover, :focus-within) > .thread-meta[data-floating] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+  @media (pointer: coarse) {
+    .thread-act::before {
+      inset: -14px -6px;
+    }
+  }
+
+  /* 7. What a step leaves to somebody, and what happened between two messages */
+  .thread-strip {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--sg-line);
+    border-radius: 8px;
+    background: var(--sg-surface);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+    color: var(--sg-ink-soft);
+  }
+  .thread-strip-icon {
+    display: grid;
+    flex-shrink: 0;
+    align-self: flex-start;
+    place-items: center;
+    width: 16px;
+    height: 1.25rem;
+    color: var(--sg-ink-faint);
+  }
+  .thread-strip[data-tone='caution'] > .thread-strip-icon {
+    color: var(--sg-caution-text);
+  }
+  .thread-strip[data-tone='critical'] > .thread-strip-icon {
+    color: var(--sg-critical-text);
+  }
+  .thread-strip[data-tone='accent'] > .thread-strip-icon {
+    color: var(--sg-accent-text);
+  }
+  .thread-strip-words {
+    flex: 1;
+    min-width: 0;
+  }
+  .thread-strip-keys {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  @container (max-width: 560px) {
+    .thread-strip {
+      flex-wrap: wrap;
+    }
+    .thread-strip-words {
+      flex-basis: calc(100% - 28px);
+    }
+    .thread-strip-keys {
+      margin-left: 28px;
+    }
+  }
+  .sg-tool > .thread-strip {
+    margin: 8px 0;
+  }
+  .sg-conversation-content > :is(.step, .sg-tool, .sg-tool-sequence) + .thread-strip {
+    margin-top: 8px;
+  }
+  .thread-rule {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: center;
+    color: var(--sg-ink-faint);
+  }
+  .thread-rule::before,
+  .thread-rule::after {
+    content: '';
+    flex: 1;
+    min-width: 16px;
+    height: 1px;
+    background: var(--sg-line);
+  }
+
+  /* 8. A request: the card, what it holds, and the choices of a question */
+  .sg-request-body > :first-child {
+    margin-top: 10px;
+  }
+  .step-body.sg-request-body {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+  .step-body.sg-request-body > :first-child {
+    margin-top: 0;
+  }
+  .ask-choices {
+    display: grid;
+    gap: 6px;
+  }
+  .ask-choice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 6px 12px;
+    border: 1px solid var(--sg-line);
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+    transition: border-color var(--sg-t-touch) ease-out;
+  }
+  .ask-choice:not(:disabled, [aria-checked='true']) {
+    @variant hover {
+      border-color: var(--sg-line-strong);
+      background: var(--sg-surface-high);
+    }
+  }
+  .ask-choice[aria-checked='true'] {
+    border-color: var(--sg-accent);
+    background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent);
+  }
+  .ask-choice[aria-checked='true']:not(:disabled) {
+    @variant hover {
+      background: color-mix(in oklch, var(--sg-accent-wash) 75%, transparent);
+    }
+  }
+  .ask-choice > kbd {
+    flex-shrink: 0;
+    min-width: 18px;
+    padding: 0 5px;
+    border: 1px solid var(--sg-line-strong);
+    border-radius: 4px;
+    font: 0.6875rem / 1rem var(--font-sans);
+    text-align: center;
+    color: var(--sg-ink-faint);
+  }
+  .ask-mark {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 16px;
+    color: var(--sg-accent-text);
+  }
+
+  /* 9. What the agent has not read yet: the reader's own on the right, another session's on the left */
+  .sg-conversation-content > .thread-queue {
+    margin-top: 28px;
+  }
+  .thread-queue {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .thread-queued {
+    min-width: min(300px, 85%);
+    max-width: 85%;
+    padding: 10px 6px 4px 14px;
+    border: 1px dashed var(--sg-line-strong);
+    border-radius: 12px 12px 6px 12px;
+  }
+  .thread-queued > p {
+    padding-right: 8px;
+  }
+  .thread-wait {
+    display: flex;
+    align-items: center;
+    margin-top: 2px;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    color: var(--sg-ink-faint);
+  }
+  .thread-held {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 85%;
+    padding: 10px 14px;
+    border: 1px dashed var(--sg-line-strong);
+    border-radius: 12px 12px 12px 6px;
+    color: var(--sg-ink-soft);
+  }
+  .thread-hold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  .thread-hold > svg {
+    margin-top: 1px;
+  }
+  .thread-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 6px 8px 12px;
+    border: 1px dashed var(--sg-line-strong);
+    border-radius: 8px;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    color: var(--sg-ink-soft);
+  }
+  .thread-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    overflow-wrap: anywhere;
+    color: var(--sg-ink-faint);
+  }
+  .thread-note > svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+}
+
+/* The agents to hand a conversation to, under the name of their field: from the left, as every field. */
+.sg-sheet-body .start-pills { justify-content: flex-start; margin: 0; }
+
+/* A plan to approve, or approved: read in full in its own box, at the size of what a step holds. */
+.sg-request-well .sg-reading { @variant roomy { font-size: 0.875rem; line-height: 1.375rem; } }

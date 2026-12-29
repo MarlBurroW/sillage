@@ -13,7 +13,7 @@ Le panneau s’ouvre à côté de la conversation, avec le bouton du panneau dan
 
 ![L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués](https://usesillage.dev/screenshots/panel-files-light.webp)
 
-Le panneau peut se placer à côté du fil ou par-dessus (**Afficher à côté de la conversation**, **Afficher par-dessus la conversation**), prendre tout l’écran (**Afficher l’IDE en plein écran**) et se redimensionner en tirant sur son bord.
+Le panneau peut se placer à côté du fil ou par-dessus (**Remettre à côté de la page**, **Passer par-dessus la page**), prendre tout l’écran (**Plein écran**) et se redimensionner en tirant sur son bord : un double clic sur ce bord passe de la largeur normale à la grande, et la largeur choisie vaut pour tous les onglets.
 
 ## Trouver et gérer les fichiers
 
@@ -32,11 +32,11 @@ Les liens symboliques qui restent dans le dossier de travail s’ouvrent normale
 
 ### Changer de dossier
 
-Le nom du dossier sous le titre du panneau ouvre un sélecteur. **Dossier de la session** (ou **Dossier du projet** depuis une vue de projet) est le choix par défaut. Il liste aussi les **Dossiers du projet** (vois [projets](projects.md#dossiers-hors-du-depot)) et **Ouverts récemment**, et **Ouvrir un dossier…** parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive **Fichiers hors des projets** dans **Réglages** › **Fichiers**, seuls les dossiers du projet restent : **Ouvrir un dossier…** et **Ouverts récemment** disparaissent.
+Le nom du dossier, en tête de **Fichiers** (sous le titre, sur téléphone), ouvre un sélecteur. **Dossier de la session** (ou **Dossier du projet** depuis une vue de projet) est le choix par défaut. Il liste aussi les **Dossiers du projet** (vois [projets](projects.md#dossiers-hors-du-depot)) et **Ouverts récemment**, et **Ouvrir un dossier…** parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive **Fichiers hors des projets** dans **Réglages** › **Fichiers**, seuls les dossiers du projet restent : **Ouvrir un dossier…** et **Ouverts récemment** disparaissent.
 
 ### Retrouver un fichier sur ton ordinateur
 
-Dans l’application Desktop, fais un clic droit sur un fichier dans l’arborescence ou ouvre **Actions des onglets** pour l’onglet actif. Choisis **Afficher dans l’Explorateur** sous Windows ou **Afficher dans le Finder** sous macOS pour le sélectionner. Sous Linux, **Ouvrir le dossier parent** ouvre son dossier. Un binaire sans aperçu propose la même action et le téléchargement. Enregistre tes modifications pour les retrouver dans une autre application.
+Dans l’application Desktop, fais un clic droit sur un fichier dans l’arborescence ou ouvre **Plus** pour le fichier affiché. Choisis **Afficher dans l’Explorateur** sous Windows ou **Afficher dans le Finder** sous macOS pour le sélectionner. Sous Linux, **Ouvrir le dossier parent** ouvre son dossier. Un binaire sans aperçu propose la même action et le téléchargement. Enregistre tes modifications pour les retrouver dans une autre application.
 
 Pour un dossier, l’action l’ouvre directement. Le menu en haut de **Fichiers** suit le dossier affiché. Les réglages du projet, les dossiers liés, la liste des worktrees et le menu de l’onglet du terminal ouvrent chacun leur propre emplacement. Depuis une recherche ou les changements Git, tu peux aussi retrouver le fichier sur disque. Son contenu peut différer de la version affichée par Git.
 
@@ -45,7 +45,7 @@ Pour un dossier, l’action l’ouvre directement. Le menu en haut de **Fichiers
 Clique sur un fichier pour l’ouvrir dans un onglet de l’éditeur. **Fichiers ouverts** liste les onglets ouverts ; **Fermer les autres** et **Fermer tout** font le ménage.
 
 - **Enregistre** avec **Enregistrer** ou <kbd>Ctrl</kbd> + <kbd>S</kbd>. Un point sur l’onglet marque les changements non enregistrés.
-- **Cherche et remplace** avec **Rechercher dans le fichier** ; **Retour à la ligne automatique** replie les longues lignes ; la position en bas ouvre **Aller à la ligne**.
+- **Cherche et remplace** avec **Rechercher dans le fichier** ; **Retour à la ligne automatique** replie les longues lignes ; **Aller à la ligne** t’y mène. Tout est dans le menu **Plus**, en bas de l’éditeur sur ordinateur, où la position ouvre aussi **Aller à la ligne**.
 - Les fichiers Markdown et SVG basculent entre **Rendu** et **Source**. Les images, PDF, sons, vidéos et modèles 3D s’ouvrent dans une visionneuse.
 - Pour agrandir une image, y compris un SVG, clique ou appuie sur son aperçu. Zoome avec la molette ou en écartant deux doigts, puis fais glisser l’image pour te déplacer. Sur ordinateur, **1:1** affiche la taille réelle.
 - Un fichier qui n’est pas du texte UTF-8 s’ouvre en lecture seule, pour que ses caractères ne soient pas altérés.
@@ -65,15 +65,15 @@ Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, 
 
 L’onglet **Git** travaille sur le dépôt du dossier courant. Si le dossier n’est pas un dépôt, il propose **Initialiser un dépôt**.
 
-L’en-tête montre la branche, ce qu’elle suit et le nombre de commits à pousser ou à tirer. Ses boutons **Fetch**, **Pull**, **Push** (ou **Publier la branche** pour une nouvelle branche) et le menu **Autres actions git** (pull avec merge ou rebase, force push avec lease, stash) parlent au dépôt distant avec les identifiants décrits dans [secrets et accès Git](secrets-and-git.md).
+Sur ordinateur, il range le dépôt en quatre onglets : **Changements**, **Graphe**, **Branches** et **Stashs**. L’en-tête montre la branche, ce qu’elle suit et le nombre de commits à pousser ou à tirer. Ses boutons **Fetch**, **Pull**, **Push** (ou **Publier la branche** pour une nouvelle branche) et le menu **Autres actions git** (pull avec merge ou rebase, stash, force push avec lease) parlent au dépôt distant avec les identifiants décrits dans [secrets et accès Git](secrets-and-git.md).
 
 ![L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff](https://usesillage.dev/screenshots/panel-git-light.webp)
 
 ### Valider des changements
 
-1. Sous **Changements**, ouvre un fichier pour lire son diff. **Ajouter à l’index** et **Retirer de l’index** déplacent les fichiers entre **Hors de l’index** et **Dans l’index** ; **Abandonner les changements** jette les changements d’un fichier, après confirmation.
-2. Écris le **Message du commit**, puis clique sur **Commiter** (ou **Tout ajouter et commiter** quand rien n’est indexé). <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> valide aussi.
-3. **Amender le dernier commit** réécrit le dernier commit à la place.
+1. Sous **Changements**, relis les fichiers : sur ordinateur, leurs lignes se suivent sous la liste (à côté d’elle dans un panneau large) et un clic sur un fichier y mène ; sur téléphone, un appui ouvre son diff. **Mettre dans le commit** choisit un fichier, et la liste sépare alors **Dans le commit** de **Hors du commit** ; **Retirer du commit** l’en retire. **Abandonner les changements** jette les changements d’un fichier, après confirmation.
+2. Écris le **Message du commit**, puis clique sur le bouton à côté. Il commite les fichiers choisis, ou tous quand tu n’en as choisi aucun. <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> valide aussi.
+3. **Amender le dernier commit**, dans **Autres actions git**, réécrit le dernier commit à la place.
 
 Pendant un merge, un rebase, un cherry-pick ou un revert, un bandeau liste les fichiers en conflit. Corrige-les, marque chacun avec **Marquer comme résolu**, puis **Continuer** ou **Abandonner**.
 
@@ -83,7 +83,7 @@ Pendant un merge, un rebase, un cherry-pick ou un revert, un bandeau liste les f
 
 ### Lire l’historique
 
-Le graphe des commits dessine les branches et les merges, pour **Branche courante** ou **Toutes les branches**. Cherche avec **Rechercher un commit…**, sélectionne un commit pour lire ses changements fichier par fichier. Le menu d’un commit permet de créer une branche à partir de lui, de l’annuler par un nouveau commit, ou de remettre la branche à son niveau (**Soft**, **Mixed** ou **Hard**, ce dernier jetant définitivement le travail non validé). Sur un panneau étroit, **Graphe** et **Espace de travail** basculent entre les deux moitiés.
+**Graphe** (**Historique** sur téléphone) dessine les branches et les merges, pour **Branche courante** ou **Toutes les branches**. Cherche avec **Rechercher un commit…** : les commits qui ne correspondent pas s’estompent. Clique sur un commit pour lire ses changements fichier par fichier. Le menu d’un commit permet de créer une branche à partir de lui, de l’annuler par un nouveau commit, ou de remettre la branche à son niveau (**Soft**, **Mixed** ou **Hard**, ce dernier jetant définitivement le travail non validé).
 
 ### Ce que l’agent a écrit
 
@@ -102,7 +102,7 @@ Chaque citation attend au-dessus du composeur avec un champ pour un commentaire 
 
 Pour une revue guidée, un second agent lit un changement et le range en étapes, la plus importante d’abord : tu commences par ce qui compte, pas par le premier fichier de la liste. Elle marche pour un tour ou pour un worktree entier, avec chacun des six CLI, dans les conversations de projet d’un dépôt Git. Pour le travail d’un collègue, voir [Relire les pull requests GitHub](review-pull-requests.md).
 
-1. Clique sur **Revue guidée** sur la ligne du tour dans le fil, ou sur **Lancer une revue guidée** dans la barre du worktree au-dessus. Pour un worktree, le changement est tout ce que sa branche ajoute à la branche par défaut, fichiers non commités compris.
+1. Clique sur **Revue guidée** sur la ligne du tour dans le fil, ou sur **Lancer une revue guidée** dans l’en-tête de la conversation. Pour un worktree, le changement est tout ce que sa branche ajoute à la branche par défaut, fichiers non commités compris.
 2. Choisis qui lit : CLI, modèle et compte. La revue consomme le quota de ce compte, donc Sillage n’en lance jamais une de lui-même.
 3. Le guide s’ouvre dans l’onglet **Git** quand il est prêt, et tu reçois une notification si tu as quitté la conversation.
 

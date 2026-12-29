@@ -298,6 +298,8 @@ test('a member reads the name of an added agent where an administrator reads its
   const asStarted = [['node', 'node /opt/agent.js --profile work', 'sillage'], ['npm', 'npm run dev', 'node']]
   assert.deepEqual(read(false), [['Goose', null, 'sillage'], ['npm', 'npm run dev', 'Goose'], ...asStarted])
   assert.deepEqual(read(true), [...asStarted, ...asStarted])
+  const agents = serviceView({ db, config: { paths: { data: dir } } as Config }).visible(running, 'member', false).map(({ agent }) => agent)
+  assert.deepEqual(agents, ['acp-goose', 'acp-goose', 'claude', 'claude'], 'La page des services montre le logo de la session')
 })
 
 test('apps : lecture de systemctl show, jeton d’origine, exécutable sans arguments', () => {

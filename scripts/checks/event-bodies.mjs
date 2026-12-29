@@ -8,6 +8,7 @@ export async function checkEventBodies(page) {
     const { QueryClient, QueryClientProvider } = await import(source.match(/from ["']([^"']*tanstack[^"']+)["']/)[1])
     const { ToolCall } = await import('/src/components/chat/ToolCall.tsx')
     const { DiffCard } = await import('/src/components/chat/DiffCard.tsx')
+    const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const client = new QueryClient()
     const host = document.createElement('div')
     document.body.append(host)
@@ -35,8 +36,8 @@ export async function checkEventBodies(page) {
     const before = JSON.stringify([tool, diff])
     const cachedBodies = () => client.getQueryCache().getAll().filter((query) => query.queryKey[0] === 'event-body' && query.state.data !== undefined)
     function render() {
-      root.render(React.createElement(QueryClientProvider, { client },
-        React.createElement(ToolCall, { tool, conversationId: 'c' }), React.createElement(DiffCard, { item: diff, conversationId: 'c' })))
+      root.render(React.createElement(QueryClientProvider, { client }, React.createElement(TooltipProvider, null,
+        React.createElement(ToolCall, { tool, conversationId: 'c' }), React.createElement(DiffCard, { item: diff, conversationId: 'c' }))))
     }
     const toggle = () => host.querySelector('[data-tool-id] > button').click()
     try {
@@ -66,8 +67,8 @@ export async function checkEventBodies(page) {
       toggle()
       await until(() => host.textContent.includes('Full output restored'))
       checked.push('error and retry by reopening')
-      // A line of its own on a phone, a folded box elsewhere.
-      host.querySelector('summary, .sg-tool-group-heading').click()
+      // A fold of its own on a phone, a line like the steps around it elsewhere.
+      host.querySelector('summary, .sg-tool-group-heading, .step-line').click()
       await until(() => host.textContent.includes('Full patch restored'))
       check(JSON.stringify([tool, diff]) === before, 'Heavy bodies contaminated the fold/snapshots')
       checked.push('patch restored without modifying references')
@@ -103,7 +104,7 @@ export async function checkEventImages(page) {
     await page.evaluate(async () => {
       const React = (await import('/node_modules/.vite/deps/react.js')).default
       const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
-      const { ImageGallery } = await import('/src/components/chat/ImageViewer.tsx')
+      const { ImageGallery } = await import('/src/components/chat/ImageGallery.tsx')
       const spacer = document.createElement('div'); spacer.id = 'body-image-check'; spacer.style.height = '5500px'
       const host = document.createElement('div'); host.id = 'body-image-host'; host.style.cssText = 'max-width:720px;margin:auto;padding:16px'
       document.body.append(spacer, host)
@@ -138,7 +139,7 @@ export async function checkEventImages(page) {
     await page.getByRole('button', { name: 'Fermer', exact: true }).click()
     await page.evaluate(async () => {
       const React = (await import('/node_modules/.vite/deps/react.js')).default
-      const { ImageGallery } = await import('/src/components/chat/ImageViewer.tsx')
+      const { ImageGallery } = await import('/src/components/chat/ImageGallery.tsx')
       window.imageCheckRoot.render(React.createElement(ImageGallery, { images: [{ src: '/api/conversations/c/events/1/images/2', alt: 'Missing image', width: 640, height: 320 }] }))
     })
     await page.locator('#body-image-host [role="alert"]').waitFor()

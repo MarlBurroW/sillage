@@ -39,6 +39,11 @@ export function openSite({ browser, base, login }) {
       sessionStorage.setItem('check.frame', '1')
       // Opening Sillage goes back to the last place: here `/` is asked for its own page.
       if (location.pathname === '/') for (const key of Object.keys(localStorage)) if (key.startsWith('sillage.lastContext:')) localStorage.removeItem(key)
+      // `?panel=git`: the page with its panel open on that tool, which has no address of its own.
+      const panel = new URLSearchParams(location.search).get('panel')
+      if (panel) sessionStorage.setItem('sillage.panel.tab', panel)
+      if (panel || localStorage.getItem('check.panel')) localStorage.setItem('sillage.panelOpen', panel ? '1' : '0')
+      localStorage.setItem('check.panel', panel ?? '')
       if (theme) localStorage.setItem('sillage.theme', theme)
     }, [new URL(base).origin, folded, theme])
     await made.addInitScript(watchChanges)

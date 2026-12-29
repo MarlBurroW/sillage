@@ -30,6 +30,8 @@ export function useHostLogin(agent: HostLoginAgent, enabled = true) {
 export function useStartHostLogin(agent: HostLoginAgent) {
   const queryClient = useQueryClient()
   return useMutation({
+    // What the last one ended on, still on its way back, would pass for the end of this one.
+    onMutate: () => queryClient.cancelQueries({ queryKey: hostLoginKey(agent) }),
     mutationFn: () => api.post<HostLoginDto>(url(agent), {}),
     onSuccess: (status) => queryClient.setQueryData(hostLoginKey(agent), status),
   })

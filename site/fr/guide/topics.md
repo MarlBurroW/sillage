@@ -20,7 +20,7 @@ Les sessions sans topic restent en haut de la liste.
 2. Tape un nom et appuie sur <kbd>Entrée</kbd>. Un nom fait 60 caractères au plus.
 
 Tu peux aussi en créer un là où tu ranges quelque chose : **Nouveau topic…** dans le choix
-**Topic** d’une nouvelle conversation, ou dans le menu **Déplacer vers** d’une
+**Topic** sous le champ d’une nouvelle conversation, ou dans le menu **Déplacer vers** d’une
 session, qui range cette session dans le nouveau topic.
 
 ## Mettre une session dans un topic
@@ -36,8 +36,8 @@ session, qui range cette session dans le nouveau topic.
 
 ## Gérer un topic
 
-Le plus à droite de l’en-tête d’un topic démarre une conversation déjà rangée dedans. Le menu à côté
-contient le reste :
+Survole l’en-tête d’un topic : le plus à sa droite démarre une conversation déjà rangée dedans, et le
+menu à côté, qu’un clic droit sur l’en-tête ouvre aussi, contient le reste :
 
 - **Nouvelle session ici** démarre une conversation déjà rangée dedans.
 - **Voir ses cartes** ouvre le board filtré sur ce topic.

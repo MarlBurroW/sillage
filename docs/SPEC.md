@@ -1865,12 +1865,12 @@ Palette (Cmd+K, Ctrl+K, sidebar entry for touch) reaches projects, conversations
 message excerpts, files, tickets, scheduled tasks, skills, MCP servers, settings,
 and commands (new conversation, board, theme).
 
-**One input, one optional token.** Opened under a project (`/p/:id/*`), the palette
-searches that project: a token before the input names it, and results form one flat
-list. The scope filters content, never navigation: other projects stay reachable by
-name (group “Other projects”), commands and settings by theirs. A last row counts
-what the scope hides and widens the search on Enter; when the project holds nothing,
-the other projects' results show instead of an empty list. Removing the token:
+**One input, one optional token.** Opened under a project (`/p/:id/*`), the
+palette searches that project: a token before the input names it. The scope
+filters content, never navigation: other projects stay reachable by name (group
+“Other projects”), commands and settings by theirs. A last row counts what the
+scope hides and widens the search on Enter; when the project holds nothing, the
+other projects' results show instead of an empty list. Removing the token:
 Backspace at the start of the field (not a held key, which is still emptying the
 text), the shortcut pressed again, or the token's ×. The shortcut then switches
 project ↔ everywhere without touching the text, and the removed token leaves a
@@ -1891,9 +1891,22 @@ keep working: the prefix is the short form that cannot collide with a title.
 
 **Empty input is a switcher.** What waits on the user comes first (pending
 decisions, sessions blocked on an answer, failures not yet read), then recent
-conversations, then the other recent projects. Session rows show their live state
-in words. In a conversation the concentration command stays the first row: shortcut
-then Enter toggles it.
+conversations, then the other recent projects. On a phone session rows show their live
+state in words, and in a conversation the concentration command stays the first row.
+
+**On a computer** (`components/palette/DeskPalette.tsx`; a phone keeps
+`PhonePalette.tsx`, both over `use-palette.tsx`) the window has one height whatever it
+holds. The project the search started from is arranged by kind (`groupByKind`), the
+others by name; found only elsewhere, results are one list whose lines name their
+project. Empty, it lists what waits, conversations, the open session's commands,
+the project's running and other actions, its pages, then the other projects
+(`restingPalette`): a few lines each, the rest behind the heading's button or → on the
+last line. A session wears the marks it has in the column. The three prefixes are
+buttons of the foot, which also says what the keys do with the line in hand, what the
+modifier does while it is held included. Places answer to everyday words
+(`search.words.*`). Nothing found chooses no line, so Enter creates nothing by
+surprise. Escape goes back one thing at a time, and leaving a step gives back the text
+typed before it.
 
 **The open session's commands** have their own group, ahead of the others. Those
 needing the conversation page (dialogs, thread search, compaction, interruption)
@@ -2620,9 +2633,9 @@ decision, scheduled task, or a `system` name such as `storage-disk`):
   what it shows, a repeat sent again keeps the row's files rather than copying them
   again, and a kept message's toast is keyed by its row, so a repeat updates it.
 - **Deletion** (`POST /api/notifications/delete`): an account deletes its own
-  messages by ID (the trash on a message's page), everything a source sent (from
-  any of its messages, the count coming from `sameSource` on `GET
-  /api/notifications/:id`), or everything read or settled (the column's head).
+  messages by ID (the trash on a message), everything a sender or a source sent (from
+  any of its messages, counted before it is asked), or everything read or settled, of
+  one sender when the list holds one.
   Files go first, then the rows; questions are never deleted this way. A deletion
   leaves for the space with nothing opened, so no other message is read unasked.
 - **Sources settle their notifications**: a decision when it closes, a session's
@@ -2632,13 +2645,17 @@ decision, scheduled task, or a `system` name such as `storage-disk`):
 - **Questions and messages part ways by kind** (`QUESTION_NOTIFICATION_KINDS`): a
   session's request and a decision ask for an answer, and Activity lists what asks as
   rows; everything else is a message. The **Notifications** rail entry is the
-  messages' space: its column lists them latest first (`GET /api/notifications`,
+  messages' space: its page lists them latest first, by day (`GET /api/notifications`,
   questions left out), unread ones with the session list's unread mark, and the bell
   shows the unread dot with the count in its tooltip (`/api/notifications/inbox`:
   unread, unresolved, not muted). Each message opens in full at
-  `/notifications/<id>`, which reads it; beside the column, entering the space opens
-  the newest unread one, while on a phone the space is the list itself, and each
-  message a page over it. Questions are still kept, for their toasts and
+  `/notifications/<id>`, which reads it: beside the list on a computer (over it when
+  the page is narrow), a page of its own on a phone. Nothing opens by itself. The column
+  of a computer says who speaks (`GET /api/notifications/senders`: Sillage itself, then
+  each task, session or profile, with what is left to read of each); a sender (`?from=`)
+  and a sort (`?show=unread|messages|alerts`) are in the address, and the server filters
+  on both. Among those to read, a message read since keeps its line while one stays
+  there. Questions are still kept, for their toasts and
   buttons; a session's thread and the decisions page hold what was answered. Kept 90
   days, purged nightly.
 
@@ -2717,7 +2734,7 @@ a muted source's notifications are still kept and listed, but `dispatch` skips t
 sound, the toast and the push, and they count as nothing unread: the inbox query leaves
 them out of the bell's count at read time (so muting quiets what is already there and
 unmuting brings it back), and the list drops their unread mark. A message from a task
-shows the same bell in its page's header. Personal, never a setting
+shows the same bell in its bar, as does the list of that task's messages. Personal, never a setting
 of the task: anyone who sees the task may mute it for themselves (`PUT
 /api/notifications/mutes`, tasks and automations only for now), and the bell on the
 task card and the automation page shows to the task's owner, the one who receives its

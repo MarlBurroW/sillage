@@ -7,6 +7,7 @@ import { proposedFiles } from '../../lib/edit-files'
 import { useTranslate } from '../../lib/i18n'
 import { ownChoices } from '../../lib/permission-choices'
 import { permissionQuestion } from '../../lib/permission-question'
+import { toolLabel } from '../../lib/tool-presentation'
 import { pushToast } from '../../lib/toasts'
 import { useUpdateCliOptions, useUserSettings } from '../../lib/user-settings'
 import { usePhoneLayout } from '../../lib/viewport'
@@ -34,9 +35,11 @@ export function PermissionPrompt({
   const offered = offeredApprovals(permission.suggestions)
   const choices = permission.exact ? ownChoices(permission.suggestions, t) : null
   const chosen = choices?.find(({ id }) => id === permission.option)?.label
-  // On a phone the card asks in one short sentence, and shows what would be written.
+  // A plain yes or no is already how it ended.
+  const own = chosen && chosen !== t('permission.allow') && chosen !== t('permission.deny') ? chosen : null
+  // On a phone the card asks in one short sentence. Everywhere it says what is asked once, and shows what would be written.
   const phone = usePhoneLayout()
-  const question = phone && pending ? permissionQuestion(permission) : null
+  const question = pending ? permissionQuestion(permission) : null
   // In full access, a request looks like a bug: say it is Claude Code's, and offer to end them.
   const unexpected = pending && permission.neverAskOffer === true
   const settings = useUserSettings(unexpected && canDecide).data
@@ -51,7 +54,8 @@ export function PermissionPrompt({
   }
   const said = question ? question.said : permission.description ? [permission.description] : []
   const detail = unexpected ? [...said, t('permission.neverAsk.why')] : said
-  const files = useMemo(() => phone ? proposedFiles(permission.toolName, permission.input) : [], [phone, permission])
+  const files = useMemo(() => proposedFiles(permission.toolName, permission.input), [permission])
+  const tool = question?.vars?.tool ?? toolLabel(permission.toolName)
 
   const STATUS_LABEL: Record<Exclude<PermissionItem['status'], 'pending'>, string> = {
     allowed: t('permission.status.allowed'),
@@ -62,8 +66,8 @@ export function PermissionPrompt({
   return (
     <RequestCard
       icon={ShieldQuestion}
-      // CLI titles explain action and reason; fallback reconstructs a phrase from the tool name alone.
-      title={question ? t(question.key, question.vars) : permission.title ?? t(pending ? 'permission.title.pending' : 'permission.title.past', { tool: permission.toolName })}
+      title={phone ? question ? t(question.key, question.vars) : permission.title ?? t('permission.title.past', { tool: permission.toolName })
+        : t(pending ? 'permission.title.pending' : 'permission.title.past', { tool })}
       detail={detail.length > 0 ? detail.map((line) => <span key={line}>{line}</span>) : null}
       // Why it asks despite the session's mode, in the CLI's words: a safety check that bypass mode
       // does not lift otherwise looks like a bug. An added agent gives none, but may keep the answer.
@@ -71,6 +75,7 @@ export function PermissionPrompt({
       pending={pending}
       canAnswer={canDecide}
       outcome={permission.status === 'pending' ? null : { label: STATUS_LABEL[permission.status], positive: permission.status === 'allowed' }}
+      answered={own}
       error={pending ? error : null}
     >
       {files.length > 0 ? files.map((file, index) => (
@@ -78,8 +83,8 @@ export function PermissionPrompt({
           <p className="mb-1.5 font-mono type-13 [overflow-wrap:anywhere] text-ink-soft" data-selectable>{file.path}</p>
           <EditDiff path={file.path} hunks={file.hunks} />
         </div>
-      )) : <CallSubject permission={permission} max={choices ? '24rem' : question ? '20rem' : '10rem'} />}
-      {chosen && chosen !== t('permission.allow') && chosen !== t('permission.deny') ? <p className="mt-2 wrap-anywhere text-sm text-ink-soft" data-request-answer>{chosen}</p> : null}
+      )) : <CallSubject permission={permission} whole={!phone} max={choices ? '24rem' : question ? '20rem' : '10rem'} />}
+      {own && phone ? <p className="mt-2 wrap-anywhere text-sm text-ink-soft" data-request-answer>{own}</p> : null}
       {pending && canDecide && choices ? (
         // On a phone a main answer in the agent's own words takes the first line alone.
         <RequestActions long={choices[0]!.label !== t('permission.allow')}>
@@ -117,10 +122,10 @@ export function PermissionPrompt({
   )
 }
 
-/** What a call is about. */
-function CallSubject({ permission: { input, title, toolName, status }, max }: { permission: PermissionItem; max: `${number}rem` }) {
+/** What a call is about. `whole` where its own line is not in the thread meanwhile: what else it says is read here. */
+function CallSubject({ permission: { input, title, toolName, status }, whole, max }: { permission: PermissionItem; whole: boolean; max: `${number}rem` }) {
   const t = useTranslate()
-  const summary = summarizeInput(input)
+  const summary = summarizeInput(input, whole)
   if (summary) {
     return (
       <ClampedBlock max={max} title={title ?? toolName} decisive={status === 'pending'} className="sg-request-well mt-2.5 p-2 font-mono text-xs phone:mt-3 phone:px-3.5 phone:py-3 phone:type-13 phone:leading-[1.6]">
@@ -134,9 +139,10 @@ function CallSubject({ permission: { input, title, toolName, status }, max }: { 
 
 /**
  * Call identity: command, path, or URL, otherwise full input JSON. Carry language to avoid
- * JSON-highlighting commands.
+ * JSON-highlighting commands. A path or an address says little of a search or of a page read for
+ * something: with `whole`, the other arguments follow it.
  */
-export function summarizeInput(input: unknown): { content: string; language: string } | null {
+export function summarizeInput(input: unknown, whole = false): { content: string; language: string } | null {
   if (input === null || input === undefined) return null
   // An added agent's own words, or the change or the arguments it asks for.
   if (typeof input === 'string') return { content: input, language: input.startsWith('diff --git ') ? 'diff' : input.startsWith('{') ? 'json' : '' }
@@ -147,7 +153,9 @@ export function summarizeInput(input: unknown): { content: string; language: str
   }
   for (const key of ['file_path', 'path', 'url']) {
     const value = fields[key]
-    if (typeof value === 'string' && value.length > 0) return { content: value, language: '' }
+    if (typeof value !== 'string' || value.length === 0) continue
+    const others = whole ? Object.entries(fields).filter(([name, other]) => name !== key && name !== 'description' && other !== null && other !== undefined) : []
+    return { content: [value, ...others.map(([name, other]) => `${name}: ${typeof other === 'string' ? other : JSON.stringify(other)}`)].join('\n'), language: '' }
   }
   return { content: JSON.stringify(input, null, 2), language: 'json' }
 }

@@ -1,33 +1,33 @@
-import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
-import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
+import { DndContext, useDraggable, useDroppable } from '@dnd-kit/core'
 import { NOTIFICATION_INBOX_SIZE, type ProjectDto } from '@sillage/protocol'
-import { Activity, Bell, CalendarClock, FlaskConical, Gauge, GitPullRequestArrow, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
-import { useEffect, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
+import { Activity, ArrowDown, ArrowUp, Bell, CalendarClock, CircleUser, FlaskConical, Gauge, GitPullRequestArrow, House, Keyboard, LogOut, MessageSquare, Minus, MoreHorizontal, Palette, Plus, Radio, Search, Settings, SlidersHorizontal } from 'lucide-react'
+import { useContext, useEffect, useRef, useState, type ComponentPropsWithRef, type CSSProperties, type ReactElement, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
-import { dragSurface, useDragSensors } from '../../lib/drag-sensors'
+import { dragSurface } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
-import { swallowNextClick } from '../../lib/long-press'
 import type { NavSpace } from '../../lib/nav-space'
 import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
 import { useFeatures } from '../../lib/features'
-import { PALETTE_SHORTCUT } from '../../lib/palette'
 import type { RailProjects } from '../../lib/rail-projects'
 import { useRovingFocus } from '../../lib/roving-focus'
+import { ariaKeys, setShortcutHelpOpen, shortcutKeys, type ShortcutId } from '../../lib/shortcuts'
 import { Logo } from '../Logo'
 import { QuickAppearance } from '../QuickAppearance'
 import { ProjectMark } from '../ProjectMark'
-import { Tooltip, TooltipProvider } from '../ui/Tooltip'
 import { UpdateDot } from '../UpdateDot'
-import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Menu, MenuItem, MenuLabel, cx } from '../ui'
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator, KeyTip, Menu, MenuItem, MenuLabel, MenuSeparator, Tooltip, cx } from '../ui'
+import { Carried, LandingContext, landingBeside, orderAfter, useLanding, type Landing } from './landing'
 import { describeRailEntry, RAIL_ENTRY } from './rail-entries'
 import { countsLabel } from './shared'
 import { tourAnchor } from '../tour/anchors'
 import { MoreMenu, PinnedButton, type ToolbarEntry } from '../toolbar/MoreMenu'
-import { ToolbarSettings } from '../toolbar/ToolbarSettings'
+import { ToolbarSettings } from '../windows'
 import { isSupervisionSpace, supervisionTarget } from '../../lib/supervision'
 import { RAIL_ENTRY_GROUP, setPinned, splitToolbar, useRailEntries, type RailEntryKey } from '../../lib/toolbars'
+
+/** Sillage Desktop's bar has the mark, right above this rail. macOS keeps it here: its lights take that corner. */
+const markInTitleBar = () => !['darwin', undefined].includes(document.documentElement.dataset.desktopChrome)
 
 /** Longest fade at an end of the scrolled projects, in pixels. */
 const FADE = 22
@@ -36,7 +36,7 @@ const FADE = 22
  * The rail: every entry does the same thing, it selects a space. Icons carry a name and their
  * state in a tooltip, and in their accessible name for keyboard and screen-reader users.
  */
-export function NavRail({ space, total, notifications, benchmarks, automations, personal, pulls, rail, countsOf, hidden, updateNotice, username, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
+export function NavRail({ space, total, notifications, benchmarks, automations, personal, pulls, rail, countsOf, hidden, updateNotice, username, home, adding, onHome, onSpace, onProjectSettings, onReorder, onSearch, onLogout, addProject }: {
   space: NavSpace | null
   /** Across every project and discussion; decisions count as awaiting. */
   total: ActivityCounts
@@ -58,6 +58,11 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   updateNotice: string | undefined
   /** Absent when the edition has no account to sign out of. */
   username: string | undefined
+  /** The page the logo opens is the one shown: Activity's list is beside it, and Activity is another entry. */
+  home: boolean
+  /** A project is being made: the list beside is still the last one's, and the place is « + ». */
+  adding: boolean
+  onHome: () => void
   onSpace: (space: NavSpace) => void
   onProjectSettings: (projectId: string) => void
   onReorder: (draggedId: string, overId: string) => void
@@ -71,7 +76,7 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   addProject: (trigger: ReactElement, zone: (entry: ReactElement) => ReactElement) => ReactNode
 }) {
   const t = useTranslate()
-  const sensors = useDragSensors()
+  const navigate = useNavigate()
   const entries = useRovingFocus({ items: '.nav-rail-item' })
   const totalLabel = countsLabel(total, t)
   const hiddenTone = activityTone(hidden)
@@ -82,17 +87,33 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   const { items: railItems, save: saveRail } = useRailEntries()
   const [customizing, setCustomizing] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const moreKey = useRef<HTMLButtonElement>(null)
   const supervision = supervisionTarget(features)
 
-  const onDragEnd = (event: DragEndEvent) => {
-    // Dragging ends with mouseup on the mark, causing a click: suppress it or reordering opens the project.
-    swallowNextClick()
-    if (event.over && event.active.id !== event.over.id) onReorder(String(event.active.id), String(event.over.id))
+  const keptIds = rail.kept.map((project) => project.id)
+  const orderOf = (id: string, at: Landing) => orderAfter(keptIds, () => null, id, at)?.order
+  /** Beside the one it now follows when it went down, precedes when it went up. */
+  const place = (id: string, at: Landing) => {
+    const next = orderOf(id, at)
+    if (!next) return
+    const to = next.indexOf(id)
+    onReorder(id, next[to > keptIds.indexOf(id) ? to - 1 : to + 1]!)
+  }
+  const { dragged, landing, context } = useLanding({
+    would: (id, at) => orderOf(id, at) !== undefined,
+    land: place,
+    name: (id) => rail.kept.find((project) => project.id === id)?.name ?? '',
+    position: (id) => keptIds.indexOf(id) + 1,
+  })
+  const carried = rail.kept.find((project) => project.id === dragged)
+  const step = (id: string, by: -1 | 1) => {
+    const at = landingBeside(keptIds, () => null, id, by)
+    return at ? () => place(id, at) : null
   }
   const entryOf = (project: ProjectDto) => ({
     project,
     counts: countsOf(project.id),
-    current: space === `project:${project.id}`,
+    current: space === `project:${project.id}` && !adding,
     canRemove: rail.canRemove,
     onSelect: () => onSpace(`project:${project.id}`),
     onKeep: (kept: boolean) => rail.setKept(project, kept),
@@ -180,15 +201,17 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   if (features('radio')) {
     // A switch rather than a space: the radio follows every page, so the entry opens no column.
     const tone = radio === 'playing' ? 'running' : radio === 'blocked' ? 'awaiting' : null
-    const title = station?.title ?? t('radio.title')
+    // Named for what it is, here as in the window that arranges the rail; the station is a detail.
+    const title = t('radio.title')
+    const detail = [station?.title, t(`radio.rail.${radio}`)].filter(Boolean).join(' · ')
     movable.set('radio', {
       entry: {
         key: 'radio', label: title, icon: <Radio size={16} className={cx(radio === 'tuning' && 'animate-pulse')} />, run: toggleRadio,
-        pressed: radio !== 'off', indicator: dot(tone), indicatorLabel: tone ? `${title} · ${t(`radio.rail.${radio}`)}` : undefined,
+        pressed: radio !== 'off', indicator: dot(tone), indicatorLabel: tone ? `${title} · ${t(`radio.rail.${radio}`)}` : undefined, title: detail,
       },
       tone,
       pinned: (
-        <RailEntry data-rail-entry="radio" label={title} detail={t(`radio.rail.${radio}`)} aria-pressed={radio !== 'off'} onClick={toggleRadio} data-radio-toggle={radio}>
+        <RailEntry data-rail-entry="radio" label={title} detail={detail} aria-pressed={radio !== 'off'} onClick={toggleRadio} data-radio-toggle={radio}>
           <Radio size={18} className={cx(radio !== 'off' && 'text-accent', radio === 'tuning' && 'animate-pulse')} />
           {tone ? <span className={cx('nav-rail-dot', `nav-tone-${tone}`)} /> : null}
         </RailEntry>
@@ -227,85 +250,91 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
     </PinnedButton>
   ))
   return (
-    <TooltipProvider delayDuration={120}>
-      <div ref={entries} className="nav-rail" data-nav-rail {...tourAnchor('rail')}>
-        <span className="nav-rail-brand"><Logo size={22} className="text-accent" /></span>
-        <RailEntry label={t('shell.search')} detail={PALETTE_SHORTCUT} onClick={onSearch} {...tourAnchor('palette')}><Search size={18} /></RailEntry>
-        <RailEntry label={t('shell.overview.heading')} detail={totalLabel || t('shell.activity.quiet')} current={space === 'activity'} onClick={() => onSpace('activity')} data-nav-space="activity">
-          <Activity size={18} />
-          {total.awaiting > 0 ? <span className="nav-rail-badge">{total.awaiting}</span> : total.running > 0 ? <span className="nav-rail-dot nav-tone-running" /> : null}
-        </RailEntry>
-        {/* Unread as everywhere in the navigation: the orange count is for what waits on an answer. */}
-        <RailEntry label={t('notifications.page.title')} detail={notifications > 0 ? t('shell.overview.unreadCount', { count: notifications >= NOTIFICATION_INBOX_SIZE ? `${NOTIFICATION_INBOX_SIZE}+` : notifications }) : t('notifications.rail.quiet')} current={space === 'notifications'} onClick={() => onSpace('notifications')} data-nav-space="notifications">
-          <Bell size={18} />
-          {notifications > 0 ? <span className="nav-rail-dot nav-tone-unread" /> : null}
-        </RailEntry>
-        {pinnedIn('spaces')}
-        <span className="nav-rail-rule" />
-        {addProject(
-          <RailEntry label={t('shell.rail.add')} detail={hiddenTone ? t('shell.rail.hidden', { state: countsLabel(hidden, t) }) : t('shell.rail.addHint')} data-nav-add-project>
-            <span className="nav-rail-add"><Plus size={16} /></span>
-            {hiddenTone ? <span className={cx('nav-rail-dot', `nav-tone-${hiddenTone}`)} /> : null}
-          </RailEntry>,
-          (entry) => (
-            <div ref={dragSurface} className="nav-rail-projects">
-              {/* Only the kept projects scroll: what adds one stays in reach however long the list grows. */}
-              <div ref={list} className="nav-rail-projects-list" data-more-above={ends.above > 0 || undefined} data-more-below={ends.below > 0 || undefined}
-                style={{ '--fade-above': `${ends.above}px`, '--fade-below': `${ends.below}px` } as CSSProperties}>
-                <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd} onDragCancel={swallowNextClick}>
-                  <SortableContext items={rail.kept.map((project) => project.id)} strategy={verticalListSortingStrategy}>
-                    {rail.kept.map((project) => <SortableProject key={project.id} {...entryOf(project)} />)}
-                  </SortableContext>
+    <div ref={entries} className="nav-rail" data-nav-rail {...tourAnchor('rail')}>
+      <RailEntry label={t('start.home')} detail={t('start.home.hint')} current={home} onClick={onHome} data-rail-entry="home">
+        {markInTitleBar() ? <House size={18} /> : <Logo size={22} className="text-accent" />}
+      </RailEntry>
+      <RailEntry label={t('shell.search')} keys="palette" onClick={onSearch} {...tourAnchor('palette')}><Search size={18} /></RailEntry>
+      <RailEntry label={t('shell.overview.heading')} detail={totalLabel || t('shell.activity.quiet')} hint={<KeyTip label={t('shortcuts.nextWaiting')} shortcut={shortcutKeys('nextWaiting')} />}
+        current={space === 'activity' && !home} aria-keyshortcuts={ariaKeys('nextWaiting')} onClick={() => onSpace('activity')} data-nav-space="activity">
+        <Activity size={18} />
+        {total.awaiting > 0 ? <span className="nav-rail-badge">{total.awaiting}</span> : total.running > 0 ? <span className="nav-rail-dot nav-tone-running" /> : null}
+      </RailEntry>
+      {/* Unread as everywhere in the navigation: the orange count is for what waits on an answer. */}
+      <RailEntry label={t('notifications.page.title')} detail={notifications > 0 ? t(notifications === 1 ? 'shell.overview.unreadCount.one' : 'shell.overview.unreadCount', { count: notifications >= NOTIFICATION_INBOX_SIZE ? `${NOTIFICATION_INBOX_SIZE}+` : notifications }) : t('notifications.rail.quiet')} current={space === 'notifications'} onClick={() => onSpace('notifications')} data-nav-space="notifications">
+        <Bell size={18} />
+        {notifications > 0 ? <span className="nav-rail-dot nav-tone-unread" /> : null}
+      </RailEntry>
+      {pinnedIn('spaces')}
+      <span className="nav-rail-rule" />
+      {addProject(
+        <RailEntry label={t('shell.rail.add')} detail={hiddenTone ? t('shell.rail.hidden', { state: countsLabel(hidden, t) }) : t('shell.rail.addHint')} current={adding} data-nav-add-project>
+          <span className="nav-rail-add"><Plus size={16} /></span>
+          {hiddenTone ? <span className={cx('nav-rail-dot', `nav-tone-${hiddenTone}`)} /> : null}
+        </RailEntry>,
+        (entry) => (
+          <div ref={dragSurface} className="nav-rail-projects">
+            {/* Only the kept projects scroll: what adds one stays in reach however long the list grows. */}
+            <div ref={list} className="nav-rail-projects-list" data-more-above={ends.above > 0 || undefined} data-more-below={ends.below > 0 || undefined}
+              style={{ '--fade-above': `${ends.above}px`, '--fade-below': `${ends.below}px` } as CSSProperties}>
+              <LandingContext value={{ dragged, landing }}>
+                <DndContext {...context}>
+                  {rail.kept.map((project) => <KeptProject key={project.id} {...entryOf(project)} up={step(project.id, -1)} down={step(project.id, 1)} />)}
+                  <Carried>{carried ? <span className="nav-rail-item nav-carried"><ProjectMark project={carried} /></span> : null}</Carried>
                 </DndContext>
-              </div>
-              {rail.visiting ? <ProjectEntry key={rail.visiting.id} {...entryOf(rail.visiting)} visiting /> : null}
-              {entry}
+              </LandingContext>
             </div>
-          ),
-        )}
-        <span className="nav-rail-rule" />
-        <div className="sidebar-utilities">
-          {pinnedIn('tools')}
-          <div className="relative">
-            <MoreMenu side="right" align="end"
-              trigger={
-                <RailEntry label={t('toolbar.more')} detail={signals.length > 0 ? t('toolbar.more.signals', { items: signals.join(', ') }) : undefined}
-                  current={inside.some((item) => item.current)} data-rail-more data-more-holds={more.join(' ')}>
-                  <MoreHorizontal size={18} />
-                  {moreTone ? <span className={cx('nav-rail-dot', `nav-tone-${moreTone}`)} /> : null}
-                </RailEntry>
-              }
-              entries={inside.map(({ entry }) => entry)}
-              nameOf={(key) => t(RAIL_ENTRY[key].name)}
-              onPin={(key) => saveRail(setPinned(railItems, key, true))}
-              onCustomize={() => setCustomizing(true)}
-            />
-            {/* Opened from « More »: an invisible mark over that entry places the panel beside it. */}
-            {shown.includes('appearance') ? null : (
-              <QuickAppearance open={appearanceOpen} onOpenChange={setAppearanceOpen}
-                trigger={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />} />
-            )}
+            {rail.visiting ? <ProjectEntry key={rail.visiting.id} {...entryOf(rail.visiting)} visiting /> : null}
+            {entry}
           </div>
-          <ToolbarSettings open={customizing} onOpenChange={setCustomizing}
-            title={t('toolbar.settings.title.rail')} fixed={t('toolbar.settings.fixed.rail')}
-            items={railItems.filter((item) => movable.has(item.key))}
-            describe={describeRailEntry}
-            save={(next) => saveRail(next ? [...next, ...railItems.filter((item) => !movable.has(item.key))] : null)} />
-          <RailEntry label={t('shell.settings.label')} detail={updateNotice} current={space === 'settings'} onClick={() => onSpace('settings')} data-nav-space="settings">
-            <span className="relative"><Settings size={18} />{updateNotice ? <UpdateDot /> : null}</span>
-          </RailEntry>
-          {username ? (
-            <Menu trigger={
-              <RailEntry label={t('shell.account.menu')} detail={username} className="sidebar-account">
-                <span className="sidebar-account-avatar">{username.slice(0, 1).toLocaleUpperCase()}</span>
+        ),
+      )}
+      <span className="nav-rail-rule" />
+      <div className="sidebar-utilities">
+        {pinnedIn('tools')}
+        <div className="relative">
+          <MoreMenu side="right" align="end"
+            trigger={
+              <RailEntry label={t('toolbar.more')} detail={signals.length > 0 ? t('toolbar.more.signals', { items: signals.join(', ') }) : undefined}
+                ref={moreKey} current={inside.some((item) => item.current)} data-rail-more data-more-holds={more.join(' ')}>
+                <MoreHorizontal size={18} />
+                {moreTone ? <span className={cx('nav-rail-dot', `nav-tone-${moreTone}`)} /> : null}
               </RailEntry>
-            }>
-              <MenuLabel>{username}</MenuLabel><MenuItem icon={<LogOut size={14} />} onSelect={onLogout}>{t('shell.logout')}</MenuItem>
-            </Menu>
-          ) : null}
+            }
+            entries={inside.map(({ entry }) => entry)}
+            nameOf={(key) => t(RAIL_ENTRY[key].name)}
+            onPin={(key) => saveRail(setPinned(railItems, key, true))}
+            onCustomize={() => setCustomizing(true)}
+          />
+          {/* Opened from « More »: an invisible mark over that entry places the panel beside it. */}
+          {shown.includes('appearance') ? null : (
+            <QuickAppearance open={appearanceOpen} onOpenChange={setAppearanceOpen} opener={moreKey}
+              trigger={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />} />
+          )}
         </div>
+        <ToolbarSettings open={customizing} onOpenChange={setCustomizing}
+          title={t('toolbar.settings.title.rail')} fixed={t('toolbar.settings.fixed.rail')}
+          items={railItems.filter((item) => movable.has(item.key))}
+          describe={describeRailEntry}
+          save={(next) => saveRail(next ? [...next, ...railItems.filter((item) => !movable.has(item.key))] : null)} />
+        <RailEntry label={t('settings.title')} detail={updateNotice} keys="settings" current={space === 'settings'} onClick={() => onSpace('settings')} data-nav-space="settings">
+          <span className="relative"><Settings size={18} />{updateNotice ? <UpdateDot /> : null}</span>
+        </RailEntry>
+        {username ? (
+          <Menu side="right" trigger={
+            <RailEntry label={t('shell.account.menu')} detail={username} className="sidebar-account">
+              <span className="sidebar-account-avatar">{username.slice(0, 1).toLocaleUpperCase()}</span>
+            </RailEntry>
+          }>
+            <MenuLabel>{username}</MenuLabel>
+            <MenuItem icon={<CircleUser size={14} />} onSelect={() => navigate('/settings/compte')}>{t('settings.section.account')}</MenuItem>
+            <MenuItem icon={<Keyboard size={14} />} shortcut={shortcutKeys('help')} onSelect={() => setShortcutHelpOpen(true)}>{t('shortcuts.title')}</MenuItem>
+            <MenuSeparator />
+            <MenuItem icon={<LogOut size={14} />} onSelect={onLogout}>{t('shell.logout')}</MenuItem>
+          </Menu>
+        ) : null}
       </div>
-    </TooltipProvider>
+    </div>
   )
 }
 
@@ -339,17 +368,19 @@ type RailEntryProps = ComponentPropsWithRef<'button'> & {
   label: string
   /** Second tooltip line, also read out: the entry's state or what it leads to. */
   detail?: string
-  /** Third tooltip line, for pointer users only: a gesture the entry answers to. */
-  hint?: string
+  /** The keys that do the same, beside its name. */
+  keys?: ShortcutId
+  /** Third tooltip line, for pointer users only: a gesture or a key the entry answers to. */
+  hint?: ReactNode
   current?: boolean
 }
 
-function RailEntry({ label, detail, hint, current, className, children, ...props }: RailEntryProps) {
+function RailEntry({ label, detail, keys, hint, current, className, children, ...props }: RailEntryProps) {
   // A menu or panel opened from the entry sets its state on it: the tooltip would cover what just opened.
   const open = (props as { 'data-state'?: string })['data-state'] === 'open'
   return (
-    <Tooltip side="right" sideOffset={8} disabled={open || undefined} label={<><span className="block font-medium">{label}</span>{detail ? <span className="block text-ink-faint first-letter:uppercase">{detail}</span> : null}{hint ? <span className="block text-ink-faint">{hint}</span> : null}</>}>
-      <button type="button" {...props} aria-label={detail ? `${label} — ${detail}` : label} aria-current={current ? 'page' : undefined} className={cx('nav-rail-item', className)}>
+    <Tooltip side="right" sideOffset={8} disabled={open || undefined} label={<><span className="block font-medium"><KeyTip label={label} shortcut={keys && shortcutKeys(keys)} /></span>{detail ? <span className="block text-ink-faint first-letter:uppercase">{detail}</span> : null}{hint ? <span className="block text-ink-faint">{hint}</span> : null}</>}>
+      <button type="button" aria-keyshortcuts={keys && ariaKeys(keys)} {...props} aria-label={detail ? `${label} — ${detail}` : label} aria-current={current ? 'page' : undefined} className={cx('nav-rail-item', className)}>
         {children}
       </button>
     </Tooltip>
@@ -363,13 +394,16 @@ type ProjectEntryProps = Omit<ComponentPropsWithRef<'button'>, 'onSelect'> & {
   /** Open without being kept in the rail: it leaves with the next space chosen. */
   visiting?: boolean
   canRemove: boolean
+  /** One step in the rail, for who does not drag it: null at the end of it, absent where it has no place yet. */
+  up?: (() => void) | null
+  down?: (() => void) | null
   onSelect: () => void
   onKeep: (kept: boolean) => void
   onSettings: () => void
 }
 
 /** A project in the rail: its mark and one state, and by right click or a held finger what keeps it there or not. */
-function ProjectEntry({ project, counts, current, visiting = false, canRemove, onSelect, onKeep, onSettings, className, ...props }: ProjectEntryProps) {
+function ProjectEntry({ project, counts, current, visiting = false, canRemove, up, down, onSelect, onKeep, onSettings, className, ...props }: ProjectEntryProps) {
   const t = useTranslate()
   const tone = activityTone(counts)
   return (
@@ -391,6 +425,11 @@ function ProjectEntry({ project, counts, current, visiting = false, canRemove, o
     }>
       <ContextMenuItem icon={<SlidersHorizontal size={14} />} onSelect={onSettings}>{t('shell.project.settings')}</ContextMenuItem>
       <ContextMenuSeparator />
+      {visiting ? null : <>
+        <ContextMenuItem icon={<ArrowUp size={14} />} disabled={!up} onSelect={() => up?.()}>{t('shell.topics.up')}</ContextMenuItem>
+        <ContextMenuItem icon={<ArrowDown size={14} />} disabled={!down} onSelect={() => down?.()}>{t('shell.topics.down')}</ContextMenuItem>
+        <ContextMenuSeparator />
+      </>}
       {visiting
         ? <ContextMenuItem icon={<Plus size={14} />} onSelect={() => onKeep(true)}>{t('shell.rail.add')}</ContextMenuItem>
         : <ContextMenuItem icon={<Minus size={14} />} disabled={!canRemove} onSelect={() => onKeep(false)}>{t('shell.rail.remove')}</ContextMenuItem>}
@@ -399,18 +438,11 @@ function ProjectEntry({ project, counts, current, visiting = false, canRemove, o
 }
 
 /** A kept project, which drag reorders. */
-function SortableProject(props: ProjectEntryProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.project.id })
-  return (
-    <ProjectEntry
-      {...props}
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      // The sortable role would announce a generic button; the entry is a navigation target first.
-      role={undefined}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cx(isDragging && 'relative z-10 opacity-80')}
-    />
-  )
+function KeptProject(props: ProjectEntryProps) {
+  const { id } = props.project
+  const { dragged, landing } = useContext(LandingContext)
+  const { listeners, setNodeRef: carry } = useDraggable({ id })
+  const { setNodeRef: receive } = useDroppable({ id })
+  const entry = (node: HTMLElement | null) => { carry(node); receive(node) }
+  return <ProjectEntry {...props} ref={entry} {...listeners} data-sortable="" data-moving={dragged === id ? '' : undefined} data-land={landing?.id === id ? landing.side : undefined} />
 }

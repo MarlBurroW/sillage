@@ -1,14 +1,16 @@
 import * as RadixPopover from '@radix-ui/react-popover'
-import { useRef, type ReactElement, type ReactNode } from 'react'
+import { useRef, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { useExit } from '../../lib/overlay-exit'
 import { useOverlayHistory } from '../../lib/overlay-history'
 import { screenPadding } from '../../lib/screen-padding'
 import { cx } from './cx'
+import { emptiesSearch } from './PageStrip'
 
 interface PopoverProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  trigger: ReactNode
+  /** Left out with `place`, when what opens it stands elsewhere. */
+  trigger?: ReactNode
   children: ReactNode
   /** Panel name when no persistent heading is visible. */
   label: string
@@ -19,6 +21,8 @@ interface PopoverProps {
    * given the wired trigger, returns that element.
    */
   frame?: (trigger: ReactElement) => ReactElement
+  /** Or against a place read as it opens, where no element of the page has its box. */
+  place?: RefObject<{ getBoundingClientRect: () => DOMRect }>
   onEscapeKeyDown?: (event: KeyboardEvent) => void
   /** Intercept Radix opening focus: a field focused on touch would raise the keyboard unasked. */
   onOpenAutoFocus?: (event: Event) => void
@@ -41,16 +45,18 @@ export function Popover({
   side = 'top',
   align = 'start',
   frame,
+  place,
   onEscapeKeyDown,
   onOpenAutoFocus,
   onCloseAutoFocus,
   className,
 }: PopoverProps) {
-  const wired = <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
+  const wired = trigger ? <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger> : null
   useOverlayHistory(open, () => onOpenChange(false), { mark: false })
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
-      {frame ? <RadixPopover.Anchor asChild>{frame(wired)}</RadixPopover.Anchor> : wired}
+      {place ? <RadixPopover.Anchor virtualRef={place} /> : null}
+      {frame && wired ? <RadixPopover.Anchor asChild>{frame(wired)}</RadixPopover.Anchor> : wired}
       <RadixPopover.Portal>
         <RadixPopover.Content
           side={side}
@@ -58,7 +64,10 @@ export function Popover({
           sideOffset={8}
           collisionPadding={screenPadding(12)}
           aria-label={label}
-          onEscapeKeyDown={onEscapeKeyDown}
+          onEscapeKeyDown={(event) => {
+            onEscapeKeyDown?.(event)
+            if (emptiesSearch(event)) event.preventDefault()
+          }}
           onOpenAutoFocus={onOpenAutoFocus ?? toField}
           onCloseAutoFocus={onCloseAutoFocus}
           data-pictured=""
@@ -88,9 +97,9 @@ function toField(event: Event) {
   field.focus({ preventScroll: true })
 }
 
-/** The head of a panel beside its key: its name, 44 px high, and its own keys. */
-export function PopoverHead({ title, children }: { title: string; children?: ReactNode }) {
-  return <header className="desk-pop-head"><h2>{title}</h2>{children ? <span className="ml-auto flex items-center gap-1">{children}</span> : null}</header>
+/** The head of a panel beside its key: its name with an `InfoHint` when it needs one, 44 px high, and its own keys. */
+export function PopoverHead({ title, hint, children }: { title: string; hint?: ReactNode; children?: ReactNode }) {
+  return <header className="desk-pop-head"><h2>{title}</h2>{hint}{children ? <span className="ml-auto flex items-center gap-1">{children}</span> : null}</header>
 }
 
 /**

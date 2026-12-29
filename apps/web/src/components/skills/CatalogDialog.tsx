@@ -1,7 +1,8 @@
 import { ProjectSelector } from '../ProjectSelector'
 import { SkillLoading } from './SkillLoading'
-import { Library } from 'lucide-react'
-import { useState } from 'react'
+import { FileTerminal, FileText, Library, Search } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { useRovingFocus } from '../../lib/roving-focus'
 import { skillNameSchema, type LibrarySkillScope, type SourceSkillDto } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
 import { usePhoneLayout } from '../../lib/viewport'
@@ -14,7 +15,7 @@ import {
   useSourcePreview,
 } from '../../lib/skill-sources'
 import { fieldAttributes } from '../../lib/field-kind'
-import { Badge, Banner, Button, EmptyState, Select, cx } from '../ui'
+import { Badge, Banner, Button, CheckBox, CutText, EmptyState, Input, ListBones, LoadFailed, NothingHere, PageNotice, RowCause, Select, StateTile, Tag, Unfold, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { useSkillPermissions } from './permissions'
 import { NameField } from './SkillDialog'
@@ -24,14 +25,12 @@ import { NameField } from './SkillDialog'
  * SKILL.md exactly as models receive it plus accompanying files: third-party skills enter agent
  * context and scripts run with agent permissions, so users inspect before installing.
  */
-export function CatalogDialog({
-  open,
-  onClose,
-  sourceId,
-  skillName,
-  scope,
-  projectId,
-}: {
+export function CatalogDialog(props: CatalogProps) {
+  const catalog = useCatalog(props)
+  return usePhoneLayout() ? <PhoneCatalog {...catalog} /> : <DeskCatalog {...catalog} />
+}
+
+interface CatalogProps {
   open: boolean
   onClose: () => void
   /** Initially opened source, otherwise the first fetched one. */
@@ -40,24 +39,29 @@ export function CatalogDialog({
   skillName?: string | null
   scope: LibrarySkillScope
   projectId: string | null
-}) {
+}
+
+function useCatalog({ open, onClose, sourceId, skillName, scope, projectId }: CatalogProps) {
   const t = useTranslate()
   const permissions = useSkillPermissions()
   const [target, setTarget] = useState(scope === 'global' ? 'global' : projectId ?? '')
   const destination = permissions.destinations.find((entry) => entry.value === target) ?? permissions.destinations[0]
   const install = useInstallSourceSkill()
   const [checked, setChecked] = useState<Set<string>>(new Set())
-  const phone = usePhoneLayout()
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  /** The names given here to skills whose own is taken, by path. */
+  const [names, setNames] = useState<Record<string, string>>({})
   const [completed, setCompleted] = useState(0)
   const [progress, setProgress] = useState({ done: 0, total: 0, name: '' })
-  const { data, isLoading: sourcesLoading, error: sourcesError } = useSkillSources()
+  const sources = useSkillSources()
+  const { data, isLoading: sourcesLoading, error: sourcesError } = sources
   const fetched = (data?.sources ?? []).filter((source) => source.enabled && source.lastCommit !== null)
   const [chosen, setChosen] = useState<string | null>(sourceId ?? null)
   // An explicit source must never silently resolve to an unrelated first catalog.
   const current = chosen ? fetched.find((source) => source.id === chosen) ?? null : fetched[0] ?? null
-  const { data: catalog, isPending, error: catalogError } = useSourceCatalog(open && current ? current.id : null)
+  const listing = useSourceCatalog(open && current ? current.id : null)
+  const { data: catalog, isPending, error: catalogError } = listing
   // Start filtering by requested skill so touch previews sit just below it. Clearing shows the
   // remaining repository.
   const [filter, setFilter] = useState(skillName ?? '')
@@ -96,7 +100,8 @@ export function CatalogDialog({
     for (const skill of batch) {
       setProgress((previous) => ({ ...previous, name: skill.name }))
       try {
-        await install.mutateAsync({ sourceId: current.id, path: skill.path, scope: destination.scope, projectId: destination.projectId })
+        const name = names[skill.path]
+        await install.mutateAsync({ sourceId: current.id, path: skill.path, scope: destination.scope, projectId: destination.projectId, ...(name && name !== skill.name ? { name } : {}) })
         setCompleted((count) => count + 1)
         setChecked((previous) => { const next = new Set(previous); next.delete(skill.path); return next })
       } catch (error) {
@@ -108,12 +113,41 @@ export function CatalogDialog({
     setProgress({ done: 0, total: 0, name: '' })
   }
   const close = () => { if (!busy) onClose() }
+  const chooseSource = (id: string) => { setChosen(id); setSelected(null); setWanted(null); setChecked(new Set()); setErrors({}); setCompleted(0); setFilter('') }
+  const chooseDestination = (value: string) => { setTarget(value); setChecked(new Set()); setErrors({}); setCompleted(0) }
+  const everyChosen = available.length > 0 && available.every((skill) => checked.has(skill.path))
+  const toggleAll = () => setChecked((previous) => {
+    const next = new Set(previous)
+    if (available.every((skill) => next.has(skill.path))) available.forEach((skill) => next.delete(skill.path))
+    else available.forEach((skill) => next.add(skill.path))
+    return next
+  })
+  /** The one being read was installed alone. */
+  const installed = (path: string) => {
+    setCompleted((count) => count + 1)
+    setErrors((previous) => { const next = { ...previous }; delete next[path]; return next })
+    setChecked((previous) => { const next = new Set(previous); next.delete(path); return next })
+  }
+  const leavePreview = () => { setSelected(null); setWanted(null) }
+  return {
+    open, close, scope, sources, sourcesLoading, sourcesError, listing, isPending, catalogError, fetched, chosen, current, chooseSource, filter, setFilter, skills, focused, setSelected, leavePreview,
+    wanted, missing, permissions, destination, chooseDestination, eligible, available, checked, toggle, toggleAll, everyChosen, installSelected, installed, busy, setBusy, errors, completed, progress, names, setNames,
+  }
+}
+
+type Catalog = ReturnType<typeof useCatalog>
+
+function PhoneCatalog({
+  open, close, scope, sourcesLoading, sourcesError, isPending, catalogError, fetched, chosen, current, chooseSource, filter, setFilter, skills, focused, setSelected, leavePreview,
+  wanted, missing, permissions, destination, chooseDestination, eligible, available, checked, toggle, toggleAll, everyChosen, installSelected, installed, busy, setBusy, errors, completed, progress,
+}: Catalog) {
+  const t = useTranslate()
 
   return (
     <Sheet.Root open={open} onOpenChange={(next) => { if (!next) close() }}>
       <Sheet.Content size="full" width="65rem" busy={busy} dirty={false} className="h-[min(80dvh,760px)]">
         <Sheet.Header title={t('skills.catalog.title')} busy={busy}
-          onBack={phone && focused && !busy ? () => { setSelected(null); setWanted(null) } : undefined} />
+          onBack={focused && !busy ? leavePreview : undefined} />
 
         {busy && progress.total > 0 ? <div className="px-4"><SkillLoading label={t('skills.loading.installBatch')} detail={progress.name} progress={progress} /></div> : null}
         {sourcesLoading ? <SkillLoading label={t('skills.loading.catalog')} rows={2} />
@@ -129,7 +163,7 @@ export function CatalogDialog({
                 label={t('skills.catalog.source')}
                 value={current?.id ?? ''}
                 disabled={busy}
-                onChange={(id) => { setChosen(id); setSelected(null); setWanted(null); setChecked(new Set()); setErrors({}); setCompleted(0); setFilter('') }}
+                onChange={chooseSource}
                 options={fetched.map((source) => ({
                   value: source.id,
                   label: `${source.name} · ${shortCommit(source.lastCommit)}`,
@@ -144,12 +178,7 @@ export function CatalogDialog({
                 aria-label={t('skills.catalog.filter')}
                 className="tap-target rounded-md border border-line bg-sunken px-3 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-accent"
               />
-              <Button size="sm" variant="ghost" disabled={busy || available.length === 0} onClick={() => setChecked((previous) => {
-                const next = new Set(previous)
-                if (available.every((skill) => next.has(skill.path))) available.forEach((skill) => next.delete(skill.path))
-                else available.forEach((skill) => next.add(skill.path))
-                return next
-              })}>{t(available.length > 0 && available.every((skill) => checked.has(skill.path)) ? 'skills.batch.clearVisible' : 'skills.batch.selectVisible')}</Button>
+              <Button size="sm" variant="ghost" disabled={busy || available.length === 0} onClick={toggleAll}>{t(everyChosen ? 'skills.batch.clearVisible' : 'skills.batch.selectVisible')}</Button>
               {isPending ? <SkillLoading label={t('skills.loading.catalog')} rows={2} /> : null}
               {catalogError ? <Banner>{catalogError.message}</Banner> : null}
               <ul className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
@@ -191,17 +220,13 @@ export function CatalogDialog({
                   skill={focused}
                   scope={destination?.scope ?? scope}
                   projectId={destination?.projectId ?? null}
-                  onInstalled={() => {
-                    setCompleted((count) => count + 1)
-                    setErrors((previous) => { const next = { ...previous }; delete next[focused.path]; return next })
-                    setChecked((previous) => { const next = new Set(previous); next.delete(focused.path); return next })
-                  }}
+                  onInstalled={() => installed(focused.path)}
                   disabled={busy}
                   onBusy={setBusy}
                 />
               ) : (
                 <p className="m-auto px-6 py-8 text-center text-sm text-ink-faint">
-                  {missing ? t('skills.catalog.missing', { name: wanted }) : t('skills.catalog.pick')}
+                  {missing ? t('skills.catalog.missing', { name: wanted ?? '' }) : t('skills.catalog.pick')}
                 </p>
               )}
             </div>
@@ -210,7 +235,7 @@ export function CatalogDialog({
         {current && !sourcesError ? <Sheet.Footer className="flex-col items-stretch px-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <ProjectSelector label={t('skills.field.destination')} value={destination?.value ?? ''} disabled={busy}
-              onChange={(value) => { setTarget(value); setChecked(new Set()); setErrors({}); setCompleted(0) }}
+              onChange={chooseDestination}
               options={permissions.destinations} />
             <Button busy={busy && progress.total > 0} disabled={busy || checked.size === 0 || !destination} onClick={() => void installSelected()}>
               {busy && progress.total > 0 ? t('skills.catalog.installing') : t('skills.batch.install', { count: checked.size })}
@@ -220,6 +245,136 @@ export function CatalogDialog({
         </Sheet.Footer> : null}
       </Sheet.Content>
     </Sheet.Root>
+  )
+}
+
+/**
+ * On larger screens: the skills of a source at the left, what one is about to give the agents at the
+ * right, and one action for both: the ticked ones, or the one being read when none is.
+ */
+function DeskCatalog(catalog: Catalog) {
+  const t = useTranslate()
+  const {
+    open, close, sources, listing, fetched, chosen, current, chooseSource, filter, setFilter, skills, focused, setSelected, wanted, missing,
+    permissions, destination, chooseDestination, eligible, available, checked, toggle, toggleAll, everyChosen, installSelected, installed, busy, setBusy, errors, completed, progress, names, setNames,
+  } = catalog
+  const install = useInstallSourceSkill()
+  const alone = checked.size === 0 ? focused : null
+  const nameOf = (skill: SourceSkillDto) => names[skill.path] ?? (skillNameSchema.safeParse(skill.name).success ? skill.name : '')
+  const name = alone ? nameOf(alone) : ''
+  const already = alone?.installed.some((entry) => entry.scope === destination?.scope && entry.projectId === destination?.projectId && entry.name === name)
+  const ready = destination !== undefined && (checked.size > 0 || (alone !== null && !already && alone.problem !== 'skill_unreadable' && skillNameSchema.safeParse(name).success))
+  const run = () => {
+    if (!ready || busy || !current || !destination) return
+    if (!alone) return void installSelected()
+    setBusy(true)
+    install.mutate({ sourceId: current.id, path: alone.path, scope: destination.scope, projectId: destination.projectId, ...(name !== alone.name ? { name } : {}) },
+      { onSuccess: () => installed(alone.path), onSettled: () => setBusy(false) })
+  }
+  const status = busy ? progress.total > 0 ? `${t('skills.loading.installBatch')} ${progress.done} / ${progress.total}` : t('skills.catalog.installing')
+    : completed > 0 ? t(completed > 1 ? 'skills.desk.installed.other' : 'skills.desk.installed.one', { count: completed })
+      : current && permissions.destinations.length === 0 ? t('skills.catalog.noDestination') : undefined
+  return (
+    <Sheet.Root open={open} onOpenChange={(next) => { if (!next) close() }}>
+      <Sheet.Content width="browse" busy={busy} dirty={false} aria-describedby={undefined}>
+        <Sheet.Header title={t('skills.catalog.title')} busy={busy} />
+        {!sources.data ? <div className="p-5">{sources.error ? <LoadFailed icon={<Library size={20} />} title={t('skills.desk.sourcesFailed')} error={sources.error} retry={sources.refetch} /> : <ListBones tall rows={4} label={t('skills.loading.catalog')} />}</div>
+          : chosen && !current ? <div className="p-5"><StateTile alert icon={<Library size={22} />} title={t('skills.desk.sourceGone')} text={t('skills.install.sourceMissing')} /></div>
+            : fetched.length === 0 ? <div className="p-5"><StateTile icon={<Library size={22} />} title={t('skills.catalog.noSource')} text={t('skills.catalog.noSource.hint')} /></div>
+              : (
+                <div className="grid h-[min(520px,calc(100dvh-240px))] min-h-0 grid-cols-[384px_minmax(0,1fr)] overflow-hidden">
+                  <div className="flex min-h-0 min-w-0 flex-col border-r border-line pt-4">
+                    <div className="flex items-center gap-3 px-4 pb-3">
+                      <Select className="min-w-0 flex-1" placeholder={t('skills.catalog.source')} value={current?.id ?? ''} disabled={busy} onChange={chooseSource} options={fetched.map((source) => ({ value: source.id, label: source.name }))} />
+                      <span className="font-mono text-xs text-ink-faint">{shortCommit(current?.lastCommit ?? null)}</span>
+                    </div>
+                    <div className="px-4 pb-1"><Input data-first="" data-kept="" kind="search" icon={<Search size={16} />} value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t('skills.catalog.filter')} aria-label={t('skills.catalog.filter')} /></div>
+                    <div className="border-b border-line px-4 py-1">
+                      <CheckBox className="min-h-8" checked={everyChosen ? true : available.some((skill) => checked.has(skill.path)) ? 'mixed' : false} disabled={busy || available.length === 0} onChange={toggleAll}>{t(everyChosen ? 'skills.batch.clearVisible' : 'skills.batch.selectVisible')}</CheckBox>
+                    </div>
+                    <CatalogList>
+                      {skills.map((skill) => (
+                        <li key={skill.path}>
+                          <div data-line="" className={cx('flex h-12 items-center gap-3 rounded-md pl-2 transition-colors', focused?.path === skill.path ? 'bg-accent-wash/55 hover:bg-accent-wash/75' : 'hover:bg-surface-high')}>
+                            <CheckBox label={t('skills.batch.select', { name: skill.name })} checked={checked.has(skill.path)} disabled={busy || !eligible(skill)} onChange={() => toggle(skill.path)} />
+                            <button type="button" disabled={busy} aria-current={focused?.path === skill.path || undefined} onClick={() => setSelected(skill.path)} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-2 text-left focus-visible:-outline-offset-2">
+                              <span className="flex min-w-0 flex-1 flex-col">
+                                <span className="truncate font-mono text-13 text-ink">{skill.name}</span>
+                                <span className="truncate text-xs text-ink-faint">{skill.description}</span>
+                              </span>
+                              {skill.problem ? <Tag tone="critical">{t(`skills.problem.${skill.problem}`)}</Tag>
+                                : skill.installed.some((entry) => entry.updateAvailable) ? <Tag tone="accent">{t('skills.desk.update')}</Tag>
+                                  : skill.installed.length > 0 ? <span className="shrink-0 text-xs text-ink-faint">{t('skills.catalog.installed')}</span> : skill.scripts ? <Tag>{t('skills.badge.scripts')}</Tag> : null}
+                            </button>
+                          </div>
+                          {errors[skill.path] ? <div className="px-2 pb-2 pl-9"><RowCause live tone="critical">{errors[skill.path]}</RowCause></div> : null}
+                        </li>
+                      ))}
+                      {!listing.data ? listing.error ? <li className="p-2"><LoadFailed title={t('skills.desk.catalogFailed')} error={listing.error} retry={listing.refetch} /></li> : <li className="p-2"><ListBones tall rows={4} label={t('skills.loading.catalog')} /></li>
+                        : skills.length === 0 ? <NothingHere>{t('skills.catalog.empty')}</NothingHere> : null}
+                    </CatalogList>
+                  </div>
+                  <div className="min-h-0 min-w-0 overflow-y-auto">
+                    {focused && current ? (
+                      <DeskPreview key={`${current.id}:${focused.path}`} sourceId={current.id} skill={focused}
+                        name={checked.size === 0 || checked.has(focused.path) ? <NameField value={nameOf(focused)} disabled={busy} onChange={(value) => setNames({ ...names, [focused.path]: value })} /> : null}
+                        error={install.error?.message ?? null} />
+                    ) : <StateTile icon={<Library size={22} />} title={missing ? t('skills.catalog.missing', { name: wanted ?? '' }) : t('skills.catalog.pick')} />}
+                  </div>
+                </div>
+              )}
+        <Sheet.Footer status={status}>
+          {current ? (
+            <div className="order-first mr-auto w-52 shrink-0">
+              {permissions.destinations.length > 0
+                ? <ProjectSelector bare label={t('skills.field.destination')} value={destination?.value ?? ''} disabled={busy} onChange={chooseDestination} options={permissions.destinations} />
+                : null}
+            </div>
+          ) : null}
+          <Sheet.Close asChild><Button size="sm" variant="ghost" disabled={busy}>{t(completed > 0 || !current ? 'common.close' : 'common.cancel')}</Button></Sheet.Close>
+          {current && permissions.destinations.length > 0 ? (
+            <Button size="sm" busy={busy} disabled={!ready} onClick={run}>
+              <span className="max-w-56 truncate">{checked.size > 0 ? t('skills.batch.install', { count: checked.size }) : alone ? t('skills.install.title', { name: alone.name }) : t('skills.catalog.install')}</span>
+            </Button>
+          ) : null}
+        </Sheet.Footer>
+      </Sheet.Content>
+    </Sheet.Root>
+  )
+}
+
+/** One stop for the keyboard, the arrows inside: a source holds hundreds. */
+function CatalogList({ children }: { children: ReactNode }) {
+  const list = useRovingFocus<HTMLUListElement>({ rows: '[data-line]', others: true })
+  return <ul ref={list} className="min-h-0 flex-1 overflow-y-auto px-2 py-1">{children}</ul>
+}
+
+function DeskPreview({ sourceId, skill, name, error }: { sourceId: string; skill: SourceSkillDto; name: ReactNode; error: string | null }) {
+  const t = useTranslate()
+  const { data, error: failed, refetch } = useSourcePreview(sourceId, skill.path)
+  const files = data?.files ?? []
+  return (
+    <div className="flex flex-col gap-4 px-6 pt-5 pb-6">
+      <div className="flex min-w-0 items-center gap-2">
+        <h3 className="flex min-w-0 font-mono text-sm font-semibold"><CutText text={skill.name} /></h3>
+        {skill.scripts ? <Tag tone="caution">{t('skills.badge.scripts')}</Tag> : null}
+        <span className="flex min-w-0 flex-1 justify-end font-mono text-xs text-ink-faint"><CutText text={skill.path || '/'} /></span>
+      </div>
+      {error ? <PageNotice box tone="critical">{error}</PageNotice> : null}
+      {skill.scripts ? <RowCause>{t('skills.compat.runs_scripts')}</RowCause> : null}
+      {skill.installed.length > 0 ? <RowCause tone="info">{t('skills.catalog.alreadyInstalled', { names: skill.installed.map((entry) => entry.name).join(', ') })}</RowCause> : null}
+      {name}
+      {!data ? failed ? <LoadFailed title={t('skills.desk.previewFailed')} error={failed} retry={refetch} /> : <ListBones rows={3} label={t('skills.loading.preview')} /> : <>
+        <pre data-selectable="" tabIndex={0} aria-label="SKILL.md" className="font-mono text-13 whitespace-pre-wrap wrap-anywhere text-ink-soft">{data.main}</pre>
+        {files.length > 0 ? (
+          <Unfold open label={t('skills.catalog.files', { count: files.length })}>
+            <ul className="flex flex-col gap-1">
+              {files.map((file) => <li key={file} className="flex items-center gap-2 font-mono text-13 wrap-anywhere text-ink-soft">{/\.(sh|py|js|mjs|ts|rb)$/.test(file) ? <FileTerminal size={14} aria-hidden="true" className="shrink-0 text-ink-faint" /> : <FileText size={14} aria-hidden="true" className="shrink-0 text-ink-faint" />}{file}</li>)}
+            </ul>
+          </Unfold>
+        ) : null}
+      </>}
+    </div>
   )
 }
 

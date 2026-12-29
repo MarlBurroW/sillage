@@ -48,7 +48,8 @@ export const SIGNAL_DOT: Record<SignalFamily, string> = {
 
 /**
  * Animate only actual activity. Armed loops wait, errors are stationary, and awaiting answers needs
- * no movement.
+ * no movement. On a phone alone: on larger screens what works says so where one reads it, and a list
+ * always in sight that beats keeps the whole page drawing.
  */
 function pulses(signal: Signal): boolean {
   return signal.family === 'working'
@@ -58,7 +59,7 @@ export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () =
   const Icon = SIGNAL_ICONS[signal.kind]
   const content = (
     <>
-      <Icon size={11} className={cx('shrink-0', pulses(signal) && 'animate-pulse')} />
+      <Icon size={11} className={cx('roomy:size-3', 'shrink-0', pulses(signal) && 'phone:animate-pulse')} />
       <span className="truncate">{signal.label}</span>
     </>
   )
@@ -115,10 +116,7 @@ export function SignalRow({
   )
 }
 
-/**
- * Same vocabulary reduced to one dot where space is limited. Still on larger screens: in a column that
- * is always there, one dot that beats keeps the whole page drawing.
- */
+/** Same vocabulary reduced to one dot where space is limited. */
 export function SignalDot({ signal }: { signal: Signal }) {
   return (
     <span

@@ -42,14 +42,14 @@ Secrets are stored encrypted and never shown again. A subscription token expires
 ## Add a Codex, Grok or Copilot account
 
 1. Open the {{ui:cliSettings.tab.accounts}} tab of the CLI's page in {{ui:settings.title}} and click {{ui:accounts.create.open}}, beside {{ui:accounts.existing.title}} (the button is called the same way for each CLI).
-2. Enter a name and click {{ui:accounts.create.action}}. The sign-in opens straight away: an account that is not signed in is of no use yet.
-3. Choose how to sign in:
-   - {{ui:accounts.device.action}}: open the page shown, signed in to the account you want, enter the code, and wait. The code stays valid for fifteen minutes.
-   - {{ui:accounts.apiKey.open}} (Codex and Grok): paste the key. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
+2. Enter a name and click {{ui:signIn.createAndSignIn}} ({{ui:accounts.create.action}} on a phone). The sign-in opens straight away: an account that is not signed in is of no use yet.
+3. Sign in:
+   - With a device code: Sillage asks the CLI for one straight away (on a phone, click {{ui:accounts.device.action}}). Open the page shown, signed in to the account you want, enter the code, and wait: the window closes by itself. The code stays valid for fifteen minutes.
+   - With a key (Codex and Grok): click {{ui:signIn.useKey}} ({{ui:accounts.apiKey.open}} on a phone) and paste it. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
 
 Copilot only has the device code. Codex refuses device codes until the ChatGPT account allows them in its security settings. An extra account gets a home of its own where only the sign-in differs: settings, skills and conversation history stay shared with the CLI's own, so a conversation can resume whichever account opened it.
 
-Each account row shows {{ui:accounts.status.ready}} or {{ui:accounts.status.pending}}. Use {{ui:accounts.login.open}} on a pending account, {{ui:accounts.action.logout}} to sign it out, {{ui:accounts.action.edit}} to rename it and {{ui:accounts.action.delete}} to remove it.
+Each account row shows {{ui:accounts.status.ready}} or {{ui:accounts.status.pending}}. Use {{ui:accounts.login.open}} on a pending account. The menu at the end of its row has the rest: {{ui:accounts.action.edit}}, {{ui:accounts.action.logout}} and {{ui:accounts.action.delete}}.
 
 ## Add an Antigravity account
 
@@ -77,7 +77,7 @@ OpenCode works with providers rather than accounts, and a provider serves every 
    - {{ui:opencodeProviders.method.external}}: credentials already set up on the machine, such as an AWS profile or Google Cloud's Application Default Credentials.
 4. Optionally type a {{ui:opencodeProviders.name.label}} to tell several accounts apart, then confirm.
 
-A provider can hold several accounts. With more than one, the account OpenCode uses is marked {{ui:opencodeProviders.active}}: {{ui:opencodeProviders.activate.action}} switches to another, for every conversation. {{ui:opencodeProviders.rename.action}} changes an account's name, and {{ui:opencodeProviders.needsAuth}} marks a sign-in that expired: connect the provider again. A provider that OpenCode reads from an environment variable is listed as {{ui:opencodeProviders.method.env}}, without actions.
+A provider can hold several accounts. With more than one, the account OpenCode uses is marked {{ui:opencodeProviders.active}}: {{ui:opencodeProviders.activate.action}} switches to another, for every conversation. {{ui:opencodeProviders.rename.action}} changes an account's name, and {{ui:opencodeProviders.needsAuth}} marks a sign-in that expired: {{ui:opencodeProviders.reconnect}} on its row signs in again. These actions are in the menu at the end of the row. A provider that OpenCode reads from an environment variable has a padlock instead, and names the variable: change it where it is set.
 
 OpenCode keeps each credential on the machine, for every conversation and for its own terminal interface; Sillage passes a key on once and does not keep it. {{ui:opencodeProviders.disconnect.action}} makes OpenCode forget an account: without another one, the provider's models disappear from every conversation. Without any provider, OpenCode only offers its free models.
 
@@ -97,7 +97,7 @@ The endpoint then shows in the {{ui:cliSettings.tab.providers}} tab like any pro
 
 Some providers bring hundreds of models at once (OpenRouter, NanoGPT): all of them would land in the model choice of OpenCode conversations. The {{ui:cliSettings.tab.models}} tab of OpenCode's page lists every provider that brings models, connected or not (OpenCode's free models, a runtime on this machine), with how many are offered.
 
-1. Open the tab and click {{ui:opencodeProviders.models.choose}} on the provider's row.
+1. Open the tab and click {{ui:opencodeProviders.models.choose.short}} on the provider's row.
 2. To keep only a few, untick {{ui:opencodeProviders.models.everyModel}}, then search for each model you want and tick it. The box above the list acts on what the search shows. To review the selection, switch the list from all models to the checked ones.
 3. Click {{ui:common.save}}.
 
@@ -105,7 +105,7 @@ The change applies at once, for every account: the model choice, and agents that
 
 ## Choose the account of a conversation
 
-When you start a conversation, the {{ui:draft.account.legend}} choice appears right below the agent choice as soon as you have an extra account for that agent; with none, a single card shows the quota of the CLI's own sign-in once it can be read. The CLI's own sign-in is listed first, then your accounts. Each shows a ring for its most loaded quota window, and a note when there is no gauge: {{ui:draft.account.apiKey}}, {{ui:draft.account.noGauge}}, or {{ui:draft.account.copilotUnread}}. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled {{ui:draft.account.moreRoom}}.
+On the page of a new conversation, the agent's accounts always show below the field, with everything used of their quotas: nothing to open or hover (on a phone, the chosen account is in the middle of the page, and a tap shows the others). The CLI's own sign-in comes first, then your accounts; click an account to start on it. With no extra account, the CLI's sign-in stands alone, once its quota can be read. Each shows a ring for its most loaded window, then the percentage used of every window, and a note when there is no gauge: {{ui:draft.account.apiKey}}, {{ui:draft.account.noGauge}}, or {{ui:draft.account.copilotUnread}}. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled {{ui:draft.account.moreRoom}}.
 
 To change it later, open {{ui:composer.settings.title}} and pick another {{ui:composer.setting.account}}. The change applies when the session next restarts, like the permission mode. Only accounts that are signed in are listed. A conversation set to an account you later deleted falls back to the CLI's sign-in on its next launch, with a notice in the thread.
 

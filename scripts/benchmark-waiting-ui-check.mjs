@@ -67,7 +67,7 @@ const run_ = (id, variantId, status, extra = {}) => ({
 const benchmark = {
   id: 'transformer', name: 'Transformer', prompt: 'Une voiture qui se transforme en robot', variants,
   repetitions: 1, concurrency: 3, maxDurationMinutes: 60, inputs: [], checkScript: null, checkTimeoutSeconds: 30,
-  seriesId: null, createdAt: Date.now(), updatedAt: Date.now(),
+  seriesId: null, comparisons: [], createdAt: Date.now(), updatedAt: Date.now(),
   runs: [
     run_('opus', 'v1', 'running'),
     run_('fable', 'v2', 'running'),
@@ -120,18 +120,26 @@ async function check(page, base, profile, phone) {
   await rail.getByRole('button', { name: /^Benchmarks — 1 à débloquer · 1 en cours$/ }).waitFor()
   assert.equal(await rail.locator('[data-nav-space="activity"] .nav-rail-badge').innerText(), '1')
 
-  // The benchmark page opens its own space: the list is already there.
-  const listed = page.locator('[data-nav-column="benchmarks"] a.nav-benchmark').filter({ hasText: 'Transformer' })
-  assert.match(await listed.getAttribute('title'), /Attend ta réponse/)
-  assert.equal(await listed.locator('.bg-caution').count(), 1)
+  // The list says it too, in its sign and in its words, and its words lead straight to the request.
+  await page.locator('[data-benchmark-back]').click()
+  const listed = page.locator('[data-benchmarks-list] [data-benchmark-line="transformer"]')
+  await listed.getByRole('img', { name: 'Attend ta réponse', exact: true }).waitFor()
+  assert.equal(await listed.getByRole('link', { name: 'Attend ta réponse', exact: true }).getAttribute('href'), '/discussions/conv-opus')
+  await page.screenshot({ path: join(shots, `${profile}-wide-list.png`) })
+  await listed.getByRole('link', { name: /Transformer/ }).click()
+  await banner.waitFor()
 
   await rail.locator('[data-nav-space="activity"]').click()
   const waiting = page.locator('[data-nav-column="activity"] [data-activity-section="awaiting"] [data-activity-benchmark-run]')
   await waiting.waitFor()
   assert.match(await waiting.innerText(), /opus · medium[\s\S]*Benchmarks · Transformer/)
-  assert.equal(await waiting.locator('a').getAttribute('href'), '/discussions/conv-opus')
-  // Still grouped under its benchmark among running work.
-  await page.locator('[data-nav-column="activity"] [data-activity-section="running"]').getByText('Transformer').waitFor()
+  // A line of Activity opens over its wall, or as a page elsewhere: that conversation either way.
+  assert.match(await waiting.locator('a').getAttribute('href'), /(^\/discussions\/|^\/wall\?tile=)conv-opus$/)
+  // The benchmark at work has a heading of its own: « En cours » counts the sessions of the wall beside, and the rail the same.
+  const column = page.locator('[data-nav-column="activity"]')
+  await column.locator('[data-activity-section="benchmarks"]').getByText('Transformer').waitFor()
+  assert.equal(await column.locator('[data-activity-section="benchmarks"] .nav-heading-link').innerText().then((text) => text.replace(/\s+/g, ' ')), 'Benchmarks 1')
+  assert.equal(await column.locator('[data-activity-section="running"]').count(), 0)
   await page.screenshot({ path: join(shots, `${profile}-${phone ? 'phone' : 'wide'}-activity.png`) })
 
   // Answered: every signal goes away without a reload.

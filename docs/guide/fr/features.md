@@ -1,5 +1,5 @@
 ---
-source: db370b038c4c
+source: 37a5c6bf3cc3
 title: Choisir les fonctionnalités de ton interface
 nav: Fonctionnalités
 summary: Choisis les fonctionnalités qui apparaissent dans ton interface, à partir du profil que tu as donné, et configure celles qui ont besoin de quelque chose quand tu les allumes.
@@ -17,7 +17,7 @@ Tant que tu ne touches pas à un interrupteur, le profil que tu donnes dans la [
 ## Changer de profil
 
 1. Ouvre {{ui:settings.title > features.title}}.
-2. Choisis un autre {{ui:features.profile}} en haut de la page.
+2. Choisis un autre {{ui:features.profile}} dans la barre de la page (en haut de la page sur un téléphone).
 
 Les interrupteurs que tu n’as jamais touchés le suivent aussitôt. {{ui:welcome.profile.nonTechnical}} garde aussi les nouvelles conversations et le composeur simples, et montre l’[activité des outils](tool-activity.md) et la réflexion sous leur forme la plus simple ; un choix fait dans l’[apparence](appearance-and-preferences.md) reste.
 
@@ -33,7 +33,7 @@ Quand une fonctionnalité que ton profil a laissée de côté aiderait pour ce q
 2. Choisis un onglet : {{ui:features.group.spaces}}, {{ui:features.group.conversation}}, {{ui:features.group.projects}} ou {{ui:features.group.background}}.
 3. Bascule l’interrupteur sur la ligne de la fonctionnalité.
 
-L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionnalité, qui restent dans {{ui:settings.title}} quand elle est éteinte. Quand ces réglages sont les tiens (voix, radio, veille, accès git, ton navigateur, notifications, limites d’usage), leur page porte le même interrupteur.
+L’icône de réglages sur une ligne ouvre les réglages propres à la fonctionnalité, qui restent dans {{ui:settings.title}} quand elle est éteinte. Quand ces réglages sont les tiens (voix, radio, veille, accès git, ton navigateur, notifications, limites d’usage), leur page porte le même interrupteur.
 
 ## Ce qu’un interrupteur retire
 

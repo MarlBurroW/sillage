@@ -20,6 +20,8 @@ function resolve(token: string, fallback: string): string {
   if (!probe) {
     probe = document.createElement('span')
     probe.style.display = 'none'
+    // High contrast answers every colour with the system's text colour, the terminal's ground included.
+    probe.style.setProperty('forced-color-adjust', 'none')
     document.body.append(probe)
   }
   probe.style.color = ''

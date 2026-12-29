@@ -22,6 +22,8 @@ export interface TableColumn<T, Id extends string = string> {
   /** The head says nothing one can see: an icon's column, the keys at the end. */
   silent?: boolean
   hint?: ReactNode
+  /** After them, short: where these lines live. */
+  aside?: ReactNode
   /** Its track, as in `grid-template-columns`: `minmax(0, 1.4fr)`, `7rem`. */
   width?: string
   /** For the keys at the end, instead: how many `IconButton size="sm"`. A finger's are wider, and their column with them. */
@@ -68,7 +70,7 @@ const keysTrack = (count: number) => `calc(${count} * (var(--sg-control-low) + 8
  *
  * Narrower, columns leave by their own `from`, the least useful first.
  */
-export function DataTable<T, Id extends string = string>({ label, columns, rows, rowKey, name, line, tall = false, head = true, sort, onSort, className, below }: {
+export function DataTable<T, Id extends string = string>({ label, columns, rows, rowKey, name, line, tall = false, head = true, sort, onSort, className, before, below }: {
   /** Names the table for a screen reader. */
   label: string
   columns: TableColumn<T, Id>[]
@@ -83,6 +85,8 @@ export function DataTable<T, Id extends string = string>({ label, columns, rows,
   sort?: TableSort<Id>
   onSort?: (sort: TableSort<Id>) => void
   className?: string
+  /** Over a line, on the line of the names: the name of the ones that follow (`TableGroup`). */
+  before?: (row: T) => ReactNode
   /** Under a line, across all columns: what it unfolds. */
   below?: (row: T) => ReactNode
 }) {
@@ -116,6 +120,7 @@ export function DataTable<T, Id extends string = string>({ label, columns, rows,
                   : column.sorts && onSort ? <SortHead label={column.label} on={on} up={on && sort.up} onSort={() => onSort({ by: column.id, up: on ? !sort.up : false })} />
                   : <span className="truncate">{column.label}</span>}
                 {column.hint ? <InfoHint label={column.label}>{column.hint}</InfoHint> : null}
+                {column.aside}
               </span>
             )
           })}
@@ -138,8 +143,10 @@ export function DataTable<T, Id extends string = string>({ label, columns, rows,
             })}
           </div>
         )
+        const over = before?.(row)
         const under = below?.(row)
         return [
+          over ? <div key={`${rowKey(row)} before`} role="row" className="desk-tr" data-head="" data-group=""><div role="columnheader" aria-colspan={shown.length} className="desk-td">{over}</div></div> : null,
           menu ? <ContextMenu key={rowKey(row)} trigger={drawn}>{menu}</ContextMenu> : <Line key={rowKey(row)}>{drawn}</Line>,
           under ? <div key={`${rowKey(row)} below`} role="row"><div role="cell" className="desk-row-below">{under}</div></div> : null,
         ]
@@ -151,6 +158,11 @@ export function DataTable<T, Id extends string = string>({ label, columns, rows,
 /** For its key: a line without a menu stands in the table as it is. */
 function Line({ children }: { children: ReactNode }) {
   return children
+}
+
+/** What stands `before` the first line of a group: its name as the heads of the columns are written, and what it is. */
+export function TableGroup({ label, hint, aside }: { label: string; hint?: ReactNode; aside?: ReactNode }) {
+  return <><span className="truncate">{label}</span>{hint ? <InfoHint label={label}>{hint}</InfoHint> : null}{aside}</>
 }
 
 /** A name over its detail, in the first column of a table. */

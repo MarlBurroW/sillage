@@ -8,7 +8,7 @@ import { useJump } from '../../lib/phone-nav'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
 import { dismissToast, pushToast, type ActionRunNotice } from '../../lib/toasts'
 import { leaveWith, ToastFrame } from '../ToastFrame'
-import { Button } from '../ui'
+import { Button, buttonClass } from '../ui'
 import { formatDuration } from '../../lib/format'
 
 /** A service still up after this long started as intended: stop following it. */
@@ -145,11 +145,16 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
       open={{ label: outputLabel, run: open }}
       answers={address}
     >
-      <div className="mt-2.5 flex gap-2">
-        {address}
+      <div className="desk-toast-keys">
+        {notice.href ? (
+          <a href={notice.href} target="_blank" rel="noreferrer" onClick={() => dismissToast(id)} className={buttonClass({ size: 'low' })}>
+            <ExternalLink size={14} aria-hidden />
+            {t('actions.notice.openApp')}
+          </a>
+        ) : null}
         <Button
-          size="sm"
-          variant={ok || notice.href ? 'ghost' : 'primary'}
+          size="low"
+          variant={ok || notice.href ? 'ghost' : 'secondary'}
           icon={notice.terminalId ? <SquareTerminal size={14} /> : <ScrollText size={14} />}
           onClick={open}
         >

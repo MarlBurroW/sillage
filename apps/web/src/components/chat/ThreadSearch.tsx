@@ -165,6 +165,8 @@ export function ThreadSearch({
 
     // A match inside a fold (an answered plan, a notice's details) has no place on screen until it opens.
     for (let fold = range.startContainer.parentElement?.closest('details'); fold && container.contains(fold); fold = fold.parentElement?.closest('details')) fold.open = true
+    // Those of the desktop's lines are not `details` (StepLine).
+    range.startContainer.parentElement?.closest('[data-folded]')?.dispatchEvent(new Event('reveal'))
     // Nor one past where a phone cuts long content off (ClampedBlock).
     range.startContainer.parentElement?.closest('[data-clamped]')?.dispatchEvent(new Event('reveal'))
 
@@ -193,14 +195,14 @@ export function ThreadSearch({
           : t('thread.search.position', { index: index + 1, count })}
     </span>
   )
-  const button = 'flex size-7 shrink-0 items-center justify-center rounded text-ink-faint hover:text-ink disabled:opacity-40 phone:size-11'
+  const button = 'flex size-7 shrink-0 items-center justify-center rounded text-ink-faint hover:text-ink disabled:opacity-40 roomy:disabled:opacity-45 phone:size-11'
   const arrows = (
     <>
       <TooltipButton type="button" onMouseDown={keepTyping} onClick={() => step(-1)} disabled={count === 0} aria-label={t('thread.search.previous')} className={button}>
-        <ChevronUp className="size-[15px] phone:size-5" />
+        <ChevronUp className="size-4 phone:size-5" />
       </TooltipButton>
       <TooltipButton type="button" onMouseDown={keepTyping} onClick={() => step(1)} disabled={count === 0} aria-label={t('thread.search.next')} className={button}>
-        <ChevronDown className="size-[15px] phone:size-5" />
+        <ChevronDown className="size-4 phone:size-5" />
       </TooltipButton>
     </>
   )
@@ -215,7 +217,7 @@ export function ThreadSearch({
         )}
         data-thread-search
       >
-        <Search size={15} className="shrink-0 text-ink-faint" />
+        <Search size={15} className="shrink-0 text-ink-faint roomy:size-4" />
         <input
           {...fieldAttributes('search')}
           ref={input}
@@ -237,7 +239,7 @@ export function ThreadSearch({
           {arrows}
         </div>
         <TooltipButton type="button" onClick={onClose} aria-label={t('thread.search.close')} className={button}>
-          <X className="size-[15px] phone:size-5" />
+          <X className="size-4 phone:size-5" />
         </TooltipButton>
       </div>
 

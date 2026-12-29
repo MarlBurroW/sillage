@@ -94,12 +94,15 @@ try {
       page.on('pageerror', error => errors.push(error.message))
       const board = `${base}/p/${project.id}/board`
       await page.goto(`${board}?carte=1`)
-      const section = page.getByRole('region', { name: 'Relations', exact: true })
       // On a phone the card has no empty section: a line at its end opens the form, in a sheet.
       const phone = size === 'phone'
+      // Beside the board, relations are lines among what the card carries, and are added in a window.
+      const section = phone ? page.getByRole('region', { name: 'Relations', exact: true }) : page.locator('[data-panel] [data-card-view]')
       const add = page.getByRole('button', { name: 'Ajouter une relation', exact: true })
-      const form = phone ? page.getByRole('dialog', { name: 'Ajouter une relation' }) : section
-      const empty = () => phone ? section.waitFor({ state: 'detached' }) : section.getByText('Aucune relation pour le moment.', { exact: true }).waitFor()
+      const form = page.getByRole('dialog', { name: phone ? 'Ajouter une relation' : /^Relation de la carte/ })
+      const empty = () => phone ? section.waitFor({ state: 'detached' }) : section.getByRole('button', { name: /^Retirer le lien/ }).waitFor({ state: 'detached' })
+      const results = phone ? form.getByRole('list', { name: 'Cartes correspondantes' }) : form.getByRole('listbox', { name: 'Cartes correspondantes' })
+      const answer = (name) => results.getByRole(phone ? 'button' : 'option', { name })
       // The phone writes the kind and the column of the other card on one line.
       const kind = label => phone ? section.getByText(new RegExp(`^${label} · `)) : section.getByText(label, { exact: true })
       await add.waitFor()
@@ -109,9 +112,9 @@ try {
         await form.getByRole('combobox', { name: 'Cette carte…' }).click()
         await page.getByRole('option', { name: label, exact: true }).click()
         await form.getByLabel('Chercher une carte', { exact: true }).fill(`#${target}`)
-        await form.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: new RegExp(`^#${target} `) }).click()
+        await answer(new RegExp(`^#${target}\\b`)).click()
         await form.getByRole('button', { name: 'Ajouter le lien', exact: true }).click()
-        if (phone) await form.waitFor({ state: 'detached' })
+        await form.waitFor({ state: 'detached' })
         await add.waitFor()
         await kind(label).waitFor()
       }
@@ -135,7 +138,7 @@ try {
       // Title search also works, and cancel writes nothing.
       await add.click()
       await form.getByLabel('Chercher une carte', { exact: true }).fill('offline')
-      await form.getByRole('list', { name: 'Cartes correspondantes' }).getByRole('button', { name: /Offline caching/ }).waitFor()
+      await answer(/Offline caching/).waitFor()
       await form.getByRole('button', { name: 'Annuler', exact: true }).click()
       assert.deepEqual(await (await context.request.get(`${base}/api/cards/${card(1).id}/relations`)).json(), [])
       assert.deepEqual(errors, [])

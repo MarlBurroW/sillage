@@ -99,11 +99,11 @@ try {
   })
   await mkdir(shots, { recursive: true })
 
-  // --- Empty state and sidebar section --------------------------------------------
+  // --- Empty state: a page of its own, no column beside it ------------------------
   await page.goto(`${base}/benchmarks`)
   const nav = page.locator('[data-nav-column]')
-  const section = page.locator('[data-nav-column="benchmarks"]')
-  await section.getByRole('heading', { name: 'Benchmarks', exact: true }).waitFor()
+  const list = page.locator('[data-benchmarks-list]')
+  await page.getByRole('heading', { name: 'Benchmarks', exact: true }).waitFor()
   await page.getByText('Aucun benchmark', { exact: true }).first().waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmarks-empty-desktop.png') })
 
@@ -119,23 +119,32 @@ try {
   await writeFile(brief, 'Le mot secret est HIBOU.\n')
   await page.locator('input[type="file"]').setInputFiles(brief)
   await page.getByText('consigne.txt', { exact: true }).waitFor()
-  // The check script folds under its first line: open it to write one.
-  await page.locator('[data-benchmark-check-block] button[aria-expanded]').click()
-  await page.getByRole('textbox', { name: 'Script de vérification', exact: true }).fill('grep -q HIBOU index.html && grep -q HIBOU "$SILLAGE_RESPONSE_FILE"')
+  // The check script is written in a window of its own; its key says there is one.
+  const dialog = page.getByRole('dialog')
+  const keep = async () => { await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click(); await dialog.waitFor({ state: 'detached' }) }
+  await page.locator('[data-benchmark-check-block]').click()
+  await dialog.locator('[data-benchmark-script] textarea').fill('grep -q HIBOU index.html && grep -q HIBOU "$SILLAGE_RESPONSE_FILE"')
+  await keep()
   const variants = page.locator('[data-benchmark-variant]')
   await variants.first().waitFor()
-  // Rows are compact until opened, one at a time.
-  await variants.first().locator('button[aria-expanded]').first().click()
+  // A card opens its settings in a window.
+  await variants.first().locator('.bench-card-open').click()
+  const effort = dialog.getByRole('combobox', { name: 'Effort de réflexion', exact: true })
   // The model catalog comes from the CLI: wait for the effort select before changing it.
-  await variants.first().getByRole('combobox', { name: 'Effort de réflexion', exact: true }).waitFor({ timeout: 60_000 })
+  await effort.waitFor({ timeout: 60_000 })
   // Unattended runs: a mode that asks would stall on the first write. The second variant copies this one.
-  await variants.first().getByRole('combobox', { name: 'Permissions', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Permissions', exact: true }).click()
   await page.getByRole('option', { name: /^Tout autoriser/ }).click()
+  await keep()
   assert.equal(await variants.first().locator('[data-lineup-may-ask]').count(), 0, 'a permissive mode does not wait for an answer')
-  await page.getByRole('button', { name: 'Ajouter une variante', exact: true }).click()
-  await variants.nth(1).getByRole('combobox', { name: 'Effort de réflexion', exact: true }).click()
+  await variants.first().hover()
+  await variants.first().locator('[data-lineup-menu]').click()
+  await page.getByRole('menuitem', { name: /^Dupliquer/ }).click()
+  // A copy opens at once: it is made to differ.
+  await effort.click()
   await page.getByRole('option', { name: /^Faible/ }).click()
-  await page.locator('[data-benchmark-total]').getByText(/= 2 sessions$/).waitFor()
+  await keep()
+  await page.locator('[data-benchmark-total]').getByText(/^2 sessions$/).waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-form-desktop.png'), fullPage: true })
   await page.getByRole('button', { name: 'Lancer le benchmark', exact: true }).click()
 
@@ -149,7 +158,6 @@ try {
   assert.ok(benchmark.variants[0].config.model, 'resolved model')
   assert.deepEqual(benchmark.inputs.map((input) => input.filename), ['consigne.txt'])
   assert.ok(benchmark.checkScript)
-  await section.getByText('Effort faible contre moyen').waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-running-desktop.png') })
 
   // Sequential: the second run waits for the first.
@@ -164,10 +172,13 @@ try {
   assert.equal(runThreads[0].projectId, null)
   assert.equal(runThreads[0].titleSetByUser, true)
   await page.locator('[data-nav-rail] [data-nav-space="discussions"]').click()
-  await page.locator('[data-nav-column="discussions"] .sidebar-personal ul').waitFor()
+  // This account has none: the column says so, which the run would have prevented.
+  await page.locator('[data-nav-column="discussions"] .nav-column-none').waitFor()
   assert.equal(await nav.getByText(runThreads[0].title, { exact: true }).count(), 0, 'runs are not listed among discussions')
   await page.goBack()
-  await section.waitFor()
+  // The list says how far it is.
+  await page.locator('[data-benchmark-back]').click()
+  await list.getByRole('link', { name: /Effort faible contre moyen/ }).waitFor()
 
   // The first run's message carries the starting file as an attachment of its own.
   const firstThread = await api(`/api/conversations/${runThreads[0].id}/events?after=0`)
@@ -196,22 +207,22 @@ try {
   assert.match(await anonymous.text(), /HIBOU/)
 
   // --- Table ----------------------------------------------------------------------
-  await page.goto(`${base}/benchmarks/${benchmark.id}`)
+  await page.goto(`${base}/benchmarks/${benchmark.id}?tab=measures`)
   const table = page.locator('[data-benchmark-results]')
   await table.locator('[data-benchmark-run="succeeded"]').nth(1).waitFor()
-  await table.getByRole('columnheader', { name: 'Durée', exact: true }).getByRole('button').click()
-  await page.getByText('Terminé', { exact: true }).first().waitFor()
+  await table.locator('[data-sort="durationMs"]').getByRole('button').click()
+  await page.locator('[data-benchmark-state="done"]').waitFor()
   assert.equal(await table.locator('[data-benchmark-check="passed"]').count(), 2)
   // A variant with a single run shows its own check result; the "n/m réussis" rate is only for
   // variants with several runs (e0f8df2b4).
-  await table.locator('[data-benchmark-check="passed"]').first().getByText('réussie', { exact: true }).waitFor()
+  await table.locator('[data-benchmark-check="passed"]').first().getByText('oui', { exact: true }).waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-results-desktop.png') })
 
   // Export: one CSV row per run with raw numbers.
   const [csvDownload] = await Promise.all([
     page.waitForEvent('download'),
     (async () => {
-      await page.getByRole('button', { name: 'Exporter les résultats', exact: true }).click()
+      await page.locator('.desk-bar-keys').getByRole('button', { name: 'Plus', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Mesures en CSV', exact: true }).click()
     })(),
   ])
@@ -223,7 +234,7 @@ try {
   // Outputs: the answer and the built page side by side, the page rendered in its sandbox.
   await page.getByRole('tab', { name: 'Productions', exact: true }).click()
   const outputs = page.locator('[data-benchmark-deliverables]')
-  // Each variant's lane names the file it shows.
+  // Each variant's card names the file it shows.
   await outputs.getByText('index.html', { exact: true }).first().waitFor()
   const frames = outputs.locator('iframe[title="index.html"]')
   assert.equal(await frames.count(), 2)
@@ -231,27 +242,35 @@ try {
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-outputs-desktop.png') })
 
   // Blind review: shuffled letters, no CLI icon, measures hidden until revealed.
-  await page.getByRole('button', { name: 'Évaluer à l’aveugle', exact: true }).click()
-  const blindView = page.locator('[data-benchmark-blind]')
-  await blindView.waitFor()
-  assert.equal(await page.locator('[data-benchmark-results]').count(), 0, 'measures are hidden while blind')
-  assert.equal(await page.getByRole('tab', { name: 'Mesures', exact: true }).count(), 0)
+  await page.locator('.desk-bar-keys').getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Évaluer à l’aveugle', exact: true }).click()
+  await page.locator('[data-benchmark-blind]').waitFor()
+  // The tabs keep their places, and those that would tell say why they do not.
+  for (const name of ['Mesures', 'Graphique']) {
+    await page.getByRole('tab', { name, exact: true }).click()
+    await page.getByRole('main').getByRole('button', { name: 'Révéler les variantes', exact: true }).last().waitFor()
+    assert.equal(await page.locator('[data-benchmark-results], [data-benchmark-chart]').count(), 0, 'measures are hidden while blind')
+  }
+  await page.getByRole('tab', { name: 'Productions', exact: true }).click()
+  const blindView = page.getByRole('main')
   const headings = blindView.locator('[data-output-column]')
+  await headings.first().waitFor()
   assert.deepEqual(await headings.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-output-column'))), ['Variante A', 'Variante B'])
-  // The lanes carry their own controls: only a CLI mark, the one icon with a role, would tell.
+  // The cards carry their own controls: only a CLI mark, the one icon with a role, would tell.
   assert.equal(await blindView.locator('svg[role="img"]').count(), 0, 'no CLI icon gives a variant away')
   await blindView.getByRole('radiogroup', { name: 'Note de Variante A', exact: true }).getByRole('radio', { name: '5 sur 5', exact: true }).click()
   await blindView.getByRole('radiogroup', { name: 'Note de Variante B', exact: true }).getByRole('radio', { name: '2 sur 5', exact: true }).click()
-  await blindView.getByRole('textbox', { name: 'Ton commentaire sur ce résultat', exact: true }).first().fill('Titre net')
-  await blindView.getByRole('textbox', { name: 'Ton commentaire sur ce résultat', exact: true }).first().blur()
+  await headings.first().getByRole('button', { name: 'Commenter ce résultat', exact: true }).click()
+  await dialog.getByRole('textbox', { name: 'Ton commentaire sur ce résultat', exact: true }).fill('Titre net')
+  await keep()
   const rated = await until('ratings saved', (entry) => entry.runs.every((run) => run.rating !== null) && entry.runs.some((run) => run.ratingNote === 'Titre net'), 15_000)
   assert.deepEqual(rated.runs.map((run) => run.rating).sort(), [2, 5])
   // The page shows both, whatever order the replies came back in.
   await blindView.locator('[data-benchmark-rating="5"]').waitFor()
   await blindView.locator('[data-benchmark-rating="2"]').waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-blind-desktop.png') })
-  await page.getByRole('button', { name: 'Révéler les variantes', exact: true }).click()
-  await page.getByRole('tab', { name: 'Productions', exact: true }).waitFor()
+  await page.locator('[data-benchmark-reveal]').click()
+  await page.locator('[data-benchmark-blind]').waitFor({ state: 'detached' })
   // Default labels name the model the CLI announced rather than the "default" that was asked for:
   // its public short name ("Haiku 5.5"), or its exact id when the reference list does not know it,
   // with the effort since the two variants differ by effort.
@@ -260,23 +279,26 @@ try {
 
   // Ratings join the measures, as a column of their own.
   await page.getByRole('tab', { name: 'Mesures', exact: true }).click()
-  await table.getByRole('columnheader', { name: 'Note', exact: true }).waitFor()
+  await table.locator('th[data-sort="rating"]').waitFor()
   // The best value carries a screen-reader prefix ("Meilleur"), so match the cell, not exact text.
-  await table.locator('[data-metric="rating"]').filter({ hasText: /\b5\/5$/ }).first().waitFor()
+  await table.locator('[data-metric="rating"]').filter({ hasText: /\b5$/ }).first().waitFor()
 
-  // Chart: one bar per variant at its median, with a tooltip on focus.
+  // Charts: one a measure, with a bar per variant at its median and a tooltip on focus.
   await page.getByRole('tab', { name: 'Graphique', exact: true }).click()
   const chart = page.locator('[data-benchmark-chart]')
-  await chart.getByRole('heading', { name: 'Durée', exact: true }).waitFor()
-  assert.equal(await chart.locator('[data-chart-row]').count(), 2)
-  await chart.locator('[data-chart-row]').first().focus()
-  await chart.getByRole('tooltip').waitFor()
+  const bars = chart.locator('[data-chart-metric="durationMs"] [data-chart-row]')
+  await bars.first().waitFor()
+  assert.equal(await bars.count(), 2)
+  // As the keyboard gets there: a focus that follows a click says nothing.
+  await page.keyboard.press('Tab')
+  await bars.first().focus()
+  await page.getByRole('tooltip').waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-chart-desktop.png') })
   await page.getByRole('tab', { name: 'Mesures', exact: true }).click()
 
   // The run opens as an ordinary conversation, headed back to its benchmark.
-  // A single-run variant links its run by an icon named "Ouvrir le run"; "Run n" labels repetitions.
-  await table.getByRole('link', { name: 'Ouvrir le run', exact: true }).first().click()
+  // A variant with a single run is the link to it; "Run n" labels repetitions.
+  await table.locator('[data-open-run]').first().click()
   await page.getByRole('link', { name: 'Run de benchmark', exact: true }).waitFor()
   const thread = await api(`/api/conversations/${benchmark.runs[0].conversationId}/events?after=0`)
   const injected = thread.entries.map((entry) => entry.event).filter((event) => event.type === 'prompt.injected')
@@ -284,9 +306,14 @@ try {
   await page.getByRole('link', { name: 'Run de benchmark', exact: true }).click()
   await page.getByRole('heading', { name: 'Effort faible contre moyen', exact: true }).waitFor()
 
+  // It opens on the comparison: who does best at what, once there is something to compare.
+  assert.equal(await page.getByRole('tab', { name: 'Comparer', exact: true }).getAttribute('aria-selected'), 'true')
+  await page.locator('[data-benchmark-compare="columns"] [data-compare-winner]').first().waitFor()
+  await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-compare-desktop.png') })
+
   // --- Phone ----------------------------------------------------------------------
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.reload()
+  await page.goto(`${base}/benchmarks/${benchmark.id}`)
   await table.locator('[data-benchmark-run="succeeded"]').nth(1).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the table scrolls inside its frame')
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-results-mobile.png') })
@@ -317,30 +344,35 @@ try {
     await delay(1000)
   }
   assert.ok(copy.runs.every((run) => run.status === 'succeeded' && run.check?.passed), JSON.stringify(copy.runs.map((run) => [run.status, run.error])))
-  await page.getByRole('tab', { name: 'Historique (2)', exact: true }).click()
+  await page.getByRole('tab', { name: /^Historique/ }).click()
   const history = page.locator('[data-benchmark-series]')
   await history.waitFor()
   assert.equal(await history.locator('thead th').count(), 3)
   // The page polls every few seconds: wait for it to catch up with the settled API.
-  await history.locator('[data-series-cell]').filter({ hasText: 'en cours' }).first().waitFor({ state: 'detached', timeout: 20_000 })
-  await history.getByText('v2.1', { exact: false }).first().waitFor()
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-benchmark-series] [data-series-cell]')].every((cell) => cell.querySelector('b')), undefined, { timeout: 20_000 })
+  await history.getByText(/\b2\.1\./).first().waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-history-desktop.png') })
   await page.setViewportSize({ width: 390, height: 844 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'history scrolls inside its frame')
   await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmark-history-mobile.png') })
   await page.setViewportSize({ width: 1440, height: 900 })
-  // The index opens the most recent benchmark: the rerun, marked as such in the column.
+  // The list holds both launches, the rerun marked as such.
   await page.goto(`${base}/benchmarks`)
-  await page.waitForURL((url) => url.pathname.endsWith(rerunId))
-  await page.locator('[data-sidebar-benchmarks] a[aria-current="page"]').getByLabel('Relance', { exact: true }).waitFor()
+  const lines = list.locator('[data-benchmark-line]')
+  await lines.nth(1).waitFor()
+  assert.equal(await lines.first().getAttribute('data-benchmark-line'), rerunId, 'the latest first')
+  await lines.first().getByLabel('Relance', { exact: true }).waitFor()
+  assert.equal(await lines.nth(1).getByLabel('Relance', { exact: true }).count(), 0)
+  await page.screenshot({ animations: 'disabled', path: join(shots, 'benchmarks-list-desktop.png') })
 
   // --- Deletion removes the runs' conversations -----------------------------------
   for (const target of [rerunId, benchmark.id]) {
     await page.goto(`${base}/benchmarks/${target}`)
-    await page.getByRole('button', { name: 'Supprimer le benchmark', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click()
-    // Leaving a deleted benchmark lands on the next one, or on the empty index.
-    await page.waitForURL((url) => !url.pathname.endsWith(target))
+    await page.locator('.desk-bar-keys').getByRole('button', { name: 'Plus', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Supprimer le benchmark', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Supprimer', exact: true }).click()
+    // Leaving a deleted benchmark lands on the list.
+    await page.waitForURL(/\/benchmarks$/)
   }
   await page.getByText('Aucun benchmark', { exact: true }).first().waitFor()
   const remaining = await api('/api/conversations')

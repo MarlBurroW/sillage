@@ -354,7 +354,7 @@ function Form({ onOpenChange, needs, jobs: offered, provider: imposed, device, a
         {!info?.keyUrl ? null : (
           <a href={info.keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-sm text-accent hover:underline phone:min-h-11">
             {t('voice.connect.getKey', { provider: info.name })}
-            <ExternalLink size={13} aria-hidden />
+            <ExternalLink size={13} className="roomy:size-3.5" aria-hidden />
           </a>
         )}
       </div> : null}

@@ -1,5 +1,5 @@
 ---
-source: 432d98a2a774
+source: 36b1cb7a548a
 title: Atteindre Sillage depuis un téléphone ou un autre ordinateur
 nav: Accès distant
 summary: Donne à Sillage une adresse HTTPS privée, ouvre-le depuis tes autres appareils, installe-le comme une app et active les notifications push.
@@ -21,7 +21,7 @@ Desktop n’écoute que sur `127.0.0.1`. {{ui:settings.title > settings.section.
 
 1. Installe [Tailscale](https://tailscale.com/download) sur cet ordinateur et sur tes appareils, et connecte-les au même tailnet.
 2. Ouvre {{ui:settings.title > settings.section.remoteAccess}} et active {{ui:remoteAccess.toggle.title}}. L’interrupteur reste éteint tant que Tailscale est absent, non connecté, ou que les certificats HTTPS sont désactivés pour le tailnet ; la page dit lequel.
-3. Ouvre sur ton téléphone l’adresse affichée sous {{ui:remoteAccess.address.title}}, ou scanne son QR code. {{ui:remoteAccess.address.copy}} copie l’adresse.
+3. Ouvre sur ton téléphone l’adresse affichée sous {{ui:remoteAccess.address.title}}, ou scanne son QR code. L’icône à côté de l’adresse la copie.
 
 Sillage n’accepte que le compte Tailscale propriétaire de la machine. Un appareil connecté à ce compte est connecté à Sillage tout de suite, sans mot de passe. Les autres membres du tailnet, et les visiteurs passant par Funnel, sont refusés ; si la page avertit que Funnel est actif, désactive-le.
 
@@ -70,7 +70,7 @@ Les notifications sont propres à chaque appareil et demandent du HTTPS.
 
 1. Sur l’appareil, ouvre l’app installée (sur iPhone, depuis l’icône de l’écran d’accueil).
 2. Va dans {{ui:settings.title > settings.section.notifications}}, onglet {{ui:settings.notifications.tab.devices}}.
-3. Clique sur {{ui:push.enable}}.
+3. Clique sur {{ui:push.enable}} ({{ui:push.enable.short}} sur un ordinateur).
 4. Vérifie avec {{ui:push.test.title}} : choisis un délai, clique sur {{ui:push.test.send}}, et ferme Sillage pour voir la notification arriver.
 5. Dans l’onglet {{ui:settings.notifications.tab.alerts}}, la colonne {{ui:push.prefs.column.devices}} choisit ce qui arrive sur tes appareils : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.
 

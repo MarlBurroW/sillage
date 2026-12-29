@@ -1,3 +1,4 @@
+import { lessMotion } from '../../lib/less-motion'
 import { holdThreads } from '../../lib/thread-beat'
 import { ACTIVITY, drawPicture, expectedPlaces, HEADING, inStep, PAGE, placesIn, rowsOf, RUN_ON, topOf, type Picture, type Places, type Shared } from './card-picture'
 import { boxIn, catchUp, edges, exact, halt, HOME, onGrid, redirect, send, shown, type Box, type End, type Layer, type Place } from './layers'
@@ -104,7 +105,7 @@ export class WindowMotion {
     if (this.dissolve) this.clear()
     this.play(this.veil, soon(OPEN_MS * 0.75, OPEN_MS, { opacity: veil }, { opacity: 1 }), { duration: OPEN_MS })
     const leaves = !this.picture
-    if (!card || still() || !(this.picture ?? this.draw(card, () => expectedPlaces(card, this.size()), 'window'))) {
+    if (!card || lessMotion() || !(this.picture ?? this.draw(card, () => expectedPlaces(card, this.size()), 'window'))) {
       this.clear()
       void ended(this.play(this.host, appearing(), { duration: FADE_MS, easing: 'ease-out' })).then((done) => { if (done) this.onArrived() })
       return 0
@@ -158,7 +159,7 @@ export class WindowMotion {
     // Nothing is on its way: the window leaves from where it stands.
     const standing = !this.picture
     const places = standing && this.ready ? placesIn(this.content) : null
-    if (!card || still() || !(this.picture ?? this.draw(card, () => places ?? expectedPlaces(card, this.size()), 'card'))) {
+    if (!card || lessMotion() || !(this.picture ?? this.draw(card, () => places ?? expectedPlaces(card, this.size()), 'card'))) {
       this.clear()
       await ended(this.play(this.host, appearing().reverse(), { duration: FADE_MS, easing: 'ease-in', fill: 'both' }))
       return
@@ -398,11 +399,9 @@ const part = (node: HTMLElement, at: Partial<Place>): Layer => ({ node, card: { 
  */
 const soon = (ms: number, time: number, from: Keyframe, to: Keyframe): Keyframe[] => [{ ...from, easing: 'ease-out' }, { ...to, offset: ms / time }, to]
 
-const appearing = (): Keyframe[] => [{ opacity: 0, transform: still() ? 'none' : 'scale(0.985)' }, { opacity: 1, transform: 'none' }]
+const appearing = (): Keyframe[] => [{ opacity: 0, transform: lessMotion() ? 'none' : 'scale(0.985)' }, { opacity: 1, transform: 'none' }]
 
 /** Whether the animation got to its end, rather than being cancelled. */
 const ended = (animation: Animation): Promise<boolean> => animation.finished.then(() => true, () => false)
 
 const opacityOf = (node: HTMLElement) => Number(getComputedStyle(node).opacity)
-
-const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches

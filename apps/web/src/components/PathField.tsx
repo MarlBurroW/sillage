@@ -3,7 +3,7 @@ import { FolderSearch } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslate } from '../lib/i18n'
 import { fieldAttributes } from '../lib/field-kind'
-import { DirectoryPicker } from './DirectoryPicker'
+import { DirectoryPicker } from './windows'
 import { cx } from './ui'
 
 interface PathFieldProps {

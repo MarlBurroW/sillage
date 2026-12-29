@@ -110,6 +110,15 @@ try {
     assert.match(await tooltip.locator('.session-preview-gauge').innerText(), /45\s*%[\s\S]*433,3 k \/ 967,0 k/)
     await page.screenshot({ path: join(shots, `desktop-${theme}.png`) })
     await tooltip.screenshot({ path: join(shots, `popover-${theme}.png`) })
+    // Only a pointer that moves asks for them: a menu that closes over the row does not.
+    await page.mouse.move(900, 500, { steps: 6 })
+    await tooltip.waitFor({ state: 'detached' })
+    await hero.click({ button: 'right' })
+    await page.getByRole('menu').waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('menu').waitFor({ state: 'detached' })
+    await delay(900)
+    assert.equal(await tooltip.count(), 0, 'a closed menu leaves no details behind')
     await page.context().close()
   }
 

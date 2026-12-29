@@ -2,7 +2,7 @@ import type { ContextState } from '../../lib/chat-fold'
 import { readContext, type ContextReading } from '../../lib/context-usage'
 import { formatTokens } from '../../lib/format'
 import { locale, useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
-import { cx } from '../ui'
+import { cx, Tooltip } from '../ui'
 
 /** Beyond this threshold compaction approaches and indicator tone changes. */
 export const WARN_RATIO = 0.75
@@ -67,7 +67,7 @@ export function GaugeRingArcs({ center, radius, fill, mark, stroke = 2 }: { cent
  * Indicator only: compaction belongs to the conversation menu. Clickable gauges did not explain
  * their effect except by trying on active conversations.
  */
-export function ContextMeter({ context, compact = false }: { context: ContextState; compact?: boolean }) {
+export function ContextMeter({ context }: { context: ContextState }) {
   const t = useTranslate()
   const reading = readContext(context)
   if (!reading) return null
@@ -77,15 +77,14 @@ export function ContextMeter({ context, compact = false }: { context: ContextSta
     reading.ratio >= CRITICAL_RATIO ? 'text-critical' : reading.ratio >= WARN_RATIO ? 'text-caution' : 'text-accent'
 
   return (
-    <span className={cx('flex shrink-0 items-center gap-1.5 text-xs tabular-nums', tone)} title={contextDetail(reading, t)}>
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+    <Tooltip label={contextDetail(reading, t)}>
+    <span className={cx('flex shrink-0 items-center gap-1.5 text-xs tabular-nums', tone)}>
+      <svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label={`${percent} %`}>
         <GaugeRingArcs center={9} radius={RADIUS} fill={reading.fill} mark={reading.mark} />
       </svg>
-      {/*
-       * Phone ring only: percentages remain available through screen readers/tooltips without
-       * consuming button space.
-       */}
-      {compact ? <span className="sr-only">{percent} %</span> : `${percent} %`}
+      {/* A line without room keeps the ring alone (styles/desk-thread.css), which says the figure too. */}
+      <span aria-hidden="true">{percent} %</span>
     </span>
+    </Tooltip>
   )
 }

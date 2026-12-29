@@ -83,7 +83,10 @@ try {
     await page.getByText(t('native.unavailable')).waitFor()
     assert.equal(await link(t('editor.retry')).count(), 0)
     if (platform === 'win32') await page.locator('[data-tree-path="archives"]').waitFor()
-    if (platform === 'darwin') assert.equal(await page.locator('[data-tree-path]').count(), 0)
+    if (platform === 'darwin') {
+      const [tree, tab] = await Promise.all(['[data-tree-path="archives"]', '[data-editor-tab]'].map(async (part) => page.locator(part).boundingBox()))
+      assert.ok(tree.y + tree.height <= tab.y, 'narrow, the tree stands over the file')
+    }
     await link(t(label)).click()
     await page.evaluate(async () => (await import('/src/lib/editor-tabs.ts')).openTab('session', 'dist/output.data', { preview: true }))
     assert.equal(await page.locator('[data-editor-tab]').count(), 1)
@@ -117,12 +120,11 @@ try {
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('sillage.editorTabs'))[0][1].active), 'D:/projets/Luma/lib/code.ts')
     await link('Journal').click()
     await page.getByText(t('native.large')).waitFor()
-    await link(t('editor.tabs.actions')).click()
-    await menu.getByRole('menuitem', { name: t(label) }).click()
+    await link(t(label)).click()
     assert.equal((await operations()).at(-1).path, large)
 
     if (platform === 'win32') {
-      await mountComponent(page, 'src/components/panel/FileTree.tsx', { scope: 'project:demo' }, { callbacks: ['onOpenFile'] })
+      await mountComponent(page, 'src/components/panel/PhoneFileTree.tsx', { scope: 'project:demo' }, { callbacks: ['onOpenFile'] })
       for (const [path, title] of [['Luma.streamDeckPlugin', label], ['archives', 'native.folderExplorer']]) {
         await page.locator(`[data-tree-path="${path}"]`).click({ button: 'right' })
         await page.getByRole('menuitem', { name: t(title), exact: true }).click()

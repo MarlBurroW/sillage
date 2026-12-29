@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
 import { conversations, notificationRecords, openDatabase, projects, runMigrations, scheduledTasks, userSettings, users } from '@sillage/db'
-import { NOTIFICATION_INBOX_SIZE, NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, type NotificationDetailDto, type NotificationDto, type NotificationPageDto, type PushPayload } from '@sillage/protocol'
+import { NOTIFICATION_INBOX_SIZE, NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, type NotificationDetailDto, type NotificationDto, type NotificationPageDto, type NotificationSendersDto, type PushPayload } from '@sillage/protocol'
 import type { Config } from '../src/config.js'
 import { DecisionService } from '../src/decisions/service.js'
 import { registerErrorHandler } from '../src/http/errors.js'
@@ -98,7 +98,7 @@ test('notification history: repeats merge until read or resolved, then start a n
   assert.equal(rows().length, 1, 'A second request in the same session updates the open row')
   assert.equal(JSON.parse(rows()[0]!.data!).detail, 'Edit : README.md')
 
-  notifications.markRead('owner', [rows()[0]!.id])
+  notifications.markRead('owner', { ids: [rows()[0]!.id] })
   await notifications.dispatch('owner', request('c1', 'Bash : git push'))
   assert.equal(rows().length, 2, 'Once read, the next occurrence is a new episode')
 
@@ -138,7 +138,7 @@ test('notification history: the same message sent again counts on its unread row
   await notifications.dispatch('owner', notice('other-task', 'r6'))
   assert.equal(rows().length, 4, 'And the same words from another task')
 
-  notifications.markRead('owner', 'all')
+  notifications.markRead('owner', { all: true })
   await notifications.dispatch('owner', notice('watch', 'r7'))
   assert.equal(rows().length, 5, 'Once read, the next one starts a new episode')
 
@@ -185,7 +185,7 @@ test('notification history: sources settle their notifications, and the list kee
   assert.deepEqual(kinds(notifications.inbox('owner')), ['scheduleFailed', 'storage'], 'The session runs again: its limit no longer counts as unread')
   notifications.resolve({ type: 'schedule', id: 'task' })
   assert.deepEqual(kinds(notifications.inbox('owner')), ['storage'], 'Resolved: no longer unread')
-  notifications.markRead('owner', [notifications.inbox('owner')[0]!.id])
+  notifications.markRead('owner', { ids: [notifications.inbox('owner')[0]!.id] })
   assert.deepEqual(notifications.inbox('owner'), [], 'Read')
   assert.equal(notifications.list('owner', null).notifications.length, 3, 'Messages stay in the list, read or settled')
   assert.equal(rows().length, 4, 'The request is kept too: its toast and its buttons point at it')
@@ -263,12 +263,84 @@ test('notification routes: each account deletes its own messages, by ID, by sour
     'Only the account’s own messages: another account’s ID and a question are ignored')
   assert.deepEqual(await remove({ source: { type: 'schedule', id: 'b' } }), { status: 200, deleted: 2 }, 'Everything a task sent')
   assert.deepEqual(await remove({ read: true }), { status: 200, deleted: 0 }, 'Nothing read yet')
-  notifications.markRead('owner', [idOf('owner', 'storage', 'storage-disk')])
+  notifications.markRead('owner', { ids: [idOf('owner', 'storage', 'storage-disk')] })
   assert.deepEqual(await remove({ read: true }), { status: 200, deleted: 1 }, 'Read ones go')
   assert.deepEqual(rows().map((row) => [row.userId, row.kind]).sort(), [['other', 'scheduleFailed'], ['owner', 'cliRequest']],
     'The question waits in Activity; the other account keeps its own')
   assert.equal((await remove({})).status, 400)
   assert.equal((await remove({ source: { type: 'nowhere', id: 'x' } })).status, 400)
+})
+
+test('notification routes: who sends, and a list, a reading and a deletion of one sender', async (t) => {
+  const { db, notifications } = await harness(t)
+  const app = Fastify()
+  app.addHook('preHandler', async (request) => {
+    request.user = db.select().from(users).where(eq(users.id, String(request.headers['x-user'] ?? 'owner'))).get()
+  })
+  registerErrorHandler(app)
+  registerNotificationRoutes(app, { db, config: {} as Config }, notifications, new NotificationActions({ db, config: {} as Config }, notifications, { answer: async () => { throw new Error('unused') } }, { runNow: async () => { throw new Error('unused') } }))
+  t.after(() => app.close())
+
+  const site = (id: string, state: 'signed_out' | 'challenge'): OutgoingNotification => ({
+    kind: 'browserSite', source: { type: 'system', id: `browser-site:${id}` },
+    push: { title: 'Signed out', body: id, url: '/browser-profiles/p1', tag: `site-${id}`, kind: 'browserSite' },
+    toast: { kind: 'browserSite', profileId: 'p1', profileName: 'Work', domain: id, state },
+  })
+  const bell = (id: string): OutgoingNotification => ({
+    kind: 'terminal', source: { type: 'system', id: `terminal:${id}` }, projectId: 'project',
+    push: { title: 'Bell', body: id, url: '/p/project', tag: `terminal-${id}`, kind: 'terminal' },
+    toast: { kind: 'terminal', projectId: 'project', projectName: 'Nimbus', terminalId: id, terminalTitle: id },
+  })
+  const update: OutgoingNotification = {
+    kind: 'update', source: { type: 'system', id: 'update' },
+    push: { title: 'Update', body: '1.0', url: '/settings/a-propos', tag: 'update', kind: 'update' },
+    toast: { kind: 'update', version: '1.0' },
+  }
+  for (const [index, sent] of [failure('a'), notice('a', 'r1'), notice('b', 'r2'), site('one.test', 'signed_out'), site('two.test', 'challenge'), bell('t1'), bell('t2'), update, request('c1', 'Bash : npm test')].entries()) {
+    t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 + index * 1000 })
+    await notifications.dispatch('owner', sent)
+    t.mock.timers.reset()
+  }
+  await notifications.dispatch('other', failure('a'))
+
+  const get = async <T>(url: string, user = 'owner') => (await app.inject({ url, headers: { 'x-user': user } })).json() as T
+  const senders = async (user?: string) => (await get<NotificationSendersDto>('/api/notifications/senders', user)).senders
+  const list = async (query: string) => (await get<NotificationPageDto>(`/api/notifications?${query}`)).notifications.map((entry) => entry.source.id).sort()
+  const post = async (path: string, payload: object) => (await app.inject({ method: 'POST', url: `/api/notifications/${path}`, payload })).statusCode
+
+  assert.deepEqual((await senders()).map(({ key, total, unread, read, muted }) => [key, total, unread, read, muted]), [
+    ['sillage', 1, 1, 0, false],
+    ['terminals:project', 2, 2, 0, false],
+    ['profile:p1', 2, 2, 0, false],
+    ['schedule:b', 1, 1, 0, false],
+    ['schedule:a', 2, 2, 0, false],
+  ], 'Latest first, sites under their profile, terminals under their project, and no question')
+  const [first] = (await senders()).filter((sender) => sender.key === 'schedule:a')
+  assert.equal(first!.latest.kind, 'notice', 'Named by its latest message')
+  assert.deepEqual((await senders('other')).map((sender) => [sender.key, sender.total]), [['schedule:a', 1]], 'Each account has its own')
+
+  assert.deepEqual(await list('sender=schedule:a'), ['a', 'a'])
+  assert.deepEqual(await list('sender=profile:p1'), ['browser-site:one.test', 'browser-site:two.test'])
+  assert.deepEqual(await list('filter=messages'), ['a', 'b'])
+  assert.deepEqual(await list('sender=schedule:a&filter=alerts'), ['a'])
+  assert.deepEqual(await list('sender=nobody'), [])
+  assert.deepEqual((await get<NotificationPageDto>('/api/notifications?filter=messages')).notifications.map((entry) => entry.sender), ['schedule:b', 'schedule:a'], 'A message says who it belongs to')
+  assert.equal((await app.inject({ url: '/api/notifications?filter=nothing' })).statusCode, 400)
+
+  notifications.setMute('owner', { type: 'schedule', id: 'b' }, true)
+  const silent = (await senders()).find((sender) => sender.key === 'schedule:b')!
+  assert.deepEqual([silent.total, silent.unread, silent.read, silent.muted], [1, 0, 0, true], 'A silenced sender counts nothing to read, and its message was not read')
+  assert.ok(!(await list('filter=unread')).includes('b'), 'As in the rail')
+
+  assert.equal(await post('read', { sender: 'profile:p1' }), 204)
+  assert.deepEqual(await list('filter=unread'), ['a', 'a', 'terminal:t1', 'terminal:t2', 'update'])
+  assert.equal((await senders()).find((sender) => sender.key === 'profile:p1')!.read, 2)
+  notifications.markRead('owner', { all: true })
+  assert.equal(await post('delete', { read: true, sender: 'profile:p1' }), 200)
+  assert.deepEqual((await senders()).map((sender) => sender.key), ['sillage', 'terminals:project', 'schedule:b', 'schedule:a'], 'The read ones of one sender only')
+  assert.equal(await post('delete', { sender: 'schedule:a' }), 200)
+  assert.deepEqual((await senders()).map((sender) => sender.key), ['sillage', 'terminals:project', 'schedule:b'])
+  assert.equal((await senders('other')).length, 1, 'Never another account’s')
 })
 
 test('notification history: purged after the retention period, and with its project', async (t) => {

@@ -44,8 +44,8 @@ réglage voisin dans la même carte de projet, voir [coordonner des sessions](co
 
 1. Ouvre **Réglages › Outils des agents** (administrateurs seulement).
 2. Active ou coupe chaque famille.
-3. Pour la famille navigateur, le groupe **Outils de navigation** montre le moteur trouvé sur la
-   machine, avec sa version, et propose **Installer** pour télécharger ce qui
+3. Pour la famille navigateur, le groupe **Navigateur des agents** (**Outils de navigation**
+   sur un téléphone) montre le moteur trouvé sur la machine, avec sa version, et propose **Installer** pour télécharger ce qui
    manque : Playwright MCP, et un Chromium d’environ 170 Mo quand aucun navigateur n’est trouvé. Quand
    Sillage a un Chromium plus récent à proposer, ou que le navigateur trouvé ne fonctionne pas ici, un
    bouton en télécharge un à côté : les navigateurs déjà ouverts gardent le leur jusqu’à leur fermeture.

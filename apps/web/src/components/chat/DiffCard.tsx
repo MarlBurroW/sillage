@@ -8,26 +8,27 @@ import { usePhoneLayout } from '../../lib/viewport'
 import { EditDiff } from '../tools/EditDiff'
 import { ToolCounts } from '../tools/ToolCounts'
 import { ClampedBlock, cx } from '../ui'
+import { StepLine } from './StepLine'
 
 export function DiffCard({ item, conversationId }: { item: DiffItem; conversationId: string }) {
   const t = useTranslate()
   const phone = usePhoneLayout()
   const [open, setOpen] = useState(false)
   if (phone) return <PhoneDiff item={item} conversationId={conversationId} open={open} onToggle={() => setOpen(!open)} />
-  return <details className="rounded-lg border border-line bg-surface/60 p-3 text-xs" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer font-medium">{t('diff.turn.title')}</summary>
-    {item.files.length > 0 ? <ul className="mt-2 space-y-1">
-      {item.files.map((file) => <li key={file.path} className="break-words">{file.path} <span className="text-positive">+{file.added}</span> <span className="text-critical">−{file.removed}</span></li>)}
-    </ul> : null}
-    {open ? (item.patchRef ? <Patch item={item} conversationId={conversationId} /> : <PatchText patch={item.patch} />) : null}
-  </details>
+  const { added, removed } = totals(item)
+  return <StepLine name={t('diff.turn.title')} end={added || removed ? <ToolCounts added={added} removed={removed} label={t('tool.edit.counts', { added, removed })} /> : null}
+    detail={item.files.length > 0 ? t(item.files.length > 1 ? 'diff.turn.files.many' : 'diff.turn.files.one', { count: item.files.length }) : null}
+    open={open} onToggle={() => setOpen(!open)}>
+    <Patch item={item} conversationId={conversationId} />
+  </StepLine>
 }
+
+const totals = ({ files }: DiffItem) => ({ added: files.reduce((sum, file) => sum + file.added, 0), removed: files.reduce((sum, file) => sum + file.removed, 0) })
 
 /** A line among the tool calls of the thread, that opens on each file as an edit of it does. */
 function PhoneDiff({ item, conversationId, open, onToggle }: { item: DiffItem; conversationId: string; open: boolean; onToggle: () => void }) {
   const t = useTranslate()
-  const added = item.files.reduce((sum, file) => sum + file.added, 0)
-  const removed = item.files.reduce((sum, file) => sum + file.removed, 0)
+  const { added, removed } = totals(item)
   return <div className="sg-tool-sequence sg-tools-inline">
     <button type="button" className="sg-tool-group-heading" aria-expanded={open} onClick={onToggle}>
       <ChevronRight size={14} className={cx('shrink-0 text-ink-faint', open && 'rotate-90')} />
@@ -57,13 +58,17 @@ function Patch({ item, conversationId }: { item: DiffItem; conversationId: strin
   const patch = item.patchRef ? body.data?.value : item.patch
   if (body.error) return <p role="alert" className="mt-2 sg-notice sg-notice-critical sg-notice-message">{body.error.message || t('journal.content.error')}</p>
   if (item.patchRef && !body.data) return <p className="mt-2 text-ink-faint">{t('journal.content.loading')}</p>
-  return <PatchText patch={patch} />
+  // Without the text of the change, what is known of it is its files.
+  if (typeof patch !== 'string' || !patch) return <FileList files={item.files} />
+  return <PatchFiles patch={patch} />
 }
 
-function PatchText({ patch }: { patch: unknown }) {
+function FileList({ files }: { files: DiffItem['files'] }) {
   const phone = usePhoneLayout()
-  if (typeof patch !== 'string' || !patch) return null
-  return phone ? <PatchFiles patch={patch} /> : <RawPatch patch={patch} />
+  if (phone || files.length === 0) return null
+  return <ul className="flex flex-col gap-1 text-xs">
+    {files.map((file) => <li key={file.path} className="font-mono break-words">{file.path} <span className="text-positive">+{file.added}</span> <span className="text-critical">−{file.removed}</span></li>)}
+  </ul>
 }
 
 function RawPatch({ patch }: { patch: string }) {

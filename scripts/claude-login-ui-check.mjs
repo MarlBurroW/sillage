@@ -116,15 +116,18 @@ try {
 
   await page.goto(`${base}/settings/claude?section=accounts`)
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
-  await page.getByLabel('Nom').fill('Perso')
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Perso')
   await page.getByRole('button', { name: 'Lancer la connexion' }).click()
   await page.getByText("Ouvrir la page d'autorisation").waitFor()
 
   // Rejected code, then correct code: token read, account created.
-  await page.getByLabel('Code', { exact: true }).fill('BAD-' + 'x'.repeat(80))
+  await page.getByRole('textbox', { name: 'Colle ce code', exact: true }).fill('BAD-' + 'x'.repeat(80))
   await page.getByRole('button', { name: 'Valider le code' }).click()
-  await page.getByText(/Invalid code/).waitFor({ timeout: 15000 })
-  await page.getByLabel('Code', { exact: true }).fill('GOOD-' + 'x'.repeat(80))
+  // In a word, then what the CLI wrote, folded.
+  await page.getByText('Code refusé', { exact: true }).waitFor({ timeout: 15000 })
+  await page.getByRole('button', { name: 'Ses dernières lignes de sortie', exact: true }).click()
+  await page.getByText(/Invalid code/).waitFor()
+  await page.getByRole('textbox', { name: 'Colle ce code', exact: true }).fill('GOOD-' + 'x'.repeat(80))
   await page.getByRole('button', { name: 'Valider le code' }).click()
   await page.getByText(/Perso est enregistré/).waitFor({ timeout: 15000 }).catch(async (err) => {
     console.log('PAGE:', (await page.locator('main').innerText()).slice(-900))
@@ -139,9 +142,10 @@ try {
 
   // Callback completion: the token arrives without any code and the screen follows.
   await writeFile(join(data, 'auto'), '')
-  await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).last().click()
+  // The window closed by itself.
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
-  await page.getByLabel('Nom').fill('Boulot')
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Boulot')
   await page.getByRole('button', { name: 'Lancer la connexion' }).click()
   await page.getByText(/Boulot est enregistré/).waitFor({ timeout: 15000 })
   await page.screenshot({ path: '/var/tmp/sillage-claude-login-success.png', fullPage: true })

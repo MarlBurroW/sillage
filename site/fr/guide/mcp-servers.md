@@ -28,7 +28,7 @@ contexte de l’agent. Les serveurs d’un projet sont actifs dans toutes ses co
 
 1. Ouvre **Réglages › Serveurs MCP** pour un serveur global, ou
    **Réglages du projet › MCP** pour un serveur de projet.
-2. Clique sur **Déclarer un serveur**.
+2. Clique sur **Nouveau serveur** (**Déclarer un serveur** sur un téléphone).
 3. Donne-lui un **Nom** : lettres, chiffres, tirets et tirets bas. Le CLI s’en sert
    comme préfixe pour les outils du serveur.
 4. Choisis le **Transport** :

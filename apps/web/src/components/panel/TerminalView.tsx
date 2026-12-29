@@ -4,20 +4,24 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import type { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
-import { AArrowDown, AArrowUp, Maximize2, MessageSquarePlus, Search } from 'lucide-react'
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { Maximize2 } from 'lucide-react'
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { createPortal } from 'react-dom'
 import '@xterm/xterm/css/xterm.css'
 import { prefillComposer, useComposerAvailable } from '../../lib/composer-ref'
 import { SYSTEM_FONT, fonts, loadFont } from '../../lib/fonts'
 import { translate, useTranslate } from '../../lib/i18n'
+import { modPressed, zoomOf } from '../../lib/keys'
 import { showPreview } from '../../lib/panel'
 import { useOpenPreviewInTab, usePreviews } from '../../lib/previews'
+import { shortcutKeys } from '../../lib/shortcuts'
 import { TerminalConnection } from '../../lib/terminal-connection'
 import { isWebLink, loopbackTarget } from '../../lib/terminal-links'
 import { terminalFontSize, zoomTerminal } from '../../lib/terminal-prefs'
 import { subscribeTerminalTheme, terminalColors, terminalFontFamily, terminalTheme } from '../../lib/terminal-theme'
+import { usePhoneLayout } from '../../lib/viewport'
 import { usePhonePanel } from '../phone/PanelPage'
-import { IconButton, InfoHint, cx } from '../ui'
+import { Button, IconButton, PageNotice, TextArea, cx } from '../ui'
 import { TerminalKeys, controlCode } from './terminal/TerminalKeys'
 import { TerminalSearch } from './terminal/TerminalSearch'
 import { BackToEnd, HeldSelection } from './terminal/TouchOverlay'
@@ -78,9 +82,18 @@ function fenced(text: string): string {
 
 type Status = 'connecting' | 'ready' | 'reconnecting' | 'exited' | 'closed'
 
-/** For the bar of a phone, which holds what the row under the terminal does elsewhere. */
+/** For the bar of a phone and the strip of the panel, which hold what one does to the terminal shown. */
 export interface TerminalViewHandle {
+  /** Opens the search, or closes it when it is there already. */
   search: () => void
+  focus: () => void
+  sendSelection: () => void
+}
+
+/** What that strip draws of it. */
+export interface TerminalViewState {
+  searching: boolean
+  selection: boolean
 }
 
 export function TerminalView({
@@ -96,6 +109,10 @@ export function TerminalView({
   onSubmit,
   /** The process ended, or the snapshot says it had: the tab's state is stale. */
   onEnded,
+  searchPlace = null,
+  takesKeys = false,
+  onKeysTaken,
+  onState,
   ref,
 }: {
   projectId: string
@@ -105,6 +122,12 @@ export function TerminalView({
   onBell?: () => void
   onSubmit?: () => void
   onEnded?: () => void
+  /** Where the search goes, in the strip above; over the terminal's corner without one. */
+  searchPlace?: HTMLElement | null
+  /** It was just opened, or chosen: what is typed next is for it. */
+  takesKeys?: boolean
+  onKeysTaken?: () => void
+  onState?: (state: TerminalViewState) => void
   ref?: Ref<TerminalViewHandle>
 }) {
   const t = useTranslate()
@@ -124,7 +147,17 @@ export function TerminalView({
   const [message, setMessage] = useState<string | null>(null)
   const [hasSelection, setHasSelection] = useState(false)
   const [searching, setSearching] = useState(false)
-  useImperativeHandle(ref, () => ({ search: () => setSearching(true) }), [])
+  useImperativeHandle(ref, () => ({
+    search: () => setSearching((open) => phone || !open),
+    focus: () => api.current?.terminal.focus(),
+    sendSelection: () => {
+      const selection = api.current?.terminal.getSelection()
+      if (selection?.trim()) prefillComposer(fenced(selection))
+    },
+  }), [phone])
+  const report = useRef(onState)
+  report.current = onState
+  useEffect(() => { if (visible) report.current?.({ searching, selection: hasSelection }) }, [visible, searching, hasSelection])
   const [mismatch, setMismatch] = useState(false)
   const [ctrl, setCtrl] = useState(false)
   const [pasting, setPasting] = useState(false)
@@ -378,7 +411,7 @@ export function TerminalView({
     terminal.attachCustomKeyEventHandler((event) => {
       if (event.type !== 'keydown') return true
       const key = event.key.toLowerCase()
-      const mod = event.ctrlKey || event.metaKey
+      const mod = modPressed(event)
 
       // Search: Ctrl+Shift+F, or Cmd+F on macOS where it does not reach the shell anyway.
       if ((mod && event.shiftKey && key === 'f') || (event.metaKey && !event.shiftKey && key === 'f')) {
@@ -387,9 +420,10 @@ export function TerminalView({
         return false
       }
       // Text size, instead of zooming the whole page.
-      if (mod && !event.altKey && !event.shiftKey && (key === '=' || key === '+' || key === '-' || key === '0')) {
+      const zoom = mod && !event.altKey ? zoomOf(event) : null
+      if (zoom !== null) {
         event.preventDefault()
-        zoomTerminal(key === '-' ? -1 : key === '0' ? 0 : 1)
+        zoomTerminal(zoom)
         return false
       }
       if (!event.ctrlKey) return true
@@ -568,6 +602,18 @@ export function TerminalView({
     }
   }, [visible])
 
+  // xterm names its field in English. A shell keeps Tab: the name says how the keyboard leaves it.
+  useEffect(() => {
+    api.current?.terminal.textarea?.setAttribute('aria-label', phone ? t('shortcuts.place.terminal') : t('terminal.view.field', { keys: shortcutKeys('terminalLeave') }))
+  }, [t, phone, projectId, terminalId])
+
+  // After the effect above: hidden, or without its size yet, it could not take the focus.
+  useEffect(() => {
+    if (!visible || !takesKeys) return
+    api.current?.terminal.focus()
+    onKeysTaken?.()
+  }, [visible, takesKeys, onKeysTaken])
+
   // Whether a person sees this terminal: a bell rung meanwhile becomes a notification only if not.
   useEffect(() => {
     api.current?.connection.setWatching(visible && pageVisible)
@@ -604,7 +650,7 @@ export function TerminalView({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      {message ? (
+      {message && !phone ? <PageNotice tone={status === 'closed' ? 'critical' : 'info'}>{message}</PageNotice> : message ? (
         <p
           className={cx(
             'shrink-0 px-2.5 py-1.5 text-[0.6875rem]',
@@ -619,18 +665,18 @@ export function TerminalView({
 
       <div className="relative min-h-0 min-w-0 flex-1">
         <div ref={host} className="sg-terminal absolute inset-0 overflow-hidden bg-sunken p-1.5" />
-        {searching && api.current ? (
+        {searching && api.current && (phone || searchPlace) ? inPlace(phone ? null : searchPlace,
           <TerminalSearch
             search={api.current.search}
+            strip={!phone}
             onClose={() => {
               setSearching(false)
               api.current?.terminal.focus()
             }}
-          />
-        ) : null}
+          />) : null}
         {linkHint ? (
           <span
-            className="pointer-events-none absolute z-10 rounded border border-line bg-surface px-1.5 py-0.5 text-[0.625rem] text-ink shadow-sm"
+            className="pointer-events-none absolute z-10 rounded border border-line bg-surface px-1.5 py-0.5 text-11 text-ink shadow-float"
             style={{ left: linkHint.x + 12, top: linkHint.y + 14 }}
           >
             {linkHint.text}
@@ -674,34 +720,11 @@ export function TerminalView({
         onCopy={copyScreen}
       />
 
-      {/* The keys and the tabs of the panel are enough bars for a phone: these are in its « ⋯ ». */}
-      {phone ? null : <div className="flex shrink-0 items-center gap-0.5 border-t border-line px-1 py-0.5">
-        <InfoHint label={t('terminal.shortcuts.label')} size={13}>
-          <ul className="flex flex-col gap-1 text-xs">
-            {(['copy', 'paste', 'interrupt', 'search', 'zoom', 'links'] as const).map((item) => (
-              <li key={item}>{t(`terminal.shortcuts.${item}`)}</li>
-            ))}
-          </ul>
-        </InfoHint>
-        <span className="flex-1" />
-        {composer ? (
-          <IconButton label={t('terminal.sendSelection')} size="sm" onClick={sendSelection} disabled={!hasSelection}>
-            <MessageSquarePlus size={14} />
-          </IconButton>
-        ) : null}
-        <IconButton label={t('terminal.search.open')} size="sm" onClick={() => setSearching((open) => !open)}>
-          <Search size={14} />
-        </IconButton>
-        <IconButton label={t('terminal.zoom.out')} size="sm" onClick={() => zoomTerminal(-1)}>
-          <AArrowDown size={14} />
-        </IconButton>
-        <IconButton label={t('terminal.zoom.in')} size="sm" onClick={() => zoomTerminal(1)}>
-          <AArrowUp size={14} />
-        </IconButton>
-      </div>}
     </div>
   )
 }
+
+const inPlace = (place: HTMLElement | null, node: ReactNode) => (place ? createPortal(node, place) : node)
 
 /**
  * Touch paste: a real text field, where the system's own paste gesture works on any device and
@@ -710,6 +733,18 @@ export function TerminalView({
 function PastePanel({ onPaste, onCancel }: { onPaste: (text: string) => void; onCancel: () => void }) {
   const t = useTranslate()
   const [text, setText] = useState('')
+  if (!usePhoneLayout()) {
+    return (
+      <form className="terms-paste" onSubmit={(event) => { event.preventDefault(); if (text) onPaste(text) }}>
+        <TextArea autoFocus code rows={3} value={text} aria-label={t('terminal.view.paste.action')} placeholder={t('terminal.view.paste.hint')}
+          onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onCancel() } }} />
+        <div className="flex justify-end gap-2">
+          <Button type="button" size="low" variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
+          <Button type="submit" size="low" variant="secondary" disabled={!text}>{t('terminal.view.paste.send')}</Button>
+        </div>
+      </form>
+    )
+  }
   return (
     <div className="flex shrink-0 flex-col gap-1.5 border-t border-line bg-surface-high p-2">
       <p className="text-xs text-ink-faint">{t('terminal.view.paste.hint')}</p>

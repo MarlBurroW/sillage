@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom'
 import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
 import { useDecisions } from '../lib/decisions'
 import { useTranslate } from '../lib/i18n'
+import { lessMotion } from '../lib/less-motion'
 import { dismissDecisionToasts, dismissSaidBy, dismissToast, pushToast, saidBy, sessionOnScreen, useToasts } from '../lib/toasts'
 import { closeLayers } from '../lib/overlay-history'
 import { useJump } from '../lib/phone-nav'
@@ -176,7 +177,7 @@ function useClosingUp(tray: RefObject<HTMLElement | null>, phone: boolean) {
   useLayoutEffect(() => {
     const node = tray.current
     if (!node) return
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const still = lessMotion()
     const next = new Map<Element, number>()
     for (const toast of node.querySelectorAll<HTMLElement>(':scope > [data-toast]:not([data-leaving])')) {
       const top = node.offsetTop + toast.offsetTop

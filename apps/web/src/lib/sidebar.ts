@@ -34,6 +34,9 @@ export function useNavColumnFolded(): boolean {
   )
 }
 
+/** Told of each change before React draws it, when asked for as a module loads: the page still stands as it did. */
+export const onNavColumnFold = subscribe
+
 /** Folded state outside React, for handlers attached once. */
 export function isNavColumnFolded(): boolean {
   return hidden

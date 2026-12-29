@@ -141,6 +141,8 @@ try {
     // A phone has them in the sheet of the session.
     if (phone) await page.locator('[data-session-line] [data-toolbar-more]').tap()
     await (phone ? page.locator('[data-session-skills]') : page.getByRole('button', { name: t('composer.skills.title'), exact: true })).click()
+    // A computer says it behind the mark of the title.
+    if (!phone) await page.locator('[data-info]').and(page.getByRole('button', { name: t('composer.skills.configured'), exact: true })).click()
     await text(t('acp.skills.pickedOnly', { agent: 'Goose' })).waitFor()
     assert.equal(await page.getByText(t('composer.skills.configuredHint')).count(), 0, 'nothing says the agent finds the library')
     await look('skills')
@@ -237,9 +239,13 @@ try {
       await tile.getByRole('button', { name: t('board.launch.title', { number }), exact: true }).click()
     }
     const launch = page.getByRole('dialog', { name: t('board.launch.title', { number }), exact: true })
-    await launch.getByRole('radio', { name: 'Goose', exact: true }).click()
-    assert.equal(await launch.getByRole('radio', { name: 'Vibe' }).count(), 0, 'nobody is offered an agent that is off')
-    await launch.getByText('Auto', { exact: true }).waitFor()
+    // Tiles on a phone, a list to open on a computer.
+    if (!phone) await launch.getByRole('combobox').first().click()
+    const offered = (name) => phone ? launch.getByRole('radio', { name, exact: true }) : page.getByRole('option', { name, exact: true })
+    await offered('Goose').waitFor()
+    assert.equal(await offered('Vibe').count(), 0, 'nobody is offered an agent that is off')
+    await offered('Goose').click()
+    await (phone ? launch.getByText('Auto', { exact: true }) : launch.getByRole('combobox').first().filter({ hasText: 'Goose' })).waitFor()
     await look('card-launch')
 
     // --- Benchmarks ---
@@ -258,21 +264,29 @@ try {
     await open('/settings/api')
     await page.getByRole('button', { name: t('apiTokens.new'), exact: true }).click()
     const others = page.getByRole('group', { name: t('acp.agents.others'), exact: true })
-    assert.deepEqual(await others.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => box.checked)), [false, false])
+    assert.deepEqual([await others.getByRole('checkbox').count(), await others.getByRole('checkbox', { checked: true }).count()], [2, 0])
     await others.getByRole('checkbox', { name: /Goose/ }).check()
     await others.scrollIntoViewIfNeeded()
     await look('api-key')
     // Its modes answer to nobody: choosing it takes the scope that says so.
     const autonomous = page.getByRole('checkbox', { name: new RegExp(t('apiTokens.scopeLabel.autonomous')) })
     assert.equal(await autonomous.isChecked(), false)
+    // What serves once in a while waits under one line on a computer.
+    if (!phone) await page.getByRole('dialog').getByRole('button', { name: t('apiKeys.more') }).click()
     await page.getByRole('dialog').getByRole('combobox', { name: t('apiTokens.agent.label'), exact: true }).click()
     await page.getByRole('option', { name: 'Goose', exact: true }).click()
     assert.equal(await autonomous.isChecked(), true)
 
     // --- Project defaults ---
     await open(`/p/${project}?section=agents`)
-    await page.getByRole('radio', { name: 'Goose' }).click()
-    await page.getByRole('radio', { name: new RegExp(t('project.defaults.source.project')) }).click()
+    if (phone) {
+      await page.getByRole('radio', { name: 'Goose' }).click()
+      await page.getByRole('radio', { name: new RegExp(t('project.defaults.source.project')) }).click()
+    } else {
+      await page.getByRole('combobox', { name: t('draft.cli.legend'), exact: true }).click()
+      await page.getByRole('option', { name: 'Goose', exact: true }).click()
+      await page.getByRole('radio', { name: t('project.defaults.start.project'), exact: true }).click()
+    }
     await page.getByRole('radiogroup', { name: 'Mode', exact: true }).or(page.getByRole('combobox', { name: 'Mode', exact: true })).first().waitFor()
     await look('project-defaults')
 

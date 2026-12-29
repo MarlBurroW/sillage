@@ -89,9 +89,6 @@ try {
   }
   const header = (page) => page.locator('header').filter({ has: page.getByRole('button', { name: /^(Ouvrir|Fermer) le panneau$/ }) })
 
-  const worktreeBar = (page) => page.getByRole('region', { name: 'Worktree de la conversation' })
-
-
   for (const width of [1440, 390]) {
     const { page, context, errors, project, hero, rooted } = await session({ width, height: 900 }, width < 700)
     await page.goto(`${base}/p/${project.id}/c/${rooted.id}`)
@@ -108,16 +105,17 @@ try {
         await page.waitForURL(`**/c/${id}`)
         return
       }
-      const row = page.locator(`.sidebar-session[data-sidebar-session="${id}"]`)
+      const row = page.locator(`[data-sidebar-session="${id}"]`)
       if (tag) {
         const before = page.url()
+        await row.hover()
         await row.locator('[data-session-details]').click()
         await page.locator('.session-preview-popover').waitFor()
         assert.equal(page.url(), before, 'Details do not navigate')
         assert.equal(await panel.count(), 0)
         await page.keyboard.press('Escape')
       }
-      await row.locator('.sidebar-session-link').click()
+      await row.locator('.desk-open').click()
       await page.waitForURL(`**/c/${id}`)
     }
     for (let i = 0; i < 2; i++) {
@@ -128,11 +126,11 @@ try {
       await navigate(rooted.id)
     }
     await navigate(hero.id, true)
-    // The worktree bar is a line of the session's sheet on a phone.
+    // What its worktree has changed: a key of its bar, a line of its sheet on a phone.
     if (width < 700) {
       await page.locator('[data-session-line] [data-toolbar-more]').click()
       await page.locator('[data-session-sheet] [data-session-place]').click()
-    } else await worktreeBar(page).getByRole('button', { name: 'Voir le Git', exact: true }).click()
+    } else await header(page).getByRole('button', { name: /^Changements/ }).click()
     await panel.waitFor()
     assert.equal(await page.evaluate(() => localStorage.getItem('sillage.panelOpen')), '1')
     assert.deepEqual(errors, [])

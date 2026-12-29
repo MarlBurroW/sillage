@@ -45,9 +45,9 @@ const permissionChoice = (value: OpencodePermission): PermissionChoice => (value
 
 /** Configurable families in panel order with titles and icons. */
 const PERMISSION_FAMILIES: { family: keyof OpencodePermissions; label: MessageKey; icon: ReactElement }[] = [
-  { family: 'edit', label: 'composer.setting.opencodeEdit', icon: <FilePen size={15} /> },
-  { family: 'bash', label: 'composer.setting.opencodeBash', icon: <SquareTerminal size={15} /> },
-  { family: 'webfetch', label: 'composer.setting.opencodeWebfetch', icon: <Globe size={15} /> },
+  { family: 'edit', label: 'composer.setting.opencodeEdit', icon: <FilePen size={15} className="roomy:size-4" /> },
+  { family: 'bash', label: 'composer.setting.opencodeBash', icon: <SquareTerminal size={15} className="roomy:size-4" /> },
+  { family: 'webfetch', label: 'composer.setting.opencodeWebfetch', icon: <Globe size={15} className="roomy:size-4" /> },
 ]
 
 /**
@@ -77,7 +77,7 @@ export function opencodeSettings(ctx: SettingsContext<OpencodeConfig>): Settings
     setting({
       key: 'mode',
       label: t('composer.setting.primaryAgent'),
-      icon: <Compass size={15} />,
+      icon: <Compass size={15} className="roomy:size-4" />,
       options: primaryAgents,
       value: config.primaryAgent,
       onChange: (primaryAgent) => change({ ...config, primaryAgent }),

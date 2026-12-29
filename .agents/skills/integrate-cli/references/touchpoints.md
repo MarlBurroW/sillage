@@ -134,7 +134,7 @@ Web:
 - `components/chat/AccountChoice.tsx`: the "shown after its first turn" note follows
   `quotaFromTurns` in `ACCOUNT_SOURCES`. An account change goes through `withAccount`
   (`lib/agent-accounts.ts`), like the composer's account group.
-- `routes/DraftConversationPage.tsx`: the account argument to `useProjectCommands`, set for
+- `routes/draft/use-draft.ts`: the account argument to `useProjectCommands`, set for
   Antigravity only today.
 - `routes/ApiTokensSettingsPage.tsx`, `components/ApiTokenPermissionsEditor.tsx`,
   `ApiExecutionPolicyEditor.tsx`: the permission select for each CLI. The `tasks:autonomous`
@@ -164,7 +164,7 @@ written outside the adapters, with its reason. Those that a new CLI may need to 
 - `welcome/policy.ts`: Codex's read-only sandbox for the welcome conversation;
 - web: OpenCode's sub-agent mentions (`useMentionableAgents`), the Codex and Grok efforts the
   server resolves at launch (`benchmark-lineup.ts`), Antigravity's account for draft commands
-  (`DraftConversationPage.tsx`), Claude's API-key billing (`use-thread-model.ts`), Claude's
+  (`routes/draft/use-draft.ts`), Claude's API-key billing (`use-thread-model.ts`), Claude's
   host sign-in fix (`ChatThread.tsx`) and the API token form's permission controls.
 
 The others narrow a configuration to fields only that CLI has, serve a feature only it has

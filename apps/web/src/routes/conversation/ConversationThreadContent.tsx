@@ -74,6 +74,7 @@ export function ConversationThreadContent({
 
   return (
     <div
+      data-on-hold={stream.status === 'awaiting_input' || undefined}
       className={cx(
         THREAD_COLUMN,
         // A thread already here is not made to appear: it was read a moment ago.
@@ -128,7 +129,7 @@ export function ConversationThreadContent({
             flashedId={flashed}
             anchors={turnAnchors}
             checkpoints={stream.state.checkpoints}
-            onShowChanges={(checkpoint) => showCheckpoint(checkpoint.key)}
+            onShowChanges={(checkpoint, path) => showCheckpoint(checkpoint.key, path)}
             reviewOf={(checkpoint) => review({ scope: 'turn', turnKey: checkpoint.key })}
             onRestoreCheckpoint={isOwner && !stream.state.turnRunning ? (checkpoint, undo) => onRestoreCheckpoint({ checkpoint, undo }) : undefined}
           />

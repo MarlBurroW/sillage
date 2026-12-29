@@ -80,7 +80,7 @@
 <p>Un CLI doit être présent sur la machine et connecté à un compte chez son fournisseur avant qu’une conversation puisse l’utiliser. Sillage cherche chaque CLI sous son nom d’exécutable habituel : un CLI que tu as déjà installé est repris tel quel. Sillage peut aussi installer sa propre copie, qu’il préfère ensuite pour les nouvelles conversations.</p>
 <p>Un CLI garde une seule connexion par machine : la <strong>connexion de l’hôte</strong>. Toute conversation qui ne nomme pas un autre compte l’utilise. Si le CLI est déjà connecté sur la machine, il n’y a rien à faire dans Sillage. Pour utiliser un autre abonnement ou une clé d’API dans une conversation donnée, ajoute un compte : voir <a href="agent-accounts.html">Comptes par agent</a>.</p>
 <h2 id="trouver-les-reglages-d-un-cli" data-alternate="find-a-cli-s-settings">Trouver les réglages d’un CLI<a class="anchor" href="#trouver-les-reglages-d-un-cli" aria-label="Lien vers cette section">#</a></h2>
-<p>Chaque CLI a sa page dans <span class="ui-path"><span class="ui">Réglages</span></span>, listée sous son nom dans <span class="ui-path"><span class="ui">Agents</span></span>. Son adresse est <code>/settings/</code> suivi du CLI : <code>claude</code>, <code>codex</code>, <code>opencode</code>, <code>grok</code>, <code>antigravity</code> ou <code>copilot</code>. L’en-tête donne l’éditeur et la version installée, avec un badge quand le CLI manque, est désactivé ou a une mise à jour. Pour les administrateurs, un point sur l’entrée d’un CLI dans la liste signale une mise à jour.</p>
+<p>Chaque CLI a sa page dans <span class="ui-path"><span class="ui">Réglages</span></span>, listée sous son nom dans <span class="ui-path"><span class="ui">Agents</span></span>. Son adresse est <code>/settings/</code> suivi du CLI : <code>claude</code>, <code>codex</code>, <code>opencode</code>, <code>grok</code>, <code>antigravity</code> ou <code>copilot</code>. La barre de la page donne l’éditeur et la version installée, avec un badge quand le CLI manque ou a une mise à jour. Pour les administrateurs, un point sur l’entrée d’un CLI dans la liste signale une mise à jour.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -91,7 +91,7 @@
 <tbody>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Général</span></span></th>
-<td>La version installée face à la version recommandée, avec le bouton d’installation ou de mise à jour pour les administrateurs ; les autres comptes lisent <span class="ui-path"><span class="ui">Réservé aux administrateurs</span></span> à sa place. Tant que le CLI manque, les administrateurs ont aussi un interrupteur qui affiche ou masque la proposition de l’installer sur la page de nouvelle conversation. Pour Claude Code, la <a href="#retirer-la-signature-des-commits-de-claude-code">signature des commits</a>.</td>
+<td>Sur un ordinateur, si le CLI est prêt, c’est-à-dire installé et connecté, avec un bouton qui démarre une conversation. Puis la version installée, avec le bouton d’installation ou de mise à jour pour les administrateurs ; les autres comptes lisent <span class="ui-path"><span class="ui">Réservé aux administrateurs</span></span> à sa place. Pour Claude Code, la <a href="#retirer-la-signature-des-commits-de-claude-code">signature des commits</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Par défaut</span></span></th>
@@ -103,19 +103,20 @@
 </tr>
 </tbody>
 </table></div>
+<p>Tant qu’un CLI manque, sa page sur un ordinateur ne propose que de l’installer, et les onglets viennent avec lui. Les administrateurs y ont aussi un interrupteur qui affiche ou masque la proposition de l’installer sur la page de nouvelle conversation.</p>
 <p>La page s’ouvre sur <span class="ui-path"><span class="ui">Général</span></span> ; les autres onglets ont leur propre adresse, comme <code>/settings/claude?section=accounts</code>. Pour OpenCode, le troisième onglet est <span class="ui-path"><span class="ui">Fournisseurs</span></span>, ses fournisseurs de modèles. Les administrateurs ont en plus <span class="ui-path"><span class="ui">Adresses</span></span> et <span class="ui-path"><span class="ui">Modèles</span></span> ; pour les autres comptes, <span class="ui-path"><span class="ui">Fournisseurs</span></span> indique seulement qu’un administrateur les gère. Voir <a href="agent-accounts.html#connecter-un-fournisseur-opencode">Comptes par agent</a>.</p>
 <h2 id="installer-un-cli-depuis-les-reglages" data-alternate="install-a-cli-from-settings">Installer un CLI depuis les réglages<a class="anchor" href="#installer-un-cli-depuis-les-reglages" aria-label="Lien vers cette section">#</a></h2>
 <ol>
-<li>Ouvre la page du CLI dans <span class="ui-path"><span class="ui">Réglages</span></span>. Son onglet <span class="ui-path"><span class="ui">Général</span></span> indique <span class="ui-path"><span class="ui">Non installé</span></span> quand le CLI n’est pas installé.</li>
+<li>Ouvre la page du CLI dans <span class="ui-path"><span class="ui">Réglages</span></span>. Elle le dit quand le CLI n’est pas installé.</li>
 <li>Clique sur <strong>Installer</strong> suivi de la version recommandée par Sillage. Une ligne de progression montre ce qui est téléchargé. Le paquet pèse plusieurs centaines de mégaoctets : compte quelques minutes. Tu peux continuer à utiliser Sillage pendant ce temps.</li>
 <li>Si l’installation échoue, clique sur <span class="ui-path"><span class="ui">Réessayer</span></span>.</li>
 </ol>
-<p>Quand un CLI manque, la page de nouvelle conversation montre aussi aux administrateurs le même bouton d’installation à côté de lui, et un bouton <span class="ui-path"><span class="ui">Ne plus proposer</span></span> qui arrête de le suggérer. Tant que le CLI manque, l’interrupteur <span class="ui-path"><span class="ui">Proposer de l'installer</span></span> de son onglet <span class="ui-path"><span class="ui">Général</span></span> rétablit cette suggestion, ou la retire. L’installation demande un administrateur : les autres comptes n’ont ni le bouton ni l’interrupteur. Sur Desktop, l’application embarque l’environnement nécessaire pour installer les CLI : Node.js n’a pas besoin d’être présent sur l’ordinateur.</p>
+<p>Quand un CLI manque, la page de nouvelle conversation propose aussi aux administrateurs de l’installer une fois qu’ils l’ont choisi, et un bouton <span class="ui-path"><span class="ui">Ne plus proposer</span></span> arrête de le suggérer. Tant que le CLI manque, l’interrupteur <span class="ui-path"><span class="ui">Proposer de l'installer</span></span> de sa page rétablit cette suggestion, ou la retire. L’installation demande un administrateur : les autres comptes n’ont ni le bouton ni l’interrupteur. Sur Desktop, l’application embarque l’environnement nécessaire pour installer les CLI : Node.js n’a pas besoin d’être présent sur l’ordinateur.</p>
 <aside class="callout callout-note" data-label="Note">
 <p>Sillage n’installe ni ne met à jour un CLI configuré avec un exécutable personnalisé. Sa ligne indique : <span class="ui-path"><span class="ui ui-long">Cet exécutable est configuré séparément. Mets-le à jour avec son installateur d’origine.</span></span></p>
 </aside>
 <h2 id="garder-les-versions-a-jour" data-alternate="keep-versions-in-line">Garder les versions à jour<a class="anchor" href="#garder-les-versions-a-jour" aria-label="Lien vers cette section">#</a></h2>
-<p>Sillage garde une version recommandée pour chaque CLI et la compare à la version installée quand tu ouvres l’application. Le groupe <span class="ui-path"><span class="ui">Version</span></span> de l’onglet <span class="ui-path"><span class="ui">Général</span></span> du CLI montre la version installée, la <span class="ui-path"><span class="ui">Version recommandée</span></span> et un état :</p>
+<p>Sillage garde une version recommandée pour chaque CLI et la compare à la version installée quand tu ouvres l’application. Le groupe <span class="ui-path"><span class="ui">Version</span></span> de l’onglet <span class="ui-path"><span class="ui">Général</span></span> du CLI montre la version installée et un état, avec la version recommandée quand elle diffère :</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -152,11 +153,11 @@
 </table></div>
 <p>Pour mettre à jour :</p>
 <ol>
-<li>Ouvre la page du CLI dans <span class="ui-path"><span class="ui">Réglages</span></span>. Le bouton d’actualisation du groupe <span class="ui-path"><span class="ui">Version</span></span>, <span class="ui-path"><span class="ui">Vérifier les versions</span></span>, relit les versions.</li>
-<li>Clique sur <strong>Mettre à jour vers</strong> la version recommandée.</li>
+<li>Ouvre la page du CLI dans <span class="ui-path"><span class="ui">Réglages</span></span>. <span class="ui-path"><span class="ui">Vérifier</span></span>, dans le groupe <span class="ui-path"><span class="ui">Version</span></span>, relit les versions ; quand une mise à jour attend, c’est la flèche ronde à côté du bouton d’installation.</li>
+<li>Clique sur <strong>Installer</strong> suivi de la version recommandée (<strong>Mettre à jour vers</strong> sur un téléphone).</li>
 <li>Si des sessions de ce CLI tournent, la mise à jour attend la fin de ses sessions, de ses questions et de ses tâches d’arrière-plan. <span class="ui-path"><span class="ui">Annuler l’attente</span></span> la retire.</li>
 </ol>
-<p>Le détail sous la ligne de version indique si le CLI est géré par Sillage ou s’il s’agit d’une installation du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Si l’installation du système devient plus récente que la copie de Sillage, sans changer de version majeure, Sillage lance celle du système : un CLI qui se met à jour seul, comme Claude Code, apporte ainsi ses nouveaux modèles sans attendre la version suivante de Sillage. Le détail donne alors la version de la copie mise de côté, et la liste des modèles suit dans la minute. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.</p>
+<p><span class="ui-path"><span class="ui">Emplacement</span></span> donne le chemin de l’exécutable, et l’icône d’information de la ligne de version dit s’il vient de Sillage ou du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Si l’installation du système devient plus récente que la copie de Sillage, sans changer de version majeure, Sillage lance celle du système : un CLI qui se met à jour seul, comme Claude Code, apporte ainsi ses nouveaux modèles sans attendre la version suivante de Sillage. La ligne nomme alors la version de la copie mise de côté, et la liste des modèles suit dans la minute. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.</p>
 <p>Seul un administrateur peut installer ou mettre à jour. Les autres comptes voient les versions, sans les boutons.</p>
 <h2 id="se-connecter" data-alternate="sign-in">Se connecter<a class="anchor" href="#se-connecter" aria-label="Lien vers cette section">#</a></h2>
 <h3 id="reprendre-la-connexion-de-la-machine" data-alternate="reuse-the-machine-s-sign-in">Reprendre la connexion de la machine<a class="anchor" href="#reprendre-la-connexion-de-la-machine" aria-label="Lien vers cette section">#</a></h3>
@@ -165,7 +166,7 @@
 <p>Un administrateur peut connecter le CLI de l’hôte sans terminal :</p>
 <ol>
 <li>Ouvre l’onglet <span class="ui-path"><span class="ui">Comptes</span></span> du CLI : <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Claude Code</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Comptes</span></span>, ou le même onglet de Codex, Grok Build ou GitHub Copilot.</li>
-<li>Dans le groupe <span class="ui-path"><span class="ui">CLI de l’hôte</span></span>, regarde l’état : <span class="ui-path"><span class="ui">Connecté</span></span>, <span class="ui-path"><span class="ui">Déconnecté</span></span> ou <span class="ui-path"><span class="ui">État indisponible</span></span>. Le bouton d’actualisation à côté le relit.</li>
+<li>Le premier groupe de l’onglet est la connexion de la machine. Regarde son état : <span class="ui-path"><span class="ui">Connecté</span></span>, <span class="ui-path"><span class="ui">Déconnecté</span></span> ou <span class="ui-path"><span class="ui">État indisponible</span></span>. Le bouton d’actualisation à côté le relit.</li>
 <li>Clique sur <span class="ui-path"><span class="ui">Se reconnecter</span></span>.</li>
 <li>Ouvre la page que Sillage affiche, connecté au compte que l’instance doit utiliser.
 <ul>
@@ -173,7 +174,7 @@
 <li>Pour Claude, autorise Claude Code, puis colle le code que la page affiche et valide-le.</li>
 </ul>
 </li>
-<li>La fenêtre confirme quand le CLI est de nouveau connecté. Les conversations sans compte à elles l’utilisent dès leur prochain tour.</li>
+<li>La fenêtre se ferme toute seule quand le CLI est de nouveau connecté, et un message le dit. Les conversations sans compte à elles l’utilisent dès leur prochain tour.</li>
 </ol>
 <p>Fermer la fenêtre avant de confirmer arrête la tentative et laisse la connexion actuelle telle quelle.</p>
 <p>Si une variable d’environnement portant un jeton est définie pour le serveur, l’état indique <span class="ui-path"><span class="ui">Jeton de l’environnement</span></span> : elle passe avant la connexion enregistrée, donc se reconnecter ne change rien tant que cette variable est présente.</p>

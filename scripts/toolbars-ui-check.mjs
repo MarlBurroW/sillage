@@ -49,9 +49,12 @@ try {
   // tree, and the bar behind it is what is checked.
   const button = (name) => toolbar.locator(`button[aria-label="${name}"]`)
   const more = toolbar.locator('[data-toolbar-more]')
-  const menu = page.locator('[data-more-menu]')
+  const menu = page.getByRole('menu')
   const openMenu = async (trigger) => { await trigger.click(); await menu.waitFor() }
   const closeMenu = async () => { await page.keyboard.press('Escape'); await menu.waitFor({ state: 'hidden' }) }
+  /** The account has the layout: a page loaded again before that would come back with the former one. */
+  const kept = (key, on) => page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith('/api/me/settings')
+    && response.request().postData().includes(JSON.stringify({ key, on })))
   const entries = () => menu.locator('[data-more-entry]').evaluateAll((rows) => rows.map((row) => row.dataset.moreEntry))
 
   // Defaults: what is used mid-conversation in view, the occasional dialogs one click away.
@@ -72,12 +75,12 @@ try {
   // The pin brings a button out, last in the bar, and the menu stays open. An open menu hides the
   // page from the accessibility tree: the button is looked for once it closes.
   await openMenu(more)
-  await menu.locator('[data-more-pin="export"]').click()
+  await Promise.all([kept('export', true), menu.locator('[data-more-pin="export"]').click()])
   await menu.locator('[data-more-entry="export"]').waitFor({ state: 'detached' })
   await closeMenu()
   await button(t('export.title')).waitFor()
-  const order = await toolbar.locator(':scope > *').evaluateAll((nodes) => nodes.map((node) => (node.matches('button') ? node : node.querySelector('button'))?.getAttribute('aria-label') ?? ''))
-  assert.equal(order.at(-2), t('export.title'), `export sits just before More: ${order.join(' | ')}`)
+  const order = await toolbar.locator('[data-key]:visible, [data-toolbar-more]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-key') ?? 'more'))
+  assert.equal(order[order.indexOf('more') - 1], 'export', `export sits just before More: ${order.join(' | ')}`)
 
   // The layout belongs to the account: it survives a reload.
   await page.reload()
@@ -121,7 +124,7 @@ try {
   // A signal waiting inside « More » shows on it.
   proposed = true
   await toolbar.locator(`button[aria-label^="${t('actions.launcher.label')}"]`).click({ button: 'right' })
-  await page.getByRole('menuitem', { name: t('toolbar.unpin') }).click()
+  await Promise.all([kept('actions', false), page.getByRole('menuitem', { name: t('toolbar.unpin') }).click()])
   await page.reload()
   await toolbar.waitFor()
   await page.waitForFunction((label) => document.querySelector('[data-toolbar-more]')?.getAttribute('aria-label')?.includes(label), t('actions.badge.proposed'))
@@ -139,11 +142,11 @@ try {
   await page.screenshot({ path: join(shots, 'rail-more.png') })
   await menu.getByRole('menuitem', { name: t('supervision.title') }).click()
   await page.waitForURL('**/consumption')
-  const tabs = page.getByRole('navigation', { name: t('supervision.tabs') })
-  await tabs.getByRole('link', { name: t('resources.title') }).click()
+  const tab = page.locator('[data-supervision-tab="resources"]')
+  await tab.click()
   // The address changes first; the page is lazy, and the tab is remembered once it shows.
   await page.locator('[data-resources-page]').waitFor()
-  assert.equal(await tabs.getByRole('link', { name: t('resources.title') }).getAttribute('aria-current'), 'page')
+  assert.equal(await tab.evaluate((node) => node.getAttribute('aria-selected') ?? node.getAttribute('aria-current')), 'true')
   await page.screenshot({ path: join(shots, 'supervision-resources.png') })
   // Coming back through the rail reopens the last tab.
   await page.goto(`/p/${project.id}/c/${hero.id}`)

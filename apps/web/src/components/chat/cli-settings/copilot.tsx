@@ -64,7 +64,7 @@ export function copilotSettings(ctx: SettingsContext<CopilotConfig>): SettingsMo
           setting({
             key: 'autoTier',
             label: t('composer.setting.autoTier'),
-            icon: <Zap size={15} />,
+            icon: <Zap size={15} className="roomy:size-4" />,
             options: tierList,
             value: autoTierChoice(config),
             onChange: (choice) => change({ ...config, autoTier: choice === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : choice }),
@@ -78,7 +78,7 @@ export function copilotSettings(ctx: SettingsContext<CopilotConfig>): SettingsMo
     setting({
       key: 'mode',
       label: t('composer.setting.mode'),
-      icon: <Compass size={15} />,
+      icon: <Compass size={15} className="roomy:size-4" />,
       options: modeList,
       value: config.mode,
       onChange: (mode) => change({ ...config, mode }),
@@ -86,7 +86,7 @@ export function copilotSettings(ctx: SettingsContext<CopilotConfig>): SettingsMo
     setting({
       key: 'permission',
       label: t('composer.setting.permission'),
-      icon: <ShieldCheck size={15} />,
+      icon: <ShieldCheck size={15} className="roomy:size-4" />,
       options: permissionList,
       value: config.allowAll,
       onChange: (allowAll) => change({ ...config, allowAll }),

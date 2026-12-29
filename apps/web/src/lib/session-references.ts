@@ -2,6 +2,7 @@ import { conversationPath } from '@sillage/protocol'
 import type { ConversationDto } from '@sillage/protocol'
 import { useAllConversations } from './conversations'
 import { useProjects } from './projects'
+import { hasWords, typedWords } from './typed-words'
 
 interface SessionIndex {
   sessions: Map<string, ConversationDto>
@@ -60,16 +61,12 @@ export function sessionHref(session: Pick<ConversationDto, 'projectId' | 'id'>):
   return conversationPath(session)
 }
 
-function searchable(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
-}
-
 export function matchSessions(sessions: Map<string, ConversationDto>, query: string, excludeId?: string): ConversationDto[] {
-  const words = searchable(query.trim()).split(/\s+/).filter(Boolean)
+  const words = typedWords(query)
   return [...sessions.values()]
     .filter(session => session.id !== excludeId &&
       (words.length > 0 || session.archivedAt === null) &&
-      words.every(word => searchable(`${session.title} ${session.agent} ${session.id}`).includes(word)))
+      hasWords(words, session.title, session.agent, session.id))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 12)
 }

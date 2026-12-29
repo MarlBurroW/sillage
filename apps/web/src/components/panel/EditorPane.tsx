@@ -3,7 +3,7 @@ import { ShowOnDiskItem } from '../NativeFiles'
 import { desktopFiles, openOnDisk, revealLabel, showOnDisk } from '../../lib/native-open'
 import { PanelEmptyState } from './PanelEmptyState'
 import { Tooltip, TooltipButton } from '../ui/Tooltip'
-import { AppWindow, FileBox, FolderSearch, Check, Code2, Download, Ellipsis, Eye, FileDiff, FolderTree, Loader, MessageSquareQuote, MoreHorizontal, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
+import { AppWindow, FileBox, Files, FolderSearch, Check, ChevronDown, ClipboardCopy, Code2, CornerDownRight, Download, Ellipsis, Eye, FileCode, FileDiff, FileWarning, FolderTree, Loader, MessageSquareQuote, Pin, RotateCcw, Save, Search, WrapText, X } from 'lucide-react'
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { lazyWithReload } from '../../lib/lazy-reload'
 import {
@@ -32,18 +32,21 @@ import {
 import { fileIconUrl } from '../../lib/file-icons'
 import { languageFromPath } from '../../lib/highlight'
 import { downloadFile, rawFileUrl } from '../../lib/files-io'
+import { copyText } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
+import { MOD, modPressed } from '../../lib/keys'
 import { editorWrap, isMarkdownPath, isSvgPath, markdownView, svgView } from '../../lib/editor-preferences'
 import { wsClient } from '../../lib/ws-client'
-import { ImageGallery } from '../chat/ImageViewer'
+import { ImageGallery } from '../chat/ImageGallery'
 import { Markdown } from '../chat/Markdown'
 import { FileLinkContext } from '../../lib/file-links'
-import { setPanelTree } from '../../lib/panel'
+import { setPanelTree, usePanelTree } from '../../lib/panel'
 import { PanelPage, usePhonePanel } from '../phone/PanelPage'
-import { Banner, Button, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, ScreenButton, cx, useFinePointer } from '../ui'
+import { Banner, Button, ContextMenu, ContextMenuItem, ContextMenuSeparator, CutText, IconButton, KeyTip, LoadFailed, Menu, MenuCheckboxItem, MenuItem, MenuLabel, MenuSeparator, MenuSub, PageNotice, ScreenButton, StateTile, cx, useFinePointer } from '../ui'
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor'
 import { indentationOf, lineBreakOf } from './editor-setup'
 import { MediaView } from './MediaView'
+import { ToolBones } from './ToolLine'
 
 /** Lazy-load the viewer because three exceeds the rest of the app's size. */
 const ModelView = lazyWithReload(() => import('./ModelView').then((m) => ({ default: m.ModelView })))
@@ -72,6 +75,7 @@ function UserEditorPane({ userId, scope, file, onQuickOpen }: EditorPaneProps & 
   const t = useTranslate()
   // The bar of a phone names the file, and its menu holds the others.
   const phone = usePhonePanel() !== null
+  const treeOpen = usePanelTree()
   const tabList = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const node = tabList.current
@@ -106,48 +110,40 @@ function UserEditorPane({ userId, scope, file, onQuickOpen }: EditorPaneProps & 
 
   const pane = (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      {closedDrafts.length > 0 ? (
-        <details open className="shrink-0 border-b border-line bg-accent-wash px-3 py-2 text-xs text-ink-soft">
+      {closedDrafts.length > 0 && !phone ? (
+        <PageNotice tone="info" data-closed-drafts="" className="tool-notice-wide" action={closedDrafts.length > 3
+          ? <Menu scrollable trigger={<Button size="low" variant="secondary">{t('editor.drafts.reopen')}<ChevronDown size={12} aria-hidden="true" /></Button>}>
+            {closedDrafts.map((path) => <MenuItem key={path} onSelect={() => openTab(scope, path)}><span className="truncate" title={path}>{path}</span></MenuItem>)}
+          </Menu>
+          : <span className="tool-notice-actions">
+            {closedDrafts.map((path) => <Button key={path} size="low" variant="secondary" className="max-w-60" title={path} onClick={() => openTab(scope, path)}><span className="truncate">{path}</span></Button>)}
+          </span>}>{t('editor.drafts.recover', { count: closedDrafts.length })}</PageNotice>
+      ) : closedDrafts.length > 0 ? (
+        <details open className="shrink-0 border-b border-line bg-accent-wash px-3 py-2 text-xs text-ink-soft roomy:px-4">
           <summary className="cursor-pointer py-1">{t('editor.drafts.recover', { count: closedDrafts.length })}</summary>
           <div className="flex max-h-32 flex-wrap gap-1 overflow-auto">
             {closedDrafts.map((path) => <Button key={path} size="sm" variant="ghost" className="min-w-0 max-w-full" title={path} onClick={() => openTab(scope, path)}><span className="truncate">{path}</span></Button>)}
           </div>
         </details>
       ) : null}
-      {paths.length === 0 ? <PanelEmptyState><p className="text-sm text-ink-faint">{t('editor.empty')}</p></PanelEmptyState> : <>
-      {phone ? null : <div className="flex shrink-0 items-center border-b border-line">
-        <div ref={tabList} data-file-tabs className="flex min-w-0 flex-1 items-center gap-px overflow-x-auto">
-          {paths.map((path, index) => (
-            <Tab
-              key={path}
-              path={path}
-              index={index}
-              active={path === active}
-              preview={path === preview}
-              dirty={drafts.includes(path)}
-              showParent={paths.some((other) => other !== path && other.split('/').pop() === path.split('/').pop())}
-              onActivate={() => activateTab(scope, path)}
-              onPin={() => pinTab(scope, path)}
-              onClose={() => closeTab(scope, path)}
-              onDropAt={(from) => reorderTabs(scope, from, index)}
-            />
-          ))}
-        </div>
-
-        {download ? <IconButton size="sm" label={download.label} onClick={download.run}><Download size={14} /></IconButton> : null}
-        <Menu
-          trigger={
-            <TooltipButton
-              type="button"
-              aria-label={t('editor.tabs.actions')}
-              className="flex size-11 shrink-0 items-center justify-center border-l border-line text-ink-faint hover:text-ink md:size-8 pointer-coarse:size-11"
-            >
-              <MoreHorizontal size={14} />
-            </TooltipButton>
-          }
-        >
-          {tabItems}
-        </Menu>
+      {paths.length === 0 ? phone
+        ? <PanelEmptyState><p className="text-sm text-ink-faint">{t('editor.empty')}</p></PanelEmptyState>
+        : <div className="min-h-0 flex-1 overflow-auto"><StateTile icon={<FileCode />} title={t('editor.none')} text={treeOpen ? t('editor.none.text') : undefined}
+          action={treeOpen ? undefined : <Button size="sm" variant="secondary" onClick={() => setPanelTree(true)}>{t('panel.tree.show')}</Button>} /></div> : <>
+      {phone ? null : <div ref={tabList} data-file-tabs="" role="group" aria-label={t('editor.tabs.open')} className="tool-tabs edge-fade">
+        {paths.map((path, index) => (
+          <Tab
+            key={path}
+            scope={scope}
+            path={path}
+            index={index}
+            active={path === active}
+            preview={path === preview}
+            dirty={drafts.includes(path)}
+            alone={paths.length < 2}
+            showParent={paths.some((other) => other !== path && other.split('/').pop() === path.split('/').pop())}
+          />
+        ))}
       </div>}
 
       {active ? file : null}
@@ -174,112 +170,120 @@ function UserEditorPane({ userId, scope, file, onQuickOpen }: EditorPaneProps & 
   )
 }
 
+/** What the editor adds to « Plus » of the explorer: the files that are open, however many, and closing them. */
+export function EditorMore({ scope, userId }: { scope: string; userId: string }) {
+  const t = useTranslate()
+  const { paths, active } = useEditorTabs(scope)
+  const drafts = useEditorDraftPaths(userId, scope)
+  if (paths.length === 0) return null
+  return <>
+    <MenuSeparator />
+    {active ? <MenuItem icon={<Download size={16} />} hint={active.split('/').pop()} onSelect={() => downloadFile(scope, active)}>{t(drafts.includes(active) ? 'editor.download.savedVersion' : 'filetree.entry.download')}</MenuItem> : null}
+    <MenuSub icon={<Files size={16} />} label={t('editor.tabs.open')}>
+      {paths.map((path) => <MenuItem key={path} icon={active === path ? <Check size={16} /> : <span className="size-4" />}
+        onSelect={() => activateTab(scope, path)}><span className="truncate" title={path}>{path}{drafts.includes(path) ? ' •' : ''}</span></MenuItem>)}
+    </MenuSub>
+    <MenuItem icon={<X size={16} />} disabled={active === null || paths.length < 2} onSelect={() => closeOtherTabs(scope, active)}>{t('editor.tabs.closeOthers')}</MenuItem>
+    <MenuItem icon={<X size={16} />} onSelect={() => closeOtherTabs(scope, null)}>{t('editor.tabs.closeAll')}</MenuItem>
+  </>
+}
+
 /** Draggable tabs allow grouping related files beyond opening order. Middle-click closes like browsers. */
-function Tab({
-  path,
-  index,
-  active,
-  preview,
-  dirty,
-  showParent,
-  onActivate,
-  onPin,
-  onClose,
-  onDropAt,
-}: {
+function Tab({ scope, path, index, active, preview, dirty, alone, showParent }: {
+  scope: string
   path: string
   index: number
   active: boolean
   /** Preview tab replaced by the next tree single-click. */
   preview: boolean
   dirty: boolean
+  alone: boolean
   showParent: boolean
-  onActivate: () => void
-  onPin: () => void
-  onClose: () => void
-  onDropAt: (from: string) => void
 }) {
   const [dropping, setDropping] = useState(false)
   // The browser's own drag starts from a held finger, on tabs that scroll.
   const draggable = useFinePointer()
   const t = useTranslate()
+  const name = path.split('/').pop() ?? path
+  const close = () => closeTab(scope, path)
 
   return (
-    <div
-      draggable={draggable}
-      onDragStart={(event) => {
-        event.dataTransfer.setData(TAB_DRAG_TYPE, path)
-        event.dataTransfer.effectAllowed = 'move'
-      }}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(TAB_DRAG_TYPE)) return
-        // Without preventDefault browsers silently reject drops.
-        event.preventDefault()
-        setDropping(true)
-      }}
-      onDragLeave={() => setDropping(false)}
-      onDrop={(event) => {
-        event.preventDefault()
-        setDropping(false)
-        const from = event.dataTransfer.getData(TAB_DRAG_TYPE)
-        if (from && from !== path) onDropAt(from)
-      }}
-      onAuxClick={(event) => {
-        if (event.button === 1) onClose()
-      }}
-      className={cx(
-        'group/tab flex h-11 shrink-0 items-center gap-1.5 border-r border-line pr-1 pl-2 md:h-8 pointer-coarse:h-11',
-        active ? 'bg-surface text-ink' : 'bg-sunken text-ink-faint',
-        dropping && 'border-l-2 border-l-accent',
-      )}
-      title={path}
-      data-index={index}
-    >
-      {/* Double-click retains tabs like editors, matching permanent opening from the tree. */}
-      <button
-        type="button"
-        onClick={onActivate}
-        onDoubleClick={onPin}
-        data-editor-tab
-        onKeyDown={(event) => {
-          const tabs = Array.from(event.currentTarget.closest('[data-file-tabs]')?.querySelectorAll<HTMLButtonElement>('[data-editor-tab]') ?? [])
-          const index = tabs.indexOf(event.currentTarget)
-          const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null
-          if (next === null) return
-          event.preventDefault()
-          tabs[next]?.focus()
-          tabs[next]?.click()
+    <ContextMenu title={path} trigger={
+      <div
+        draggable={draggable}
+        onDragStart={(event) => {
+          event.dataTransfer.setData(TAB_DRAG_TYPE, path)
+          event.dataTransfer.effectAllowed = 'move'
         }}
-        aria-pressed={active}
-        aria-label={t(dirty ? 'editor.tab.labelDirty' : 'editor.tab.label', { path })}
-        className="flex h-full min-w-0 items-center gap-1.5"
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes(TAB_DRAG_TYPE)) return
+          // Without preventDefault browsers silently reject drops.
+          event.preventDefault()
+          setDropping(true)
+        }}
+        onDragLeave={() => setDropping(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setDropping(false)
+          const from = event.dataTransfer.getData(TAB_DRAG_TYPE)
+          if (from && from !== path) reorderTabs(scope, from, index)
+        }}
+        onAuxClick={(event) => {
+          if (event.button === 1) close()
+        }}
+        className="tool-tab"
+        data-on={active || undefined}
+        data-drop={dropping || undefined}
+        data-index={index}
       >
-        <img
-          src={fileIconUrl(path.split('/').pop() ?? path, false)}
-          alt=""
-          aria-hidden
-          className="size-4 shrink-0"
-        />
-        {/* Italics indicate tabs that will yield to the next file. */}
-        <span className="flex min-w-0 flex-col text-left">
-          <span className={cx('max-w-40 truncate text-xs', preview && 'italic')}>{path.split('/').pop()}</span>
-          {showParent ? <span className="max-w-40 truncate text-[0.625rem] text-ink-faint">{path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '/'}</span> : null}
-        </span>
-      </button>
-
-      {dirty ? (
-        <span aria-label={t('editor.tab.unsaved')} className="size-1.5 shrink-0 rounded-full bg-accent" />
-      ) : null}
-
-      <TooltipButton
-        type="button"
-        onClick={onClose}
-        aria-label={t('editor.tab.close', { path })}
-        className="flex size-11 items-center justify-center rounded text-ink-faint opacity-0 hover:text-ink group-hover/tab:opacity-100 focus-visible:opacity-100 md:size-6 pointer-coarse:size-11 pointer-coarse:opacity-100"
-      >
-        <X size={12} />
-      </TooltipButton>
-    </div>
+        {/* A double click keeps it, as it does from the tree. */}
+        <Tooltip label={<KeyTip label={path} detail={preview ? t('editor.tab.keepHint') : undefined} />} side="bottom">
+          <button
+            type="button"
+            onClick={() => activateTab(scope, path)}
+            onDoubleClick={() => pinTab(scope, path)}
+            data-editor-tab
+            tabIndex={active ? 0 : -1}
+            onKeyDown={(event) => {
+              if (event.key === 'Delete') {
+                event.preventDefault()
+                const place = event.currentTarget.closest('[data-file-tabs]')
+                close()
+                // Closed from the keyboard: the one that comes in front has it now.
+                requestAnimationFrame(() => place?.querySelector<HTMLElement>('[data-editor-tab][aria-pressed=true]')?.focus())
+                return
+              }
+              const tabs = Array.from(event.currentTarget.closest('[data-file-tabs]')?.querySelectorAll<HTMLButtonElement>('[data-editor-tab]') ?? [])
+              const index = tabs.indexOf(event.currentTarget)
+              const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null
+              if (next === null) return
+              event.preventDefault()
+              tabs[next]?.focus()
+              tabs[next]?.click()
+            }}
+            aria-pressed={active}
+            aria-label={t(dirty ? 'editor.tab.labelDirty' : 'editor.tab.label', { path })}
+            className="tool-tab-name"
+          >
+            <img src={fileIconUrl(name, false)} alt="" aria-hidden className="size-4 shrink-0" />
+            {/* In italics, it leaves its place to the next file. */}
+            <span className={cx('truncate', preview && 'italic')}>{name}</span>
+            {showParent ? <span className="tool-tab-place">{path.includes('/') ? path.slice(0, path.lastIndexOf('/')).split('/').pop() : '/'}</span> : null}
+            {dirty ? <span aria-hidden="true" className="tool-tab-dot" /> : null}
+          </button>
+        </Tooltip>
+        <TooltipButton type="button" tabIndex={-1} onClick={close} aria-label={t('editor.tab.close', { path })} className="tool-tab-close"><X size={14} /></TooltipButton>
+      </div>
+    }>
+      {preview ? <ContextMenuItem icon={<Pin size={16} />} onSelect={() => pinTab(scope, path)}>{t('editor.tab.keep')}</ContextMenuItem> : null}
+      <ContextMenuItem icon={<Download size={16} />} onSelect={() => downloadFile(scope, path)}>{t(dirty ? 'editor.download.savedVersion' : 'filetree.entry.download')}</ContextMenuItem>
+      {desktopFiles() ? <ContextMenuItem icon={<FolderSearch size={16} />} onSelect={() => showOnDisk(path, scope)}>{t(revealLabel())}</ContextMenuItem> : null}
+      <ContextMenuItem icon={<ClipboardCopy size={16} />} onSelect={() => void copyText(path)}>{t('filetree.entry.copyRelativePath')}</ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem icon={<X size={16} />} onSelect={close}>{t('editor.tab.closeThis')}</ContextMenuItem>
+      <ContextMenuItem icon={<X size={16} />} disabled={alone} onSelect={() => closeOtherTabs(scope, path)}>{t('editor.tabs.closeOthers')}</ContextMenuItem>
+      <ContextMenuItem icon={<X size={16} />} onSelect={() => closeOtherTabs(scope, null)}>{t('editor.tabs.closeAll')}</ContextMenuItem>
+    </ContextMenu>
   )
 }
 
@@ -294,27 +298,21 @@ function ExternalFile({ scope, path, error }: { scope: string; path: string; err
   const t = useTranslate()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  // Only the desktop app is on the machine of the file.
+  const native = desktopFiles()
   const open = async () => {
     setBusy(true)
     setFailed(!await openOnDisk(scope, path))
     setBusy(false)
   }
-  return <div data-editor-file={path} tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 outline-none">
-    <PanelEmptyState>
-      <FileBox size={28} aria-hidden className="text-ink-faint" />
-      <div className="max-w-full">
-        <p className="break-all text-sm font-medium">{path.split(/[\\/]/).at(-1)}</p>
-        <p className="mt-1 text-xs text-ink-soft">{t(error.code === 'too_large' ? 'native.large' : 'native.unavailable')}
-          {error.sizeBytes !== undefined ? ` · ${formatBytes(error.sizeBytes)}` : null}
-        </p>
-      </div>
-      <div className="flex flex-wrap justify-center gap-2">
-        {desktopFileAction(path) === 'open' ? <Button size="sm" disabled={busy} icon={<AppWindow size={15} className="roomy:size-4" />} onClick={() => void open()}>{t('native.open')}</Button> : null}
-        <Button size="sm" variant="secondary" icon={<FolderSearch size={15} className="roomy:size-4" />} onClick={() => showOnDisk(path, scope)}>{t(revealLabel())}</Button>
-        <Button size="sm" variant="ghost" icon={<Download size={15} className="roomy:size-4" />} onClick={() => downloadFile(scope, path)}>{t('filetree.entry.download')}</Button>
-      </div>
-      {failed ? <Banner>{t('native.failed')}</Banner> : null}
-    </PanelEmptyState>
+  return <div data-editor-file={path} tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-auto outline-none">
+    <StateTile icon={<FileBox />} title={path.split(/[\\/]/).at(-1) ?? path}
+      text={<>{t(error.code === 'too_large' ? 'native.large' : 'native.unavailable')}{error.sizeBytes === undefined ? null : ` (${formatBytes(error.sizeBytes)})`}{failed ? <Banner>{t('native.failed')}</Banner> : null}</>}
+      action={<>
+        {native && desktopFileAction(path) === 'open' ? <Button size="sm" disabled={busy} icon={<AppWindow size={16} />} onClick={() => void open()}>{t('native.open')}</Button> : null}
+        {native ? <Button size="sm" variant="secondary" icon={<FolderSearch size={16} />} onClick={() => showOnDisk(path, scope)}>{t(revealLabel())}</Button> : null}
+        <Button size="sm" variant={native ? 'ghost' : 'secondary'} icon={<Download size={16} />} onClick={() => downloadFile(scope, path)}>{t('filetree.entry.download')}</Button>
+      </>} />
   </div>
 }
 
@@ -323,6 +321,7 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
   const editor = useRef<CodeEditorHandle>(null)
   const [position, setPosition] = useState({ line: 1, column: 1 })
   const [selecting, setSelecting] = useState(false)
+  const [findPlace, setFindPlace] = useState<HTMLElement | null>(null)
   const composerOpen = useComposerAvailable()
   const cite = () => {
     const lines = editor.current?.selectedLines()
@@ -397,6 +396,10 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
     void load(true)
   }
 
+  const overwrite = async () => {
+    if (await ask({ title: t('editor.conflict.overwriteConfirm'), body: t('editor.conflict.overwriteConfirm.body', { path }), confirmLabel: t('editor.conflict.overwriteConfirm.action') })) void save(true)
+  }
+
   if (isImage) {
     return <div data-editor-file={path} tabIndex={-1} className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4 outline-none">
       <FileImage src={rawFileUrl(scope, path)} path={path} />
@@ -413,9 +416,13 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
   }
 
   if (!file) {
-    if (desktopFiles() && !isSvg && (error?.code === 'binary' || error?.code === 'too_large')) {
+    if ((desktopFiles() || !inPhonePanel) && !isSvg && (error?.code === 'binary' || error?.code === 'too_large')) {
       return <ExternalFile path={path} scope={scope} error={error} />
     }
+    if (!inPhonePanel) return error ? <div data-editor-file={path} tabIndex={-1} className="tool-scroll outline-none">
+      <LoadFailed title={t('editor.failed')} error={error} icon={<FileWarning />} retry={load} />
+      {isSvg ? <div className="p-4"><FileImage src={rawFileUrl(scope, path)} path={path} /></div> : null}
+    </div> : <ToolBones rows={6} label={t('editor.loading')} />
     return error ? <div data-editor-file={path} tabIndex={-1} className="min-h-0 flex-1 overflow-auto p-3 outline-none">
       <Banner>{error.message}</Banner>
       {/* Too large to edit, an SVG still displays as an image. */}
@@ -431,10 +438,11 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
       // The editor handles its own Ctrl+S; elsewhere in the file (Markdown preview, footer) the browser
       // would offer to save the page instead.
       onKeyDown={(event) => {
-        if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
+        if (event.defaultPrevented || !modPressed(event) || event.key.toLowerCase() !== 's') return
         event.preventDefault()
         if (!conflict) void save()
       }}>
+      {inPhonePanel ? <>
       {error ? <div className="shrink-0 p-2">
         <Banner>{error.message} {dirty ? t('editor.error.kept') : ''}</Banner>
         <Button variant="ghost" size="sm" disabled={loading || saving} onClick={() => void (error.kind === 'read' ? load() : save())}>{t('editor.retry')}</Button>
@@ -447,12 +455,22 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
           setComparing(true)
         }}>{t('editor.conflict.compare')}</Button> : null}
         <Button variant="secondary" size="sm" disabled={loading || saving} onClick={discard}>{t('editor.conflict.reload')}</Button>
-        <Button variant="secondary" size="sm" disabled={loading || saving} onClick={async () => {
-          if (await ask({ title: t('editor.conflict.overwriteConfirm'), body: t('editor.conflict.overwriteConfirm.body', { path }), confirmLabel: t('editor.conflict.overwriteConfirm.action') })) void save(true)
-        }}>{t('editor.conflict.overwrite')}</Button>
+        <Button variant="secondary" size="sm" disabled={loading || saving} onClick={overwrite}>{t('editor.conflict.overwrite')}</Button>
       </div> : null}
 
       {comparing && showingSource ? <p role="note" className="shrink-0 border-b border-line bg-sunken px-3 py-2 text-xs text-ink-soft">{t('editor.compare.hint')}</p> : null}
+      </> : <>
+        {error ? <PageNotice tone="critical" action={<Button variant="secondary" size="low" disabled={loading || saving} onClick={() => void (error.kind === 'read' ? load() : save())}>{t('editor.retry')}</Button>}>
+          {error.message} {dirty ? t('editor.error.kept') : ''}
+        </PageNotice> : null}
+        {file.lossy ? <PageNotice tone="info" role="note">{t('editor.lossy')}</PageNotice> : null}
+        {conflict ? <PageNotice role="alert" className="tool-notice-wide" action={<span className="tool-notice-actions">
+          {disk ? <Button size="low" icon={<FileDiff size={14} />} disabled={loading || saving} onClick={() => { rebase(); setComparing(true) }}>{t('editor.conflict.compare')}</Button> : null}
+          <Button variant="secondary" size="low" disabled={loading || saving} onClick={discard}>{t('editor.conflict.reload')}</Button>
+          <Button variant="secondary" size="low" disabled={loading || saving} onClick={overwrite}>{t('editor.conflict.overwrite')}</Button>
+        </span>}>{t('editor.conflict.message')}</PageNotice> : null}
+        {comparing && showingSource ? <PageNotice tone="info" role="note">{t('editor.compare.hint')}</PageNotice> : null}
+      </>}
 
       {isSvg && !showingSource ? <SvgPreview content={content} label={path} /> : !showingSource ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-3">
@@ -462,9 +480,12 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
           </FileLinkContext.Provider>
         </div>
       ) : (
+        <>
+        {inPhonePanel ? null : <div ref={setFindPlace} className="contents" />}
         <div className="min-h-0 min-w-0 flex-1">
           <CodeEditor
             ref={editor}
+            findPlace={inPhonePanel ? undefined : findPlace}
             sessionKey={JSON.stringify([userId, scope, path])}
             revision={revision}
             onPosition={(line, column, selected) => { setPosition({ line, column }); setSelecting(selected) }}
@@ -481,20 +502,15 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
             onSave={() => { if (!conflict) void save() }}
           />
         </div>
+        </>
       )}
 
       {/* Only drafts at risk get a visible line; a draft kept on the device is the expected case. */}
-      {dirty && persisted !== 'device' ? <p role="note" className="shrink-0 sg-notice sg-notice-caution px-2.5 py-1 text-xs text-ink-soft">
+      {!(dirty && persisted !== 'device') ? null : !inPhonePanel ? <PageNotice role="note">{t(persisted === 'tab' ? 'editor.drafts.tab' : 'editor.drafts.memory')}</PageNotice> : <p role="note" className="shrink-0 sg-notice sg-notice-caution px-2.5 py-1 text-xs text-ink-soft">
         {t(persisted === 'tab' ? 'editor.drafts.tab' : 'editor.drafts.memory')}
-      </p> : null}
+      </p>}
 
-      {/*
-       * One line, wrapping only when the panel is narrow: path and state on the left, file
-       * commands as icons on the right, Save last. It took three lines of every file's height.
-       */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2.5 py-1 text-xs text-ink-faint">
-        {/* The bar of a phone already names the file. */}
-        {inPhonePanel ? null : <span className="min-w-16 flex-1 basis-24 truncate" title={path}>{path}</span>}
+      {inPhonePanel ? <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-2.5 py-1 text-xs text-ink-faint">
         {showingSource ? <button type="button" className="shrink-0 rounded px-1 py-1 hover:text-ink" aria-label={t('editor.position', position)} title={t('editor.goToLine')} onClick={() => editor.current?.goToLine()}>
           {t('editor.position.short', position)}
         </button> : null}
@@ -521,8 +537,82 @@ function FileView({ userId, scope, path }: { userId: string; scope: string; path
           <Button size="sm" variant={dirty ? 'primary' : 'ghost'} icon={saving ? <Loader size={13} className="animate-spin" /> : <Save size={13} />}
             disabled={!dirty || saving || loading || conflict} onClick={() => void save()}>{t(saving ? 'editor.saving' : 'editor.save')}</Button>
         </div>
-      </div>
+      </div> : (
+        <EditorFoot path={path} dirty={dirty} conflict={conflict} saving={saving} loading={loading} persisted={persisted} showingSource={showingSource}
+          position={position} onGoToLine={() => editor.current?.goToLine()} onDiscard={discard} onSave={() => void save()}
+          onCite={showingSource && selecting && composerOpen ? cite : undefined}>
+          {showingSource ? <>
+            <MenuItem opensField icon={<Search size={16} />} shortcut={`${MOD} F`} onSelect={() => editor.current?.find()}>{t('editor.find')}</MenuItem>
+            <MenuItem opensField icon={<CornerDownRight size={16} />} onSelect={() => editor.current?.goToLine()}>{t('editor.goToLine')}</MenuItem>
+            <MenuCheckboxItem checked={wrap} onCheckedChange={() => editorWrap.apply(wrap ? 'off' : 'on')}>{t('editor.wrap')}</MenuCheckboxItem>
+            {dirty && !conflict ? <MenuCheckboxItem checked={comparing} onCheckedChange={() => setComparing(!comparing)}>{t('editor.compare')}</MenuCheckboxItem> : null}
+          </> : null}
+          {previewable ? <MenuItem icon={showingSource ? <Eye size={16} /> : <Code2 size={16} />} onSelect={() => {
+            setSourceForced(false)
+            setView(showingSource ? 'preview' : 'source')
+          }}>{t(showingSource ? 'editor.view.preview' : 'editor.view.source')}</MenuItem> : null}
+          <MenuSeparator />
+          <MenuItem icon={<Download size={16} />} onSelect={() => downloadFile(scope, path)}>{t(dirty ? 'editor.download.savedVersion' : 'filetree.entry.download')}</MenuItem>
+          <ShowOnDiskItem path={path} scope={scope} />
+        </EditorFoot>
+      )}
     </div>
+  )
+}
+
+/**
+ * Under the text: the file, where one is in it and what state it is in, the rest in « Plus ». With
+ * unsaved text it becomes the two ways out of that.
+ */
+function EditorFoot({ path, dirty, conflict, saving, loading, persisted, showingSource, position, onGoToLine, onDiscard, onSave, onCite, children }: {
+  path: string
+  dirty: boolean
+  conflict: boolean
+  saving: boolean
+  loading: boolean
+  persisted: string
+  showingSource: boolean
+  position: { line: number; column: number }
+  onGoToLine: () => void
+  onDiscard: () => void
+  onSave: () => void
+  /** Only with something selected. */
+  onCite?: () => void
+  children: ReactNode
+}) {
+  const t = useTranslate()
+  const kept = dirty && persisted === 'device'
+  const say = t(saving ? 'editor.saving' : loading ? 'editor.loading' : dirty ? 'editor.tab.unsaved' : 'editor.saved')
+  const state = (
+    <Tooltip label={t('editor.drafts.kept')} disabled={!kept}>
+      <span role="status" className="shrink-0">{say}{kept ? <span className="sr-only"> {t('editor.drafts.kept')}</span> : null}</span>
+    </Tooltip>
+  )
+  const where = showingSource ? (
+    <button type="button" className="tool-status-key tabular-nums" aria-label={t('editor.position', position)} title={t('editor.goToLine')} onClick={onGoToLine}>{t('editor.position.short', position)}</button>
+  ) : null
+  const more = <span className="tool-status-keys">
+    {/* A press must not take the selection it is about. */}
+    {onCite ? <IconButton size="sm" label={t('citations.citeSelection')} onMouseDown={(event) => event.preventDefault()} onClick={onCite}><MessageSquareQuote size={16} /></IconButton> : null}
+    <Menu trigger={<IconButton size="sm" label={t('toolbar.more')}><Ellipsis size={16} /></IconButton>}>{children}</Menu>
+  </span>
+  if (!dirty && !conflict) return (
+    <footer className="tool-status">
+      <CutText text={path} className="min-w-0 flex-1 font-mono text-11" />
+      {where}
+      {state}
+      {more}
+    </footer>
+  )
+  return (
+    <footer data-editor-foot="" className="tool-foot">
+      <span className="tool-foot-say">{state}</span>
+      <span className="tool-foot-where">{where}</span>
+      <span className="flex-1" />
+      {dirty && !conflict ? <Button size="sm" variant="secondary" className="tool-foot-lean" icon={<RotateCcw size={16} />} aria-label={t('editor.discard')} disabled={saving || loading} onClick={onDiscard}><span>{t('editor.discard')}</span></Button> : null}
+      <Button size="sm" busy={saving} icon={<Save size={16} />} disabled={!dirty || loading || conflict} onClick={onSave}>{t('editor.save')}</Button>
+      {more}
+    </footer>
   )
 }
 

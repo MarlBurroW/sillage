@@ -15,27 +15,32 @@ installLayout()
 registerHooks({
   load: (url, context, next) => (url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, context)),
 })
-const { MaintenanceSettings } = await import('../src/components/board/BoardLinkDialog')
+const { PhoneMaintenance } = await import('../src/components/board/BoardLinkDialog')
+const { MaintenancePane } = await import('../src/components/board/BoardLinkWindow')
 const { TooltipProvider } = await import('../src/components/ui/Tooltip')
 const { translate } = await import('../src/lib/i18n')
 
-function render(sessionAgent: AgentKind): string {
+/** The phone's form and the computer's: the same settings, drawn twice. */
+const FORMS = { phone: PhoneMaintenance, computer: MaintenancePane }
+
+function render(form: (typeof FORMS)[keyof typeof FORMS], sessionAgent: AgentKind): string {
   const settings = { ...DEFAULT_BOARD_LINK_SETTINGS, repo: 'owner/name', sessionAgent }
   const project = { id: 'project', defaultConfig: {} } as ProjectDto
-  const form = createElement(MaintenanceSettings, { settings, set: () => {}, project, readOnly: false })
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(TooltipProvider, null, form)))
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(TooltipProvider, null, createElement(form, { settings, set: () => {}, project, readOnly: false }))))
 }
 
 const sessionSettings = translate('board.github.session.more')
 
 test('the maintenance sessions of a board offer the settings of their CLI', () => {
-  assert.ok(render('claude').includes(sessionSettings))
+  for (const [name, form] of Object.entries(FORMS)) assert.ok(render(form, 'claude').includes(sessionSettings), name)
 })
 
 test('a board whose agent this build does not know names it and keeps the rest of the form', () => {
-  const html = render('acp-goose' as AgentKind)
-  // Radix writes the chosen text once mounted; the mark beside it carries the same name.
-  assert.ok(html.includes('<span aria-label="acp-goose"'))
-  assert.ok(html.includes(translate('board.github.workspace')))
-  assert.ok(!html.includes(sessionSettings))
+  for (const [name, form] of Object.entries(FORMS)) {
+    const html = render(form, 'acp-goose' as AgentKind)
+    // Radix writes the chosen text once mounted; the mark beside it carries the same name.
+    assert.ok(html.includes('<span aria-label="acp-goose"'), name)
+    assert.ok(html.includes(translate('board.github.workspace')), name)
+    assert.ok(!html.includes(sessionSettings), name)
+  }
 })

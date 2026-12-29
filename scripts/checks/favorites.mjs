@@ -25,6 +25,8 @@ export async function checkFavorites({ page, context, base, project, hero }) {
   const showActivity = () => show('activity', activity)
   const showProject = () => show(`project:${project.id}`, projectColumn)
   const openMenu = async (target) => {
+    // On a computer it shows on the row the pointer is on, over the row's own marks.
+    await target.hover()
     await target.getByRole('button', { name: 'Actions de la conversation', exact: true }).click()
   }
   const menuAction = async (label, target = row) => {

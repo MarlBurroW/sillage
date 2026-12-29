@@ -93,11 +93,16 @@ export function PublishCardDialog({ card, link, publish, open, onOpenChange }: {
 }
 
 /** Referenced card state without a heavy filled badge in a list. */
-export function ColumnDot({ column, className }: { column: CardColumn; className?: string }) {
+export function ColumnDot({ column, className, silent }: {
+  column: CardColumn
+  className?: string
+  /** The name of the column is written beside it. */
+  silent?: boolean
+}) {
   const tone = COLUMN_TONES[column]
   return (
     <span
-      title={columnLabel(column)}
+      title={silent ? undefined : columnLabel(column)}
       className={cx(
         'size-1.5 shrink-0 rounded-full',
         tone === 'accent' && 'bg-accent',

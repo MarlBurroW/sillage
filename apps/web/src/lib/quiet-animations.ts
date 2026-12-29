@@ -32,7 +32,8 @@ const loopsOf = (target: Element) => loopsIn(target).filter((one) => targetOf(on
 function restOrTurn(loop: Animation): void {
   const target = targetOf(loop)!
   const rests = unseen.has(target) || [...quieted].some((region) => region.contains(target))
-  if (rests && !resting.has(loop)) {
+  // One that its style already holds (the rim of a main action, away from the pointer) is left to it: given a start again, it would turn for good.
+  if (rests && !resting.has(loop) && loop.playState === 'running') {
     loop.pause()
     resting.add(loop)
   } else if (!rests && resting.delete(loop)) loop.play()
@@ -41,12 +42,13 @@ function restOrTurn(loop: Animation): void {
 /** Has what loops rest wherever it is out of sight, such as the spinner of a call further up a thread. */
 export function restOutOfSight(): void {
   const sight = new IntersectionObserver((entries) => {
-    for (const { target, isIntersecting } of entries) {
-      if (isIntersecting) unseen.delete(target)
+    for (const { target, intersectionRatio } of entries) {
+      // Just past an edge it still touches it, which counts as crossing: nothing of it shows all the same.
+      if (intersectionRatio > 0) unseen.delete(target)
       else unseen.add(target)
       loopsOf(target).forEach(restOrTurn)
     }
-  })
+  }, { threshold: [0, 0.001] })
   document.addEventListener('animationstart', ({ target }) => {
     if (!(target instanceof Element) || !loopsOf(target).length) return
     // Once more if it is already followed: only then does it say where it stands.

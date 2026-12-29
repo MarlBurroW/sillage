@@ -1,17 +1,21 @@
-import { Loader, RefreshCw, SquareArrowOutUpRight, X } from 'lucide-react'
+import { ArrowLeft, ListChecks, Loader, RefreshCw, SquareArrowOutUpRight } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { conversationPath, type ConversationDto } from '@sillage/protocol'
+import { agentLabel } from '../../../lib/agent-identities'
 import { citationOf, formatCitations } from '../../../lib/code-citations'
 import { sendMessage } from '../../../lib/conversations'
 import type { DiffLine } from '../../../lib/diff'
 import { readRemarks, storeRemarks, withRemark, type ReviewRemarks } from '../../../lib/diff-remarks'
 import { useTranslate } from '../../../lib/i18n'
 import { guideRemarksKey, requestReview, sumFiles, useReviewGuide, type ConversationGuide } from '../../../lib/review-guides'
+import { useScrollMemory } from '../../../lib/scroll-memory'
 import { uuidv4 } from '../../../lib/uuid'
+import { AgentIcon } from '../../AgentIcon'
 import { PanelPage, usePhonePanel } from '../../phone/PanelPage'
 import { Counts, ReviewSteps } from '../../ReviewSteps'
-import { Banner, Button, IconButton, ScreenButton, buttonClass, cx } from '../../ui'
+import { Banner, Button, IconButton, IconLink, PageNotice, PageStrip, ScreenButton, StateTile, StripSpace, Tooltip, cx } from '../../ui'
+import { Changed } from '../ToolLine'
 
 /**
  * A guided review in place of the repository, like one turn's changes: ordered steps the reader
@@ -32,43 +36,44 @@ export function ReviewGuideView({ guide, conversation, opener, onClose }: {
   const again = () => requestReview(guide.target)
   const phone = usePhonePanel() !== null
   const navigate = useNavigate()
-  const about = <>
-    {subject ? <span className={cx('min-w-0 truncate', guide.branch && 'font-mono')} title={guide.base ? t('review.against', { branch: subject, base: guide.base }) : subject}>{subject}</span> : null}
-    {subject ? <span aria-hidden="true">·</span> : null}
-    <span className="shrink-0">{t(guide.files.length > 1 ? 'changes.files.countMany' : 'changes.files.countOne', { count: guide.files.length })}</span>
-    <Counts added={added} removed={removed} />
-  </>
+  const count = t(guide.files.length > 1 ? 'changes.files.countMany' : 'changes.files.countOne', { count: guide.files.length })
+  const compared = subject ? (guide.base ? t('review.against', { branch: subject, base: guide.base }) : subject) : undefined
   const writer = guide.writerId ? conversationPath({ projectId: conversation.projectId, id: guide.writerId }) : null
+  const steps = guide.state === 'ready' ? <Steps key={guide.id} guide={guide} conversation={conversation} stale={detail?.stale ?? false} /> : null
+
+  if (!phone) return (
+    <PanelPage title={t('review.title')}>
+      <div className="flex min-h-0 flex-1 flex-col" data-review={guide.id}>
+        <PageStrip label={t('review.title')} className="git-strip">
+          <IconButton size="sm" label={t('checkpoint.view.close')} onClick={onClose}><ArrowLeft size={16} /></IconButton>
+          <Tooltip label={agentLabel(guide.agent) + (guide.model ? `, ${guide.model}` : '')}><span className="ml-1 flex shrink-0"><AgentIcon agent={guide.agent} size={16} /></span></Tooltip>
+          {subject ? <span className={cx('git-about', guide.branch && 'font-mono')} title={compared}>{subject}</span> : null}
+          <span className="ml-1 flex shrink-0 items-center gap-2 text-xs text-ink-faint tabular-nums">{count}<Changed added={added} removed={removed} /></span>
+          <StripSpace />
+          {writer ? <IconLink to={writer} size="sm" label={t('review.session.open')}><SquareArrowOutUpRight size={16} /></IconLink> : null}
+          {owner && guide.state === 'ready' ? <IconButton size="sm" label={t('review.again')} onClick={again}><RefreshCw size={16} /></IconButton> : null}
+        </PageStrip>
+        {guide.state === 'writing' ? <div role="status"><StateTile icon={<Loader size={22} className="motion-safe:animate-spin" />} title={t('review.writing')} /></div> : null}
+        {guide.state === 'failed' ? (
+          <StateTile icon={<ListChecks size={22} />} title={t('review.failed')} text={guide.error ?? undefined} alert
+            action={owner ? <Button size="sm" variant="secondary" icon={<RefreshCw size={16} />} onClick={again}>{t('crash.retry')}</Button> : undefined} />
+        ) : null}
+        {steps}
+      </div>
+    </PanelPage>
+  )
 
   return (
-    <PanelPage title={t('review.title')} detail={about} actions={<>
+    <PanelPage title={t('review.title')} detail={<>
+      {subject ? <span className={cx('min-w-0 truncate', guide.branch && 'font-mono')} title={compared}>{subject}</span> : null}
+      {subject ? <span aria-hidden="true">·</span> : null}
+      <span className="shrink-0">{count}</span>
+      <Counts added={added} removed={removed} />
+    </>} actions={<>
       {owner && guide.state === 'ready' ? <ScreenButton label={t('review.again')} onClick={again}><RefreshCw aria-hidden /></ScreenButton> : null}
       {writer ? <ScreenButton label={t('review.session.open')} onClick={() => navigate(writer)}><SquareArrowOutUpRight aria-hidden /></ScreenButton> : null}
     </>}>
     <div className="flex min-h-0 flex-1 flex-col" data-review={guide.id}>
-      {phone ? null : <div className="surface flex shrink-0 items-center gap-1 border-b border-line py-1.5 pr-1.5 pl-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">{t('review.title')}</h2>
-          <p className="flex min-w-0 items-center gap-1.5 text-xs text-ink-faint">
-            {about}
-          </p>
-        </div>
-        {writer ? (
-          <Link
-            to={writer}
-            aria-label={t('review.session.open')}
-            title={t('review.session.open')}
-            className={buttonClass({ variant: 'ghost', size: 'sm', className: 'w-11 px-0 md:w-9 pointer-coarse:w-11' })}
-          >
-            <SquareArrowOutUpRight size={14} />
-          </Link>
-        ) : null}
-        {owner && guide.state === 'ready' ? (
-          <IconButton size="sm" label={t('review.again')} onClick={again}><RefreshCw size={14} /></IconButton>
-        ) : null}
-        <IconButton size="sm" label={t('checkpoint.view.close')} onClick={onClose}><X size={14} /></IconButton>
-      </div>}
-
       {guide.state === 'writing' ? (
         <p role="status" className="flex items-center gap-2 px-3 py-4 text-sm text-ink-soft">
           <Loader size={14} className="shrink-0 motion-safe:animate-spin" />
@@ -81,16 +86,23 @@ export function ReviewGuideView({ guide, conversation, opener, onClose }: {
           {owner ? <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} onClick={again}>{t('crash.retry')}</Button> : null}
         </div>
       ) : null}
-      {guide.state === 'ready' ? (
-        <Steps key={guide.id} guide={guide} conversation={conversation} stale={detail?.stale ?? false} />
-      ) : null}
+      {steps}
     </div>
     </PanelPage>
   )
 }
 
+/** What is being written on a line, by guide: the panel shows another tool, and it is found again. */
+const drafts = new Map<string, Map<string, string>>()
+const draftsOf = (guideId: string) => {
+  let own = drafts.get(guideId)
+  if (!own) drafts.set(guideId, own = new Map())
+  return own
+}
+
 function Steps({ guide, conversation, stale }: { guide: ConversationGuide; conversation: ConversationDto; stale: boolean }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
   const owner = conversation.isOwner
   const [remarks, setRemarks] = useState(() => readRemarks(guideRemarksKey(guide)))
   const [sending, setSending] = useState(false)
@@ -126,18 +138,33 @@ function Steps({ guide, conversation, stale }: { guide: ConversationGuide; conve
     }
   }
 
+  const progress = t('review.progress', { read: guide.read.length, count: guide.steps.length })
+  const sendLabel = t(count > 1 ? 'review.send.many' : 'review.send.one', { count })
+  const pane = useRef<HTMLDivElement>(null)
+  useScrollMemory(pane, `review ${guide.id}`, 'always')
+  const steps = <ReviewSteps guide={guide} stale={stale} onAgain={owner ? () => requestReview(guide.target) : undefined} remarking={{ remarks, save: owner ? save : undefined, drafts: draftsOf(guide.id) }} />
+
+  if (!phone) return (
+    <>
+      <div ref={pane} className="tool-scroll @container">{steps}</div>
+      {error ? <PageNotice tone="critical" action={<Button size="low" variant="secondary" onClick={() => void send()}>{t('crash.retry')}</Button>}>{error}</PageNotice> : null}
+      <div className="tool-foot">
+        <span className="flex-1 text-xs text-ink-faint tabular-nums">{progress}</span>
+        {owner && count > 0 ? <Button size="sm" busy={sending} onClick={() => void send()}>{sendLabel}</Button> : null}
+      </div>
+    </>
+  )
+
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <ReviewSteps guide={guide} stale={stale} onAgain={owner ? () => requestReview(guide.target) : undefined} remarking={{ remarks, save: owner ? save : undefined }} />
-      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">{steps}</div>
       <div className="surface flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2">
         {error ? <Banner tone="critical">{error}</Banner> : null}
         <div className="flex min-h-9 items-center gap-2">
-          <span className="flex-1 text-xs text-ink-faint tabular-nums">{t('review.progress', { read: guide.read.length, count: guide.steps.length })}</span>
+          <span className="flex-1 text-xs text-ink-faint tabular-nums">{progress}</span>
           {owner && count > 0 ? (
             <Button size="sm" busy={sending} onClick={() => void send()}>
-              {t(count > 1 ? 'review.send.many' : 'review.send.one', { count })}
+              {sendLabel}
             </Button>
           ) : null}
         </div>

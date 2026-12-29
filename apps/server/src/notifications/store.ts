@@ -1,16 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, exists, getTableColumns, inArray, isNotNull, isNull, lt, max, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { attachments, notificationMutes, notificationRecords, type Db } from '@sillage/db'
 import {
   NOTIFICATION_INBOX_SIZE,
   NOTIFICATION_RETENTION_DAYS,
   QUESTION_NOTIFICATION_KINDS,
+  SILLAGE_SENDER,
   type InAppNotification,
+  type MarkNotificationsReadBody,
   type NotificationAction,
   type NotificationActionResult,
   type NotificationDto,
   type NotificationKind,
+  type NotificationListFilter,
   type NotificationPageDto,
+  type NotificationSenderDto,
   type NotificationSource,
   type NotificationMuteDto,
   type AttachmentDto,
@@ -18,7 +22,7 @@ import {
 } from '@sillage/protocol'
 import { toAttachmentDto } from '../attachments/store.js'
 
-type NotificationRow = typeof notificationRecords.$inferSelect
+type NotificationRow = typeof notificationRecords.$inferSelect & { sender: string }
 
 export interface NotificationRecordInput {
   kind: NotificationKind
@@ -134,19 +138,62 @@ export function resolveNotifications(db: Db, source: NotificationSource, kind?: 
   return users.map((row) => row.userId)
 }
 
+/** The account's messages: what the Notifications list holds, questions never among them. */
+const messagesOf = (userId: string) => and(
+  eq(notificationRecords.userId, userId),
+  notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]),
+)
+
+/**
+ * Who a message comes from (`NotificationSenderDto`). A source is finer than what the reader takes
+ * for one sender: each followed site, each terminal and each of Sillage's own alerts has its own,
+ * so that one settles without the others.
+ */
+const senderKey = sql<string>`case
+  when ${notificationRecords.sourceType} <> 'system' then ${notificationRecords.sourceType} || ':' || ${notificationRecords.sourceId}
+  when ${notificationRecords.kind} = 'browserSite' then coalesce('profile:' || json_extract(${notificationRecords.data}, '$.profileId'), ${SILLAGE_SENDER})
+  when ${notificationRecords.kind} = 'terminal' then coalesce('terminals:' || ${notificationRecords.projectId}, ${SILLAGE_SENDER})
+  else ${SILLAGE_SENDER} end`
+
+const messageColumns = { ...getTableColumns(notificationRecords), sender: senderKey }
+
+/** The account silenced the source of the row. */
+const silenced = (db: Db) => exists(
+  db.select({ userId: notificationMutes.userId }).from(notificationMutes).where(and(
+    eq(notificationMutes.userId, notificationRecords.userId),
+    eq(notificationMutes.sourceType, notificationRecords.sourceType),
+    eq(notificationMutes.sourceId, notificationRecords.sourceId),
+  )),
+)
+
+/** What a list is asked for beyond the account's messages: one sender's, one sort of them. */
+export interface NotificationListScope {
+  sender?: string
+  filter?: NotificationListFilter
+}
+
+function scopeCondition(db: Db, { sender, filter }: NotificationListScope): SQL | undefined {
+  return and(
+    sender ? eq(senderKey, sender) : undefined,
+    filter === 'unread' ? and(isNull(notificationRecords.readAt), isNull(notificationRecords.resolvedAt), not(silenced(db))) : undefined,
+    filter === 'messages' ? eq(notificationRecords.kind, 'notice') : undefined,
+    filter === 'alerts' ? notInArray(notificationRecords.kind, ['notice']) : undefined,
+  )
+}
+
 /**
  * The account's messages, latest occurrence first. Questions stay out: Activity lists what asks,
  * and a session's thread or the decisions page keeps what was answered. The cursor is opaque to
  * clients.
  */
-export function listNotifications(db: Db, userId: string, cursor: string | null, limit = PAGE_SIZE): NotificationPageDto {
+export function listNotifications(db: Db, userId: string, cursor: string | null, scope: NotificationListScope = {}, limit = PAGE_SIZE): NotificationPageDto {
   const after = parseCursor(cursor)
   const rows = db
-    .select()
+    .select(messageColumns)
     .from(notificationRecords)
     .where(and(
-      eq(notificationRecords.userId, userId),
-      notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]),
+      messagesOf(userId),
+      scopeCondition(db, scope),
       after
         ? or(
             lt(notificationRecords.updatedAt, after.updatedAt),
@@ -168,30 +215,51 @@ export function listNotifications(db: Db, userId: string, cursor: string | null,
 /** Messages still to read, which the rail's Notifications entry counts: unread, unresolved, not questions, and not from a source the account silenced. */
 export function notificationInbox(db: Db, userId: string): NotificationDto[] {
   const rows = db
-    .select()
+    .select(messageColumns)
     .from(notificationRecords)
-    .where(and(
-      eq(notificationRecords.userId, userId),
-      isNull(notificationRecords.readAt),
-      isNull(notificationRecords.resolvedAt),
-      notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]),
-      notExists(
-        db.select({ userId: notificationMutes.userId }).from(notificationMutes).where(and(
-          eq(notificationMutes.userId, notificationRecords.userId),
-          eq(notificationMutes.sourceType, notificationRecords.sourceType),
-          eq(notificationMutes.sourceId, notificationRecords.sourceId),
-        )),
-      ),
-    ))
+    .where(and(messagesOf(userId), scopeCondition(db, { filter: 'unread' })))
     .orderBy(desc(notificationRecords.updatedAt))
     .limit(NOTIFICATION_INBOX_SIZE)
     .all()
   return toDtos(db, rows)
 }
 
+/**
+ * Who the account's messages come from, latest first, each with what is left of its own. Counted
+ * over the whole history rather than over the pages a client has read.
+ */
+export function listSenders(db: Db, userId: string): NotificationSenderDto[] {
+  const unreadIf = sql`${notificationRecords.readAt} is null and ${notificationRecords.resolvedAt} is null`
+  // SQLite takes the bare columns from the row that holds the maximum: the sender's latest message.
+  const rows = db
+    .select({
+      ...messageColumns,
+      last: max(notificationRecords.updatedAt),
+      total: count(),
+      open: sql<number>`sum(${unreadIf})`,
+      muted: sql<number>`${silenced(db)}`,
+    })
+    .from(notificationRecords)
+    .where(messagesOf(userId))
+    .groupBy(senderKey)
+    .orderBy(desc(max(notificationRecords.updatedAt)))
+    .all()
+  return rows.map((row) => {
+    const { kind, source, projectId, data, title } = toDto(row, [])
+    return {
+      key: row.sender,
+      latest: { kind, source, projectId, data, title },
+      total: row.total,
+      unread: row.muted ? 0 : row.open,
+      read: row.total - row.open,
+      muted: Boolean(row.muted),
+    }
+  })
+}
+
 /** One of the account's notifications, or null for another account's or a purged one. */
 export function getNotification(db: Db, userId: string, id: string): NotificationDto | null {
-  const row = db.select().from(notificationRecords).where(and(eq(notificationRecords.id, id), eq(notificationRecords.userId, userId))).get()
+  const row = db.select(messageColumns).from(notificationRecords).where(and(eq(notificationRecords.id, id), eq(notificationRecords.userId, userId))).get()
   return row ? toDtos(db, [row])[0]! : null
 }
 
@@ -201,12 +269,13 @@ export function recordActionResult(db: Db, userId: string, id: string, result: N
     .set({ actionResult: JSON.stringify(result) })
     .where(and(eq(notificationRecords.id, id), eq(notificationRecords.userId, userId)))
     .run()
-  markNotificationsRead(db, userId, [id], result.at)
+  markNotificationsRead(db, userId, { ids: [id] }, result.at)
 }
 
 /** Marks the account's own notifications read; another account's IDs are ignored. Returns whether anything changed. */
-export function markNotificationsRead(db: Db, userId: string, ids: string[] | 'all', now = Date.now()): boolean {
-  const scope: SQL | undefined = ids === 'all' ? undefined : inArray(notificationRecords.id, ids)
+export function markNotificationsRead(db: Db, userId: string, target: MarkNotificationsReadBody, now = Date.now()): boolean {
+  // The questions of a source are not its messages: Activity settles them.
+  const scope = 'all' in target ? undefined : 'ids' in target ? inArray(notificationRecords.id, target.ids) : and(messagesOf(userId), eq(senderKey, target.sender))
   const result = db
     .update(notificationRecords)
     .set({ readAt: now })
@@ -257,12 +326,15 @@ export function notificationsToDelete(db: Db, userId: string, target: DeleteNoti
     ? inArray(notificationRecords.id, target.ids)
     : 'source' in target
       ? and(eq(notificationRecords.sourceType, target.source.type), eq(notificationRecords.sourceId, target.source.id))
-      // Read or settled: what the list shows without the unread mark.
-      : or(isNotNull(notificationRecords.readAt), isNotNull(notificationRecords.resolvedAt))
+      : and(
+          target.sender ? eq(senderKey, target.sender) : undefined,
+          // Read or settled: what the list shows without the unread mark.
+          'read' in target ? or(isNotNull(notificationRecords.readAt), isNotNull(notificationRecords.resolvedAt)) : undefined,
+        )
   return db
     .select({ id: notificationRecords.id })
     .from(notificationRecords)
-    .where(and(eq(notificationRecords.userId, userId), notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]), scope))
+    .where(and(messagesOf(userId), scope))
     .all()
     .map((row) => row.id)
 }
@@ -285,12 +357,7 @@ export function countFromSource(db: Db, userId: string, source: NotificationSour
   return db
     .select({ n: count() })
     .from(notificationRecords)
-    .where(and(
-      eq(notificationRecords.userId, userId),
-      eq(notificationRecords.sourceType, source.type),
-      eq(notificationRecords.sourceId, source.id),
-      notInArray(notificationRecords.kind, [...QUESTION_NOTIFICATION_KINDS]),
-    ))
+    .where(and(messagesOf(userId), eq(notificationRecords.sourceType, source.type), eq(notificationRecords.sourceId, source.id)))
     .get()?.n ?? 0
 }
 
@@ -329,6 +396,7 @@ function toDto(row: NotificationRow, files: AttachmentDto[]): NotificationDto {
     id: row.id,
     kind: row.kind,
     source: { type: row.sourceType, id: row.sourceId },
+    sender: row.sender,
     projectId: row.projectId,
     data: parseJson<InAppNotification>(row.data),
     title: row.title,

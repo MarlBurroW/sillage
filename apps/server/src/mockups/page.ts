@@ -1,4 +1,4 @@
-import { MOCKUP_CDN_HOSTS, type MockupState } from '@sillage/protocol'
+import { MOCKUP_CDN_HOSTS, MOCKUP_FIRST_HEIGHT, type MockupState } from '@sillage/protocol'
 import { headStart } from '../previews/head.js'
 import { PICKER_SCRIPT } from '../previews/picker.js'
 
@@ -39,7 +39,9 @@ const FRAME_STYLE = 'html{padding:44px 16px}html[data-sg-viewport]{padding:0}bod
  * positioned and leaves the body's height unchanged. It is measured again after anything that may
  * open one, CSS-only hover included, which no observer reports. A page sized on the viewport
  * (`min-h-screen`) would grow with every answer; it is recognised when its body, left alone, rises
- * by exactly what the frame just gained, and then keeps the frame's height. Room is given back only once the
+ * by exactly what the frame just gained, and then keeps the frame's height. Coming back to it, or enlarging
+ * it, opens the frame higher than the first time, and such a page fills it at once: waiting for
+ * the frame to gain some would add the room around the element at each return. Room is given back only once the
  * mouse has left: moving along a row of tooltips would otherwise shake the thread.
  *
  * The theme reaches a page that declares both schemes (in a `meta` or its styles) or asks for one. Browsers answer `prefers-color-scheme` in a frame with the system's theme
@@ -119,7 +121,8 @@ const FRAME_SCRIPT = `(() => {
     const viewport = innerHeight
     let body = bodyNeed()
     const gained = last ? viewport - last.viewport : 0
-    if (gained > 1 && Math.abs(body - last.body - gained) <= 1 && performance.now() - touched > 800) {
+    const fills = viewport > ${MOCKUP_FIRST_HEIGHT} && Math.abs(document.body.getBoundingClientRect().height - viewport) <= 1
+    if (fills || (gained > 1 && Math.abs(body - last.body - gained) <= 1 && performance.now() - touched > 800)) {
       root.setAttribute('data-sg-viewport', '')
       body = bodyNeed()
     }

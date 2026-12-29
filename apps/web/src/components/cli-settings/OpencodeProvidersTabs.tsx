@@ -1,13 +1,16 @@
-import { Boxes, CircleCheck, ListChecks, Pencil, Plug, Plus, Server, ShieldCheck, Trash2, Unplug } from 'lucide-react'
+import { Boxes, CircleCheck, Ellipsis, ListChecks, Lock, Pencil, Plug, Plus, Server, ShieldCheck, Trash2, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import type { OpencodeConnectionDto, OpencodeCustomProviderDto, OpencodeProviderDto, OpencodeProviderModelsDto } from '@sillage/protocol'
 import { ConnectProviderDialog } from '../opencode/ConnectProviderDialog'
 import { CUSTOM_KIND_NAMES, CustomProviderDialog } from '../opencode/CustomProviderDialog'
 import { ProviderModelsDialog } from '../opencode/ProviderModelsDialog'
-import { Badge, Banner, ConfirmDialog, EmptyState, Field, IconButton } from '../ui'
+import { LetterMark } from '../settings/LetterMark'
+import { SettingsList } from '../settings/SettingsList'
+import { Badge, Banner, Button, ConfirmDialog, ContextMenuItem, EmptyState, Field, IconButton, ListCard, ListRow, Menu, MenuItem, RowCause, StateTile, Tag } from '../ui'
+import { Tooltip } from '../ui/Tooltip'
 import { FormDialog, GroupAction, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { LoadError } from '../ui/Loading'
-import { ApiRequestError } from '../../lib/api'
+import { refusalOf } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import {
   useActivateOpencodeCredential,
@@ -18,6 +21,7 @@ import {
   useRemoveOpencodeCustomProvider,
   useRenameOpencodeCredential,
 } from '../../lib/opencode-providers'
+import { usePhoneLayout } from '../../lib/viewport'
 
 /**
  * Model providers OpenCode 2 can use, managed from Sillage instead of `opencode auth login` and
@@ -30,12 +34,15 @@ import {
  * tab alone, saying so; the CLI page leaves out the two others.
  */
 
-const errorOf = (error: unknown): string | null =>
-  error instanceof ApiRequestError ? error.message : null
-
 /** What other accounts see in place of the providers: who manages them, and why. */
 export function OpencodeAdminOnly() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  if (!phone) return (
+    <ListCard aria-label={t('cliSettings.tab.providers')} content="bare">
+      <StateTile icon={<ShieldCheck size={22} />} title={t('opencodeProviders.adminOnly.title')} text={t('opencodeProviders.adminOnly.description')} />
+    </ListCard>
+  )
   return (
     <EmptyState
       icon={<ShieldCheck size={22} />}
@@ -48,15 +55,36 @@ export function OpencodeAdminOnly() {
 /** Connected accounts and keys. Administrators only: the CLI page shows `OpencodeAdminOnly` to others. */
 export function OpencodeProvidersTab() {
   const t = useTranslate()
-  const { data, error, isPending } = useOpencodeProviders(true)
+  const phone = usePhoneLayout()
+  const query = useOpencodeProviders(true)
+  const { data, error, isPending } = query
   const [connecting, setConnecting] = useState(false)
+  /** One the provider no longer accepts: its window opens on the same way in. */
+  const [again, setAgain] = useState<{ provider: OpencodeProviderDto; method: 'key' | 'oauth' | 'external'; label: string } | null>(null)
   const providers = data?.providers ?? []
   const connections = providers.flatMap((provider) => provider.connections.map((connection) => ({ provider, connection })))
+  const keyOf = (provider: OpencodeProviderDto, connection: OpencodeConnectionDto) => `${provider.id}:${connection.type === 'env' ? `env:${connection.name}` : connection.id}`
+
+  if (!phone) {
+    const open = () => { setAgain(null); setConnecting(true) }
+    return (
+      <>
+        <SettingsList query={query} title={t('opencodeProviders.connected.title')} count={connections.length} failed={t('opencodeProviders.loadFailed')} rows={3}
+          hint={<>{t('opencodeProviders.section.description')}<br /><br />{t('opencodeProviders.banner')}</>}
+          action={<Button size="low" variant="ghost" icon={<Plus size={14} />} onClick={open}>{t('opencodeProviders.connect.open')}</Button>}
+          empty={connections.length === 0 && { icon: <Plug />, title: t('opencodeProviders.empty.title'), text: t('opencodeProviders.empty.description'), action: <Button size="sm" icon={<Plus size={16} />} onClick={open}>{t('opencodeProviders.connect.open')}</Button> }}>
+          {() => connections.map(({ provider, connection }) => <ConnectionRow key={keyOf(provider, connection)} provider={provider} connection={connection}
+            onReconnect={connection.type === 'env' ? undefined : () => { setAgain({ provider, method: connection.method, label: connection.label }); setConnecting(true) }} />)}
+        </SettingsList>
+        {connecting ? <ConnectProviderDialog key={again?.provider.id ?? ''} open onOpenChange={setConnecting} providers={providers} again={again} /> : null}
+      </>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">
       {/* A failed read (often an OpenCode too old to list providers) stays above the list, not instead of the page. */}
-      {error ? <Banner>{errorOf(error) ?? t('opencodeProviders.loadFailed')}</Banner> : null}
+      {error ? <Banner>{refusalOf(error) ?? t('opencodeProviders.loadFailed')}</Banner> : null}
       {error ? null : (
         <SettingsGroup
           title={t('opencodeProviders.connected.title')}
@@ -69,11 +97,11 @@ export function OpencodeProvidersTab() {
           ) : connections.length === 0 ? (
             <li><EmptyState icon={<Plug size={22} />} title={t('opencodeProviders.empty.title')} description={t('opencodeProviders.empty.description')} /></li>
           ) : connections.map(({ provider, connection }) => (
-            <ConnectionRow key={`${provider.id}:${connection.type === 'env' ? `env:${connection.name}` : connection.id}`} provider={provider} connection={connection} />
+            <ConnectionRow key={keyOf(provider, connection)} provider={provider} connection={connection} />
           ))}
         </SettingsGroup>
       )}
-      <ConnectProviderDialog open={connecting} onClose={() => setConnecting(false)} providers={providers} />
+      <ConnectProviderDialog open={connecting} onOpenChange={setConnecting} providers={providers} />
     </div>
   )
 }
@@ -85,10 +113,17 @@ export function OpencodeEndpointsTab() {
   /** The declared endpoint being edited, `'new'` to add one. */
   const [declaring, setDeclaring] = useState<OpencodeCustomProviderDto | 'new' | null>(null)
   const declared = custom.data?.providers ?? []
+  const phone = usePhoneLayout()
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsGroup
+    <div className={phone ? 'flex flex-col gap-4' : 'contents'}>
+      {!phone ? (
+        <SettingsList query={custom} title={t('opencodeProviders.custom.title')} count={declared.length} hint={t('opencodeProviders.custom.hint')} failed={t('opencodeProviders.custom.loadFailed')}
+          action={<Button size="low" variant="ghost" icon={<Plus size={14} />} onClick={() => setDeclaring('new')}>{t('opencodeProviders.custom.add.open')}</Button>}
+          empty={declared.length === 0 && { icon: <Server />, title: t('opencodeProviders.custom.empty.title'), text: t('opencodeProviders.custom.empty.description'), action: <Button size="sm" icon={<Plus size={16} />} onClick={() => setDeclaring('new')}>{t('opencodeProviders.custom.add.open')}</Button> }}>
+          {() => declared.map((provider) => <CustomRow key={provider.id} provider={provider} onEdit={() => setDeclaring(provider)} />)}
+        </SettingsList>
+      ) : <SettingsGroup
         title={t('opencodeProviders.custom.title')}
         count={declared.length}
         hint={t('opencodeProviders.custom.hint')}
@@ -108,7 +143,7 @@ export function OpencodeEndpointsTab() {
             />
           </li>
         ) : declared.map((provider) => <CustomRow key={provider.id} provider={provider} onEdit={() => setDeclaring(provider)} />)}
-      </SettingsGroup>
+      </SettingsGroup>}
       {/* Mounted per opening: the form starts from the entry it edits. */}
       {declaring ? (
         <CustomProviderDialog
@@ -128,9 +163,15 @@ export function OpencodeModelsTab() {
   return <OfferedModels query={offered} />
 }
 
+/** The id in front of each of its models (`github-copilot/…`), where the name does not say it already. */
+function ProviderId({ id, name }: { id: string; name: string }) {
+  return id === name.toLowerCase() ? null : <>, <span className="font-mono">{id}</span></>
+}
+
 /** One account, or one environment variable, of a provider. */
-function ConnectionRow({ provider, connection }: { provider: OpencodeProviderDto; connection: OpencodeConnectionDto }) {
+function ConnectionRow({ provider, connection, onReconnect }: { provider: OpencodeProviderDto; connection: OpencodeConnectionDto; onReconnect?: () => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const disconnect = useDisconnectOpencodeCredential()
   const activate = useActivateOpencodeCredential()
   const [confirming, setConfirming] = useState(false)
@@ -140,6 +181,12 @@ function ConnectionRow({ provider, connection }: { provider: OpencodeProviderDto
     ? <Badge tone="caution">{t('opencodeProviders.needsAuth')}</Badge>
     : null
 
+  if (connection.type === 'env' && !phone) return (
+    <ListRow icon={<LetterMark name={provider.name} seed={provider.id} />} title={provider.name} tag={connection.needsAuth ? <Tag tone="caution">{t('opencodeProviders.needsAuth')}</Tag> : null}
+      detail={<span className="truncate">{t('opencodeProviders.env.detail', { name: connection.name })}<ProviderId {...provider} /></span>}
+      below={connection.needsAuth ? <RowCause>{connection.needsAuth.message || t('opencodeProviders.env.hint')}</RowCause> : undefined}
+      trailing={<Tooltip label={t('opencodeProviders.env.locked')}><span tabIndex={0} className="desk-lock"><Lock size={16} aria-hidden="true" /><span className="sr-only">{t('opencodeProviders.env.hint')}</span></span></Tooltip>} />
+  )
   if (connection.type === 'env') {
     return (
       <SettingsRow
@@ -154,6 +201,49 @@ function ConnectionRow({ provider, connection }: { provider: OpencodeProviderDto
 
   // Which account serves only matters when the provider has several.
   const several = provider.connections.filter((entry) => entry.type === 'credential').length > 1
+  const dialogs = (
+    <>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('opencodeProviders.disconnect.title', { provider: provider.name })}
+        confirmLabel={t('opencodeProviders.disconnect.confirm')}
+        tone="critical"
+        busy={disconnect.isPending}
+        onConfirm={() => disconnect.mutate(connection.id, { onSuccess: () => setConfirming(false) })}
+      >
+        {t('opencodeProviders.disconnect.body')}
+        {refusalOf(disconnect.error) ? <Banner>{refusalOf(disconnect.error)}</Banner> : null}
+      </ConfirmDialog>
+      {renaming ? <RenameDialog credentialId={connection.id} label={connection.label} onClose={() => setRenaming(false)} /> : null}
+    </>
+  )
+  if (!phone) {
+    const actions = (Item: typeof MenuItem | typeof ContextMenuItem) => <>
+      {several && !connection.active ? <Item icon={<CircleCheck size={16} />} onSelect={() => activate.mutate(connection.id)}>{t('opencodeProviders.activate.action')}</Item> : null}
+      <Item icon={<Pencil size={16} />} onSelect={() => setRenaming(true)}>{t('opencodeProviders.rename.action')}</Item>
+      <Item icon={<Unplug size={16} />} tone="critical" onSelect={() => setConfirming(true)}>{t('opencodeProviders.disconnect.action')}</Item>
+    </>
+    const failed = refusalOf(activate.error)
+    return <>
+      <ListRow
+        icon={<LetterMark name={provider.name} seed={provider.id} />}
+        title={provider.name}
+        tag={<>
+          {several && connection.active ? <Tag tone="positive">{t('opencodeProviders.active')}</Tag> : null}
+          {connection.needsAuth ? <Tag tone="caution">{t('opencodeProviders.needsAuth')}</Tag> : null}
+        </>}
+        detail={<span className="truncate">{[connection.label, connection.identity !== connection.label ? connection.identity : null, t(`opencodeProviders.method.${connection.method}.in`)].filter(Boolean).join(', ')}<ProviderId {...provider} /></span>}
+        menu={actions(ContextMenuItem)}
+        below={connection.needsAuth?.message || failed ? <>{connection.needsAuth?.message ? <RowCause>{connection.needsAuth.message}</RowCause> : null}{failed ? <RowCause live tone="critical">{failed}</RowCause> : null}</> : undefined}
+        trailing={<>
+          {connection.needsAuth ? <Button size="sm" variant="secondary" onClick={onReconnect}>{t('opencodeProviders.reconnect')}</Button> : null}
+          <Menu trigger={<IconButton size="sm" label={t('opencodeProviders.actions', { label: `${provider.name}, ${connection.label}` })}><Ellipsis size={16} /></IconButton>}>{actions(MenuItem)}</Menu>
+        </>}
+      />
+      {dialogs}
+    </>
+  }
   return (
     <SettingsRow
       icon={<Plug size={16} />}
@@ -178,19 +268,7 @@ function ConnectionRow({ provider, connection }: { provider: OpencodeProviderDto
       <IconButton label={t('opencodeProviders.disconnect.action')} onClick={() => setConfirming(true)} className="hover:text-critical">
         <Unplug size={15} />
       </IconButton>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t('opencodeProviders.disconnect.title', { provider: provider.name })}
-        confirmLabel={t('opencodeProviders.disconnect.confirm')}
-        tone="critical"
-        busy={disconnect.isPending}
-        onConfirm={() => disconnect.mutate(connection.id, { onSuccess: () => setConfirming(false) })}
-      >
-        {t('opencodeProviders.disconnect.body')}
-        {errorOf(disconnect.error) ? <Banner>{errorOf(disconnect.error)}</Banner> : null}
-      </ConfirmDialog>
-      {renaming ? <RenameDialog credentialId={connection.id} label={connection.label} onClose={() => setRenaming(false)} /> : null}
+      {dialogs}
     </SettingsRow>
   )
 }
@@ -211,7 +289,7 @@ function RenameDialog({ credentialId, label, onClose }: { credentialId: string; 
       onSubmit={() => rename.mutate({ credentialId, label: value.trim() }, { onSuccess: onClose })}
     >
       <Field label={t('opencodeProviders.name.label')} value={value} onChange={(event) => setValue(event.target.value)} maxLength={60} autoFocus required />
-      {errorOf(rename.error) ? <Banner>{errorOf(rename.error)}</Banner> : null}
+      {refusalOf(rename.error) ? <Banner>{refusalOf(rename.error)}</Banner> : null}
     </FormDialog>
   )
 }
@@ -222,20 +300,21 @@ function CustomRow({ provider, onEdit }: { provider: OpencodeCustomProviderDto; 
   const remove = useRemoveOpencodeCustomProvider()
   const [confirming, setConfirming] = useState(false)
   const models = provider.models.length
+  const phone = usePhoneLayout()
   return (
     <SettingsRow
       icon={<Server size={16} />}
-      title={<><span className="truncate">{provider.name}</span><Badge>{CUSTOM_KIND_NAMES[provider.kind]}</Badge></>}
-      detail={<>
+      title={<><span className="truncate">{provider.name}</span>{phone ? <Badge>{CUSTOM_KIND_NAMES[provider.kind]}</Badge> : <Tag>{CUSTOM_KIND_NAMES[provider.kind]}</Tag>}</>}
+      detail={<span className={phone ? 'contents' : 'truncate'}>
         <span className="font-mono">{provider.baseUrl}</span>
         {models > 0 ? <> · {t(models === 1 ? 'opencodeProviders.custom.models.count.one' : 'opencodeProviders.custom.models.count.other', { count: models })}</> : null}
-      </>}
+      </span>}
     >
-      <IconButton label={t('opencodeProviders.custom.edit.action')} onClick={onEdit}>
-        <Pencil size={15} />
+      <IconButton size={phone ? 'md' : 'sm'} label={t('opencodeProviders.custom.edit.action')} onClick={onEdit}>
+        <Pencil size={phone ? 15 : 16} />
       </IconButton>
-      <IconButton label={t('opencodeProviders.custom.remove.action')} onClick={() => setConfirming(true)} className="hover:text-critical">
-        <Trash2 size={15} />
+      <IconButton size={phone ? 'md' : 'sm'} label={t('opencodeProviders.custom.remove.action')} onClick={() => setConfirming(true)} className="hover:text-critical">
+        <Trash2 size={phone ? 15 : 16} />
       </IconButton>
       <ConfirmDialog
         open={confirming}
@@ -247,7 +326,7 @@ function CustomRow({ provider, onEdit }: { provider: OpencodeCustomProviderDto; 
         onConfirm={() => remove.mutate(provider.id, { onSuccess: () => setConfirming(false) })}
       >
         {t('opencodeProviders.custom.remove.body')}
-        {errorOf(remove.error) ? <Banner>{errorOf(remove.error)}</Banner> : null}
+        {refusalOf(remove.error) ? <Banner>{refusalOf(remove.error)}</Banner> : null}
       </ConfirmDialog>
     </SettingsRow>
   )
@@ -260,8 +339,22 @@ function CustomRow({ provider, onEdit }: { provider: OpencodeCustomProviderDto; 
 function OfferedModels({ query }: { query: ReturnType<typeof useOpencodeProviderModels> }) {
   const t = useTranslate()
   const [choosing, setChoosing] = useState<OpencodeProviderModelsDto | null>(null)
+  const phone = usePhoneLayout()
   const providers = query.data?.providers ?? []
-  if (query.error) return <Banner>{errorOf(query.error) ?? t('opencodeProviders.models.loadFailed')}</Banner>
+  if (!phone) return (
+    <>
+      <SettingsList query={query} title={t('opencodeProviders.models.title')} count={providers.length} hint={t('opencodeProviders.models.hint')} failed={t('opencodeProviders.models.loadFailed')} rows={4}
+        empty={providers.length === 0 && { icon: <Boxes />, title: t('opencodeProviders.models.empty.title'), text: t('opencodeProviders.models.empty.description') }}>
+        {() => providers.map((provider) => (
+          <ListRow key={provider.id} icon={<LetterMark name={provider.name} seed={provider.id} />} title={provider.name}
+            detail={<span className="truncate">{provider.shown ? t(provider.shown.length === 1 ? 'opencodeProviders.models.some.one' : 'opencodeProviders.models.some.short', { shown: provider.shown.length, count: provider.models.length }) : t('opencodeProviders.models.all.short', { count: provider.models.length })}<ProviderId {...provider} /></span>}
+            trailing={<Button size="sm" variant="secondary" aria-label={t('opencodeProviders.models.choose.for', { provider: provider.name })} onClick={() => setChoosing(provider)}>{t('opencodeProviders.models.choose.short')}</Button>} />
+        ))}
+      </SettingsList>
+      {choosing ? <ProviderModelsDialog provider={choosing} onClose={() => setChoosing(null)} /> : null}
+    </>
+  )
+  if (query.error) return <Banner>{refusalOf(query.error) ?? t('opencodeProviders.models.loadFailed')}</Banner>
   if (query.isPending) return <p className="px-1 text-sm text-ink-faint">{t('opencodeProviders.models.loading')}</p>
   if (providers.length === 0) {
     return <EmptyState icon={<Boxes size={22} />} title={t('opencodeProviders.models.empty.title')} description={t('opencodeProviders.models.empty.description')} />

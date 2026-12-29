@@ -3,7 +3,7 @@ import { Bell, BellOff, CheckCheck, Ellipsis, MailOpen, SlidersHorizontal, Trash
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { compactRelativeDate, relativeDate } from '../../lib/dates'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { isUnread, useDeleteNotifications, useIsMuted, useMarkNotificationsRead, useNotificationHistory, useNotificationInbox, useSetNotificationMute } from '../../lib/notifications'
+import { isUnread, showOlder, useDeleteNotifications, useIsMuted, useMarkNotificationsRead, useNotificationHistory, useNotificationInbox, useSetNotificationMute } from '../../lib/notifications'
 import { PhoneScreen } from '../phone/PhoneScreen'
 import { SwipeRow, type SwipeAction } from '../phone/SwipeRow'
 import { Banner, Button, ContextMenu, ContextMenuItem, EmptyState, Menu, MenuItem, ScreenButton, TabStrip, type TabItem } from '../ui'
@@ -76,7 +76,7 @@ export function PhoneNotifications() {
         <EmptyState alone icon={<Bell />} title={t('notifications.page.empty')} description={t('notifications.page.emptyHint', { days: NOTIFICATION_RETENTION_DAYS })} />
       ) : <EmptyState alone icon={<CheckCheck />} title={t(filter === 'unread' ? 'notifications.filter.unreadEmpty' : 'notifications.filter.empty')} />}
       {history.hasNextPage && filter !== 'unread' ? (
-        <Button variant="ghost" className="mx-1.5 my-2" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
+        <Button variant="ghost" className="mx-1.5 my-2" disabled={history.isFetchingNextPage} onClick={() => void showOlder(history)}>
           {t('notifications.page.more')}
         </Button>
       ) : null}

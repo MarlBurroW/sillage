@@ -8,12 +8,14 @@ import { HandoffDialog } from '../../components/chat/HandoffDialog'
 import { MoveProjectDialog } from '../../components/chat/MoveProjectDialog'
 import { RestoreCheckpointDialog } from '../../components/chat/RestoreCheckpointDialog'
 import { UsagePanel } from '../../components/chat/UsagePanel'
-import { InstructionsDialog } from '../../components/instructions/Instructions'
+import { InstructionsDialog } from '../../components/instructions/InstructionsDialog'
 import { ConfirmDialog } from '../../components/ui'
+import { useSessionAccountName } from '../../lib/account-name'
 import type { MessageItem } from '../../lib/chat-fold'
 import { useTranslate } from '../../lib/i18n'
 import { lazyWithReload } from '../../lib/lazy-reload'
 import { usageAccountOf } from '../../lib/usage'
+import { usePhoneLayout } from '../../lib/viewport'
 import { ConversationDetailsDialog } from './ConversationDetailsDialog'
 import type { ConversationDialogState } from './use-conversation-dialogs'
 
@@ -59,6 +61,10 @@ export function ConversationDialogs({
   const t = useTranslate()
   const { restoreTarget, setRestoreTarget } = dialogs
 
+  const phone = usePhoneLayout()
+  // A phone's sheet has the account beside it, in the session's own.
+  const accountName = useSessionAccountName(conversation, !phone && dialogs.usageOpen)
+
   const reviewTarget = useReviewRequest()
   // A request belongs to the conversation it was made in.
   useEffect(() => () => requestReview(null), [conversationId])
@@ -90,7 +96,7 @@ export function ConversationDialogs({
         billingAccount={billingAccount}
       />
 
-      <UsagePanel agent={conversation.agent} account={usageAccountOf(config)} open={dialogs.usageOpen} onOpenChange={dialogs.setUsageOpen} />
+      <UsagePanel agent={conversation.agent} account={usageAccountOf(config)} accountLabel={accountName} open={dialogs.usageOpen} onOpenChange={dialogs.setUsageOpen} />
 
       <RestoreCheckpointDialog
         conversationId={conversationId}

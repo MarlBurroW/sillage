@@ -1,11 +1,13 @@
 import type { ConversationDto, ProjectDto } from '@sillage/protocol'
 import { useMemo } from 'react'
 import { useAllConversations } from '../../lib/conversations'
+import { useTopics } from '../../lib/topics'
 import { useViewMemory } from '../../lib/view-memory'
 import { useWorktreeStatuses, worktreeCounts } from '../../lib/worktrees'
 import { useFeatures } from '../../lib/features'
 import { usePullRequestInbox } from '../../lib/pull-request-inbox'
 import { useSchedules } from '../../lib/schedules'
+import { hasWords, typedWords } from '../../lib/typed-words'
 
 /** A project's sessions, and the part of them its list shows: what the filter keeps, the archives once open. */
 export function useProjectSessions(projectId: string) {
@@ -17,15 +19,19 @@ export function useProjectSessions(projectId: string) {
   // Another project's list is a glance away: this one is found again as it was left.
   const [view, setView] = useViewMemory(`project:${projectId}`, { archiveOpen: false as boolean, filterOpen: false as boolean, filter: '' })
   const { data: treeStatus } = useWorktreeStatuses(projectId)
-  const query = view.filter.trim().toLocaleLowerCase()
-  const matching = active.filter((entry) => !query || entry.title.toLocaleLowerCase().includes(query)
-    || treeStatus?.worktrees.some((tree) => tree.conversations.some((link) => link.id === entry.id) && `${tree.name} ${tree.branch ?? ''}`.toLocaleLowerCase().includes(query)))
+  const { data: topics } = useTopics(projectId)
+  const wanted = typedWords(view.filter)
+  /** Its title, its topic, its worktree or its branch. */
+  const answers = (entry: ConversationDto) => wanted.length === 0 || hasWords(wanted, entry.title, topics?.find((topic) => topic.id === entry.topicId)?.name,
+    ...(treeStatus?.worktrees ?? []).filter((tree) => tree.conversations.some((link) => link.id === entry.id)).flatMap((tree) => [tree.name, tree.branch]))
+  const matching = active.filter(answers)
   const matchingIds = new Set(matching.map((entry) => entry.id))
+  const archivedFound = archived.filter(answers)
   return {
-    known: data !== undefined, isPending, refetch, active, archived, view, setView,
-    filtering: Boolean(query),
-    /** Nothing answers the filter. */
-    none: Boolean(query) && active.length > 0 && matching.length === 0,
+    known: data !== undefined, isPending, refetch, active, archived, archivedFound, view, setView,
+    filtering: wanted.length > 0,
+    /** No session of the list answers the filter. */
+    none: wanted.length > 0 && active.length > 0 && matching.length === 0,
     matches: (entry: ConversationDto) => matchingIds.has(entry.id),
   }
 }

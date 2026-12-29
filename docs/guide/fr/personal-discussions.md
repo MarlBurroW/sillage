@@ -1,5 +1,5 @@
 ---
-source: 04ecf06060a5
+source: 9761c22599f3
 title: Utiliser les discussions hors projet
 nav: Discussions personnelles
 summary: Parle à un agent sans choisir de projet, garde ses fichiers et ta mémoire personnelle, et transforme une idée en projet quand elle est mûre.
@@ -23,7 +23,7 @@ L'en-tête affiche {{ui:discussions.personal}}. Une discussion n'a ni dossier de
 
 ## Où vivent ses fichiers
 
-Chaque discussion reçoit son propre dossier géré sur l'hôte, où l'agent travaille et écrit des fichiers. Ouvre {{ui:discussions.files}} dans la colonne pour les parcourir : chaque discussion en a un, et un dossier reste là après la suppression de sa discussion ({{ui:discussions.files.retained}}). Tu peux le supprimer séparément avec {{ui:discussions.files.delete}} quand plus aucune discussion ne l'utilise ; c'est irréversible. Les forks et les continuations par un autre CLI d'une discussion réutilisent son dossier.
+Chaque discussion reçoit son propre dossier géré sur l'hôte, où l'agent travaille et écrit des fichiers. Ouvre {{ui:discussions.files.short}} en haut de la colonne pour les parcourir : chaque dossier porte le nom de sa discussion, et reste là après la suppression de celle-ci. Cliquer sur un dossier ouvre ses fichiers sur leur propre page. Tu peux le supprimer séparément avec {{ui:discussions.files.delete}} quand plus aucune discussion ne l'utilise ; c'est irréversible. Les forks et les continuations par un autre CLI d'une discussion réutilisent son dossier.
 
 Sur Server, ces fichiers vivent sur l'hôte ; sur Desktop, sur ta machine.
 
@@ -31,7 +31,7 @@ Sur Server, ces fichiers vivent sur l'hôte ; sur Desktop, sur ta machine.
 
 Toutes tes discussions partagent une seule mémoire personnelle : des notes où l'agent garde tes préférences et décisions durables. Elle est séparée de la mémoire de chaque projet.
 
-1. Ouvre {{ui:discussions.memory}} dans la colonne, ou choisis {{ui:discussions.context}} dans le menu {{ui:toolbar.more}} de l'en-tête d'une discussion (sa carte {{ui:discussions.memory}}, à côté de celles de tes consignes personnelles et globales).
+1. Ouvre {{ui:project.section.memory}} en haut de la colonne, ou choisis {{ui:discussions.context}} dans le menu {{ui:toolbar.more}} de l'en-tête d'une discussion (sa carte {{ui:discussions.memory}}, à côté de celles de tes consignes personnelles et globales).
 2. Lis et modifie les notes. {{ui:discussions.memory.add}} en crée une : donne-lui un {{ui:memory.add.name}} et écris {{ui:discussions.memory.content}}.
 3. {{ui:discussions.memory.history}} liste les 100 derniers changements, y compris ceux des agents, avec le texte {{ui:discussions.memory.before}} et {{ui:discussions.memory.after}}.
 

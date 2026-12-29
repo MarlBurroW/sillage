@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ComponentProps } from 'react'
 import {
   MAX_ACTION_COMMAND_CHARS,
   MAX_ACTION_DESCRIPTION_CHARS,
@@ -13,25 +13,29 @@ import {
 import { useCreateAction, useUpdateAction } from '../../lib/actions'
 import { useTranslate } from '../../lib/i18n'
 import { fieldAttributes } from '../../lib/field-kind'
-import { Banner, Button, Field, cx } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { FormDialog } from '../settings/SettingsKit'
+import { Banner, Button, Field, FieldError, FieldLabel, Input, PageNotice, Segmented, TextArea, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 
-/** Create/edit actions. Saving counts as review: agent proposals edited by users become approved. */
-export function ActionDialog({
-  projectId,
-  action,
-  onClose,
-}: {
+export interface ActionDialogProps {
   projectId: string
   /** Absent during creation. */
   action?: ProjectActionDto
   onClose: () => void
-}) {
-  const t = useTranslate()
+}
+
+/** Create/edit actions. Saving counts as review: agent proposals edited by users become approved. */
+export function ActionDialog(props: ActionDialogProps) {
+  const form = useActionForm(props)
+  return usePhoneLayout() ? <PhoneActionDialog {...props} form={form} /> : <DeskActionDialog {...props} form={form} />
+}
+
+/** What is typed, whether it can be saved, and saving it: the window of a phone and the other share it. */
+function useActionForm({ projectId, action, onClose }: ActionDialogProps) {
   const create = useCreateAction(projectId)
   const update = useUpdateAction()
   const mutation = action ? update : create
-  const commandId = useId()
 
   const [label, setLabel] = useState(action?.label ?? '')
   const [kind, setKind] = useState<ProjectActionKind>(action?.kind ?? 'task')
@@ -51,6 +55,61 @@ export function ActionDialog({
     if (action) update.mutate({ id: action.id, ...body }, { onSuccess: onClose })
     else create.mutate(body, { onSuccess: onClose })
   }
+
+  return {
+    label, setLabel, kind, setKind, command, setCommand, description, setDescription, subdir, setSubdir, url, setUrl,
+    subdirValid, urlValid, valid, submit, mutation,
+  }
+}
+
+type ActionForm = ReturnType<typeof useActionForm>
+
+/** On larger screens: what one has to fill first, a choice in one line, its meaning in a hint. */
+function DeskActionDialog({ action, onClose, form }: ActionDialogProps & { form: ActionForm }) {
+  const t = useTranslate()
+  const commandId = useId()
+  const missing = !form.label.trim() ? { text: t('actions.form.needsLabel'), field: 'action-label' }
+    : !form.command.trim() ? { text: t('actions.form.needsCommand'), field: commandId } : null
+  return (
+    <FormDialog open onOpenChange={(next) => { if (!next) onClose() }} title={t(action ? 'actions.form.editTitle' : 'actions.form.createTitle')} submitLabel={t(action ? 'actions.form.save' : 'actions.form.create')}
+      busy={form.mutation.isPending} missing={missing} submitDisabled={!form.valid} onSubmit={form.submit}>
+      <Field name="action-label" label={t('actions.form.label')} placeholder={t('actions.form.labelPlaceholder')} maxLength={MAX_ACTION_LABEL_CHARS} value={form.label} onChange={(event) => form.setLabel(event.target.value)} />
+      <div>
+        <FieldLabel hint={<><b className="font-medium text-ink">{t('actions.kind.task')}</b><br />{t('actions.kind.taskHint')}<br /><b className="mt-2 inline-block font-medium text-ink">{t('actions.kind.service')}</b><br />{t('actions.kind.serviceHint')}</>}>{t('actions.form.kind')}</FieldLabel>
+        <Segmented fill label={t('actions.form.kind')} value={form.kind} onChange={form.setKind} options={[{ value: 'task', label: t('actions.kind.task') }, { value: 'service', label: t('actions.kind.service') }]} />
+      </div>
+      <div>
+        <FieldLabel htmlFor={commandId} hint={t('actions.form.commandHint')}>{t('actions.form.command')}</FieldLabel>
+        <TextArea id={commandId} code rows={3} maxLength={MAX_ACTION_COMMAND_CHARS} value={form.command} placeholder={form.kind === 'service' ? 'pnpm dev' : 'pnpm test'} onChange={(event) => form.setCommand(event.target.value)} />
+      </div>
+      <HintedField label={t('actions.form.subdir')} kind="code" placeholder="apps/web" hint={t('actions.form.subdirHint')} error={form.subdirValid ? undefined : t('actions.form.subdirInvalid')}
+        maxLength={MAX_ACTION_SUBDIR_CHARS} value={form.subdir} onChange={(event) => form.setSubdir(event.target.value)} />
+      {form.kind === 'service' ? (
+        <HintedField label={t('actions.form.url')} kind="url" placeholder="http://localhost:{port}" hint={t('actions.form.urlHint')} error={form.urlValid ? undefined : t('actions.form.urlInvalid')}
+          maxLength={MAX_ACTION_URL_CHARS} value={form.url} onChange={(event) => form.setUrl(event.target.value)} />
+      ) : null}
+      <Field label={t('actions.form.description')} placeholder={t('actions.form.descriptionPlaceholder')} maxLength={MAX_ACTION_DESCRIPTION_CHARS} value={form.description} onChange={(event) => form.setDescription(event.target.value)} />
+      {form.mutation.isError ? <PageNotice box tone="critical">{form.mutation.error.message}</PageNotice> : null}
+    </FormDialog>
+  )
+}
+
+/** Its explanation waits behind its name, what is wrong stands under it. */
+function HintedField({ label, hint, error, ...props }: ComponentProps<typeof Input> & { label: string; hint: string; error?: string }) {
+  const id = useId()
+  return (
+    <div className="desk-control">
+      <FieldLabel htmlFor={id} hint={hint}>{label}</FieldLabel>
+      <Input {...props} id={id} invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} />
+      {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+    </div>
+  )
+}
+
+function PhoneActionDialog({ action, onClose, form }: ActionDialogProps & { form: ActionForm }) {
+  const t = useTranslate()
+  const commandId = useId()
+  const { label, setLabel, kind, setKind, command, setCommand, description, setDescription, subdir, setSubdir, url, setUrl, subdirValid, urlValid, valid, submit, mutation } = form
 
   const kinds: { value: ProjectActionKind; label: string; hint: string }[] = [
     { value: 'task', label: t('actions.kind.task'), hint: t('actions.kind.taskHint') },

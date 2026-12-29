@@ -72,8 +72,8 @@ const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
  */
 const SOURCES = ['apps/web/src', 'apps/server/src', 'packages/protocol/src', 'scripts', 'docs/prototypes']
 
-/** Where the keys are defined, not read. */
-const DEFINITIONS = /^apps\/web\/src\/lib\/i18n\/(?:(?:catalog|export|acp-[a-z-]+)-\w+\.ts$|prototypes\/)/
+/** Where the keys are defined, not read: every file of a language there, so that a new one is never taken for a reader. */
+const DEFINITIONS = /^apps\/web\/src\/lib\/i18n\/(?:[a-z-]+-(?:en|fr)\.ts$|prototypes\/)/
 
 const GUIDE = 'docs/guide'
 
@@ -111,18 +111,19 @@ const FAMILIES: readonly Family[] = [
   { keys: 'error.error_*', file: `${SERVER}agents/claude/stream-translate.ts`, source: '?? message.subtype,', reason: 'a failed Claude result passes its subtype (error_max_turns…) as the code' },
   // Plural helpers: a prefix literal plus the form.
   { keys: '**.{one,many}', file: `${WEB}lib/signals.ts`, source: 'translate(`${prefix}.${form}`, { count })', reason: 'plural() of the session signals', values: { in: [`${WEB}lib/signals.ts`] } },
-  { keys: '**.{one,many}', file: `${WEB}components/WorktreeBoard.tsx`, source: "translate(`${prefix}.${count > 1 ? 'many' : 'one'}`, { count })", reason: 'plural() of the worktree board', values: { in: [`${WEB}components/WorktreeBoard.tsx`] } },
-  { keys: '**.{one,many}', file: `${WEB}components/WorktreeBulkCleanupDialog.tsx`, source: "translate(`${prefix}.${count > 1 ? 'many' : 'one'}`, { count })", reason: 'plural() of the bulk cleanup', values: { in: [`${WEB}components/WorktreeBulkCleanupDialog.tsx`] } },
-  { keys: '**.{one,many}', file: `${WEB}components/WorktreeCleanupDialog.tsx`, source: "translate(`${prefix}.${count > 1 ? 'many' : 'one'}`, { count })", reason: 'plural() of the worktree cleanup', values: { in: [`${WEB}components/WorktreeCleanupDialog.tsx`] } },
+  { keys: '**.{one,many}', file: `${WEB}lib/worktrees.ts`, source: "translate(`${of}.${count > 1 ? 'many' : 'one'}`, { count })", reason: 'treeFigure(), what trees hold and what their cleaning takes', values: { in: [`${WEB}lib/worktrees.ts`] } },
+  { keys: 'project.remove.*.{one,other}', file: `${WEB}components/project/ProjectGeneral.tsx`, source: "t(`project.remove.${kind}.${count > 1 ? 'other' : 'one'}`", reason: 'what goes with a project, counted', values: { in: [`${WEB}components/project/ProjectGeneral.tsx`] } },
   { keys: 'filetree.clipboard.{copied,cut}.{one,other}', file: `${WEB}components/panel/file-tree/useTreeActions.ts`, source: "t(`filetree.clipboard.${mode === 'cut' ? 'cut' : 'copied'}.${plural}`", reason: 'copy or cut, then the plural form' },
   // Labels keyed by an enum or a code.
   { keys: 'agentTools.browser.engine.*', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.browser.engine.${engine.source}`', reason: 'where the browser engine comes from' },
   { keys: 'agentTools.family.*.description', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.family.${family}.description`', reason: 'one line per tool family' },
   { keys: 'agentTools.group.*', file: `${WEB}components/agent-tools/AgentTools.tsx`, source: '`agentTools.group.${group}`', reason: 'tool group headings' },
+  { keys: 'automations.hook.at.*', file: `${WEB}components/automation/WebhookParts.tsx`, source: "`automations.hook.at.${service ?? 'other'}`", reason: 'where the address of a webhook goes, by service', values: { in: [`${WEB}components/schedule/run-words.ts`, `${WEB}components/automation/WebhookParts.tsx`] } },
+  { keys: 'automations.webhook.*', file: `${WEB}components/schedule/run-words.ts`, source: '`automations.webhook.${service}`', reason: 'a webhook named after its service', values: { in: [`${WEB}components/schedule/run-words.ts`] } },
+  { keys: 'board.order.short.*', file: `${WEB}components/board/BoardStrip.tsx`, source: '`board.order.short.${order}`', reason: 'the order of the cards, on its button', values: { in: [`${WEB}components/board/BoardStrip.tsx`] } },
   { keys: 'claudeAccounts.host.*', file: `${WEB}components/cli-settings/ClaudeAccountsTab.tsx`, source: '`claudeAccounts.host.${state}`', reason: 'host sign-in state and expiry', values: { in: ['packages/protocol/src/claude-accounts.ts'] } },
-  { keys: 'claudeAccounts.loginError.*', file: `${WEB}components/ClaudeGuidedLogin.tsx`, source: '`claudeAccounts.loginError.${status.errorCode}`', reason: 'the sign-in failure code the server reports' },
+  { keys: 'claudeAccounts.loginError.*', file: `${WEB}components/ClaudeGuidedLogin.tsx`, source: '`claudeAccounts.loginError.${errorCode}`', reason: 'the sign-in failure code the server reports' },
   { keys: 'design.part.*', file: `${WEB}components/DeskKit.tsx`, source: '`design.part.${value}`', reason: 'the tabs of the page of parts', values: { in: [`${WEB}components/DeskKit.tsx`] } },
-  { keys: 'desk.save.*', file: `${WEB}components/ui/FormFoot.tsx`, source: '`desk.save.${state}`', reason: 'where a save stands', values: { in: [`${WEB}components/ui/FormFoot.tsx`] } },
   { keys: 'export.bench.blocked.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.blocked.${item.reason}`', reason: 'why a production cannot be shared' },
   { keys: 'export.bench.status.*', file: `${SERVER}benchmarks/share-page.ts`, source: '`export.bench.status.${run.status', reason: 'how a run ended' },
   { keys: 'export.field.*', file: `${WEB}components/chat/export/PrivacyReview.tsx`, source: "'export.field.' + field.kind", reason: 'the field a privacy finding sits in' },
@@ -132,6 +133,12 @@ const FAMILIES: readonly Family[] = [
   { keys: 'export.tools.*Hint', file: `${WEB}components/chat/export/ContentSelection.tsx`, source: "'export.tools.' + value.mode + 'Hint'", reason: 'hint of the chosen tool detail mode' },
   { keys: 'features.*.hint', file: `${WEB}routes/FeaturesSettingsPage.tsx`, source: '`features.${id}.hint`', reason: 'one hint per feature' },
   { keys: 'fonts.*.hint', file: `${WEB}components/FontControls.tsx`, source: '`fonts.${slot}.hint`', reason: 'one hint per font slot' },
+  { keys: 'hostLogin.none.*', file: `${WEB}components/HostCliLogin.tsx`, source: '`hostLogin.none.${state}`', reason: 'what the machine is signed in to, when it names no account' },
+  { keys: 'mcp.missing.*', file: `${WEB}components/mcp/McpServerRow.tsx`, source: '`mcp.missing.${lacks}`', reason: 'what the form of an MCP server still needs' },
+  { keys: 'projects.create.mode.*.hint', file: `${WEB}routes/new-project/use-new-project.tsx`, source: '`projects.create.mode.${value}.hint`', reason: 'what each origin of a project does', values: { in: [`${WEB}lib/new-project.ts`] } },
+  { keys: 'projects.create.nested.*', file: `${WEB}components/phone/NewFolderForm.tsx`, source: '`projects.create.nested.${nested}`', reason: 'a project about to be made inside another', values: { in: [`${WEB}lib/new-project.ts`] } },
+  { keys: 'start.new.question.*', file: `${WEB}routes/new-project/DeskNewProject.tsx`, source: '`start.new.question.${source}`', reason: 'what the page asks for each origin', values: { in: [`${WEB}lib/new-project.ts`] } },
+  { keys: 'start.new.rules.*', file: `${WEB}components/start/project-parts.tsx`, source: '`start.new.rules.${instructionsMode}`', reason: 'instructions mode, in the words of its key', values: { in: ['packages/protocol/src'] } },
   { keys: 'onboarding.agents.about.*', file: `${WEB}components/onboarding/AgentsStep.tsx`, source: '`onboarding.agents.about.${entry.agent}`', reason: 'one line per CLI' },
   { keys: 'onboarding.memory.instructions.*', file: `${WEB}components/welcome/WelcomeCard.tsx`, source: '`onboarding.memory.instructions.${option.value}`', reason: 'instruction modes' },
   { keys: 'onboarding.memory.instructions.*.hint', file: `${WEB}components/welcome/WelcomeCard.tsx`, source: '`onboarding.memory.instructions.${option.value}.hint`', reason: 'instruction mode hints' },
@@ -140,6 +147,7 @@ const FAMILIES: readonly Family[] = [
   { keys: 'onboarding.work.permission.*', file: `${WEB}components/welcome/WelcomeCard.tsx`, source: '`onboarding.work.permission.${option.value}`', reason: 'permission modes' },
   { keys: 'onboarding.work.permission.*.hint', file: `${WEB}components/welcome/WelcomeCard.tsx`, source: '`onboarding.work.permission.${option.value}.hint`', reason: 'permission mode hints' },
   { keys: 'opencodeProviders.method.*.hint', file: `${WEB}components/opencode/ConnectProviderDialog.tsx`, source: '`opencodeProviders.method.${method.type}.hint`', reason: 'sign-in method hints' },
+  { keys: 'opencodeProviders.method.*.in', file: `${WEB}components/cli-settings/OpencodeProvidersTabs.tsx`, source: '`opencodeProviders.method.${connection.method}.in`', reason: 'how a provider was connected' },
   { keys: 'phoneNav.radio.{off,tuning,playing,blocked}', file: `${WEB}components/phone/entries.tsx`, source: '`phoneNav.radio.${radio}`', reason: 'the state of the radio, in « More »' },
   { keys: 'plan.progress.*', file: `${WEB}components/chat/PlanProgress.tsx`, source: '`plan.progress.${step.status}`', reason: 'plan step status' },
   { keys: 'previewSettings.check.*', file: `${WEB}routes/PreviewSettingsPage.tsx`, source: '`previewSettings.check.${check.data.status}`', reason: 'preview domain check result', values: { in: ['packages/protocol/src/previews.ts'] } },
@@ -156,9 +164,9 @@ const FAMILIES: readonly Family[] = [
   { keys: 'skills.problem.*', file: `${WEB}components/skills/SkillList.tsx`, source: '`skills.problem.${skill.problem}`', reason: 'problems of a library skill' },
   { keys: 'skills.problem.*', file: `${WEB}components/skills/LocalSkillsDialog.tsx`, source: '`skills.problem.${skill.problem}`', reason: 'problems of a skill found on disk, skill_name_invalid among them' },
   { keys: 'skills.problem.*.detail', file: `${WEB}routes/SkillEditorPage.tsx`, source: '`skills.problem.${skill.problem}.detail`', reason: 'skill problem details' },
+  { keys: 'skills.desk.why.*', file: `${WEB}components/skills/SkillList.tsx`, source: '`skills.desk.why.${skill.problem}`', reason: 'why a library skill is not delivered, or not as written', values: { in: ['packages/protocol/src/skill-library.ts'] } },
   { keys: 'statusBar.item.*.description', file: `${WEB}components/chat/status-bar/StatusBarSettings.tsx`, source: '`statusBar.item.${item.key}.description`', reason: 'one line per status bar item' },
-  { keys: 'terminal.shortcuts.*', file: `${WEB}components/panel/TerminalView.tsx`, source: '`terminal.shortcuts.${item}`', reason: 'terminal shortcut list' },
-  { keys: 'toolbar.tool.*', file: `${WEB}routes/conversation/ConversationToolbar.tsx`, source: '`toolbar.tool.${key}`', reason: 'one name per movable conversation button', values: { in: [`${WEB}lib/toolbars.ts`] } },
+  { keys: 'toolbar.tool.*', file: `${WEB}routes/conversation/ConversationHeader.tsx`, source: '`toolbar.tool.${entry}`', reason: 'one name per movable conversation button', values: { in: [`${WEB}lib/toolbars.ts`] } },
   { keys: 'toolcall.workflow.ended.*', file: `${WEB}components/chat/WorkflowStrip.tsx`, source: '`toolcall.workflow.ended.${task.outcome', reason: 'how a workflow ended' },
   { keys: 'usage.resets.outcome.*', file: `${WEB}components/chat/UsagePanel.tsx`, source: '`usage.resets.outcome.${outcome.outcome}`', reason: 'usage reset outcome' },
   { keys: 'userBrowser.install.*Text', file: `${WEB}components/user-browser/InstallBrowserDialog.tsx`, source: '`userBrowser.install.${about}Text`', reason: 'install option texts', values: { in: [`${WEB}components/user-browser/InstallBrowserDialog.tsx`] } },
@@ -183,18 +191,18 @@ const FAMILIES: readonly Family[] = [
   { keys: 'pr.autonomy.*.hint', file: `${WEB}components/pull-requests/PullRequestSettings.tsx`, source: '`pr.autonomy.${value}.hint`', reason: 'GitHub PR autonomy labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
   { keys: 'pr.event.*', file: `${WEB}components/pull-requests/PullRequestSettings.tsx`, source: '`pr.event.${event}`', reason: 'GitHub PR event labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
   { keys: 'pr.issue.*', file: `${WEB}components/pull-requests/WatchDialog.tsx`, source: '`pr.issue.${watch.issue}`', reason: 'GitHub PR issue labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
-  { keys: 'pr.state.*', file: `${WEB}components/pull-requests/WatchDialog.tsx`, source: '`pr.state.${watch.state}`', reason: 'GitHub PR state labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
-  { keys: 'pr.merge.*', file: `${WEB}components/pull-requests/WatchDialog.tsx`, source: '`pr.merge.${watch.merge}`', reason: 'GitHub PR merge labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
-  { keys: 'pr.checks.*', file: `${WEB}components/pull-requests/WatchDialog.tsx`, source: '`pr.checks.${watch.checks}`', reason: 'GitHub PR checks labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
+  { keys: 'pr.state.*', file: `${WEB}components/pull-requests/watch-marks.tsx`, source: '`pr.state.${watch.state}`', reason: 'GitHub PR state labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
+  { keys: 'pr.merge.*', file: `${WEB}components/pull-requests/watch-marks.tsx`, source: '`pr.merge.${watch.merge}`', reason: 'GitHub PR merge labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
+  { keys: 'pr.checks.*', file: `${WEB}components/pull-requests/watch-marks.tsx`, source: '`pr.checks.${watch.checks}`', reason: 'the two states of the checks that worktrees have no word for', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
   { keys: 'pr.history.*', file: `${WEB}components/pull-requests/WatchDialog.tsx`, source: '`pr.history.${action}`', reason: 'GitHub PR history labels', values: { in: ['packages/protocol/src/pull-request-watch.ts'] } },
   { keys: 'pulls.empty.*', file: `${WEB}components/pulls/PullList.tsx`, source: '`pulls.empty.${tab}`', reason: 'what an empty list says', values: { in: ['apps/web/src/lib/pull-request-inbox.ts'] } },
-  { keys: 'pulls.reason.*', file: `${WEB}lib/pull-request-inbox.ts`, source: '`pulls.reason.${pull.reason}`', reason: 'why a pull request awaits its reader', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
+  { keys: 'pulls.check.*', file: `${WEB}components/pulls/PullTalk.tsx`, source: '`pulls.check.${run.state}`', reason: 'what became of a check', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
   { keys: 'pulls.verdict.*', file: `${WEB}components/pulls/PullDiscussion.tsx`, source: '`pulls.verdict.${entry.verdict}`', reason: 'verdict of a review', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
   { keys: 'pulls.send.*', file: `${WEB}components/pulls/ReviewDialog.tsx`, source: '`pulls.send.${verdict}`', reason: 'the button that publishes a verdict', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
   { keys: 'pulls.handoff.prompt.*', file: `${WEB}lib/pull-request-inbox.ts`, source: '`pulls.handoff.prompt.${task}`', reason: 'what an agent does of a pull request', values: { in: ['apps/web/src/lib/pull-request-inbox.ts'] } },
   { keys: 'pulls.merge.*', file: `${WEB}routes/PullRequestsPage.tsx`, source: '`pulls.merge.${status}`', reason: 'what became of a merge', values: { in: ['packages/protocol/src/pull-requests.ts'] } },
   { keys: 'worktrees.bulk.reason.*', file: `${WEB}components/WorktreeBulkCleanupDialog.tsx`, source: '`worktrees.bulk.reason.${item.reason}`', reason: 'why a bulk cleanup skipped a worktree' },
-  { keys: 'worktrees.conversation.{merged,unpushed}', file: `${WEB}components/chat/ConversationWorktreeBar.tsx`, source: '`worktrees.conversation.${shown}`', reason: 'the two states the conversation bar words with their base branch' },
+  { keys: 'worktrees.conversation.{merged,unpushed}', file: `${WEB}components/phone/session-place.tsx`, source: '`worktrees.conversation.${shown}`', reason: 'the two states a phone words with their base branch' },
   { keys: 'worktrees.file.*', file: `${WEB}components/SessionPreview.tsx`, source: '`worktrees.file.${file.kind}`', reason: 'kind of a leftover file' },
   { keys: 'worktrees.link.*', file: `${WEB}components/WorktreeBoard.tsx`, source: '`worktrees.link.${entry.link}`', reason: 'how a session relates to a worktree' },
   { keys: 'worktrees.pr.checks.*', file: `${WEB}components/WorktreePullRequest.tsx`, source: '`worktrees.pr.checks.${pull.checks}`', reason: 'pull request checks state' },

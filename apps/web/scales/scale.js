@@ -199,6 +199,7 @@ const GROUPS = [
   ['height', /^(min-h|h|size)-/],
   ['shadow', /^shadow(-|$)/],
   ['time', /^duration-/],
+  ['strength', /^opacity-/],
 ]
 const groupOf = (name) => GROUPS.find(([, shape]) => shape.test(name))?.[0]
 
@@ -257,9 +258,11 @@ const LINE = /^(w-full|flex-1|grow|self-stretch|text-left|justify-(start|between
 export function offScale(text, control = null, beside = []) {
   const all = utilities(text)
   if (onlyTouch(all)) return []
+  // `disabled:opacity-60 roomy:disabled:opacity-45`: beside it is the same utility in the same state.
+  const inState = (name, variants) => [groupOf(name), ...variants.filter((one) => !WIDE.test(one)).sort()].join(' ')
   const wide = new Set([text, ...beside].flatMap(utilities)
-    .filter(({ variants }) => variants.length && variants.every((one) => WIDE.test(one)))
-    .map(({ name }) => groupOf(name)))
+    .filter(({ variants }) => variants.some((one) => WIDE.test(one)))
+    .map(({ name, variants }) => inState(name, variants)))
   const measured = control === 'field' || (control === 'key' && !all.some(({ name }) => LINE.test(name))) ? control : null
   const hits = []
   for (const one of all) {
@@ -267,7 +270,7 @@ export function offScale(text, control = null, beside = []) {
     const found = read(one, measured)
     if (!found) continue
     const group = groupOf(one.name)
-    if (group && wide.has(group) && !one.variants.some((variant) => WIDE.test(variant))) continue
+    if (group && (wide.has(group) || wide.has(inState(one.name, one.variants))) && !one.variants.some((variant) => WIDE.test(variant))) continue
     hits.push({ kind: found[0], index: one.index, text: one.raw, instead: found[1] })
   }
   return hits

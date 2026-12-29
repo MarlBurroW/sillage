@@ -16,6 +16,7 @@ import { useTranslate } from '../lib/i18n'
 import { usePhoneLayout } from '../lib/viewport'
 import { THEMES, THEME_LABELS, useTheme, type Theme } from '../lib/theme'
 import { PageTabs, TabStrip, cx } from '../components/ui'
+import { DeskAppearance } from '../components/settings/DeskAppearance'
 import { SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
 
 const THEME_ICONS: Record<Theme, ReactNode> = {
@@ -42,6 +43,27 @@ export function AppearanceSection() {
   const [params] = useSearchParams()
   const category = CATEGORIES.find(({ key }) => key === params.get('section'))?.key ?? 'interface'
 
+  const tabs = (
+    <PageTabs className="mb-4">
+      <TabStrip label={t('appearance.navigation')} value={category} fill="even" look={phone ? 'chips' : 'line'}
+        items={CATEGORIES.map(({ key, icon: Icon }) => {
+          const search = new URLSearchParams(params)
+          // The first tab is the page's own address: one place, found again under one name.
+          if (key === 'interface') search.delete('section')
+          else search.set('section', key)
+          return { value: key, label: t(`appearance.category.${key}`), icon: phone ? undefined : <Icon size={15} className="roomy:size-4" />, to: { search: `?${search}` } }
+        })} />
+    </PageTabs>
+  )
+
+  if (!phone) return (
+    <>
+      <SettingsHeader title={t('settings.appearance.title')} description={t('settings.appearance.description')} />
+      {tabs}
+      <DeskAppearance tab={category} appearance={appearance} theme={theme} setTheme={setTheme} />
+    </>
+  )
+
   return (
     // One scroller, the page's: a view with its own took the finger and moved nothing, its height being its content's.
     <div className="flex flex-col">
@@ -49,16 +71,7 @@ export function AppearanceSection() {
         title={t('settings.appearance.title')}
         description={t('settings.appearance.description')}
       />
-      <PageTabs className="mb-4">
-        <TabStrip label={t('appearance.navigation')} value={category} fill="even" look={phone ? 'chips' : 'line'}
-          items={CATEGORIES.map(({ key, icon: Icon }) => {
-            const search = new URLSearchParams(params)
-            // The first tab is the page's own address: one place, found again under one name.
-            if (key === 'interface') search.delete('section')
-            else search.set('section', key)
-            return { value: key, label: t(`appearance.category.${key}`), icon: phone ? undefined : <Icon size={15} />, to: { search: `?${search}` } }
-          })} />
-      </PageTabs>
+      {tabs}
       {/* Keep each view mounted so advanced controls survive navigation; the settings page remembers where each was left. */}
       <section aria-label={t('appearance.category.interface')} hidden={category !== 'interface'}>
         <div className="flex flex-col gap-4">
@@ -98,7 +111,7 @@ export function AppearanceSection() {
             )}
         </SettingsGroup>
 
-        <SettingsGroup plain title={t(phone ? 'sessionRows.title.computer' : 'sessionRows.title')} hint={t('sessionRows.description')}>
+        <SettingsGroup plain title={t('sessionRows.title.computer')} hint={t('sessionRows.description')}>
           <SessionRowsControls />
         </SettingsGroup>
 

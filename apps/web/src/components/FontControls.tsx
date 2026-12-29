@@ -4,7 +4,7 @@ import { FONT_OPTIONS, SYSTEM_FONT, fonts, loadFont, previewFamily, type FontSlo
 import { useTranslate } from '../lib/i18n'
 import { cx } from './ui'
 
-const SAMPLES: Record<FontSlot, string> = {
+export const FONT_SAMPLES: Record<FontSlot, string> = {
   sans: 'Aa Bb 123',
   mono: '{ 0O 1lI }',
 }
@@ -47,7 +47,7 @@ export function FontControls({ slot, active }: { slot: FontSlot; active: boolean
             >
               <span className="flex items-center justify-between gap-1">
                 <span aria-hidden className="truncate text-lg leading-7 text-ink" style={{ fontFamily: previewFamily(slot, id) }}>
-                  {SAMPLES[slot]}
+                  {FONT_SAMPLES[slot]}
                 </span>
                 <Check size={13} aria-hidden className={cx('shrink-0 text-accent', !selected && 'invisible')} />
               </span>

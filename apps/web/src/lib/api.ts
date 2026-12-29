@@ -18,6 +18,9 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** What the server answered to a request it refused, for the form that sent it. Anything else is no answer: it has its own words. */
+export const refusalOf = (error: unknown): string | null => (error instanceof ApiRequestError ? error.message : null)
+
 /**
  * The request may not have arrived, or what stands before a restarting server answered for it: the
  * same one can go again. A plain 500 comes from Sillage itself, which would fail the same way.

@@ -1,13 +1,14 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { McpServer, McpTransport } from '@sillage/protocol'
+import { isSensitiveValue, isSensitiveVariable, referencedSecrets, type McpServer, type McpTransport } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useSecrets } from '../../lib/secrets'
 import { useCurrentUser } from '../../lib/session'
 import { fieldAttributes } from '../../lib/field-kind'
-import { Banner, Button, Field, IconButton, InfoHint, Select, cx, inputClass } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, Button, Field, FieldLabel, IconButton, InfoHint, RowCause, Select, Unfold, buttonClass, cx, inputClass } from '../ui'
 
 /**
  * MCP server form shared by the settings registry and the in-conversation installation prompt.
@@ -179,6 +180,19 @@ export const transportToForm = (name: string, transport: McpTransport): McpFormS
 
 export const serverToForm = (server: McpServer): McpFormState => transportToForm(server.name, server.transport)
 
+const inClear = (value: string) => value.trim() !== '' && referencedSecrets(value).length === 0
+
+/** Whether something here looks like a secret and would be kept as it is written: said only then, on larger screens. */
+export function writesSecretInClear(form: McpFormState): boolean {
+  const named = (rows: Row[]) => rows.some(({ key, value }) => inClear(value) && isSensitiveVariable(key.trim(), value))
+  if (form.type === 'stdio') return named(form.env) || form.args.some(({ value }) => inClear(value) && isSensitiveValue(value))
+  return (form.auth === 'bearer' && inClear(form.token)) || (form.auth === 'oauth' && inClear(form.oauthClientSecret)) || named(form.headers)
+}
+
+/** What a server still needs before it can be sent; its field only words it, for the foot of its window. */
+export const mcpFormLacks = (form: McpFormState): 'name' | 'command' | 'url' | null =>
+  !form.name.trim() ? 'name' : form.type === 'stdio' ? (form.command.trim() ? null : 'command') : form.url.trim() ? null : 'url'
+
 /** Shared by creation and editing: both edit the same data. */
 export function TransportFields({
   form,
@@ -194,14 +208,16 @@ export function TransportFields({
   secretsBanner?: boolean
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={cx('grid gap-4', phone ? 'sm:grid-cols-2' : 'grid-cols-[minmax(0,1fr)_14rem]')}>
         <Field
+          name="mcp-name"
           label={t('mcp.name.label')}
           kind="code"
-          hint={t('mcp.name.hint')}
+          explain={t('mcp.name.hint')}
           value={form.name}
           onChange={(event) => onChange({ ...form, name: event.target.value })}
           pattern="[a-zA-Z0-9_-]+"
@@ -224,6 +240,7 @@ export function TransportFields({
       {form.type === 'stdio' ? (
         <>
           <Field
+            name="mcp-command"
             label={t('mcp.command.label')}
             kind="code"
             value={form.command}
@@ -250,6 +267,7 @@ export function TransportFields({
       ) : (
         <>
           <Field
+            name="mcp-url"
             label={t('mcp.url.label')}
             type="url"
             value={form.url}
@@ -273,7 +291,9 @@ export function TransportFields({
        * Inside the form, not the page header: choosing cleartext versus a secret happens while
        * entering a value.
        */}
-      {secretsBanner ? <Banner tone="caution">{t('mcp.secrets')}</Banner> : null}
+      {!secretsBanner ? null : phone ? <Banner tone="caution">{t('mcp.secrets')}</Banner> : writesSecretInClear(form) ? (
+        <RowCause live action={<Link to="/settings/secrets" className={buttonClass({ variant: 'secondary', size: 'low' })}>{t('mcp.auth.token.secrets')}</Link>}>{t('mcp.secrets.inClear')}</RowCause>
+      ) : null}
     </>
   )
 }
@@ -284,6 +304,7 @@ export function TransportFields({
  */
 function BearerFields({ form, onChange }: { form: McpFormState; onChange: (form: McpFormState) => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: me } = useCurrentUser()
   // Only administrators edit MCP servers, and only they may list secrets.
   const secrets = useSecrets(me?.isAdmin === true).data?.secrets ?? []
@@ -296,7 +317,7 @@ function BearerFields({ form, onChange }: { form: McpFormState; onChange: (form:
     : 'literal'
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={phone ? 'flex flex-col gap-3' : 'contents'}>
       <Select
         label={t('mcp.auth.label')}
         value={form.auth}
@@ -330,7 +351,10 @@ function BearerFields({ form, onChange }: { form: McpFormState; onChange: (form:
               ]}
             />
           ) : null}
-          {source === 'literal' ? (
+          {source !== 'literal' ? null : !phone ? (
+            <Field label={t('mcp.auth.token')} kind="token" type={referenced ? 'text' : 'password'} value={form.token} explain={t('mcp.auth.token.explain')}
+              onChange={(event) => onChange({ ...form, token: event.target.value })} autoComplete="off" required />
+          ) : (
             <div className="flex flex-col gap-1.5">
               <Field
                 label={t('mcp.auth.token')}
@@ -348,7 +372,7 @@ function BearerFields({ form, onChange }: { form: McpFormState; onChange: (form:
                 </Link>
               </p>
             </div>
-          ) : null}
+          )}
         </>
       ) : null}
     </div>
@@ -363,6 +387,41 @@ function OAuthFields({ form, onChange }: { form: McpFormState; onChange: (form: 
   const t = useTranslate()
   const filled = form.oauthClientId.trim() !== '' || form.oauthScope.trim() !== ''
   const [open, setOpen] = useState(filled)
+  const phone = usePhoneLayout()
+  const fields = (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label={t('mcp.oauth.clientId')}
+          kind="code"
+          value={form.oauthClientId}
+          onChange={(event) => onChange({ ...form, oauthClientId: event.target.value })}
+        />
+        <Field
+          label={t('mcp.oauth.scope')}
+          kind="code"
+          value={form.oauthScope}
+          onChange={(event) => onChange({ ...form, oauthScope: event.target.value })}
+        />
+      </div>
+      {form.oauthClientId.trim() ? (
+        <Field
+          label={t('mcp.oauth.clientSecret')}
+          kind="token"
+          explain={t('mcp.oauth.clientSecret.hint')}
+          value={form.oauthClientSecret}
+          onChange={(event) => onChange({ ...form, oauthClientSecret: event.target.value })}
+          autoComplete="off"
+        />
+      ) : null}
+    </>
+  )
+  if (!phone) return (
+    <div className="flex flex-col gap-2">
+      <RowCause tone="info">{t('mcp.oauth.form.hint')}{' '}<InfoHint label={t('mcp.oauth.form.info.label')}>{t('mcp.oauth.form.info')}</InfoHint></RowCause>
+      <Unfold label={t('mcp.oauth.advanced')} open={filled}><div className="flex flex-col gap-4 pt-2">{fields}</div></Unfold>
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-3">
@@ -370,34 +429,7 @@ function OAuthFields({ form, onChange }: { form: McpFormState; onChange: (form: 
         <span>{t('mcp.oauth.form.hint')}</span>
         <InfoHint label={t('mcp.oauth.form.info.label')}>{t('mcp.oauth.form.info')}</InfoHint>
       </div>
-      {open ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t('mcp.oauth.clientId')}
-              kind="code"
-              value={form.oauthClientId}
-              onChange={(event) => onChange({ ...form, oauthClientId: event.target.value })}
-            />
-            <Field
-              label={t('mcp.oauth.scope')}
-              kind="code"
-              value={form.oauthScope}
-              onChange={(event) => onChange({ ...form, oauthScope: event.target.value })}
-            />
-          </div>
-          {form.oauthClientId.trim() ? (
-            <Field
-              label={t('mcp.oauth.clientSecret')}
-              kind="token"
-              hint={t('mcp.oauth.clientSecret.hint')}
-              value={form.oauthClientSecret}
-              onChange={(event) => onChange({ ...form, oauthClientSecret: event.target.value })}
-              autoComplete="off"
-            />
-          ) : null}
-        </>
-      ) : (
+      {open ? fields : (
         <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => setOpen(true)}>
           {t('mcp.oauth.advanced')}
         </Button>
@@ -430,9 +462,36 @@ export function RowList({
   onChange: (rows: Row[]) => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  // Rows of its own opening are there to be read; the one just added is there to be typed in.
+  const [added, setAdded] = useState<string | null>(null)
 
   const patch = (id: string, part: Partial<Row>) =>
     onChange(rows.map((row) => (row.id === id ? { ...row, ...part } : row)))
+
+  if (!phone) return (
+    <div role="group" aria-label={label}>
+      <FieldLabel hint={hint} action={(
+        <Button type="button" size="low" variant="ghost" icon={<Plus size={14} />} onClick={() => { const row = emptyRow(); setAdded(row.id); onChange([...rows, row]) }}>{addLabel}</Button>
+      )}>{label}</FieldLabel>
+      {rows.length === 0 ? null : (
+        <div className="flex flex-col gap-2">
+          {rows.map((row) => (
+            <div key={row.id} className="flex items-center gap-2">
+              {keyPlaceholder === undefined ? null : (
+                <input {...fieldAttributes('code')} value={row.key} onChange={(event) => patch(row.id, { key: event.target.value })} autoFocus={row.id === added}
+                  placeholder={keyPlaceholder} aria-label={keyPlaceholder} className={cx(ROW_INPUT, 'w-0 flex-1')} />
+              )}
+              <input {...fieldAttributes('code')} value={row.value} onChange={(event) => patch(row.id, { value: event.target.value })} autoFocus={row.id === added && keyPlaceholder === undefined}
+                placeholder={valuePlaceholder} aria-label={valuePlaceholder} className={cx(ROW_INPUT, 'w-0 flex-1')} />
+              {/* Enter in a field presses the first submit button of the form, which would be this one. */}
+              <IconButton type="button" size="sm" label={t('mcp.row.remove')} onClick={() => onChange(rows.filter((other) => other.id !== row.id))}><X size={16} /></IconButton>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-1.5">

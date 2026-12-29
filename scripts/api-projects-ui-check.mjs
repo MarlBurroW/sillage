@@ -14,7 +14,7 @@ try {
     await page.setViewportSize(viewport)
     await page.goto('/settings/api')
     await page.getByRole('button', { name: t('apiTokens.new'), exact: true }).click()
-    const permission = page.getByRole('checkbox', { name: /projects:write/ })
+    const permission = page.getByRole('checkbox', { name: name === 'phone' ? /projects:write/ : t('apiTokens.scopeLabel.projectsWrite') })
     assert.equal(await permission.isChecked(), false)
     await permission.check()
     assert.ok(await permission.isChecked())

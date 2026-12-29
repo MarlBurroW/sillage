@@ -124,6 +124,49 @@ export function parseUnifiedDiff(patch: string): DiffFile[] {
   return files
 }
 
+/** `@@@ -1,3 -1,3 +1,9 @@@`: as many `-` as there are parents, then what is on disk. */
+const COMBINED_HUNK = /^(@{3,}) -(\d+)[^+]*\+(\d+)(?:,\d+)? @{3,}/
+
+/**
+ * What Git shows of a file in conflict: one column per side before each line, where the usual diff
+ * has a single one. A line neither side has, the conflict's own marks included, counts as added.
+ */
+export function parseCombinedDiff(patch: string): DiffFile | null {
+  const head = /^diff --(?:cc|combined) (.+)$/m.exec(patch)
+  if (!head) return null
+  const file: DiffFile = { path: head[1]!, oldPath: null, status: 'modified', hunks: [], added: 0, removed: 0 }
+  const lines = patch.split('\n')
+  if (lines.at(-1) === '') lines.pop()
+  let hunk: DiffHunk | null = null
+  let sides = 0
+  let before = 0
+  let after = 0
+  for (const line of lines) {
+    const bounds = COMBINED_HUNK.exec(line)
+    if (bounds) {
+      sides = bounds[1]!.length - 1
+      before = Number(bounds[2])
+      after = Number(bounds[3])
+      hunk = { header: `@@ -${before} +${after} @@`, lines: [] }
+      file.hunks.push(hunk)
+      continue
+    }
+    if (!hunk) continue
+    const marks = line.slice(0, sides)
+    const text = line.slice(sides)
+    if (marks.includes('-')) {
+      file.removed += 1
+      // The numbers on the left are those of the branch one is on.
+      hunk.lines.push({ kind: 'removed', text, before: marks[0] === '-' ? before++ : null, after: null })
+    } else {
+      const added = marks.includes('+')
+      if (added) file.added += 1
+      hunk.lines.push({ kind: added ? 'added' : 'context', text, before: marks[0] === ' ' ? before++ : null, after: after++ })
+    }
+  }
+  return file
+}
+
 /** Lines of an excerpt, without what is no line of it: the last newline, and the other line ends. */
 const excerpt = (text: string) => text.replace(/\r\n/g, '\n').replace(/\n$/, '')
 

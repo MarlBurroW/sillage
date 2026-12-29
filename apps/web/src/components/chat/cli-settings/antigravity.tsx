@@ -34,7 +34,7 @@ export function antigravitySettings(ctx: SettingsContext<AntigravityConfig>): Se
     setting({
       key: 'permission',
       label: t('composer.setting.permission'),
-      icon: <ShieldCheck size={15} />,
+      icon: <ShieldCheck size={15} className="roomy:size-4" />,
       options: permissionList,
       value: config.permissionMode,
       onChange: (permissionMode) => change({ ...config, permissionMode }),

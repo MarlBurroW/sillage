@@ -3,7 +3,7 @@ import { PanelEmptyState } from './PanelEmptyState'
 import { TooltipButton } from '../ui/Tooltip'
 import type { AgentKind } from '@sillage/protocol'
 import { ArrowLeft, Bot, ChevronRight, Radio, Square, SquareTerminal, Target, Waves } from 'lucide-react'
-import { useLayoutEffect, useRef, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useAgentCapabilities } from '../../lib/agents'
 import { parseAnsi } from '../../lib/ansi'
 import { AnsiText } from '../AnsiText'
@@ -17,7 +17,10 @@ import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { clearSubAgent, parseAgentsSelection, showSubAgent, showWorkflow, showWorkflowAgent } from '../../lib/panel'
 import { subAgentLabel, subAgentSubtitle, type SubAgent } from '../../lib/subagents'
 import { buildAgentTree, type AgentNode } from '../../lib/agent-tree'
-import { formatBytes, formatTokens } from '../../lib/format'
+import { giveFocus } from '../../lib/focus-ring'
+import { formatBytes, formatDuration, formatTokens } from '../../lib/format'
+import { useNow } from '../../lib/now'
+import { useRovingFocus } from '../../lib/roving-focus'
 import { currentPhase, findWorkflowAgent, useWorkflowAgentThread, type LocatedWorkflowAgent } from '../../lib/workflows'
 import { workflowAgentThread, type TaskState } from '../../lib/chat-fold'
 import { buildRows } from '../../lib/tool-rows'
@@ -25,8 +28,12 @@ import { useThinkingShown } from '../../lib/thinking-display'
 import { ChatThread } from '../chat/ChatThread'
 import { TurnActivity } from '../chat/TurnActivity'
 import { SubAgentRow } from '../chat/SubAgentRow'
+import { ToolStatusIcon } from '../chat/ToolCall'
+import { AgentIcon } from '../AgentIcon'
 import { PanelPage, usePhonePanel } from '../phone/PanelPage'
-import { ClampedBlock, EmptyState, Screen, ScreenHeader, cx } from '../ui'
+import { ClampedBlock, Count, CutText, EmptyState, IconButton, PageStrip, Screen, ScreenHeader, StateTile, StripSpace, cx } from '../ui'
+import { usePanelFrame } from './panel-frame'
+import { ToolHead, ToolLine } from './ToolLine'
 import { WorkflowPhases, workflowAgentDetails } from './WorkflowPhases'
 
 /**
@@ -52,7 +59,17 @@ export function AgentsPane({
   selectedId: string | null
 }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
   const capabilities = useAgentCapabilities(agent)
+  // The line a thread was opened from has the focus again once one is back.
+  const left = useRef<string | null>(null)
+  useEffect(() => {
+    if (selectedId !== null) { left.current = selectedId; return }
+    if (left.current === null) return
+    const line = document.querySelector<HTMLElement>(`[data-agent-line="${CSS.escape(left.current)}"] button`)
+    left.current = null
+    if (document.activeElement === null || document.activeElement === document.body) giveFocus(line)
+  }, [selectedId])
   const selection = selectedId === null ? null : parseAgentsSelection(selectedId)
   const selected = selection?.kind === 'subagent' ? agents.find((agent) => agent.id === selection.id) ?? null : null
 
@@ -75,19 +92,19 @@ export function AgentsPane({
 
   if (selected) {
     return (
-      <SubAgentThread conversationId={conversationId} agent={selected} canStop={capabilities.stopBackgroundTask} onBack={clearSubAgent} />
+      <SubAgentThread conversationId={conversationId} cli={agent} agent={selected} canStop={capabilities.stopBackgroundTask} onBack={clearSubAgent} />
     )
   }
 
   if (agents.length === 0 && background.length === 0) {
     return (
       <PanelPage title={t('panel.tab.agents')} earlier>
-        <PanelEmptyState>
+        {phone ? <PanelEmptyState>
           <EmptyState
             title={t('subagent.pane.empty.title')}
             description={t('subagent.pane.empty.description')}
           />
-        </PanelEmptyState>
+        </PanelEmptyState> : <StateTile icon={<Bot size={22} />} title={t('subagent.pane.empty.title')} text={t('subagent.pane.empty.description')} />}
       </PanelPage>
     )
   }
@@ -145,6 +162,8 @@ function AgentsList({
   background: BackgroundWork[]
 }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
+  const list = useRovingFocus<HTMLDivElement>({ rows: '.tool-line', others: true })
   const capabilities = useAgentCapabilities(agent)
   const tree = useMemo(() => buildAgentTree(agents, background), [agents, background])
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -164,6 +183,19 @@ function AgentsList({
       }),
   }
 
+  if (!phone) {
+    return (
+      <div ref={list} className="tool-scroll tool-list">
+        {tree.background.length > 0 ? <>
+          <ToolHead><h3>{t('panel.background.title')}</h3><Count>{tree.background.length}</Count></ToolHead>
+          <DeskNodes nodes={tree.background} depth={0} cli={agent} rows={rows} />
+          {tree.agents.length > 0 ? <ToolHead><h3>{t('panel.agents.title')}</h3><Count>{tree.agents.length}</Count></ToolHead> : null}
+        </> : null}
+        <DeskNodes nodes={tree.agents} depth={0} cli={agent} rows={rows} />
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 phone:gap-2 phone:p-3">
       {tree.background.length > 0 ? (
@@ -176,6 +208,90 @@ function AgentsList({
       ) : null}
       <AgentNodes nodes={tree.agents} rows={rows} />
     </div>
+  )
+}
+
+/** Beside a page: the same tree as lines, what one launched 16 px further in than its own. */
+function DeskNodes({ nodes, depth, cli, rows }: { nodes: AgentNode[]; depth: number; cli: AgentKind; rows: BackgroundRowContext }) {
+  return nodes.map((node) => (
+    <Fragment key={node.kind === 'agent' ? node.agent.id : node.work.id}>
+      {node.kind === 'agent' ? <AgentLine agent={node.agent} depth={depth} cli={cli} rows={rows} /> : <BackgroundLine task={node.work} depth={depth} rows={rows} />}
+      <DeskNodes nodes={node.children} depth={depth + 1} cli={cli} rows={rows} />
+    </Fragment>
+  ))
+}
+
+const depthOf = (depth: number) => (depth > 0 ? { '--depth': depth } as CSSProperties : undefined)
+
+type AgentStatus = SubAgent['status']
+const STATES: Record<'running' | 'done' | 'failed' | 'interrupted', { tone: string; label: MessageKey }> = {
+  running: { tone: 'text-accent', label: 'panel.workflow.agent.running' },
+  done: { tone: 'text-positive', label: 'panel.workflow.agent.done' },
+  failed: { tone: 'text-critical', label: 'panel.workflow.agent.error' },
+  interrupted: { tone: 'text-ink-faint', label: 'panel.workflow.agent.stopped' },
+}
+
+/** What it is doing now, in a word. */
+function StateWord({ status }: { status: AgentStatus }) {
+  const t = useTranslate()
+  const state = STATES[status === 'failed' || status === 'interrupted' || status === 'running' ? status : 'done']
+  return <span className={cx('tool-line-state', state.tone)}><ToolStatusIcon status={status} />{t(state.label)}</span>
+}
+
+/** How long it has been at work: a figure that moves is what says it is alive. */
+function Elapsed({ agent }: { agent: SubAgent }) {
+  const running = agent.status === 'running'
+  const now = useNow(1000, running)
+  const elapsed = Math.max(now - agent.startedAt, 0)
+  return <span className="tabular-nums">{formatDuration(running ? elapsed : agent.durationMs ?? elapsed)}</span>
+}
+
+function StopKey({ label, taskId, rows }: { label: string; taskId: string; rows: Pick<BackgroundRowContext, 'stopping' | 'stop'> }) {
+  const busy = rows.stopping.has(taskId)
+  return <IconButton size="sm" label={label} aria-disabled={busy || undefined} onClick={() => { if (!busy) rows.stop(taskId) }}><Square size={16} /></IconButton>
+}
+
+function AgentLine({ agent, depth, cli, rows }: { agent: SubAgent; depth: number; cli: AgentKind; rows: BackgroundRowContext }) {
+  const t = useTranslate()
+  const doing = agent.summary ?? agent.activity
+  return (
+    <ToolLine data-agent-line={agent.id} style={depthOf(depth)} icon={<AgentIcon agent={cli} size={16} />} onOpen={() => showSubAgent(agent.id)}
+      name={<span className="truncate">{subAgentLabel(agent)}</span>}
+      detail={<>
+        <span>{subAgentSubtitle(agent, null)}</span>
+        {doing ? <CutText text={doing} /> : null}
+        {agent.toolCount > 0 ? <span className="tabular-nums">{t(agent.toolCount > 1 ? 'subagent.row.toolCount.other' : 'subagent.row.toolCount.one', { count: agent.toolCount })}</span> : null}
+        <Elapsed agent={agent} />
+      </>}
+      ends={<>
+        <StateWord status={agent.status} />
+        {/* What the turn waits for ends with the turn's own stop. */}
+        {rows.canStop && agent.status === 'running' && agent.detached && agent.taskId !== null
+          ? <StopKey label={t('subagent.pane.stop')} taskId={agent.taskId} rows={rows} />
+          : <ChevronRight size={14} aria-hidden="true" />}
+      </>} />
+  )
+}
+
+function BackgroundLine({ task, depth, rows }: { task: BackgroundWork; depth: number; rows: BackgroundRowContext }) {
+  const t = useTranslate()
+  const { family, kindLabel, about, readable, expanded } = useBackgroundLine(task, rows)
+  return (
+    <>
+      <ToolLine data-background-line={task.id} style={depthOf(depth)} icon={family ? KIND_ICONS[family] : <Waves />} open={readable ? expanded : undefined} onOpen={readable ? () => rows.toggle(task.id) : undefined}
+        name={<span className={cx('truncate', family === 'shell' && task.description === task.command && 'font-mono')} title={task.description}>{task.description}</span>}
+        detail={<>
+          <span>{kindLabel}</span>
+          {about ? <CutText text={about} /> : null}
+          {task.toolUses > 0 ? <span className="tabular-nums">{t(task.toolUses > 1 ? 'panel.background.tools.many' : 'panel.background.tools.one', { count: task.toolUses })}</span> : null}
+        </>}
+        ends={<>
+          <StateWord status="running" />
+          {rows.canStop || task.stoppable ? <StopKey label={t(family === 'goal' ? 'panel.background.pauseGoal' : 'panel.background.stop')} taskId={task.id} rows={rows} /> : null}
+        </>} />
+      {task.workflow ? <WorkflowPhases progress={task.workflow} depth={depth + 1} onOpenAgent={showWorkflowAgent} /> : null}
+      {expanded ? <BackgroundOutput conversationId={rows.conversationId} taskId={task.id} title={task.command ?? task.description} command={task.command} /> : null}
+    </>
   )
 }
 
@@ -211,7 +327,8 @@ function AgentNodes({ nodes, rows }: { nodes: AgentNode[]; rows: BackgroundRowCo
   })
 }
 
-function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundRowContext }) {
+/** What a line of background work says, whatever draws it. */
+function useBackgroundLine(task: BackgroundWork, rows: BackgroundRowContext) {
   const t = useTranslate()
   // Display unknown types unchanged rather than forcing a family because CLI versions add new kinds.
   const family = KIND_ALIASES[task.kind.replace(/^local_/, '')]
@@ -222,11 +339,15 @@ function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundR
   // A workflow's CLI activity names whichever agent reported last, so it hops between them:
   // its script name and phase describe it, and its agents are listed below. CLIs that send no
   // snapshot keep the activity line.
-  const subtitle = task.workflow
-    ? [kindLabel, task.workflowName, phase ? t('panel.workflow.phase', phase) : null].filter(Boolean).join(' · ')
-    : task.summary ?? task.activity ? `${kindLabel} · ${task.summary ?? task.activity}` : kindLabel
+  const about = task.workflow ? [task.workflowName, phase ? t('panel.workflow.phase', phase) : null].filter(Boolean).join(' · ') : task.summary ?? task.activity
   const readable = rows.canRead && hasReadableOutput(task.kind)
-  const expanded = readable && rows.open.has(task.id)
+  return { family, kindLabel, about, readable, expanded: readable && rows.open.has(task.id) }
+}
+
+function BackgroundRow({ task, rows }: { task: BackgroundWork; rows: BackgroundRowContext }) {
+  const t = useTranslate()
+  const { family, kindLabel, about, readable, expanded } = useBackgroundLine(task, rows)
+  const subtitle = [kindLabel, about].filter(Boolean).join(' · ')
   const heading = (
     <>
       <span className="shrink-0 text-accent">
@@ -307,6 +428,7 @@ function BackgroundOutput({
   command: string | null
 }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
   const { data, isError, isPending } = useBackgroundTaskOutput(conversationId, taskId, true)
   const lines = useMemo(() => {
     if (!data) return []
@@ -322,15 +444,15 @@ function BackgroundOutput({
   else if (lines.length === 0) status = t('panel.background.output.empty')
 
   return (
-    <div className="sg-ansi overflow-hidden rounded-md border border-line bg-sunken font-mono text-[0.6875rem] leading-relaxed">
+    <div className={cx('sg-ansi overflow-hidden bg-sunken font-mono', phone ? 'rounded-md border border-line text-[0.6875rem] leading-relaxed' : 'tool-output')}>
       {command ? (
-        <div className="flex gap-1.5 border-b border-line px-2 py-1 text-ink-soft" title={command}>
+        <div className={cx('flex gap-1.5 text-ink-soft', phone ? 'border-b border-line px-2 py-1' : 'tool-output-command')} title={command}>
           <span aria-hidden className="shrink-0 select-none text-accent">$</span>
           <span className="truncate">{command}</span>
         </div>
       ) : null}
       {/* A fresh row starts at the end, whatever the previous one left behind. */}
-      <ClampedBlock key={taskId} tail max="20rem" title={title} className="px-2 py-1.5">
+      <ClampedBlock key={taskId} tail max="20rem" title={title} className={phone ? 'px-2 py-1.5' : 'tool-output-text'}>
         {data?.truncated ? (
           // The tail is what the CLI keeps: the cut is above, so say so where it happens.
           <p className="mb-1 select-none text-ink-faint">
@@ -360,17 +482,20 @@ function BackgroundOutput({
 
 function SubAgentThread({
   conversationId,
+  cli,
   agent,
   canStop,
   onBack,
 }: {
   conversationId: string
+  cli: AgentKind
   agent: SubAgent
   /** The conversation's CLI can stop one background task without ending the turn. */
   canStop: boolean
   onBack: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
   const { stopping, stop } = useStopBackgroundTask(conversationId)
   const running = agent.status === 'running'
   // Only work detached from its call can be stopped alone: a subagent the turn is waiting on ends
@@ -380,10 +505,11 @@ function SubAgentThread({
   const rows = useMemo(() => buildRows(agent.items, agent.id, running, thinkingShown), [agent.items, agent.id, running, thinkingShown])
 
   return (
-    <ThreadPage>
+    <ThreadPage onBack={onBack}>
       <PaneHeader
         onBack={onBack}
-        icon={<Bot size={14} className={cx('shrink-0', running ? 'text-accent' : 'text-ink-faint')} />}
+        icon={phone ? <Bot size={14} className={cx('shrink-0', running ? 'text-accent' : 'text-ink-faint')} /> : <AgentIcon agent={cli} size={16} />}
+        state={<StateWord status={agent.status} />}
         title={subAgentLabel(agent)}
         // The model's own status says what it is after; the mechanical activity sits at the bottom of the thread.
         subtitle={subAgentSubtitle(agent, agent.summary)}
@@ -396,7 +522,7 @@ function SubAgentThread({
           </span>
         ) : null}
 
-        {stoppable && agent.taskId ? (
+        {stoppable && agent.taskId ? !phone ? <StopKey label={t('subagent.pane.stop')} taskId={agent.taskId} rows={{ stopping, stop: (id) => void stop(id) }} /> : (
           <TooltipButton
             type="button"
             onClick={() => void stop(agent.taskId!)}
@@ -431,23 +557,25 @@ function SubAgentThread({
  */
 function WorkflowView({ task, onBack }: { task: TaskState | null; onBack: () => void }) {
   const t = useTranslate()
+  const phone = usePhonePanel() !== null
   if (!task?.workflow) {
     return (
-      <ThreadPage>
+      <ThreadPage onBack={onBack}>
         <PaneHeader onBack={onBack} icon={<Waves size={14} className="shrink-0 text-ink-faint" />} title={t('panel.workflow.gone')} subtitle="" />
       </ThreadPage>
     )
   }
   const state = task.done ? t(`toolcall.workflow.ended.${task.outcome ?? 'completed'}`) : t('panel.workflow.agent.running')
   return (
-    <ThreadPage>
+    <ThreadPage onBack={onBack}>
       <PaneHeader
         onBack={onBack}
         icon={<Waves size={14} className={cx('shrink-0', task.done ? 'text-ink-faint' : 'text-accent')} />}
         title={task.description}
-        subtitle={[task.workflowName, state].filter(Boolean).join(' · ')}
+        subtitle={[task.workflowName, phone ? state : null].filter(Boolean).join(' · ')}
+        state={<span className={cx('tool-line-state', task.done ? 'text-ink-faint' : 'text-accent')}>{state}</span>}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div className={phone ? 'min-h-0 flex-1 overflow-y-auto p-2' : 'tool-scroll'}>
         <WorkflowPhases progress={task.workflow} ended={task.done} onOpenAgent={showWorkflowAgent} />
       </div>
     </ThreadPage>
@@ -498,7 +626,7 @@ function WorkflowAgentThread({
   else body = null
 
   return (
-    <ThreadPage>
+    <ThreadPage onBack={onBack}>
       <PaneHeader
         onBack={onBack}
         backLabel={backLabel}
@@ -523,8 +651,22 @@ function WorkflowAgentThread({
 }
 
 /** One thread, over the list it was opened from: a screen of its own on a phone. */
-function ThreadPage({ children }: { children: ReactNode }) {
-  return usePhonePanel() ? <Screen>{children}</Screen> : <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+function ThreadPage({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+  const t = useTranslate()
+  const phone = usePhonePanel() !== null
+  const frame = usePanelFrame()
+  if (phone) return <Screen>{children}</Screen>
+  return (
+    <PanelPage title={t('panel.tab.agents')}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={(event) => {
+        // One thing at a time: out of full screen first, then back to the list, then the panel.
+        if (event.key !== 'Escape' || event.defaultPrevented || frame?.fullscreen) return
+        event.preventDefault()
+        event.stopPropagation()
+        onBack()
+      }}>{children}</div>
+    </PanelPage>
+  )
 }
 
 /** Back button, icon and two lines: the head every thread of the pane shares. */
@@ -535,6 +677,7 @@ function PaneHeader({
   title,
   subtitle,
   subtitleTitle,
+  state,
   children,
 }: {
   onBack: () => void
@@ -545,9 +688,14 @@ function PaneHeader({
   subtitle: string
   /** Full text on hover when the subtitle is cut. */
   subtitleTitle?: string | null
+  /** In a word, beside a page: a phone reads it in the subtitle. */
+  state?: ReactNode
   children?: ReactNode
 }) {
   const t = useTranslate()
+  const back = useRef<HTMLButtonElement>(null)
+  // The line that opened it is gone: the way back to it has the focus.
+  useEffect(() => { if (back.current && (document.activeElement === null || document.activeElement === document.body)) giveFocus(back.current) }, [])
   // On a phone the way back also knows where the thread was opened from.
   const panel = usePhonePanel()
   if (panel) {
@@ -555,24 +703,15 @@ function PaneHeader({
       mark={<span className="[&>svg]:size-5">{icon}</span>} back={panel.back} actions={children} />
   }
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-line px-2 py-1.5">
-      <TooltipButton
-        type="button"
-        onClick={onBack}
-        aria-label={backLabel ?? t('subagent.pane.back')}
-        className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint hover:text-ink"
-      >
-        <ArrowLeft size={15} />
-      </TooltipButton>
-      {icon}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-medium text-ink">{title}</span>
-        {subtitle ? (
-          <span className="block truncate text-[0.6875rem] text-ink-faint" title={subtitleTitle ?? undefined}>{subtitle}</span>
-        ) : null}
-      </span>
+    <PageStrip label={title} className="agent-strip">
+      <IconButton ref={back} size="sm" label={backLabel ?? t('subagent.pane.back')} onClick={onBack}><ArrowLeft size={16} /></IconButton>
+      <span aria-hidden="true" className="agent-strip-icon">{icon}</span>
+      <h3 className="agent-strip-name">{title}</h3>
+      {subtitle ? <span className="agent-strip-about" title={subtitleTitle ?? subtitle}>{subtitle}</span> : null}
+      <StripSpace />
+      {state}
       {children}
-    </div>
+    </PageStrip>
   )
 }
 
@@ -588,7 +727,7 @@ export function FollowedThread({ children }: { children: ReactNode }) {
     return () => thread.close()
   }, [thread])
   return (
-    <div ref={scroller} data-thread-scroller className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3">
+    <div ref={scroller} data-thread-scroller className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 roomy:px-4 roomy:py-5">
       <div className="flex flex-col gap-3">
         <ThreadScrollContext.Provider value={thread}>{children}</ThreadScrollContext.Provider>
       </div>

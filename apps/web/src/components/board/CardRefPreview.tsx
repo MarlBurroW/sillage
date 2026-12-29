@@ -6,6 +6,8 @@ import type { CardDto } from '@sillage/protocol'
 import { anchoredPosition } from '../../lib/anchored'
 import { cardHref } from '../../lib/card-refs'
 import { useTranslate } from '../../lib/i18n'
+import { markdownExcerpt } from '../../lib/markdown-excerpt'
+import { usePhoneLayout } from '../../lib/viewport'
 import { COLUMN_DOTS, columnLabel } from './columns'
 import { GitHubMark } from './GitHubMark'
 
@@ -79,7 +81,8 @@ export function useCardRefPreview(projectId: string | null, cards: Map<number, C
 export function CardPreview({ shown }: { shown: Shown }) {
   const t = useTranslate()
   const { card, rect } = shown
-  const excerpt = card.description.trim().replace(/\s+/g, ' ')
+  const plain = card.description.trim().replace(/\s+/g, ' ')
+  const excerpt = usePhoneLayout() ? (plain.length > EXCERPT_CHARS ? `${plain.slice(0, EXCERPT_CHARS)}…` : plain) : markdownExcerpt(card.description, EXCERPT_CHARS)
   const issue = card.external && !card.external.detached ? card.external : null
 
   return createPortal(
@@ -96,20 +99,20 @@ export function CardPreview({ shown }: { shown: Shown }) {
       <p className="text-sm font-semibold leading-snug text-ink">{card.title}</p>
       {excerpt ? (
         <p className="line-clamp-4 text-xs leading-relaxed text-ink-soft">
-          {excerpt.length > EXCERPT_CHARS ? `${excerpt.slice(0, EXCERPT_CHARS)}…` : excerpt}
+          {excerpt}
         </p>
       ) : null}
       {card.conversations.length > 0 || issue ? (
         <div className="flex items-center gap-3 text-[0.6875rem] text-ink-faint">
           {card.conversations.length > 0 ? (
             <span className="inline-flex items-center gap-1">
-              <MessageSquare size={11} />
+              <MessageSquare size={11} className="roomy:size-3" />
               {t('board.card.sessions', { count: card.conversations.length })}
             </span>
           ) : null}
           {issue ? (
             <span className="inline-flex items-center gap-1">
-              <GitHubMark size={11} />
+              <GitHubMark size={11} className="roomy:size-3" />
               {issue.number}
             </span>
           ) : null}

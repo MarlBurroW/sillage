@@ -8,21 +8,12 @@ import { type LineupFacts, formatListPrice } from '../../lib/benchmark-lineup'
 import { RUN_STATUS_LABELS, RUN_TONES } from '../../lib/benchmarks'
 import { DRAG_GRIP } from '../../lib/drag-sensors'
 import { locale, useTranslate } from '../../lib/i18n'
+import type { LockedVariant } from '../../lib/use-lineup'
 import { AgentIcon } from '../AgentIcon'
 import { useAgentSettings } from '../chat/agent-settings'
 import { Button, Field, IconButton, cx, useFinePointer } from '../ui'
 import { Tooltip } from '../ui/Tooltip'
 import { VariantFields } from './VariantEditor'
-
-/** What an existing variant of a benchmark brings to its row: it ran, so its settings are frozen. */
-export interface LockedVariant {
-  runs: BenchmarkRunDto[]
-  cliVersion: string | null
-  /** Exact model and effort, for the second line and the tooltip. */
-  technicalLabel: string
-  /** `running`: a run is under way, so the server refuses the removal. */
-  removal: 'free' | 'confirm' | 'running'
-}
 
 interface RowShell {
   rowKey: string
@@ -226,7 +217,7 @@ export function VariantRow({
             aria-label={t(shell.expanded ? 'benchmark.lineup.collapse' : 'benchmark.lineup.expand', { name })}
             className="flex min-w-0 flex-1 flex-col items-start rounded-md px-1.5 py-1 text-left hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent disabled:hover:bg-transparent"
           >
-            <span className={cx('w-full truncate text-sm font-medium text-ink', removed && 'text-ink-faint line-through')} data-lineup-title>{name}</span>
+            <span className={cx('w-full truncate text-sm font-medium text-ink', removed && 'text-ink-faint line-through')} data-lineup-title="">{name}</span>
             {/* Wraps rather than truncating: on a phone the exact model id would shrink to nothing. */}
             <span className="flex w-full min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-ink-faint">
               <span className="max-w-full truncate font-mono text-[0.6875rem]">{modelId ?? t('composer.select.default')}</span>
@@ -330,7 +321,8 @@ export function BrokenVariantRow({ shell, agent, label, onRemove }: {
   )
 }
 
-function runsText(t: ReturnType<typeof useTranslate>, runs: BenchmarkRunDto[]): string {
+/** « Run 1 : réussi · Run 2 : échoué ». */
+export function runsText(t: ReturnType<typeof useTranslate>, runs: BenchmarkRunDto[]): string {
   return [...runs].sort((a, b) => a.repetition - b.repetition)
     .map((run) => t('benchmark.lineup.runStatus', { run: t('benchmark.table.repetition', { n: run.repetition }), status: t(RUN_STATUS_LABELS[run.status]) }))
     .join(' · ')

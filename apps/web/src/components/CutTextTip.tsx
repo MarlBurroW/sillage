@@ -49,6 +49,8 @@ export function CutTextTip() {
     const onOver = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' || (on && event.target instanceof Node && on.contains(event.target))) return
       hide()
+      // Something is being carried over it, or a text selected: the name would cover the place it goes to.
+      if (event.buttons !== 0) return
       const { target } = event
       timer = setTimeout(() => {
         const node = cutAt(target)

@@ -1,14 +1,14 @@
 import { LoaderCircle, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import type { ConversationDto, ExportItemDto, ExportItemsDto, ExportOptions, ExportSelectionDto } from '@sillage/protocol'
+import { useState } from 'react'
+import type { ConversationDto, ExportOptions, ExportSelectionDto } from '@sillage/protocol'
 import { agentLabel } from '../../../lib/agent-identities'
-import { exportUrl, exportImageUrl } from '../../../lib/conversation-export'
-import { api } from '../../../lib/api'
+import { exportImageUrl } from '../../../lib/conversation-export'
 import { useTranslate } from '../../../lib/i18n'
 import { useMediaQuery } from '../../../lib/viewport'
 import { AgentIcon } from '../../AgentIcon'
 import { Banner, Button, Field, IconButton, Select, cx } from '../../ui'
 import { CheckField, textareaClass } from './controls'
+import { exportChoices, useExportItems } from './use-export-items'
 type ToolOptions = ExportOptions['tools']
 
 function ToolSettings({ value, onChange }: { value: ToolOptions; onChange: (value: ToolOptions) => void }) {
@@ -28,41 +28,10 @@ export function ContentSelection({ draftId, source, options, setOptions, total, 
   draftId: string; source: ConversationDto; options: ExportOptions; setOptions: (options: ExportOptions) => void; total: number; selection?: ExportSelectionDto
 }) {
   const t = useTranslate()
-  const [query, setQuery] = useState('')
+  const { query, setQuery, items, more, loading, error, loadMore } = useExportItems(draftId)
+  const { patch, setRange, beginAt, endAt, state, toggleItem, toggleImage, inherit, override: setOverride } = exportChoices(options, setOptions)
   const wide = useMediaQuery('(min-width: 1024px)')
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [items, setItems] = useState<ExportItemDto[]>([])
-  const [next, setNext] = useState<number | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const request = useRef<AbortController | null>(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    request.current?.abort(); request.current = controller
-    setItems([]); setNext(null); setLoading(true); setError('')
-    const timer = setTimeout(() => {
-      void api.get<ExportItemsDto>(exportUrl(draftId) + '/items?query=' + encodeURIComponent(query), controller.signal).then(page => {
-        setItems(page.items); setNext(page.next); setLoading(false)
-      }).catch(error => { if (!controller.signal.aborted) { setError(String(error.message)); setLoading(false) } })
-    }, query ? 200 : 0)
-    return () => { clearTimeout(timer); controller.abort() }
-  }, [draftId, query])
-  const loadMore = async () => {
-    const controller = request.current
-    if (!controller || controller.signal.aborted) return
-    setLoading(true)
-    try {
-      const page = await api.get<ExportItemsDto>(exportUrl(draftId) + '/items?offset=' + next + '&query=' + encodeURIComponent(query), controller.signal)
-      setItems(previous => [...previous, ...page.items]); setNext(page.next)
-    } catch (error) { if (!controller.signal.aborted) setError(error instanceof Error ? error.message : t('export.failed')) }
-    finally { if (!controller.signal.aborted) setLoading(false) }
-  }
-  const patch = (value: Partial<ExportOptions>) => setOptions({ ...options, ...value })
-  const toggle = (list: string[], id: string) => list.includes(id) ? list.filter(value => value !== id) : [...list, id]
-  const setRange = (from: string | null, to: string | null) => patch({
-    from, to,
-    images: options.images.filter(id => (from === null || Number(id.split('.')[0]) >= Number(from)) && (to === null || Number(id.split('.')[0]) <= Number(to))),
-  })
   return <div className="min-h-0 flex-1 overflow-y-auto">
     <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[280px_minmax(0,1fr)]">
       <details open={wide || settingsOpen} onToggle={event => { if (!wide) setSettingsOpen(event.currentTarget.open) }}
@@ -103,17 +72,11 @@ export function ContentSelection({ draftId, source, options, setOptions, total, 
         {error && <Banner>{error}</Banner>}
         <div className="mt-4 divide-y divide-line">
           {items.map(item => {
-            const excluded = options.excluded.includes(item.id)
-            const outside = (options.from !== null && Number(item.id) < Number(options.from)) || (options.to !== null && Number(item.id) > Number(options.to))
-            const override = options.toolOverrides[item.id]
-            const hidden = item.kind === 'tool' && (override ?? options.tools).mode === 'hidden'
+            const { excluded, outside, override, hidden, included } = state(item)
             return <article key={item.id} className={cx('py-4', (excluded || outside || hidden) && 'opacity-60')} data-export-item={item.id}>
               <div className="flex items-start gap-3">
-                <input aria-label={t('export.include')} aria-describedby={'export-item-' + item.id} type="checkbox" checked={!excluded && !outside && !hidden} disabled={outside || hidden}
-                  onChange={() => {
-                    const removed = options.images.filter(id => !item.images.some(image => image.id === id))
-                    patch({ excluded: toggle(options.excluded, item.id), images: excluded ? options.images : removed })
-                  }} className="mt-1 size-4 shrink-0 accent-[var(--sg-accent)]" />
+                <input aria-label={t('export.include')} aria-describedby={'export-item-' + item.id} type="checkbox" checked={included} disabled={outside || hidden}
+                  onChange={() => toggleItem(item)} className="mt-1 size-4 shrink-0 accent-[var(--sg-accent)]" />
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center gap-2 text-xs font-medium text-ink-faint">
                     {item.role === 'assistant' && <AgentIcon agent={source.agent} size={14} />}
@@ -122,21 +85,17 @@ export function ContentSelection({ draftId, source, options, setOptions, total, 
                   <p id={'export-item-' + item.id} className="line-clamp-4 whitespace-pre-wrap break-words text-sm leading-relaxed">{item.text}</p>
                   {hidden && <p className="mt-1 text-xs text-ink-faint">{t('export.tools.omitted')}</p>}
                   {item.kind !== 'tool' && <div className="mt-2 flex flex-wrap gap-1">
-                    <Button size="sm" variant="ghost" className={options.from === item.id ? 'bg-accent/10 text-accent' : undefined} aria-pressed={options.from === item.id} onClick={() => setRange(item.id, options.to && Number(options.to) < Number(item.id) ? null : options.to)}>{t('export.range.beginHere')}</Button>
-                    <Button size="sm" variant="ghost" className={options.to === item.id ? 'bg-accent/10 text-accent' : undefined} aria-pressed={options.to === item.id} onClick={() => setRange(options.from && Number(options.from) > Number(item.id) ? null : options.from, item.id)}>{t('export.range.endHere')}</Button>
+                    <Button size="sm" variant="ghost" className={options.from === item.id ? 'bg-accent/10 text-accent' : undefined} aria-pressed={options.from === item.id} onClick={() => beginAt(item.id)}>{t('export.range.beginHere')}</Button>
+                    <Button size="sm" variant="ghost" className={options.to === item.id ? 'bg-accent/10 text-accent' : undefined} aria-pressed={options.to === item.id} onClick={() => endAt(item.id)}>{t('export.range.endHere')}</Button>
                   </div>}
                   {item.kind === 'tool' && !excluded && <details className="mt-2 text-xs text-ink-faint">
                     <summary className="min-h-8 cursor-pointer">{t('export.tools.override')}</summary>
-                    <CheckField checked={!override} onChange={() => {
-                      const toolOverrides = { ...options.toolOverrides }
-                      if (override) delete toolOverrides[item.id]; else toolOverrides[item.id] = { ...options.tools }
-                      patch({ toolOverrides })
-                    }}>{t('export.tools.inherit')}</CheckField>
-                    {override && <ToolSettings value={override} onChange={value => patch({ toolOverrides: { ...options.toolOverrides, [item.id]: value } })} />}
+                    <CheckField checked={!override} onChange={() => inherit(item)}>{t('export.tools.inherit')}</CheckField>
+                    {override && <ToolSettings value={override} onChange={value => setOverride(item.id, value)} />}
                   </details>}
                   {!excluded && !outside && item.images.map(image => <div key={image.id} className="mt-3">
                     <CheckField checked={options.images.includes(image.id)} disabled={!image.available}
-                      onChange={() => patch({ images: toggle(options.images, image.id) })}>{image.label || t('export.images.select')}</CheckField>
+                      onChange={() => toggleImage(image.id)}>{image.label || t('export.images.select')}</CheckField>
                     {!image.available && <p className="text-xs text-ink-faint">{t('export.images.unavailable')}</p>}
                     {options.images.includes(image.id) && <img src={exportImageUrl(draftId, image.id)} alt={image.label} className="mt-1 max-h-60 max-w-full rounded border border-line object-contain" />}
                   </div>)}
@@ -146,7 +105,7 @@ export function ContentSelection({ draftId, source, options, setOptions, total, 
           })}
         </div>
         {loading && <p role="status" className="flex items-center gap-2 py-4 text-sm text-ink-faint"><LoaderCircle size={15} className="motion-safe:animate-spin" />{t('export.loading')}</p>}
-        {!loading && next !== null && <Button variant="secondary" onClick={() => void loadMore()}>{t('export.loadMore')}</Button>}
+        {!loading && more && <Button variant="secondary" onClick={() => void loadMore()}>{t('export.loadMore')}</Button>}
         {!loading && !items.length && <p className="py-6 text-sm text-ink-faint">{t(query ? 'export.search.none' : 'export.empty')}</p>}
       </div>
     </div>

@@ -11,7 +11,7 @@ Sillage te dit quand une nouvelle version sort, se met à jour tout seul là où
 
 ## Voir ta version et chercher une mise à jour
 
-Ouvre **Réglages › À propos**. Le groupe **Version** montre la version **Installée**, la **Dernière publiée** et la date de build. Les administrateurs peuvent cliquer sur **Vérifier maintenant**. Quand une version plus récente existe, **Mise à jour disponible** apparaît, un point marque **À propos** dans la liste des réglages et, pour les administrateurs, **Paramètres** dans le rail. Sur Desktop, le point du rail attend que la nouvelle version soit téléchargée et prête.
+Ouvre **Réglages › À propos**. Le haut de la page donne ta version, s’il en existe une plus récente, et la date de build. Les administrateurs peuvent cliquer sur **Vérifier maintenant**. Quand une version plus récente existe, la page la nomme avec le bouton qui l’apporte, un point marque **À propos** dans la liste des réglages et, pour les administrateurs, **Réglages** dans le rail. Sur Desktop, le point du rail attend que la nouvelle version soit téléchargée et prête.
 
 Sur Server, Sillage vérifie toutes les heures. Les administrateurs reçoivent une notification par nouvelle version ; pour une installation par script ou macOS, elle a un bouton qui mène à la mise à jour.
 
@@ -19,7 +19,7 @@ Sur Server, Sillage vérifie toutes les heures. Les administrateurs reçoivent u
 
 La façon de faire dépend de la manière dont Sillage a été installé. **Réglages › À propos** sait laquelle, et montre la bonne action.
 
-- **Script ou installation macOS** : un administrateur clique sur le bouton « Mettre à jour vers <version> » et confirme avec **Mettre à jour**. Sillage télécharge et passe à la nouvelle version, puis redémarre ; la page se recharge toute seule quand la nouvelle version répond. La boîte de dialogue indique combien de sessions travaillent à cet instant. Les conversations en cours sont interrompues, puis [reprennent toutes seules](#apres-un-redemarrage-ou-un-crash), et le service est indisponible quelques secondes. En cas d’échec, la page montre le journal et **Réessayer**. Relancer le script d’installation fonctionne aussi.
+- **Script ou installation macOS** : un administrateur clique sur **Mettre à jour** (le bouton « Mettre à jour vers <version> » sur un téléphone) et confirme. Sillage télécharge et passe à la nouvelle version, puis redémarre ; la page se recharge toute seule quand la nouvelle version répond. La boîte de dialogue indique combien de sessions travaillent à cet instant. Les conversations en cours sont interrompues, puis [reprennent toutes seules](#apres-un-redemarrage-ou-un-crash), et le service est indisponible quelques secondes. En cas d’échec, la page montre le journal et **Réessayer**. Relancer le script d’installation fonctionne aussi.
 - **Docker** : la page affiche la commande de récupération, `docker pull ghcr.io/marlburrow/sillage:<version>` ; récupère la nouvelle image, puis recrée le conteneur.
 - **Kubernetes** : le chart fait tourner la même image, donc la page affiche les consignes Docker. Mets plutôt le chart à jour, avec `helm upgrade sillage ./deploy/helm/sillage --reuse-values --set image.tag=<version>`. Les migrations s’exécutent au démarrage.
 - **Autres installations** (un dépôt cloné, une disposition manuelle) : récupère la nouvelle version sur GitHub. La page le dit.
@@ -58,10 +58,10 @@ Les exécutions planifiées, celles des benchmarks et les tâches lancées par l
 
 ## Recharger une page ouverte
 
-Sur Server, après une mise à jour, une page laissée ouverte fait encore tourner la version précédente. Une carte affiche **Sillage a été mis à jour** avec **Recharger** ; **Plus tard** la replie en pastille. Un message non envoyé survit au rechargement. Sur un téléphone ou une tablette, la page passe toute seule à la nouvelle version quand Sillage est à l’arrière-plan et que rien n’est en cours ; la carte ne s’affiche que si ce moment ne vient pas.
+Sur Server, après une mise à jour, une page laissée ouverte fait encore tourner la version précédente. Une carte affiche **Sillage a été mis à jour** avec **Recharger** ; **Plus tard** la réduit à une ligne. Un message non envoyé survit au rechargement. Sur un téléphone ou une tablette, la page passe toute seule à la nouvelle version quand Sillage est à l’arrière-plan et que rien n’est en cours ; la carte ne s’affiche que si ce moment ne vient pas.
 
 ## Lire ce qu’apporte une version
 
-**Réglages › Notes de version** liste les versions récentes, la plus récente d’abord. Les versions plus récentes que la tienne et celle installée s’ouvrent en entier ; les plus anciennes se replient sur leur première phrase. Quand une version plus récente existe, une carte en haut propose **Aller à la mise à jour**, qui mène à **Réglages › À propos**. **Versions plus anciennes sur GitHub** mène à GitHub. Les notes elles-mêmes sont publiées en anglais.
+**Réglages › Notes de version** liste les versions récentes, la plus récente d’abord. Les versions plus récentes que la tienne et celle installée s’ouvrent en entier ; les plus anciennes se replient sur leur première phrase. Quand une version plus récente existe, un avis en haut propose **Aller à la mise à jour**, qui mène à **Réglages › À propos**. **Versions plus anciennes sur GitHub** mène à GitHub. Les notes elles-mêmes sont publiées en anglais.
 
 Après une mise à jour, la première fois que tu ouvres la nouvelle version, Sillage affiche une fenêtre **Nouveautés** avec ses temps forts, dans ta langue. Une version corrective sans temps forts n’affiche qu’une notification, **Mise à jour installée**, avec **Voir les notes**. Sur la page des notes de version, tu peux rouvrir la fenêtre avec le bouton « Revoir les nouveautés de la <version> » et la désactiver avec **Montrer les nouveautés après une mise à jour**.

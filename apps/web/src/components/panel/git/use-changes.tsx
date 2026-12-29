@@ -3,6 +3,7 @@ import type { GitArea, GitChangeDto, GitRepoStatusDto } from '@sillage/protocol'
 import { parseUnifiedDiff } from '../../../lib/diff'
 import { useGitAction, useGitFileDiff } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
+import { usePhoneLayout } from '../../../lib/viewport'
 import { ConfirmDialog } from '../../ui'
 import { splitPath } from './change-kind'
 import { failureNotice, useGitPane } from './context'
@@ -10,6 +11,7 @@ import { failureNotice, useGitPane } from './context'
 /** Into the commit, out of it, or thrown away: the last one only once `dialog`, to render, has asked. */
 export function useChanges(repo: GitRepoStatusDto) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { scope, notify } = useGitPane()
   const stage = useGitAction<{ paths?: string[] }>(scope, 'stage')
   const unstage = useGitAction<{ paths?: string[] }>(scope, 'unstage')
@@ -36,7 +38,7 @@ export function useChanges(repo: GitRepoStatusDto) {
       title={
         discarding && discarding.length === 1
           ? t('git.changes.discard.title', { name: splitPath(discarding[0]!.path).name })
-          : t('git.changes.discardAll.title')
+          : t(phone ? 'git.changes.discardAll.title' : 'git.changes.desk.discardAll.title')
       }
       confirmLabel={t('git.changes.discard.confirm')}
       tone="critical"
@@ -47,10 +49,10 @@ export function useChanges(repo: GitRepoStatusDto) {
         <p>
           {discarding[0]!.kind === 'untracked'
             ? t('git.changes.discard.body.untracked')
-            : t('git.changes.discard.body.tracked')}
+            : t(phone ? 'git.changes.discard.body.tracked' : 'git.changes.desk.discard.tracked')}
         </p>
       ) : (
-        <p>{t('git.changes.discardAll.body', { count: discarding?.length ?? 0 })}</p>
+        <p>{t(phone ? 'git.changes.discardAll.body' : 'git.changes.desk.discardAll.body', { count: discarding?.length ?? 0 })}</p>
       )}
     </ConfirmDialog>
   )
@@ -126,11 +128,13 @@ export function useChangePage(changes: GitChangeDto[]) {
   const lastPage = Math.max(0, Math.ceil(filtered.length / PAGE_SIZE) - 1)
   const currentPage = Math.min(page, lastPage)
   const start = currentPage * PAGE_SIZE
+  // The same array until the files change: their lines are drawn from it.
+  const shown = useMemo(() => filtered.slice(start, start + PAGE_SIZE), [filtered, start])
   return {
     query,
     setQuery: (next: string) => { setQuery(next); setPage(0) },
     searchable: changes.length > PAGE_SIZE || query !== '',
-    filtered, shown: filtered.slice(start, start + PAGE_SIZE), start, pageSize: PAGE_SIZE, currentPage, lastPage, setPage,
+    filtered, shown, start, pageSize: PAGE_SIZE, currentPage, lastPage, setPage,
   }
 }
 

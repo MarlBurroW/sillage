@@ -36,8 +36,9 @@ Sillage, do not have the library.
    (**Search in**): **My sources** (the sources already added) or,
    for an administrator, **Public directory · skills.sh** (the public directory, including
    repositories not added yet; at least two characters).
-3. Read a result's description, then click **Install…**. The dialog shows the
-   skill's files; choose the **Destination** and click **Install skill**.
+3. Read a result's description, then click **Install**. The dialog has the whole
+   description, and the skill's instructions when it comes from one of your sources; choose the
+   **Destination** and click **Install skill**.
 
 Installing from a repository adds it as a source, so the skill can be updated later. Only an
 administrator can add a source, so only an administrator installs from the public directory.
@@ -52,12 +53,16 @@ every CLI receives it, and the original stays where it is.
 
 Open a skill from the **Installed** tab. You edit its **Name** (also its
 folder name and its command), its **Description** and its instructions, then
-**Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too). Supporting files, such as scripts,
-references and assets, are listed under **Files**: create, upload or delete them.
-Agents read these only when they need them.
+**Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too, <kbd>⌘</kbd>+<kbd>S</kbd> on a Mac). Supporting
+files, such as scripts, references and assets, are listed beside the instructions (under
+**Files** on a phone): create, upload or delete them. On a computer you edit several of
+them and save once, for all. Agents read these only when they need them.
+
+If the `SKILL.md` of a skill is damaged, or its name no longer matches its folder, the list and the
+page of the skill say so and offer to repair it.
 
 The skill's actions menu offers **Disable** (the skill stays in the library but is not
-delivered), **Export (.zip)**, **Duplicate…**, **Move…**
+delivered; on a computer, the switch on its line in the list does it too), **Export (.zip)**, **Duplicate…**, **Move…**
 (for example from a project to the global library) and **Delete**. Open sessions
 follow changes to the library on their own, with no restart on your side: Antigravity and Copilot
 restart their process before the next turn, keeping the conversation. A note on the page warns when
@@ -71,7 +76,7 @@ skills by the project's owner.
 
 A skill installed from a source remembers where it came from. In the **Updates** tab,
 an administrator clicks **Check for updates**: Sillage lists the skills whose source has a newer version, and
-**Update available** marks them in the list. Click **Review** to compare, then
+a tag marks them in the list. Click **Review** to compare, then
 **Apply the update**, or tick several and update the selection. A skill you
 changed locally (**Modified locally**) is left out of bulk updates: review it on its own, since
 applying the update overwrites your changes. Imported files have no source and are updated by hand.

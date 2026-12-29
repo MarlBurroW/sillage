@@ -95,23 +95,23 @@ try {
   // the Git panel opened above stays open across navigation: include hidden buttons to find it.
   const header = (page) => page.locator('header').filter({ has: page.getByRole('button', { name: /^(Ouvrir|Fermer) le panneau$/, includeHidden: true }) })
 
-  const worktreeBar = (page) => page.getByRole('region', { name: 'Worktree de la conversation' })
+  const place = (page) => page.locator('[data-conversation-toolbar] [data-session-place]')
 
   // Desktop worktree thread: branch, uncommitted-change status, click opens Git tab.
   const desk = await session({ width: 1440, height: 900 }, false)
   await desk.page.goto(`${base}/p/${desk.project.id}/c/${desk.hero.id}`)
-  const label = worktreeBar(desk.page).getByText('feat/offline-cache', { exact: true })
+  const label = place(desk.page).getByText('feat/offline-cache', { exact: true })
   await label.waitFor()
   assert.equal((await label.innerText()).trim(), 'feat/offline-cache', 'Le nom du worktree n’est pas répété quand il vaut la branche')
   await desk.page.screenshot({ path: join(shots, 'workspace-label-desktop.png'), clip: { x: 0, y: 0, width: 1440, height: 120 } })
-  await worktreeBar(desk.page).getByRole('button', { name: 'Voir le Git' }).click()
+  await desk.page.locator('[data-conversation-toolbar]').getByRole('button', { name: /^Changements/ }).click()
   const panel = desk.page.locator('[data-panel="workspace"]')
-  await panel.getByRole('button', { name: /^Espace de travail/ }).waitFor()
+  await panel.getByRole('tab', { name: /^Changements/ }).waitFor()
   console.log('OK : branche du worktree affichée, onglet Git ouvert au clic.')
 
   // Project-root thread: main-tree branch.
   await desk.page.goto(`${base}/p/${desk.project.id}/c/${desk.rooted.id}`)
-  await header(desk.page).getByRole('button', { name: /^Dossier du projet · Branche main/ }).waitFor()
+  await desk.page.locator('[data-conversation-toolbar]').getByRole('button', { name: /^Dossier du projet · Branche main/ }).waitFor()
   console.log('OK : branche de l’arbre principal affichée à la racine.')
   assert.deepEqual(desk.errors, [])
 
@@ -147,7 +147,7 @@ try {
     await delay(1000)
   }
   await desk.page.goto(`${base}/p/${desk.project.id}/c/${desk.hero.id}`)
-  await worktreeBar(desk.page).getByText('Introuvable', { exact: true }).waitFor()
+  await place(desk.page).getByText('Introuvable', { exact: true }).waitFor()
   console.log('OK : worktree disparu signalé.')
 
   console.log('OK : branche et worktree de l’en-tête vérifiés sur grand écran et au téléphone.')

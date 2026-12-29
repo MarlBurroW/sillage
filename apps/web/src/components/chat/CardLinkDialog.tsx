@@ -6,10 +6,13 @@ import { useCards } from '../../lib/cards'
 import { useSetConversationCard } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
 import { fieldAttributes } from '../../lib/field-kind'
+import { usePhoneLayout } from '../../lib/viewport'
+import { hasWords, typedWords } from '../../lib/typed-words'
 import { Badge, Banner, Button, useFinePointer } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { TagChip } from '../board/CardTags'
 import { COLUMN_TONES, columnLabel } from '../board/columns'
+import { KeyPanel } from '../../routes/conversation/KeyPanel'
 
 /**
  * Choosing the card a conversation handles, for sessions not started from the board. Open cards
@@ -24,15 +27,16 @@ export function CardLinkDialog({ conversation, open, onClose, onLinked }: {
   onLinked: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: cards, isPending } = useCards(open ? conversation.projectId : undefined)
   const setCard = useSetConversationCard()
   const [query, setQuery] = useState('')
   const fine = useFinePointer()
-  const search = query.trim().replace(/^#/, '').toLocaleLowerCase()
+  const search = typedWords(query.trim().replace(/^#/, ''))
   const rank = (card: CardDto) => CARD_COLUMNS.indexOf(card.column)
   const shown = (cards ?? [])
-    .filter((card) => (search
-      ? `${card.number} ${card.title} ${card.tags.map((tag) => tag.name).join(' ')}`.toLocaleLowerCase().includes(search)
+    .filter((card) => (search.length > 0
+      ? hasWords(search, String(card.number), card.title, ...card.tags.map((tag) => tag.name))
       : !CARD_CLOSED_COLUMNS.includes(card.column)))
     .sort((a, b) => rank(a) - rank(b) || a.position - b.position)
 
@@ -43,6 +47,28 @@ export function CardLinkDialog({ conversation, open, onClose, onLinked }: {
       onClose()
     },
   })
+
+  if (!phone) return !open ? null : (
+    <KeyPanel tool="card" title={t('conversation.card.link.title')} hint={t('conversation.card.link.hint')} search={t('conversation.card.link.search')}
+      query={query} onQuery={setQuery} current={conversation.card?.id} onPick={attach} onClose={() => { setQuery(''); onClose() }}
+      empty={isPending ? null : t(search.length > 0 ? 'card.picker.empty' : 'conversation.card.link.noneOpen')}
+      head={<>
+        {setCard.isError ? <div className="mx-2 mb-2"><Banner>{setCard.error.message}</Banner></div> : null}
+        {conversation.card ? (
+          <div className="set-linked">
+            <span className="min-w-0 flex-1 truncate">{t('conversation.card.link.current', { number: conversation.card.number, title: conversation.card.title })}</span>
+            <Button size="low" variant="ghost" icon={<Unlink size={14} />} disabled={setCard.isPending} onClick={() => attach(null)}>{t('conversation.card.detach')}</Button>
+          </div>
+        ) : null}
+      </>}
+      foot={<Link to={`/p/${conversation.projectId}/board`} onClick={onClose} className="set-opt"><SquareKanban size={16} aria-hidden="true" className="set-icon" />{t('conversation.card.link.board')}</Link>}
+      lines={shown.map((card) => ({
+        value: card.id, words: card.title, off: setCard.isPending || card.id === conversation.card?.id, name: card.title,
+        icon: <span className="turn-number">#{card.number}</span>,
+        detail: card.tags.length > 0 ? card.tags.map((tag) => tag.name).join(', ') : undefined,
+        aside: <Badge tone={COLUMN_TONES[card.column]}>{columnLabel(card.column)}</Badge>,
+      }))} />
+  )
 
   return (
     <Sheet.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
@@ -92,7 +118,7 @@ export function CardLinkDialog({ conversation, open, onClose, onLinked }: {
             </li>
           ))}
           {!isPending && shown.length === 0 ? (
-            <li className="px-2 py-4 text-sm text-ink-faint">{t(search ? 'card.picker.empty' : 'conversation.card.link.noneOpen')}</li>
+            <li className="px-2 py-4 text-sm text-ink-faint">{t(search.length > 0 ? 'card.picker.empty' : 'conversation.card.link.noneOpen')}</li>
           ) : null}
         </ul>
         {setCard.isError ? <div className="px-5 pb-3"><Banner>{setCard.error.message}</Banner></div> : null}

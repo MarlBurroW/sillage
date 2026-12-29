@@ -1,19 +1,39 @@
 import { Eye, Pencil } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { Markdown } from '../chat/Markdown'
-import { cx } from '../ui'
+import { Field, FieldLabel, Segmented, TextArea, TextPreview, cx } from '../ui'
 
 /** Shared creation/edit fields with a preview preserving input. */
-export function CardEditor({ title, description, onChange, disabled = false }: {
+export function CardEditor({ title, description, onChange, disabled = false, titleName }: {
   title: string
   description: string
   onChange: (value: { title: string; description: string }) => void
   disabled?: boolean
+  /** For what sends the reader back to it: the foot of a window that has no title yet. */
+  titleName?: string
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const descriptionId = useId()
   const [preview, setPreview] = useState(false)
+  if (!phone) return (
+    <div className="flex flex-col gap-4">
+      <Field label={t('board.card.title')} name={titleName} value={title} disabled={disabled} maxLength={200} autoComplete="off" placeholder={t('board.card.new.placeholder')}
+        onChange={(event) => onChange({ title: event.target.value, description })} />
+      <div>
+        <FieldLabel htmlFor={preview ? undefined : descriptionId} hint={t('board.editor.hint')} action={
+          <Segmented low tabs label={t('board.card.description')} value={preview ? 'preview' : 'write'} onChange={(next) => setPreview(next === 'preview')}
+            options={[{ value: 'write', label: t('board.editor.write') }, { value: 'preview', label: t('board.editor.preview') }]} />
+        }>{t('board.card.description')}</FieldLabel>
+        {preview ? <TextPreview label={t('board.editor.preview')}><Markdown text={description || t('board.editor.emptyPreview')} /></TextPreview> : (
+          <TextArea tall id={descriptionId} value={description} disabled={disabled} maxLength={20000} placeholder={t('board.editor.placeholder')}
+            onChange={(event) => onChange({ title, description: event.target.value })} />
+        )}
+      </div>
+    </div>
+  )
   return (
     <div className="flex flex-col gap-5">
       <label className="flex flex-col gap-2 text-sm font-medium text-ink-soft">

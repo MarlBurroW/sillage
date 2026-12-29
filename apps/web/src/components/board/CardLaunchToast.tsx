@@ -46,6 +46,21 @@ export function CardLaunchToast({ id, notice }: { id: string; notice: CardLaunch
     </>
   )
 
+  /** A line each, as high as the keys of any other. */
+  const lines = (
+    <ul className="-mx-2 mt-1 flex flex-col">
+      {shown.map((session) => (
+        <li key={session.conversationId}>
+          <button type="button" onClick={() => open(session)} className="flex h-(--sg-control-low) w-full min-w-0 items-center gap-1.5 rounded-md px-2 text-left text-13 hover:bg-surface-high">
+            <span className="shrink-0 tabular-nums text-ink-faint">#{session.number}</span>
+            <span className="min-w-0 truncate">{session.title}</span>
+          </button>
+        </li>
+      ))}
+      {rest > 0 ? <li className="px-2 pt-1 text-xs text-ink-faint">{t('board.launch.toast.more', { count: rest })}</li> : null}
+    </ul>
+  )
+
   return (
     <ToastFrame
       id={id}
@@ -56,7 +71,7 @@ export function CardLaunchToast({ id, notice }: { id: string; notice: CardLaunch
       open={only ? { label: t('toast.cli.open'), run: () => open(only) } : undefined}
       answers={only ? null : list}
     >
-      {list}
+      {lines}
     </ToastFrame>
   )
 }

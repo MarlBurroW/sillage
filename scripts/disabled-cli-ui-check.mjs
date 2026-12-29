@@ -92,7 +92,9 @@ try {
     // 1. Explicit `?agent=claude`: the banner explains, the composer refuses input.
     await page.goto(`${base}/p/${project.id}/c/new?agent=claude`)
     await page.getByText('Désactivé dans la configuration du serveur.').first().waitFor()
-    assert.equal(await page.getByPlaceholder('Conversation en lecture seule').isDisabled(), true)
+    // Beside the reason, the field of a desk keeps its own words; a phone has room for one sentence.
+    const refused = page.getByPlaceholder(viewport.name === 'phone' ? 'Conversation en lecture seule' : /^Écris ton message/)
+    assert.equal(await refused.isDisabled(), true)
     await page.waitForLoadState('networkidle')
     assert.equal(await page.getByText('Liste des modèles indisponible').count(), 0)
     assert.equal(await page.getByText("La consommation de ce CLI n'a pas pu être lue.").count(), 0)

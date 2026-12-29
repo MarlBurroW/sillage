@@ -1,8 +1,10 @@
 import { ChevronDown, ShieldAlert } from 'lucide-react'
 import { useRef } from 'react'
 import { SettingsSurface, type SettingGroup } from '../chat/ComposerSettings'
-import { isSearchableModels, RefreshButton, SettingOptions, SettingsHeading } from '../chat/SettingsPanel'
-import { Select } from '../ui'
+import { isSearchableModels, RefreshButton, SettingOptions, SettingsBody, SettingsHeading } from '../chat/SettingsPanel'
+import { SelfSaved, type SelfSave } from '../settings/SettingsKit'
+import { FieldRow, RowBelow, RowCause, Select } from '../ui'
+import { cautionOf } from './setting-order'
 
 /**
  * Settings category as a select, matching account defaults. A long model catalog gets the
@@ -30,6 +32,27 @@ export function GroupField({ group }: { group: SettingGroup }) {
   )
 }
 
+/** Its control alone, where the line already says its name. */
+export function GroupControl({ group }: { group: SettingGroup }) {
+  return isSearchableModels(group) ? <ModelField group={group} /> : <Select value={group.value} options={group.options} onChange={group.onChange} />
+}
+
+/**
+ * The same category as a line of a card, on larger screens, with what a value that removes a
+ * safeguard means under it for as long as it stands. `save` where it is kept as soon as it is
+ * chosen, with the words for a refusal.
+ */
+export function SettingLine({ group, save, refused }: { group: SettingGroup; save?: SelfSave; refused?: string }) {
+  const caution = cautionOf(group)
+  return (
+    <>
+      <FieldRow icon={group.icon} label={group.label} status={save ? <SelfSaved save={save} /> : undefined}><GroupControl group={group} /></FieldRow>
+      {save?.isError ? <RowBelow><RowCause live tone="critical">{refused}</RowCause></RowBelow> : null}
+      {caution ? <RowBelow><RowCause>{caution}</RowCause></RowBelow> : null}
+    </>
+  )
+}
+
 /**
  * The model, chosen in the composer's own panel: search, provider sections and recent models.
  * Styled like `Select` so it sits among the other fields.
@@ -54,9 +77,9 @@ export function ModelField({ group, disabled = false }: { group: SettingGroup; d
         <>
           <SettingsHeading title={group.label} onClose={() => close()}
             action={group.refresh ? <RefreshButton group={group} refresh={group.refresh} /> : null} />
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+          <SettingsBody>
             <SettingOptions group={group} dense onPick={(value) => { group.onChange(value); close() }} />
-          </div>
+          </SettingsBody>
         </>
       )}
     </SettingsSurface>

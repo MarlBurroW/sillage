@@ -127,7 +127,7 @@ try {
       // the test site rather than Google. The old address of the list still leads there.
       await page.goto(`${base}/settings/navigateur?tab=profils`)
       await page.waitForURL(/\/settings\/navigateurs-sillage/)
-      await page.locator('[data-browser-profile-list]').waitFor()
+      await page.locator('[data-browser-profile-add]').first().waitFor()
       await page.screenshot({ path: join(shots, `${name}-settings-empty.png`) })
       await page.locator('[data-browser-profile-add]').first().click()
       await page.locator('[data-browser-profile-name]').fill(name === 'desktop' ? 'Perso' : 'Work')
@@ -207,9 +207,9 @@ try {
       const before = await tabCount()
       await page.locator('[data-browser-new-tab]').click()
       await page.waitForFunction((count) => document.querySelectorAll('[data-browser-tab]').length === count + 1, before, { timeout: 15000 })
-      await page.waitForFunction(() => document.querySelector('[data-browser-tab][aria-selected="true"]')?.textContent?.startsWith('w:'), null, { timeout: 15000 })
+      await page.waitForFunction(() => document.querySelector('[data-browser-tab]:is([aria-selected="true"], [aria-current="true"])')?.textContent?.startsWith('w:'), null, { timeout: 15000 })
       await page.screenshot({ path: join(shots, `${name}-new-tab.png`) })
-      await page.locator('[data-browser-tab][aria-selected="true"]').locator('xpath=..').locator('[data-browser-close-tab]').click()
+      await page.locator('[data-browser-tab]:is([aria-selected="true"], [aria-current="true"])').locator('xpath=..').locator('[data-browser-close-tab]').click()
       await page.waitForFunction((count) => document.querySelectorAll('[data-browser-tab]').length === count, before, { timeout: 15000 })
 
       // The address bar suggests the pages opened in the profile while typing.
@@ -222,7 +222,7 @@ try {
       await page.locator('[data-browser-suggestions]').waitFor({ state: 'detached' })
 
       // Followed sites: follow this one, whose first check finds its session cookie.
-      await page.getByRole(mobile ? 'tab' : 'radio', { name: /sites suivis|followed sites/i }).click()
+      await page.getByRole('tab', { name: /sites suivis|followed sites/i }).click()
       await page.locator('[data-browser-sites]').waitFor()
       if (mobile) {
         await page.locator('[data-browser-site-add]').click()
@@ -242,12 +242,12 @@ try {
       await page.keyboard.press('Escape')
 
       // Back in the browser, the followed site is a bookmark under the toolbar.
-      await page.getByRole(mobile ? 'tab' : 'radio', { name: /^navigateur$|^browser$/i }).click()
+      await page.getByRole('tab', { name: /^navigateur$|^browser$/i }).click()
       await page.locator('[data-browser-bookmark]').first().waitFor({ timeout: 15000 })
       await page.locator('[data-browser-view] img').waitFor({ timeout: 30000 })
       await delay(600)
       await page.screenshot({ path: join(shots, `${name}-bookmarks.png`) })
-      await page.getByRole(mobile ? 'tab' : 'radio', { name: /sites suivis|followed sites/i }).click()
+      await page.getByRole('tab', { name: /sites suivis|followed sites/i }).click()
       await page.locator('[data-browser-sites]').waitFor()
 
       // The site signs the profile out: the check says so, and the owner is told in the app.
@@ -274,7 +274,11 @@ try {
       await page.getByRole('dialog').getByRole('button', { name: /déconnecter et retirer|sign out and remove/i }).click()
       await page.locator('[data-browser-profile-sites-toggle]').waitFor({ state: 'detached', timeout: 30000 })
       // The profile's window: its home page and the history behind the suggestions.
-      await page.locator('li', { hasText: profileName }).locator('[data-browser-profile-edit]').click()
+      if (mobile) await page.locator('li', { hasText: profileName }).locator('[data-browser-profile-edit]').click()
+      else {
+        await page.locator('li', { hasText: profileName }).locator('[data-browser-profile-menu]').click()
+        await page.getByRole('menuitem', { name: 'Modifier', exact: false }).click()
+      }
       await page.locator('[data-browser-profile-history-count]').filter({ hasText: /\d/ }).waitFor()
       await page.screenshot({ path: join(shots, `${name}-edit-profile.png`) })
       await page.keyboard.press('Escape')

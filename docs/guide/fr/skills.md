@@ -1,5 +1,5 @@
 ---
-source: 2ff226f60da5
+source: 531eba8f2182
 title: Gérer la bibliothèque de skills
 nav: Skills
 summary: Garde des skills pour tes agents, globaux ou par projet, installe-les et mets-les à jour depuis des sources git et skills.sh, et laisse les agents proposer ceux dont ils ont besoin.
@@ -40,9 +40,9 @@ CLI, hors de Sillage, n’a pas la bibliothèque.
    ({{ui:skills.discovery.where}}) : {{ui:skills.discovery.sources}} (les sources déjà ajoutées) ou,
    pour un administrateur, {{ui:skills.discovery.directory}} (l’annuaire public, y compris des dépôts
    pas encore ajoutés ; deux caractères au moins).
-3. Lis la description d’un résultat, puis clique sur {{ui:skills.search.install}}. La boîte de
-   dialogue montre les fichiers du skill ; choisis la {{ui:skills.field.destination}} et clique sur
-   {{ui:skills.install.submit}}.
+3. Lis la description d’un résultat, puis clique sur {{ui:skills.catalog.install}}. La boîte de
+   dialogue donne la description entière, et les instructions du skill s’il vient d’une de tes
+   sources ; choisis la {{ui:skills.field.destination}} et clique sur {{ui:skills.install.submit}}.
 
 Installer depuis un dépôt l’ajoute comme source, pour que le skill puisse être mis à jour plus tard.
 Seul un administrateur peut ajouter une source, donc seul un administrateur installe depuis l’annuaire
@@ -58,12 +58,17 @@ le copie dans la bibliothèque, donc chaque CLI le reçoit, et l’original rest
 
 Ouvre un skill depuis l’onglet {{ui:skills.tabs.installed}}. Tu modifies son {{ui:skills.field.name}}
 (aussi le nom de son dossier et sa commande), sa {{ui:skills.field.description}} et ses instructions,
-puis {{ui:skills.editor.save}} (<kbd>Ctrl</kbd>+<kbd>S</kbd> marche aussi). Les fichiers d’appui,
-scripts, références et ressources, sont listés sous {{ui:skills.files.title}} : crée-les, envoie-les ou
-supprime-les. Les agents ne les lisent que quand ils en ont besoin.
+puis {{ui:skills.editor.save}} (<kbd>Ctrl</kbd>+<kbd>S</kbd> marche aussi, <kbd>⌘</kbd>+<kbd>S</kbd> sur Mac). Les
+fichiers d’appui, scripts, références et ressources, sont listés à côté des instructions (sous
+{{ui:skills.files.title}} sur un téléphone) : crée-les, envoie-les ou supprime-les. Sur ordinateur, tu
+en modifies plusieurs et tu enregistres une fois, pour tous. Les agents ne les lisent que quand ils en
+ont besoin.
+
+Si le `SKILL.md` d’un skill est abîmé, ou si son nom ne correspond plus à son dossier, la liste et la
+page du skill le disent et proposent de le réparer.
 
 Le menu d’actions du skill propose {{ui:skills.action.disable}} (le skill reste dans la bibliothèque
-mais n’est pas livré), {{ui:skills.action.export}}, {{ui:skills.action.duplicate}},
+mais n’est pas livré ; sur ordinateur, l’interrupteur de sa ligne dans la liste le fait aussi), {{ui:skills.action.export}}, {{ui:skills.action.duplicate}},
 {{ui:skills.action.move}} (par exemple d’un projet vers la bibliothèque globale) et
 {{ui:skills.action.delete}}. Les sessions ouvertes suivent d’elles-mêmes les changements de la
 bibliothèque, sans que tu les redémarres : Antigravity et Copilot relancent leur processus avant le
@@ -78,7 +83,7 @@ ceux d’un projet par son propriétaire.
 
 Un skill installé depuis une source se souvient d’où il vient. Dans l’onglet {{ui:skills.tabs.updates}},
 un administrateur clique sur {{ui:skills.updates.check}} : Sillage liste les skills dont la source a une version plus
-récente, et {{ui:skills.badge.update}} les marque dans la liste. Clique sur {{ui:skills.updates.review}}
+récente, et une étiquette les marque dans la liste. Clique sur {{ui:skills.updates.review}}
 pour comparer, puis {{ui:skills.update.apply}}, ou coche-en plusieurs et mets à jour la sélection. Un
 skill que tu as modifié ici ({{ui:skills.badge.modified}}) est exclu des mises à jour groupées :
 relis-le seul, car appliquer la mise à jour écrase tes changements. Les fichiers importés n’ont pas de

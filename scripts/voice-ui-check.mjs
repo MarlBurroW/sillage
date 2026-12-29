@@ -143,6 +143,14 @@ try {
   }
   const saved = (page, wanted) => until(async () => (await (await page.request.get(`${base}/api/me/settings`)).json()).voice, wanted)
   const row = (page, title) => page.getByRole('listitem').filter({ hasText: title })
+  const onPhone = (page) => page.viewportSize().width < 768
+  /** A provider's line: a table of them on a computer, whose actions are in the menu at its end. */
+  const provider = (page, name) => onPhone(page) ? row(page, name) : page.locator('[data-voice-provider]').filter({ hasText: name })
+  const leave = async (page, name, action) => {
+    if (onPhone(page)) return provider(page, name).getByRole('button', { name: action }).click()
+    await provider(page, name).getByRole('button', { name: `Actions pour ${name}`, exact: true }).click()
+    await page.getByRole('menuitem', { name: action, exact: true }).click()
+  }
   const field = (page) => page.locator('[data-composer-input]')
   const written = (page, wanted) => until(() => field(page).inputValue(), (value) => wanted.test(value))
   const dictate = (page) => page.getByRole('button', { name: 'Dicter un message' })
@@ -176,7 +184,17 @@ try {
     assert.equal(await page.getByRole('dialog').locator('input').count(), 0)
     await page.keyboard.press('Escape')
   }
+  // The settings say the same, without asking for what only an administrator is answered.
+  const refused = []
+  const asks = (request) => { if (request.url().includes('/api/voice/parakeet')) refused.push(request.url()) }
+  page.on('request', asks)
+  await page.goto(`${base}/settings/voix`)
+  await page.getByText("Demande à un administrateur de ce Sillage de l'activer.").waitFor()
+  await page.waitForLoadState('networkidle')
+  page.off('request', asks)
+  assert.deepEqual(refused, [], 'a member asked for the engine an administrator installs')
   await page.unroute('**/api/auth/me', asMember)
+  await page.goto(draft)
 
   // Neither control should open the microphone before knowing whether setup is needed.
   const settings = Promise.withResolvers()
@@ -243,12 +261,12 @@ try {
   await written(page, /^Entendu \d secondes\.$/)
   await field(page).fill('')
   await page.goto(`${base}/settings/voix?section=providers`)
-  await row(page, 'Parakeet').getByText('Connecté').waitFor()
+  await provider(page, 'Parakeet').getByText('Installé', { exact: true }).waitFor()
   await shot(page, 'settings-parakeet')
-  await row(page, 'Parakeet').getByRole('button', { name: 'Désinstaller' }).click()
+  await leave(page, 'Parakeet', 'Désinstaller')
   await dialog.getByRole('button', { name: 'Désinstaller' }).click()
   await dialog.waitFor({ state: 'hidden' })
-  await row(page, 'Parakeet').getByRole('button', { name: 'Installer' }).waitFor()
+  await provider(page, 'Parakeet').getByRole('button', { name: 'Installer' }).waitFor()
   assert.equal((await voiceSettings(page)).providers.parakeet, null)
   await assert.rejects(readFile(join(installed, 'installed')), { code: 'ENOENT' }, 'and gives the disk back')
   assert.ok((await page.request.delete(`${base}/api/voice/providers/piper`)).ok())
@@ -278,6 +296,7 @@ try {
   await disconnect('groq')
   await page.goto(`${base}/settings/voix`)
   await page.getByText('La synthèse vocale est prête.').waitFor()
+  await page.getByRole('tab', { name: 'Mode vocal' }).click()
   await page.getByRole('button', { name: 'Écouter avec ces réglages' }).waitFor()
   await shot(page, 'settings-speaking')
   await disconnect('piper')
@@ -515,11 +534,15 @@ try {
   // The way to every setting: voice mode ends with the thread.
   await page.getByRole('button', { name: /^Tous les réglages de la voix/ }).click()
   await page.getByRole('heading', { name: 'Voix', exact: true }).waitFor()
-  await row(page, 'Dictée').getByText('ElevenLabs · En direct').waitFor()
-  await row(page, 'Dictée').getByText('Prête').waitFor()
   assert.equal(await page.locator('[data-voice]').count(), 0)
   await page.getByRole('slider', { name: 'Similarité' }).or(page.getByRole('slider', { name: 'Ressemblance' })).waitFor()
   await shot(page, 'settings-mode')
+  // Dictation has a tab of its own on a computer, where it can be tried.
+  await page.getByRole('tab', { name: 'Dictée' }).click()
+  await row(page, 'Transcription').getByText('ElevenLabs, En direct').waitFor()
+  await row(page, 'Transcription').getByText('Prête').waitFor()
+  await row(page, 'Transcription').getByRole('button', { name: 'Essayer', exact: true }).waitFor()
+  await shot(page, 'settings-dictation')
 
   // --- Providers --------------------------------------------------------------------------
 
@@ -543,38 +566,42 @@ try {
   await page.keyboard.press('Enter')
   await does('Mistral', 'Synthèse vocale')
   await does('ElevenLabs', 'Transcription')
-  await row(page, 'ElevenLabs').getByText('Connecté', { exact: true }).waitFor()
+  await provider(page, 'ElevenLabs').getByText('Connecté', { exact: true }).waitFor()
   await shot(page, 'settings-providers')
 
   // Each provider brings its own models and parameters.
-  const model = (title, name, owner) => Promise.all([name, owner].map((text) => row(page, title).getByText(text, { exact: true }).waitFor()))
+  const model = (title, name) => row(page, title).getByText(name, { exact: true }).waitFor()
   await page.getByRole('tab', { name: 'Mode vocal' }).click()
   await page.getByRole('slider', { name: 'Expressivité' }).waitFor()
   assert.equal(await page.getByRole('slider', { name: 'Stabilité' }).count(), 0)
   await page.getByRole('button', { name: /^Voix: Marie \(auto\)/ }).waitFor()
-  await model('Modèle de voix', 'Voxtral TTS 3', 'Mistral')
-  await model('Modèle de transcription', 'Scribe v3 Live', 'ElevenLabs')
+  await model('Modèle de voix', 'Voxtral TTS 3')
+  // Said once for its group on a computer, by the voice itself.
+  await page.getByRole('region', { name: 'Réponses', exact: true }).getByText('Mistral', { exact: true }).waitFor()
+  await model('Modèle de transcription', 'Scribe v3 Live')
+  await row(page, 'Modèle de transcription').getByText('ElevenLabs', { exact: true }).waitFor()
   await page.getByRole('tab', { name: 'Fournisseurs' }).click()
   await pick(page, 'Synthèse vocale', /^ElevenLabs/)
-  await row(page, 'Mistral').getByText('Connecté, inutilisé').waitFor()
+  await provider(page, 'Mistral').getByText('Connecté, inutilisé').waitFor()
   await pick(page, 'Synthèse vocale', /^Mistral/)
   await does('Mistral', 'Synthèse vocale')
   // ElevenLabs listens, Mistral may correct what it wrote: only when asked, as it takes a moment more.
   const correct = page.getByRole('switch', { name: 'Correction' })
   assert.equal(await correct.getAttribute('aria-checked'), 'false')
   await correct.click()
-  await row(page, 'Correction').getByText('Texte dicté · mistral-small-latest').waitFor()
+  await row(page, 'Correction').getByText('mistral-small-latest').waitFor()
   await shot(page, 'settings-correction')
 
   // Leaving one hands its work to the other.
   await pick(page, 'Synthèse vocale', /^ElevenLabs/)
-  await row(page, 'Mistral').getByText('Connecté', { exact: true }).waitFor()
+  await provider(page, 'Mistral').getByText('Connecté', { exact: true }).waitFor()
   assert.equal(await page.getByText('Connecté, inutilisé').count(), 0, 'it still corrects dictated text')
-  await row(page, 'ElevenLabs').getByRole('button', { name: 'Déconnecter' }).click()
+  await leave(page, 'ElevenLabs', 'Déconnecter')
   await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Déconnecter', exact: true }).click()
   await does('Mistral', 'Transcription', 'Synthèse vocale')
   await page.getByRole('tab', { name: 'Mode vocal' }).click()
-  await model('Modèle de transcription', 'Voxtral Realtime 3', 'Mistral')
+  await model('Modèle de transcription', 'Voxtral Realtime 3')
+  await row(page, 'Modèle de transcription').getByText('Mistral', { exact: true }).waitFor()
   await page.getByRole('tab', { name: 'Fournisseurs' }).click()
 
   // A server of one's own, for the voice only.
@@ -586,9 +613,12 @@ try {
   await shot(page, 'connect-server')
   await page.keyboard.press('Enter')
   await does('Autre serveur', 'Synthèse vocale')
-  await page.getByText(/^kokoro · /).waitFor()
+  await page.getByText(`${providers.url}/openai/v1`).first().waitFor()
+  await page.getByRole('listitem').filter({ hasText: `${providers.url}/openai/v1` }).getByText(/kokoro/).waitFor()
   await shot(page, 'settings-server')
-  await page.getByRole('button', { name: 'Retirer' }).click()
+  await page.getByRole('button', { name: 'Retirer', exact: true }).click()
+  // Asked first: its key goes with it.
+  await page.getByRole('dialog', { name: 'Retirer ce serveur ?' }).getByRole('button', { name: 'Retirer', exact: true }).click()
   await does('Mistral', 'Synthèse vocale')
   await page.goto(`${base}/settings/secrets`)
   await page.getByText(/Employé par Voix/).first().waitFor()
@@ -686,7 +716,8 @@ try {
 
   await page.getByRole('tab', { name: 'Mode vocal' }).click()
   await page.getByRole('button', { name: /^Voix: Digital Assistant 2 \(auto\)/ }).waitFor()
-  await model('Modèle de transcription', 'Gemini Transcribe Live 1', 'Google')
+  await model('Modèle de transcription', 'Gemini Transcribe Live 1')
+  await row(page, 'Modèle de transcription').getByText('Google', { exact: true }).waitFor()
   assert.equal(await page.getByRole('slider').count(), 0, 'words rather than sliders')
   const listen = (name = 'Écouter avec ces réglages') => page.getByRole('button', { name, exact: true })
   await listen().click()

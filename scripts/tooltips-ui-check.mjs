@@ -128,7 +128,10 @@ try {
 
   // Rail entries are icons: the tooltip names them and says what they lead to.
   await page.mouse.move(700, 450)
-  await page.locator('[data-nav-rail] [data-nav-space="discussions"]').hover()
+  const entry = page.locator('[data-nav-rail] [data-nav-space="discussions"]')
+  await entry.hover()
+  // A hand makes more than one move: the first may only end the way out of the tooltip before it.
+  await entry.hover({ position: { x: 12, y: 12 } })
   // The menu button keeps focus and its own tooltip until this one replaces it.
   await tooltip.filter({ hasText: 'Discussions' }).waitFor()
   assert.equal(await tooltip.textContent(), 'DiscussionsHors projet')
@@ -139,6 +142,8 @@ try {
   // Under the pointer, a list that ends its glide: the name waits for the last pixel, then stays.
   await page.mouse.move(700, 450)
   const copy = page.locator('.sg-conversation-content').getByRole('button', { name: 'Copier', exact: false }).last()
+  // What a message offers shows once the pointer is on it.
+  await copy.locator('xpath=ancestor::*[@data-by][1]').hover()
   await copy.hover()
   await copy.evaluate(async (button) => {
     let list = button

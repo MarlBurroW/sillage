@@ -7,6 +7,7 @@ import { startingConfig } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
 import { useUserSettings } from '../../lib/user-settings'
+import { usePhoneLayout } from '../../lib/viewport'
 import { Select } from '../ui'
 import type { SettingGroup, SettingOption } from './ComposerSettings'
 import { isSearchableModels } from './SettingsPanel'
@@ -17,6 +18,7 @@ import { ModelField } from '../schedule/GroupField'
 /** CLI, model and account for a session started from another one: a handoff, a guided review. */
 export function useAgentChoice(source: Pick<ConversationDto, 'projectId'>, candidates: readonly AgentKind[], open: boolean) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: availability } = useAgentAvailability()
   const { data: projects } = useProjects()
   const { data: userSettings } = useUserSettings()
@@ -41,7 +43,7 @@ export function useAgentChoice(source: Pick<ConversationDto, 'projectId'>, candi
       value: candidate,
       label: agentLabel(candidate),
       hint: unavailableReason(entry) ?? checkWarning(entry) ?? agentMeta(candidate).blurb,
-      icon: <AgentIcon agent={candidate} size={15} />,
+      icon: <AgentIcon agent={candidate} size={phone ? 15 : 16} />,
     }
   })
   const selected = availabilityOf(availability?.agents, agent)

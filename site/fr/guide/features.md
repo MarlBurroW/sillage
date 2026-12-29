@@ -13,7 +13,7 @@ Tant que tu ne touches pas à un interrupteur, le profil que tu donnes dans la [
 ## Changer de profil
 
 1. Ouvre **Réglages › Fonctionnalités**.
-2. Choisis un autre **Profil** en haut de la page.
+2. Choisis un autre **Profil** dans la barre de la page (en haut de la page sur un téléphone).
 
 Les interrupteurs que tu n’as jamais touchés le suivent aussitôt. **Je ne suis pas technique** garde aussi les nouvelles conversations et le composeur simples, et montre l’[activité des outils](tool-activity.md) et la réflexion sous leur forme la plus simple ; un choix fait dans l’[apparence](appearance-and-preferences.md) reste.
 
@@ -29,7 +29,7 @@ Quand une fonctionnalité que ton profil a laissée de côté aiderait pour ce q
 2. Choisis un onglet : **Espaces**, **Conversations**, **Projets** ou **Arrière-plan**.
 3. Bascule l’interrupteur sur la ligne de la fonctionnalité.
 
-L’icône de curseurs sur une ligne ouvre les réglages propres à la fonctionnalité, qui restent dans **Réglages** quand elle est éteinte. Quand ces réglages sont les tiens (voix, radio, veille, accès git, ton navigateur, notifications, limites d’usage), leur page porte le même interrupteur.
+L’icône de réglages sur une ligne ouvre les réglages propres à la fonctionnalité, qui restent dans **Réglages** quand elle est éteinte. Quand ces réglages sont les tiens (voix, radio, veille, accès git, ton navigateur, notifications, limites d’usage), leur page porte le même interrupteur.
 
 ## Ce qu’un interrupteur retire
 

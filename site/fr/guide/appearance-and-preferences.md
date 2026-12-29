@@ -22,22 +22,22 @@ Ouvre **Réglages › Général**.
 
 ## Apparence
 
-Ouvre **Réglages › Apparence**. Six onglets découpent la page : **Interface**, **Lecture**, **Polices**, **Animations**, **Code** et **Agent**. Tes choix visuels suivent ton compte sur tous tes appareils.
+Ouvre **Réglages › Apparence**. Six onglets découpent la page : **Interface**, **Lecture**, **Polices**, **Animations**, **Code** et **Agent**. Tes choix visuels suivent ton compte sur tous tes appareils. Sur un ordinateur, un même aperçu reste à côté des réglages, quel que soit l’onglet : la liste des sessions et une courte conversation, dans tes couleurs.
 
 ### Depuis le rail
 
-L’entrée **Apparence** du rail ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. Elle attend dans le menu **Plus** du rail, juste au-dessus de **Paramètres**, sauf si tu la gardes visible ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)) ; choisie dans le menu, elle ouvre le panneau à côté. On y trouve le thème, la **Teinte**, l’**Intensité** et la **Luminosité**, la **Taille du texte** et la **Largeur de la conversation**, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. **Tous les réglages d’apparence** ouvre la page complète pour le reste.
+L’entrée **Apparence** du rail ouvre un court panneau par-dessus la page : tu vois chaque changement sur la conversation derrière. Elle attend dans le menu **Plus** du rail, juste au-dessus de **Réglages**, sauf si tu la gardes visible ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)) ; choisie dans le menu, elle ouvre le panneau à côté. On y trouve le thème, la **Teinte**, l’**Intensité** et la **Luminosité**, la **Taille du texte** et la **Largeur de la conversation**, l’affichage des outils, celui de la réflexion et l’indicateur d’activité. **Tous les réglages d’apparence** ouvre la page complète pour le reste.
 
 Sur un téléphone, l’entrée est dans **Plus**, ou dans la barre du bas si tu l’y gardes, et ouvre le panneau en bas de l’écran, la page restant visible au-dessus. La largeur n’y figure pas, car un téléphone est plus étroit que la plus étroite des conversations. Ferme le panneau avec **Fermer**.
 
 ### Interface : thème et liste des sessions
 
-- **Thème.** **Thème et couleurs** propose **Clair**, **Sombre** et **Sombre contrasté**. Pour les thèmes clair et sombre, choisis un préréglage de couleur, ou ouvre **Réglages fins des couleurs** pour régler la **Teinte** (elle pilote les surfaces et l’accent), la **Intensité** et la **Luminosité**. Le thème à fort contraste est neutre par conception : seule la luminosité le change.
-- **Liste des sessions.** **Liste des sessions** choisit ce que chaque session affiche dans la colonne de navigation. Prends l’un des neuf préréglages : **Minimale**, **Standard** (par défaut), **État en clair**, **Modèle et compte**, **Git**, **Usage**, **Organisation**, **Dernier message** et **Complète**. Un aperçu montre tes dernières sessions telles que la liste les affichera.
+- **Thème.** **Thème et couleurs** propose **Clair**, **Sombre** et **Sombre contrasté**. Pour les thèmes clair et sombre, choisis une **Ambiance** sous **Couleurs**, ou règle toi-même la **Teinte** (elle pilote les surfaces et l’accent), l’**Intensité** et la **Luminosité**. Sur un téléphone, ces trois-là sont sous **Réglages fins des couleurs**. Le thème à fort contraste est neutre par conception : seule la luminosité le change.
+- **Liste des sessions.** **Liste des sessions** choisit ce que chaque session affiche dans la colonne de navigation. Prends l’un des neuf préréglages : **Minimale**, **Standard** (par défaut), **État en clair**, **Modèle et compte**, **Git**, **Usage**, **Organisation**, **Dernier message** et **Complète**. L’aperçu montre ce que donne chacun.
 
 ### Lecture : largeur et confort
 
-**Confort de lecture** règle la **Largeur de la conversation** (la largeur maximale des messages et du composeur), la **Taille du texte**, l’**Interligne**, la **Douceur du texte** et le **Contraste des messages**. Un aperçu en direct se trouve à côté des réglages.
+Cet onglet règle la **Largeur de la conversation** (la largeur maximale des messages et du composeur), la **Taille du texte**, l’**Interligne**, la **Douceur du texte** et le **Contraste des messages**. **Défaut** apparaît dès que l’un d’eux a bougé.
 
 Le mode concentration masque la navigation et les commandes secondaires, et garde la conversation, le composeur et les panneaux de fichiers temporaires. Utilise le bouton **Activer le mode concentration** à droite de l’en-tête d’une conversation, ou la palette de commandes. **Quitter le mode concentration** rétablit la disposition précédente, avec ton brouillon et ta position de lecture.
 
@@ -74,9 +74,9 @@ L’interrupteur de la radio du rail, dans son menu **Plus** sauf si tu le garde
 
 L’actualité est désactivée tant que tu ne l’actives pas. Ouvre **Réglages › Veille** :
 
-1. Active **Afficher la veille pendant les tours**. Un titre s’affiche toutes les 12 secondes pendant un tour, et s’arrête quand tu le survoles ou le sélectionnes au clavier.
-2. Sous **Ajouter un flux RSS ou Atom**, colle l’adresse publique d’un flux RSS ou Atom, vérifie-la avec **Tester le flux**, puis clique sur **Ajouter la source**. Tu peux avoir jusqu’à 20 sources, sur n’importe quel sujet.
-3. Active ou désactive chaque source, ou retire-la, dans **Sources**.
+1. Dans l’onglet **Sources**, active **Afficher pendant les tours**. Un titre s’affiche toutes les 12 secondes pendant un tour, et s’arrête quand tu le survoles ou le sélectionnes au clavier.
+2. Clique sur **Ajouter une source**, colle l’adresse publique d’un flux RSS ou Atom, vérifie-la avec **Tester le flux**, puis ajoute-la avec **Ajouter la source**. Tu peux avoir jusqu’à 20 sources, sur n’importe quel sujet.
+3. Active ou désactive une source avec son interrupteur, ou retire-la, dans le même onglet.
 
 Les sources actives sont relevées toutes les heures tant que l’actualité est active, et **Articles récents** liste les articles des 30 derniers jours. Sur un titre, **Mettre la veille en pause** et **Article suivant** pilotent la rotation, et **Masquer pour ce tour** masque l’actualité pour le tour en cours.
 

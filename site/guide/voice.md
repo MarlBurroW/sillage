@@ -56,7 +56,7 @@ Over a loudspeaker, if the agent interrupts itself, turn off **Interrupt by spea
 
 **Hear the current settings** reads a sentence with your current settings. You can also try voices in **Settings › Voice** as soon as a text-to-speech provider is connected, even before setting up transcription.
 
-**All voice settings** leads to **Settings › Voice**, which adds the **Sound cues**, the transcription model and the providers. Your choices follow your account on every device.
+**All voice settings** leads to **Settings › Voice**, tab **Voice mode**. That page adds the **Sound cues**, the transcription model and the providers. Your choices follow your account on every device.
 
 ## Speak another language than the interface
 
@@ -82,7 +82,7 @@ The **Live** label means the text appears as you speak. All six providers that d
 
 **Correction** has a chat model set technical terms and punctuation right in a dictated text, once you are done. It shows when Mistral or Google is connected, or when the server that listens has a chat model.
 
-**Connections** is where you change a key, edit an address or disconnect a provider. What a disconnected provider did goes to another one, if one is connected.
+**Connections** is where you connect a provider, change its key or disconnect it: on a computer, the menu at the end of its line. What a disconnected provider did goes to another one, if one is connected.
 
 ### Choose the voice model
 
@@ -108,7 +108,7 @@ If your machine is too small, **Groq** listens with a [free quota](https://conso
 
 ### Use another server
 
-In **Who does what**, pick **Another server** to give a job to any server that speaks OpenAI's audio format. Give the **API address**, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
+Any server that speaks OpenAI's audio format can take a job. Add it with **Add**, under **Other servers** (on a phone, pick **Another server** in **Who does what**). Give the **API address**, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
 
 ## What leaves your server
 

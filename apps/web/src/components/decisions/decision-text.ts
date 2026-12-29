@@ -25,6 +25,12 @@ export function decisionOption(decision: Source, option: string, t: typeof trans
   return option
 }
 
+/** What happens when nobody answers in time. */
+export function decisionSilence(decision: Source & Pick<DecisionDto, 'defaultOption'>, t: typeof translate): string {
+  if (decision.source.kind === 'worktree') return t('decision.worktree.expiry')
+  return decision.defaultOption ? t('decision.dialog.fallback', { option: decision.defaultOption }) : t('decision.dialog.noFallback')
+}
+
 /** Toasts carry only question, source, and name, enough to reconstruct text. */
 export function toastQuestion(
   notification: { question: string; sourceLabel: string; sourceKind?: DecisionSourceKind },

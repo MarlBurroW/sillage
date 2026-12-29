@@ -1,21 +1,24 @@
 import { ChevronRight, Link2, Loader, MoreHorizontal } from 'lucide-react'
-import { memo, useEffect, useRef, useState, type DragEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react'
 import type { FileState, TreeEntryDto } from '@sillage/protocol'
 import { useIsActiveTab } from '../../../lib/editor-tabs'
 import { parentOf } from '../../../lib/entries'
 import { fileIconUrl } from '../../../lib/file-icons'
+import { giveFocus } from '../../../lib/focus-ring'
 import { formatCount } from '../../../lib/format'
 import { translate, useTranslate } from '../../../lib/i18n'
 import { useTreeLevel } from '../../../lib/tree'
 import { getTreeView, isWithin, setExpanded, useTreeView } from '../../../lib/tree-view'
 import { carriesExternalFiles } from '../../../lib/uploads'
-import { cx, useFinePointer } from '../../ui'
+import { usePhoneLayout } from '../../../lib/viewport'
+import { LoadFailed, cx, useFinePointer } from '../../ui'
 import { Tooltip } from '../../ui/Tooltip'
+import { ToolBones } from '../ToolLine'
 import { copyModifier, DRAG_TYPE, readDragged, setDragBadge } from './drag'
 import { rowTone } from './EntryRow'
 import { NameInput } from './NameInput'
 import { openMenuAt, selectFromClick } from './rows-dom'
-import { INDENT_PX, targetsOf, type Actions } from './shared'
+import { INDENT, indentOf, targetsOf, type Actions } from './shared'
 
 /**
  * Git-status color and letter together: five similar hues are hard to distinguish and inaccessible
@@ -26,7 +29,7 @@ const STATES: Record<FileState, { letter: string; tone: string }> = {
   added: { letter: 'A', tone: 'text-positive' },
   deleted: { letter: 'D', tone: 'text-critical' },
   untracked: { letter: '?', tone: 'text-positive' },
-  ignored: { letter: '', tone: 'text-ink-faint/60' },
+  ignored: { letter: '', tone: 'text-ink-faint phone:text-ink-faint/60' },
 }
 
 export const Level = memo(function Level({
@@ -41,7 +44,9 @@ export const Level = memo(function Level({
   actions: Actions
 }) {
   const t = useTranslate()
-  const { data, isPending, error } = useTreeLevel(actions.scope, path, expanded)
+  const { data, isPending, error, refetch } = useTreeLevel(actions.scope, path, expanded)
+  /** The whole tool waits or fails with it: it has the room to say so, where a folder has one line. */
+  const whole = !usePhoneLayout() && depth === 0
   const creating = useTreeView(actions.scope, (view) =>
     view.draft?.mode === 'create' && view.draft.parent === path ? view.draft.kind : null,
   )
@@ -51,9 +56,11 @@ export const Level = memo(function Level({
 
   if (!expanded) return null
 
+  if (whole && !data) return isPending ? <ToolBones rows={6} label={t('filetree.loading')} /> : <LoadFailed title={t('filetree.failed')} error={error} retry={() => refetch()} />
+
   if (error) {
     return (
-      <p className="px-2 py-1 text-xs sg-notice sg-notice-critical sg-notice-message" style={{ paddingLeft: depth * INDENT_PX + 8 }}>
+      <p className={cx('tree-say px-2 py-1 text-xs sg-notice sg-notice-critical sg-notice-message', INDENT)} style={indentOf(depth, 8)}>
         {error instanceof Error ? error.message : t('filetree.error.unreadable')}
       </p>
     )
@@ -62,8 +69,8 @@ export const Level = memo(function Level({
   if (isPending || !data) {
     return (
       <p
-        className="flex items-center gap-1.5 px-2 py-1 text-xs text-ink-faint"
-        style={{ paddingLeft: depth * INDENT_PX + 8 }}
+        className={cx('tree-say flex items-center gap-1.5 px-2 py-1 text-xs text-ink-faint', INDENT)}
+        style={indentOf(depth, 8)}
       >
         <Loader size={11} className="animate-spin" />
         {t('filetree.loading')}
@@ -92,8 +99,8 @@ export const Level = memo(function Level({
       {data.entries.length === 0 && !creatingHere ? (
         <li
           role="none"
-          className="px-2 py-1 text-xs text-ink-faint"
-          style={{ paddingLeft: depth * INDENT_PX + 8 }}
+          className={cx('tree-say px-2 py-1 text-xs text-ink-faint', INDENT)}
+          style={indentOf(depth, 8)}
         >
           {t('filetree.empty')}
         </li>
@@ -107,8 +114,8 @@ export const Level = memo(function Level({
       {data.total > data.entries.length ? (
         <li
           role="none"
-          className="px-2 py-1 text-xs text-ink-faint"
-          style={{ paddingLeft: depth * INDENT_PX + 8 }}
+          className={cx('tree-say px-2 py-1 text-xs text-ink-faint', INDENT)}
+          style={indentOf(depth, 8)}
         >
           {t('filetree.truncated', { shown: formatCount(data.entries.length), total: formatCount(data.total) })}
         </li>
@@ -150,6 +157,10 @@ const Entry = memo(function Entry({
     if (active) button.current?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
+  useLayoutEffect(() => {
+    if (actions.isNamed(entry.path)) giveFocus(button.current)
+  }, [actions, entry.path])
+
   if (renaming) {
     return (
       <li role="none">
@@ -190,6 +201,8 @@ const Entry = memo(function Entry({
     <li role="none">
       <div
         data-tree-entry
+        data-selected={selected || undefined}
+        data-open={active || undefined}
         className={cx(
           'group/entry flex items-center transition-colors data-held:bg-surface-high',
           dropping ? 'bg-accent-wash' : rowTone(selected, active),
@@ -249,20 +262,20 @@ const Entry = memo(function Entry({
             actions.open(entry.path)
           }}
           className={cx(
-            'flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-[0.8125rem] select-none pointer-coarse:h-11 phone:gap-2 phone:type-16',
+            'flex h-7 min-w-0 flex-1 items-center gap-1.5 text-left text-13 select-none pointer-coarse:h-11 phone:gap-2 phone:type-16', INDENT,
             // Inset the global focus ring or the column would clip it.
             'focus-visible:-outline-offset-2',
-            entry.state === 'ignored' ? 'text-ink-faint/60' : 'text-ink-soft',
+            entry.state === 'ignored' ? 'text-ink-faint phone:text-ink-faint/60' : 'text-ink-soft',
           )}
-          style={{ paddingLeft: depth * INDENT_PX + 6 }}
+          style={indentOf(depth)}
         >
           {entry.isDirectory ? (
             <ChevronRight
               size={12}
-              className={cx('shrink-0 text-ink-faint transition-transform', open && 'rotate-90')}
+              className={cx('tree-fold shrink-0 text-ink-faint transition-transform', open && 'rotate-90')}
             />
           ) : (
-            <span className="w-3 shrink-0" />
+            <span className="tree-blank w-3 shrink-0" />
           )}
 
           {/* Empty alt because icons repeat adjacent filenames. */}
@@ -270,10 +283,10 @@ const Entry = memo(function Entry({
             src={fileIconUrl(entry.name, entry.isDirectory, open)}
             alt=""
             aria-hidden
-            className="size-4 shrink-0 phone:size-5"
+            className={cx('size-4 shrink-0 phone:size-5', entry.isDirectory && 'tree-folder')}
           />
 
-          <span className={cx('min-w-0 flex-1 truncate', state && state.tone, unreachable && 'italic text-ink-faint')}>
+          <span className={cx('tree-name min-w-0 flex-1 truncate', state && state.tone, unreachable && 'italic text-ink-faint')}>
             {entry.name}
           </span>
 
@@ -287,7 +300,7 @@ const Entry = memo(function Entry({
           ) : null}
 
           {state?.letter ? (
-            <span className={cx('shrink-0 font-mono text-[0.625rem] phone:type-12', state.tone)}>
+            <span className={cx('tree-letter shrink-0 font-mono text-11 phone:type-12', state.tone)}>
               {state.letter}
             </span>
           ) : null}
@@ -295,19 +308,21 @@ const Entry = memo(function Entry({
 
         <div
           className={cx(
-            'shrink-0 pr-1 opacity-0 transition-opacity',
+            'tree-key shrink-0 pr-1 opacity-0 transition-opacity',
             'group-hover/entry:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100',
           )}
         >
           {/* No tooltip: one per row cost as much to mount as the rows themselves. The label suffices. */}
           <button
             type="button"
+            // The same menu as a right click and ⇧F10 on the line, which is one stop and not two.
+            tabIndex={-1}
             aria-label={t('filetree.entry.actions', { name: entry.name })}
             aria-haspopup="menu"
             onClick={(event) => openMenuAt(event.currentTarget)}
             className="flex size-11 md:size-7 pointer-coarse:size-11 items-center justify-center rounded text-ink-faint hover:text-ink"
           >
-            <MoreHorizontal className="size-3.5 phone:size-5" />
+            <MoreHorizontal className="size-4 phone:size-5" />
           </button>
         </div>
       </div>

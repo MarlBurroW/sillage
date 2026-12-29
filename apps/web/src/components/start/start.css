@@ -1,0 +1,291 @@
+/*
+ * Where something starts: a new conversation, home, a new project. On every screen but a phone's,
+ * which has its own (styles/phone-pages.css).
+ *
+ * Out of the layers on purpose: the message field dresses itself with utilities, and here it has two
+ * lines at rest and the largest shadow of the page.
+ */
+@reference '../../styles/index.css';
+
+/* 1. The page, and the field in its middle */
+.start { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable both-edges; container: start / size; }
+/* The width the field will have in the conversation: it slides there without changing size. */
+.start-column { width: min(100% - 3rem, (var(--sg-conversation-width) - 64) * 1px); margin-inline: auto; padding-bottom: 3rem; }
+/*
+ * From the height of the page and nothing else. More choices than one line holds go up; only when
+ * there is no more room above does the field go down.
+ */
+.start-head { display: flex; flex-direction: column; justify-content: flex-end; min-height: round(42cqh - 27.5px, 1px); padding-top: 1.5rem; }
+.start-question { margin: 0 0 1.5rem; font-size: var(--sg-question-size); line-height: var(--sg-question-leading); font-weight: 600; letter-spacing: var(--sg-question-tracking); text-align: center; text-wrap: balance; overflow-wrap: anywhere; color: var(--sg-ink); }
+
+.start form > .sg-composer-frame { border-radius: 16px; box-shadow: var(--sg-shadow-lg); }
+/* What the field has to say (a refusal, a setting not read) comes under it: above, it would push it down. */
+/* A list the text calls up goes above the field, in the room this page has there: its first line is the one chosen. */
+.start .suggest { max-height: min(19.875rem, 42cqh - 41.5px); }
+.start form { display: flex; flex-direction: column; }
+.start form > .sg-composer-frame { order: -1; }
+.start form > :not(.sg-composer-frame, input) { margin: 0.5rem 0 0; }
+.start .sg-composer-frame :is(textarea, [data-composer-highlights]) { padding: 8px 9px; font-size: 1rem; line-height: 1.5rem; }
+.start .sg-composer-frame textarea { min-height: 4.5rem; }
+/* What the message is about takes one of its two lines: the field keeps its height. */
+.start .sg-composer-frame:has(.start-trays) textarea { min-height: 2.5rem; }
+
+/* 2. What one starts with */
+.start-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 1rem; }
+.start-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 17.5rem;
+  height: var(--sg-control);
+  padding: 0 12px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--sg-ink-soft);
+  transition: border-color var(--sg-t-touch) ease-out, background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out;
+}
+.start-pill:hover, .start-pill[aria-expanded='true'] { background: var(--sg-surface-high); color: var(--sg-ink); }
+.start-pill[aria-checked='true'] {
+  border-color: color-mix(in oklch, var(--start-tone, var(--sg-accent)) 65%, transparent);
+  background: color-mix(in oklch, var(--start-tone, var(--sg-accent)) 12%, transparent);
+  color: var(--sg-ink);
+}
+/* Every mark in the same ink at rest: one coloured logo among the others would read as a preference. */
+.start-pill-mark { display: grid; flex-shrink: 0; place-items: center; }
+.start-pill[aria-checked='true'] > .start-pill-mark { color: var(--start-tone, inherit); }
+.start-pill[data-off] { color: var(--sg-ink-faint); }
+.start-pill[data-off][aria-checked='true'] { color: var(--sg-ink-soft); }
+.start-pill[data-off] > .start-pill-mark { opacity: 0.7; }
+.start-pill-needs { flex-shrink: 0; margin-left: -2px; }
+.start-pill-doubt { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--sg-caution); }
+
+/* The same place for someone who asked for no choices: what will be used, in one line. */
+.start-simple { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--sg-control); margin: 0 0 1rem; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+
+/* 3. The quiet row */
+.start-row { display: flex; align-items: center; gap: 4px; min-height: var(--sg-control-low); margin-top: 0.5rem; padding: 0 7px; }
+.start-row-ends { display: flex; flex-shrink: 0; align-items: center; gap: 4px; margin-left: auto; }
+.start-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 20rem;
+  height: var(--sg-control-low);
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  color: var(--sg-ink-soft);
+  transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out;
+}
+.start-choice > svg { flex-shrink: 0; color: var(--sg-ink-faint); }
+.start-choice:is(:hover, [aria-expanded='true'], [data-state='open']) { background: var(--sg-surface-high); color: var(--sg-ink); }
+/* The composer's own tools, at the size of this row. */
+.start-row-ends:not(.start-row-acts) > button:not(.start-choice) { width: var(--sg-control-low); height: var(--sg-control-low); padding: 0; border-radius: 6px; }
+/* In the way of a start: what is missing, and the key for it, in the place of the choices. */
+.start-said { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.start-said > svg { flex-shrink: 0; }
+.start-row:has(.start-said) { align-items: center; }
+
+/* 4. The accounts and what is used of them, last block of the page: they come and go without moving anything. */
+.start-accounts { padding-top: 1.25rem; }
+/* As wide as the widest one, all of them: the line stays centred, and nothing is cut while there is room. */
+.start-account-line { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: max-content; max-width: 100%; margin-inline: auto; }
+.start-account-line[data-count='3'] { width: 100%; }
+.start-account-line[data-count='4'] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.start-account-line[data-count='5'] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+.start-account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 7px 10px 7px 8px;
+  border: 1px solid var(--sg-line);
+  border-radius: 12px;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-align: left;
+  color: var(--sg-ink-soft);
+  transition: border-color var(--sg-t-touch) ease-out, background-color var(--sg-t-touch) ease-out;
+}
+button.start-account:hover { border-color: var(--sg-line-strong); background: var(--sg-surface); }
+button.start-account[aria-checked='true'] { border-color: color-mix(in oklch, var(--sg-accent) 65%, transparent); background: color-mix(in oklch, var(--sg-accent) 10%, transparent); }
+.start-account[aria-checked='true'] circle:first-child { stroke: var(--sg-line-strong); }
+.start-account-words { display: grid; gap: 1px; min-width: 0; }
+.start-account-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 500; color: var(--sg-ink); }
+.start-account-name > small { flex-shrink: 0; font-size: 0.75rem; line-height: 1rem; font-weight: 400; color: var(--sg-ink-faint); }
+.start-account[aria-checked='true'] .start-account-name > small { color: var(--sg-ink-soft); }
+/* A window that does not fit takes another line, it is never cut. */
+.start-account-windows { display: flex; flex-wrap: wrap; gap: 0 10px; font-variant-numeric: tabular-nums; }
+.start-account-windows > span { white-space: nowrap; }
+/* On the border: the line has one height with it or without it. */
+.start-account-roomy { position: absolute; top: -9px; right: 10px; padding: 0 6px; border-radius: 4px; background: color-mix(in oklab, var(--sg-positive) 18%, var(--sg-canvas)); font-size: 0.6875rem; line-height: 1rem; font-weight: 500; color: var(--sg-positive-text); }
+/* A finger opens no tooltip: the chosen account says everything under the line. */
+.start-account-touch { display: none; }
+@media (pointer: coarse) {
+  .start-account-touch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; max-width: 30rem; margin: 1rem auto 0; }
+  .start-account-touch > :last-child { grid-column: 1 / -1; }
+}
+/* What stands under them keeps its place when an agent has none. */
+.start-accounts-room:has(+ .start-doors) { min-height: 4.5rem; }
+
+/* 5. The ways in, for whoever has no project yet */
+.start-doors { margin-top: 2.5rem; }
+.start-doors > h3 { margin: 0 0 0.75rem; font-size: 0.6875rem; line-height: 1rem; font-weight: 600; letter-spacing: 0.05em; text-align: center; text-transform: uppercase; color: var(--sg-ink-faint); }
+.start-doors > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.start-door { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 4rem; padding: 8px 16px; border: 1px solid var(--sg-line); border-radius: 12px; background: var(--sg-surface); text-align: left; transition: border-color var(--sg-t-touch) ease-out; }
+.start-door:hover { border-color: var(--sg-line-strong); }
+.start-door > svg { flex-shrink: 0; color: var(--sg-ink-faint); }
+.start-door-words { display: block; min-width: 0; }
+.start-door-words > b { display: block; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+.start-door-words > small { display: block; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+
+/* 6. Sentences that may appear, last */
+.start-notes { margin-top: 0.75rem; }
+.start-notes:empty { display: none; }
+.start-note { display: flex; align-items: center; gap: 8px; min-height: 1.75rem; padding: 4px 15px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.start-note[data-caution] { color: var(--sg-caution-text); }
+.start-note > svg { flex-shrink: 0; width: 1rem; height: 1rem; }
+.start-note-words { min-width: 0; overflow-wrap: anywhere; }
+.start-note-words :is(a, .start-link) { text-decoration: underline; text-underline-offset: 2px; }
+.start-note-words :is(a, .start-link):hover { color: var(--sg-ink); }
+.start-note > :is(a, button) { flex-shrink: 0; margin-left: auto; }
+
+/* 7. What the quiet row opens */
+.start-pop { width: 21.25rem; max-width: calc(100vw - 24px); }
+.start-pop:has(.start-sessions) { width: 26.25rem; }
+.start-pop-search { flex-shrink: 0; padding: 8px 8px 0; }
+.start-pop-search .desk-search { width: 100%; }
+.start-pop-search + .start-options { --start-list-head: 2.5rem; }
+.start-pop .start-sessions { --start-list-head: 5.25rem; }
+/* Under the row, whatever the window: a list that turned over would hide the message. */
+.start-options { display: grid; min-height: 0; max-height: clamp(8rem, 58dvh - 12rem - var(--start-list-head, 0rem), 22.5rem); padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.start-option { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 2rem; padding: 0 10px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.25rem; text-align: left; color: var(--sg-ink); scroll-margin-block: 4px; }
+.start-option:is(:hover, :focus-visible) { background: var(--sg-surface-high); }
+.start-option:disabled { opacity: 0.55; }
+.start-option-icon { display: grid; flex-shrink: 0; width: 1rem; place-items: center; color: var(--sg-ink-faint); }
+.start-option-words { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; }
+.start-option-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-option-hint { flex-shrink: 0; margin-left: auto; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+/* What it means, whole, under its name. */
+.start-option-words:has(> .start-option-about) { flex-direction: column; align-items: stretch; gap: 0; padding-block: 6px; }
+.start-option-about { font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); }
+.start-option-on { flex-shrink: 0; color: var(--sg-accent-text); }
+.start-sessions > .start-option { min-height: 3rem; padding-block: 5px; }
+.start-sessions > .start-option .start-option-words { flex-direction: column; align-items: stretch; gap: 0; }
+.start-sessions .start-option-hint { overflow: hidden; margin-left: 0; text-overflow: ellipsis; white-space: nowrap; }
+.start-option-when { flex-shrink: 0; max-width: 8rem; font-size: 0.75rem; line-height: 1rem; text-align: right; color: var(--sg-ink-faint); }
+.start-option-when > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-pop-none { margin: 0; padding: 12px 10px 16px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+.start-pop-back { display: flex; flex-shrink: 0; align-items: center; gap: 4px; min-height: 2.75rem; padding: 0 12px 0 8px; }
+.start-pop-back > h2 { margin: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+.start-pop-form { display: grid; gap: 12px; min-height: 0; padding: 4px 16px 16px; overflow-y: auto; }
+
+/* 8. What the message is about, in the field: the card it starts from */
+.start-trays { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 5px 0; }
+.start-tray { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 1.75rem; padding: 0 2px 0 8px; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-surface-high); font-size: 0.8125rem; line-height: 1.25rem; }
+.start-tray > a { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--sg-ink); }
+.start-tray > a > svg { flex-shrink: 0; color: var(--sg-accent-text); }
+.start-tray > a > b { flex-shrink: 0; font-weight: 500; color: var(--sg-ink-faint); }
+.start-tray > a:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.start-tray > button { margin: -1px -3px -1px 0; }
+@media (pointer: coarse) {
+  .start-tray { height: 2.75rem; }
+  .start-tray > button { width: 2.75rem; height: 2.75rem; }
+}
+
+/*
+ * 9. A project to create: the field of a message, at the same place and of the same height, with a
+ * name in it, then the folder it will be. What it finds stands under it.
+ */
+.start-frame { overflow: hidden; }
+.start-frame:has(> input:focus) { border-color: color-mix(in oklch, var(--sg-accent) 70%, transparent); }
+.start-words { display: block; width: 100%; height: 4.5rem; margin: 0; padding: 8px 9px 40px; font-size: 1rem; line-height: 1.5rem; color: var(--sg-ink); outline: 0; }
+.start-words.font-mono { font-size: 0.875rem; }
+.start-words::placeholder { color: var(--sg-ink-faint); }
+p.start-words { padding-bottom: 0; color: var(--sg-ink-soft); }
+.start-slash { flex-shrink: 0; font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+.start-choice.font-mono { flex-shrink: 1; }
+/* Read as text, changed as a field: its edges come with the pointer, and stay with the caret. */
+.start-inline { display: flex; align-items: center; gap: 6px; min-width: 0; height: var(--sg-control-low); padding: 0 8px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.25rem; cursor: text; transition: background-color var(--sg-t-touch) ease-out, box-shadow var(--sg-t-touch) ease-out; }
+.start-inline:is(:hover, :focus-within) { box-shadow: inset 0 0 0 1px var(--sg-line-strong); background: var(--sg-sunken); }
+.start-inline:focus-within { box-shadow: inset 0 0 0 1px var(--sg-accent); }
+.start-inline > input { min-width: 2.5rem; max-width: 13.75rem; height: 100%; field-sizing: content; text-overflow: ellipsis; color: var(--sg-ink); outline: 0; }
+.start-inline > input::placeholder { color: var(--sg-ink-faint); }
+.start-inline > svg { flex-shrink: 0; color: var(--sg-ink-faint); opacity: 0; }
+:root[data-theme='light'] .start-inline:is(:hover, :focus-within) { background: var(--sg-surface); }
+.start-inline:hover > svg { opacity: 1; }
+/* A field a finger writes in has its words at 16 px, or the page zooms: what stands beside follows. */
+@media (pointer: coarse) {
+  .start-inline { font-size: 1rem; }
+  .start-inline > svg { display: none; }
+}
+.start-progress { position: absolute; bottom: 0; left: 0; height: 2px; background: var(--sg-accent); transition: width 200ms linear; }
+.start-found { margin-top: 0.75rem; border: 1px solid var(--sg-line); border-radius: 12px; background: var(--sg-surface); }
+/* What is left of the page under the field and over a sentence, and never less than four lines. */
+.start-found-list { max-height: max(10.5rem, 58cqh - 16rem); padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.start-found-row { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--sg-control); padding: 0 12px; border-radius: 8px; font-size: 0.75rem; line-height: 1rem; text-align: left; color: var(--sg-ink-faint); scroll-margin-block: 4px; }
+.start-found-row > svg { flex-shrink: 0; }
+.start-found-row:is(:hover, :focus-visible) { background: var(--sg-surface-high); }
+.start-found-row[aria-selected='true'] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); }
+.start-found-name { flex-shrink: 0; max-width: 60%; overflow: hidden; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink); }
+.start-found-row[data-quiet] > .start-found-name { font-weight: 400; color: var(--sg-ink-faint); }
+.start-found-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-found-end { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-found-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--sg-line); font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+
+/* 10. Its first message sent, the page becomes the conversation */
+.start-sent { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.start-first { flex: 1; min-height: 0; overflow-y: auto; animation: start-first var(--sg-t-move) var(--sg-ease) both; }
+@keyframes start-first { from { opacity: 0; translate: 0 8px; } }
+/* The row under the field is another one: it comes once the field is nearly there. */
+.start-sent[data-sliding] form ~ div { animation: start-row var(--sg-t-in) var(--sg-t-in) var(--sg-ease-touch) both; }
+@keyframes start-row { from { opacity: 0; } }
+/* What the page had, on its way out: a picture, over the message that comes and under the field that crosses it. */
+.start-sent[data-sliding] form > .sg-composer-frame { z-index: 1; }
+.start-gone { z-index: 0; animation: start-gone var(--sg-t-gone) var(--sg-ease-touch) both; }
+@keyframes start-gone { to { opacity: 0; } }
+
+/* 11. Narrow pages: beside an open panel, on a tablet */
+@container start (max-width: 640px) {
+  .start-account-line:is([data-count='3'], [data-count='5']) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container start (max-width: 600px) {
+  .start-resume > span { display: none; }
+  .start-resume > .start-choice-more { display: none; }
+}
+@container start (max-width: 540px) {
+  .start-column { width: calc(100% - 2rem); }
+  .start-row { gap: 0; }
+  .start-row .start-choice { padding: 0 6px; font-size: 0.75rem; }
+  .start-row .start-choice-more { display: none; }
+  .start-doors { margin-top: 2rem; }
+  .start-doors > div { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .start-door { min-height: 3rem; }
+  .start-door-words { display: flex; flex: 1; align-items: baseline; justify-content: space-between; gap: 10px; }
+}
+@container start (max-width: 460px) {
+  .start-account-line[data-count] { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); width: 100%; }
+}
+
+/* Under a finger, the lines of a list are as tall as those of every menu. */
+@media (pointer: coarse) {
+  .start-option { min-height: 2.75rem; }
+}
+
+@media (forced-colors: active) {
+  :is(.start-pill, .start-account)[aria-checked='true'] { border-color: Highlight; outline: 1px solid Highlight; }
+  .start-pill-doubt { background: CanvasText; forced-color-adjust: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-first, .start-sent[data-sliding] form ~ div, .start-gone { animation: none; }
+}

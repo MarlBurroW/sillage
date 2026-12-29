@@ -117,14 +117,17 @@ try {
   const token = palette.getByRole('button', { name: /^Ne plus chercher seulement dans/ })
   const offer = palette.getByRole('button', { name: /^Chercher seulement dans/ }).first()
   const stepToken = palette.getByRole('button', { name: /^Quitter «/ })
-  // A group is named by its heading, or by its label when the token already names it.
-  const groups = () => palette.getByRole('group').evaluateAll((nodes) => nodes.map((node) => {
-    const heading = node.getAttribute('aria-labelledby')
-    return heading ? document.getElementById(heading).innerText.split('\n')[0] : `(${node.getAttribute('aria-label')})`
-  }))
+  const list = palette.getByRole('listbox')
+  const groups = () => list.getByRole('group').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))
   const options = () => palette.getByRole('option').allInnerTexts()
-  const titles = async () => (await options()).map((text) => text.split('\n')[0])
-  const selected = async () => (await palette.locator('[role=option][aria-selected=true]').innerText()).split('\n')[0]
+  const plain = (text) => text.replace(/\s+/g, ' ').trim()
+  const titles = async () => (await palette.locator('[role=option] .desk-palette-title').allTextContents()).map(plain)
+  /** Every row with its kind and its group: what a computer arranges by. */
+  const rowsOf = (kind) => palette.locator(`[role=option][data-kind="${kind}"]`)
+  const inGroup = async (name) => (await list.getByRole('group', { name, exact: true }).locator('.desk-palette-title').allTextContents()).map(plain)
+  const chosen = palette.locator('[role=option][aria-selected=true]')
+  /** The line in hand; none when nothing was found. */
+  const selected = async () => await chosen.count() > 0 ? plain(await chosen.locator('.desk-palette-title').textContent()) : null
   const search = async (text) => {
     await input.fill(text)
     // Ranking is deferred and files arrive from the server: wait for things to settle.
@@ -149,7 +152,12 @@ try {
     await page.keyboard.press('Control+k')
     await input.waitFor()
   }
+  /** Escape first takes back what was typed, then closes. */
   const close = async () => {
+    if (await input.inputValue()) {
+      await page.keyboard.press('Escape')
+      assert.equal(await input.inputValue(), '')
+    }
     await page.keyboard.press('Escape')
     await palette.waitFor({ state: 'detached' })
   }
@@ -161,40 +169,44 @@ try {
   await palette.getByRole('option', { name: /Release notes for v0.9/ }).waitFor()
 
   // Opened in a project: its token is set, only its sessions are listed and the other projects are
-  // named. The open session leads nowhere, and its concentration command stays the first row.
+  // named. The open session leads nowhere, and its own commands start with the concentration.
   assert.match(await token.innerText(), /Nimbus/)
-  assert.equal(await selected(), 'Activer le mode concentration')
   const initial = await groups()
-  assert.equal(initial[0], 'Cette session')
   assert.equal(initial.at(-1), 'Autres projets')
-  assert.ok(initial.includes('Nimbus'), initial.join(', '))
+  for (const group of ['Conversations', 'Cette session', 'Nimbus']) assert.ok(initial.includes(group), initial.join(', '))
+  assert.equal((await inGroup('Cette session'))[0], 'Activer le mode concentration')
   assert.equal(await palette.getByRole('option', { name: /Add offline caching/ }).count(), 0)
   assert.equal(await palette.getByRole('option', { name: /Fix the flaky retry test/ }).count(), 0)
-  assert.ok((await titles()).includes('Atlas API'))
-  // A working session says so on its row. A server seeded while running keeps that state.
+  assert.ok((await inGroup('Autres projets')).includes('Atlas API'))
+  // The first line is the one in hand, and what waits comes first. A server seeded while running
+  // keeps that state.
+  assert.equal(await selected(), (await titles())[0])
   if (!desktop) {
-    assert.equal(initial[1], 'À traiter', initial.join(', '))
-    assert.match((await options()).find((text) => text.startsWith('Refactor settings storage')), /Attente de réponse/)
+    assert.equal(initial[0], 'À traiter', initial.join(', '))
+    assert.match((await options()).find((text) => text.startsWith('Refactor settings storage')), /Attend ta réponse/)
   }
+  // The window stands at the same place whatever it holds.
+  await palette.evaluate((node) => Promise.allSettled(node.getAnimations().map((animation) => animation.finished)))
+  const still = await palette.boundingBox()
   if (shots) await page.screenshot({ path: join(shots, 'palette-open.png') })
 
   // All types of the project, none from elsewhere, and a row that widens.
   await search('forecast')
-  assert.equal((await groups())[0], '(Nimbus)')
+  assert.equal(JSON.stringify(await palette.boundingBox()), JSON.stringify(still))
   let rows = await options()
   for (const expected of ['forecast-debugging', 'Hourly forecast chart', 'forecast-cache.ts']) {
     assert.ok(rows.some((text) => text.includes(expected)), `${expected} absent : ${rows.join(' | ')}`)
   }
-  // Named entities precede files.
-  const kinds = rows.map((text) => text.split('\n').at(-1))
-  assert.ok(kinds.indexOf('Fichier') > kinds.indexOf('Skill'), kinds.join(', '))
+  // By kind, named entities before files.
+  const found = await groups()
+  assert.ok(found.includes('Cartes') && found.indexOf('Fichiers') > found.indexOf('Outils'), found.join(', '))
   if (shots) await page.screenshot({ path: join(shots, 'palette-forecast.png') })
 
   // Every project has a README: only this one's is listed, and the last row counts the others.
   await search('readme')
   rows = await options()
   assert.equal(rows.filter((text) => text.startsWith('README.md')).length, 1, rows.join(' | '))
-  assert.match(rows.find((text) => text.startsWith('Chercher partout')) ?? '', /2 résultat\(s\) ailleurs/)
+  assert.match(rows.find((text) => text.startsWith('Chercher partout')) ?? '', /2 ailleurs/)
   // The widening row lifts the token and keeps the query; the shortcut switches back and forth.
   await select('Chercher partout')
   await page.keyboard.press('Enter')
@@ -217,6 +229,13 @@ try {
   await search('board')
   assert.equal(await selected(), 'Board')
 
+  // The last line of the list is next to the first, and the pointer hands over to the keys.
+  await search('')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await selected(), (await titles()).at(-1))
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await selected(), (await titles())[0])
+
   // Backspace at the start of the field removes the token; a held key that emptied it does not.
   await search('x')
   await page.keyboard.down('Backspace')
@@ -235,8 +254,9 @@ try {
   await open()
   assert.match(await token.innerText(), /Nimbus/)
   await search('rate limit')
-  await palette.getByText('Rien dans Nimbus. Résultats trouvés ailleurs :').waitFor()
-  assert.ok((await titles()).includes('Rate-limit the places endpoint'))
+  await palette.getByText('Rien dans Nimbus pour « rate limit ». Trouvé ailleurs :').waitFor()
+  const away = (await options()).find((text) => text.includes('Rate-limit the places endpoint'))
+  assert.match(away ?? '', /Atlas API/, 'a line found elsewhere names its project')
   if (shots) await page.screenshot({ path: join(shots, 'palette-fallback.png') })
 
   // --- Without the token: every project ------------------------------------------------------
@@ -246,6 +266,19 @@ try {
   await token.waitFor({ state: 'detached' })
   await search('atlas readme')
   assert.deepEqual((await groups()).filter((name) => name !== 'Créer'), ['Atlas API'])
+  // Nothing at all: no line is in hand, so Enter makes nothing; the arrows still reach « Créer ».
+  await search('zzqqxx')
+  await palette.getByText('Aucun résultat pour « zzqqxx »').waitFor()
+  assert.equal(await chosen.count(), 0)
+  await page.keyboard.press('Enter')
+  assert.equal(await palette.count(), 1)
+  await page.keyboard.press('ArrowDown')
+  assert.match(await selected(), /^Nouvelle session/)
+  // Places answer to everyday words.
+  for (const [word, title] of [['paramètres', 'Réglages'], ['nuit', 'Thème : Sombre']]) {
+    await search(word)
+    assert.ok((await titles()).includes(title), `${word} : ${(await titles()).join(' | ')}`)
+  }
   // An action from another project appears only when named with that project.
   await search('docs board')
   assert.deepEqual((await groups()).filter((name) => name !== 'Créer'), ['Docs'])
@@ -258,7 +291,8 @@ try {
   assert.ok((await groups()).length > 1)
   const first = await selected()
   await page.keyboard.press('Tab')
-  assert.notEqual(await palette.locator('[role=option][aria-selected=true]').evaluate((node) => node.closest('[role=group]').getAttribute('aria-labelledby')), await palette.locator('[role=option]').first().evaluate((node) => node.closest('[role=group]').getAttribute('aria-labelledby')))
+  const groupOf = (row) => row.evaluate((node) => node.closest('[role=group]').getAttribute('aria-label'))
+  assert.notEqual(await groupOf(chosen), await groupOf(palette.getByRole('option').first()))
   await page.keyboard.press('Shift+Tab')
   assert.equal(await selected(), first)
 
@@ -267,19 +301,17 @@ try {
   assert.match(await token.innerText(), /Atlas API/)
   assert.equal(await input.inputValue(), 'readme')
 
-  // Expand a group by keyboard: selection moves to the first revealed result.
+  // From its last line, a group gives all it has with →; its first new line is then in hand.
   await page.keyboard.press('Control+k')
-  await search('nimbus')
-  rows = await options()
-  const more = rows.findIndex((text) => text.includes('de plus'))
-  assert.ok(more > 0, rows.join(' | '))
-  for (let index = 0; index < more; index++) {
-    await page.keyboard.press('ArrowDown')
-    await page.waitForFunction((index) => document.querySelector('[role=option][aria-selected=true]') === document.querySelectorAll('[role=option]')[index], index + 1)
-  }
-  await page.keyboard.press('Enter')
-  await page.waitForFunction((count) => document.querySelectorAll('[role=dialog] [role=option]').length > count, rows.length)
-  assert.equal(await palette.getByRole('option', { name: /de plus/ }).count(), 0)
+  await token.waitFor({ state: 'detached' })
+  await search('')
+  const places = await inGroup('Général')
+  await select(places.at(-1))
+  await palette.getByRole('group', { name: 'Général', exact: true }).getByRole('button', { name: /de plus/ }).waitFor()
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction((count) => document.querySelectorAll('[data-palette-group="general"] [role=option]').length > count, places.length)
+  assert.equal(await selected(), (await inGroup('Général'))[places.length])
+  assert.equal(await palette.getByRole('group', { name: 'Général', exact: true }).getByRole('button', { name: /de plus/ }).count(), 0)
 
   // Another project’s file opens its home view with the panel showing the file.
   await search('atlas readme')
@@ -306,14 +338,19 @@ try {
   assert.ok((await titles()).includes('Renommer la session...'))
   await search('#')
   rows = (await options()).filter((text) => !text.startsWith('Chercher partout'))
-  assert.ok(rows.length > 3 && rows.every((text) => text.endsWith('Carte')), rows.join(' | '))
-  // Open tickets before closed ones.
+  assert.ok(rows.length > 3 && await rowsOf('card').count() === rows.length, rows.join(' | '))
+  // The signs are buttons too: pressed for the one typed, a click takes it back.
+  assert.equal(await palette.getByRole('button', { name: /Cartes$/ }).getAttribute('aria-pressed'), 'true')
+  // Open tickets before closed ones, the last of them behind the heading's button.
+  await palette.getByRole('button', { name: /de plus/ }).click()
+  await rowsOf('card').nth(rows.length).waitFor()
+  rows = (await options()).filter((text) => !text.startsWith('Chercher partout'))
   assert.ok(rows.findIndex((text) => text.includes('Terminé')) > rows.findIndex((text) => text.includes('À faire')), rows.join(' | '))
   await search('#chart')
   assert.equal(await selected(), '#3 Hourly forecast chart')
   await search('/fore')
   rows = (await options()).filter((text) => !text.startsWith('Chercher partout'))
-  assert.ok(rows.length > 0 && rows.every((text) => text.endsWith('Fichier')), rows.join(' | '))
+  assert.ok(rows.length > 0 && await rowsOf('file').count() === rows.length, rows.join(' | '))
   await search('/')
   await palette.getByText('Tape un nom de fichier.').waitFor()
 
@@ -325,18 +362,19 @@ try {
   await page.keyboard.press('Enter')
   await stepToken.waitFor()
   assert.equal(await input.inputValue(), 'Add offline caching for forecasts')
-  // Escape leaves the step, not the palette.
+  // Escape leaves the step, not the palette, and what was searched is there again.
   await page.keyboard.press('Escape')
   await stepToken.waitFor({ state: 'detached' })
   assert.equal(await palette.count(), 1)
-  await search('renommer')
+  assert.equal(await input.inputValue(), 'renommer')
+  await palette.locator('[role=option][aria-selected=true]', { hasText: 'Renommer la session...' }).waitFor()
   await page.keyboard.press('Enter')
   await stepToken.waitFor()
   await page.keyboard.type('Offline forecasts')
   await palette.getByRole('option', { name: 'Renommer en « Offline forecasts »' }).waitFor()
   await page.keyboard.press('Enter')
   await palette.waitFor({ state: 'detached' })
-  await page.locator('.sg-conversation-heading').getByText('Offline forecasts', { exact: true }).waitFor()
+  await page.getByRole('heading', { level: 1, name: 'Offline forecasts', exact: true }).waitFor()
 
   // A ticket is picked in a step listing the project's tickets.
   await open()
@@ -348,7 +386,7 @@ try {
   assert.equal(await selected(), '#7 Wind direction arrows on the map')
   await page.keyboard.press('Enter')
   await palette.waitFor({ state: 'detached' })
-  await page.locator('.sg-conversation-heading').getByText('Wind direction arrows on the map').waitFor()
+  await page.locator('[data-conversation-toolbar]').getByText('Wind direction arrows on the map').waitFor()
 
   // An action of the page opens its dialog; a toggle acts at once.
   await open()
@@ -358,7 +396,7 @@ try {
   await palette.waitFor({ state: 'detached' })
   const exportDialog = page.getByRole('dialog', { name: 'Exporter et partager' })
   await exportDialog.waitFor()
-  assert.equal(await exportDialog.evaluate((node) => node.contains(document.activeElement)), true)
+  await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]')?.querySelector('h2')?.textContent.includes('Exporter et partager'))
   await page.keyboard.press('Escape')
   await exportDialog.waitFor({ state: 'detached' })
   await open()
@@ -381,7 +419,7 @@ try {
   await open()
   await search('Tide table for harbours')
   assert.equal((await groups()).at(-1), 'Créer')
-  await select('Nouvelle carte')
+  await select('Nouvelle carte « Tide table for harbours »')
   await page.keyboard.press('Enter')
   await palette.getByText('Carte créée. Tape la suivante, ou ouvre-la.').waitFor()
   // The palette stays open and empty for the next one; Enter opens the ticket just made.
@@ -395,7 +433,7 @@ try {
 
   await open()
   await search('Draft the harbour notes')
-  await select('Nouvelle session')
+  await select('Nouvelle session « Draft the harbour notes »')
   await page.keyboard.press('Enter')
   await page.waitForURL((url) => url.pathname === `/p/${nimbus.id}/c/new`)
   await page.waitForFunction(() => [...document.querySelectorAll('textarea')].some((node) => node.value === 'Draft the harbour notes'))
@@ -406,6 +444,12 @@ try {
   await open(heroPath)
   await search('release notes')
   assert.equal(await selected(), 'Release notes for v0.9')
+  // Held, the modifier says at the foot what Enter then does.
+  const foot = palette.locator('footer')
+  assert.match(plain(await foot.innerText()), /Ouvrir/)
+  await page.keyboard.down('Control')
+  await foot.getByText(desktop ? 'Nouvelle fenêtre' : 'Nouvel onglet').waitFor()
+  await page.keyboard.up('Control')
   const [aside] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Control+Enter')])
   assert.equal(new URL(aside.url()).pathname, `/p/${nimbus.id}/c/${release.id}`)
   await aside.close()
@@ -442,7 +486,7 @@ try {
   await palette.getByRole('option').first().waitFor()
   assert.equal(await token.count() + await offer.count(), 0)
   await search('transcription')
-  assert.ok((await titles()).includes('Voix'))
+  assert.ok((await titles()).includes('Réglages : Voix'), (await titles()).join(' | '))
   await page.keyboard.press('Control+k')
   await palette.waitFor({ state: 'detached' })
 
@@ -462,7 +506,7 @@ try {
   await palette.waitFor({ state: 'detached' })
 
   assert.deepEqual(errors, [])
-  console.log(`OK : jeton de projet (défaut, élargissement, Tab, retour arrière, repli), groupes par projet, préfixes, commandes de session et étapes, création depuis le texte, ouverture à côté, habitudes, fichiers dans le bon panneau, téléphone${shots ? ` ; captures dans ${shots}` : ''}`)
+  console.log(`OK : jeton de projet (défaut, élargissement, Tab, retour arrière, repli), groupes par sorte, préfixes, commandes de session et étapes, création depuis le texte, ouverture à côté, habitudes, fichiers dans le bon panneau, téléphone${shots ? ` ; captures dans ${shots}` : ''}`)
 } catch (error) {
   // What the screen showed when a step failed says more than the assertion.
   if (shots && page) {

@@ -6,8 +6,7 @@ import { agentLabel, useAgentList } from '../lib/agent-identities'
 import { effortLabel, useAgentCapabilities, useAgentModels, useConversationAgent } from '../lib/agents'
 import { TOKEN_AGENTS } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
-
-export const unrestrictedAgent = (agent: AgentKind): ApiAgentPermission => ({ agent, models: null, efforts: null, maxBudgetUsd: null })
+import { unrestrictedAgent } from './settings/api-key-form'
 
 export function ApiExecutionPolicyEditor({ value, onChange }: { value: ApiExecutionPolicy; onChange: (value: ApiExecutionPolicy) => void }) {
   const t = useTranslate()

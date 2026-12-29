@@ -9,6 +9,7 @@ import { memoryModeSchema, type MemoryMode } from './memory.js'
 import { DEFAULT_NOTIFICATION_PREFS, notificationPrefsSchema, type NotificationPrefs } from './notifications.js'
 import { DEFAULT_USAGE_LIMIT_RESUME, usageLimitResumePrefsSchema, type UsageLimitResumePrefs } from './usage-limit-resume.js'
 import { MAX_SESSION_VIEWS, sessionViewSchema, type SessionView } from './session-query.js'
+import { CARD_COLUMNS, cardColumnSchema, type CardColumn } from './cards.js'
 import { isTimeZone } from './time-zone.js'
 import { featureIdSchema, storedFeatureSwitchesSchema, type FeatureSwitches } from './features.js'
 import { DEFAULT_CLI_OPTIONS, cliOptionsPatchSchema, cliOptionsSchema, type CliOptions } from './cli-settings.js'
@@ -101,6 +102,11 @@ export interface UserSettingsDto {
    * way to read the board, not a rule one member imposes on others.
    */
   boardOrder: Record<string, BoardOrder>
+  /**
+   * Lanes a person folded on each board, on larger screens. Absent, the board opens as it first does:
+   * the abandoned lane folded, the others open.
+   */
+  boardFolds: Record<string, CardColumn[]>
   /**
    * Suggested parent directory for project creation; `null` until a project has been created
    * this way.
@@ -511,6 +517,7 @@ export const storedUserSettingsSchema = z
     cliOptions: cliOptionsSchema.default(DEFAULT_CLI_OPTIONS).catch(DEFAULT_CLI_OPTIONS),
     agentDefaultsOffered: storedAgentsSchema.default([]).catch([]),
     boardOrder: z.record(z.string(), boardOrderSchema).default({}).catch({}),
+    boardFolds: z.record(z.string(), z.array(cardColumnSchema)).default({}).catch({}),
     projectsDir: z.string().nullable().default(null).catch(null),
     appearance: appearancePrefsSchema.nullable().default(null).catch(null),
     notifications: notificationPrefsSchema.default(DEFAULT_NOTIFICATION_PREFS).catch(DEFAULT_NOTIFICATION_PREFS),
@@ -543,6 +550,7 @@ export const storedUserSettingsSchema = z
     cliOptions: DEFAULT_CLI_OPTIONS,
     agentDefaultsOffered: [],
     boardOrder: {},
+    boardFolds: {},
     projectsDir: null,
     appearance: null,
     notifications: DEFAULT_NOTIFICATION_PREFS,
@@ -586,6 +594,8 @@ export const updateUserSettingsBodySchema = z.object({
   agentDefaultsOffered: z.array(agentKindSchema).optional(),
   /** Order for one board; other projects keep theirs. */
   boardOrder: z.object({ projectId: z.string().uuid(), order: boardOrderSchema }).optional(),
+  /** Whole list of one board's folded lanes; other projects keep theirs. */
+  boardFolds: z.object({ projectId: z.string().uuid(), folded: z.array(cardColumnSchema).max(CARD_COLUMNS.length) }).optional(),
   /** `null` clears the remembered directory; absent leaves it unchanged. */
   projectsDir: z.string().min(1).nullable().optional(),
   /** Replaced wholesale, like collapsed projects. */

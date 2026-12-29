@@ -1,6 +1,8 @@
 import { Check, Copy, Radio, ShieldCheck, Smartphone } from 'lucide-react'
 import { REMOTE_ACCESS_HTTPS_PORT, type RemoteAccessState } from '@sillage/protocol'
 import { Badge, Banner, EmptyState, IconButton, InfoHint, Switch } from '../components/ui'
+import { AdminOnly } from '../components/settings/AdminOnly'
+import { DeskRemoteAccess } from '../components/settings/DeskRemoteAccess'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiRequestError } from '../lib/api'
 import { useCopy } from '../lib/clipboard'
@@ -8,6 +10,7 @@ import { useQrCode } from '../lib/qr-code'
 import { useTranslate } from '../lib/i18n'
 import { useRemoteAccess, useSetRemoteAccess } from '../lib/remote-access'
 import { useCurrentUser } from '../lib/session'
+import { usePhoneLayout } from '../lib/viewport'
 
 /**
  * Desktop remote access: the server stays on 127.0.0.1 and Tailscale Serve lends it the
@@ -16,8 +19,10 @@ import { useCurrentUser } from '../lib/session'
  */
 export function RemoteAccessSettingsPage() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: me } = useCurrentUser()
 
+  if (!phone) return me?.isAdmin ? <DeskRemoteAccess /> : <AdminOnly page={t('remoteAccess.section.title')} text={t('remoteAccess.adminOnly.description')} />
   if (me?.isAdmin !== true) {
     return <EmptyState icon={<ShieldCheck size={22} />} title={t('remoteAccess.adminOnly.title')} description={t('remoteAccess.adminOnly.description')} />
   }
@@ -132,7 +137,7 @@ function Address({ state }: { state: RemoteAccessState }) {
       {qr ? <img src={qr} alt={t('remoteAccess.address.qr')} width={112} height={112} className="size-28 shrink-0 rounded-md" /> : null}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Smartphone size={15} /> {t('remoteAccess.address.title')}
+          <Smartphone size={15} className="roomy:size-4" /> {t('remoteAccess.address.title')}
           <InfoHint label={t('remoteAccess.address.title')} size={13}>{t('remoteAccess.address.explain', { login: state.login ?? '' })}</InfoHint>
         </h3>
         <div className="flex items-center gap-2">

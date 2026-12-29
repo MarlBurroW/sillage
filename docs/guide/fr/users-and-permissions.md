@@ -1,5 +1,5 @@
 ---
-source: ed1410384d38
+source: 0d1eef2b33f5
 title: Gérer les comptes et savoir qui peut changer quoi
 nav: Comptes et droits
 summary: Crée des comptes sur une instance Server, comprends le rôle d’administrateur et les portées globale, projet et personnelle, et partage un projet avec d’autres comptes.
@@ -48,11 +48,11 @@ Les sections de réglages que seuls les administrateurs peuvent utiliser, comme 
 
 ## Modifier, promouvoir ou supprimer un compte
 
-La liste {{ui:users.existing.title}} montre le rôle de chaque compte, ainsi que son nombre de projets, de conversations et de sessions ouvertes.
+La liste {{ui:users.existing.title}} montre le rôle de chaque compte, ainsi que son nombre de projets, de conversations et de sessions ouvertes. Sur un ordinateur, les actions sont dans le menu au bout de sa ligne.
 
 - {{ui:users.edit.open}} change le nom affiché, le nom d’utilisateur ou définit un nouveau mot de passe. Un nouveau mot de passe ferme toutes les sessions du compte.
-- {{ui:users.role.promote}} ou {{ui:users.role.remove}} change le rôle. Tu ne peux pas retirer ton propre rôle, et le dernier administrateur ne peut pas perdre le sien : retire-le depuis un autre compte administrateur.
-- {{ui:users.delete.action}} supprime un compte. C’est refusé tant que le compte possède encore des projets ou des conversations, et tu ne peux pas te supprimer toi-même.
+- Le même menu donne ou retire le rôle d’administrateur ({{ui:users.role.promote}} et {{ui:users.role.remove}} sur un téléphone). Tu ne peux pas retirer ton propre rôle, et le dernier administrateur ne peut pas perdre le sien : retire-le depuis un autre compte administrateur.
+- {{ui:users.delete.action}} supprime un compte. Tant que le compte possède encore des projets ou des conversations, Sillage dit lesquels à la place, et tu ne peux pas te supprimer toi-même.
 
 ## Changer ton profil et ton mot de passe
 

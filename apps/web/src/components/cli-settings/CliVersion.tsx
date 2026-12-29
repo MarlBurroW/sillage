@@ -60,11 +60,25 @@ function majorOf(version: string | null): number | null {
 
 /** The state badge's key, shared by the version row and the CLI page's header. */
 export function cliStatusKey(entry: BuiltinAvailability): MessageKey {
+  const { outdated, newer, current } = cliVersionFacts(entry, false)
+  return !entry.enabled ? 'cliUpdates.disabled' : !entry.installed ? 'cliUpdates.missing'
+    : current ? 'cliUpdates.current' : newer ? 'cliUpdates.newer' : outdated ? 'cliUpdates.available' : 'cliUpdates.unknown'
+}
+
+/** How the installed version stands against the recommended one, and whether an install would change something. */
+export function cliVersionFacts(entry: BuiltinAvailability, installFailed: boolean) {
   const outdated = cliNeedsUpdate(entry)
   const newer = entry.version !== null && (compareCliVersions(entry.version, entry.preferredVersion) ?? 0) > 0
   const current = entry.installed && entry.version === entry.preferredVersion
-  return !entry.enabled ? 'cliUpdates.disabled' : !entry.installed ? 'cliUpdates.missing'
-    : current ? 'cliUpdates.current' : newer ? 'cliUpdates.newer' : outdated ? 'cliUpdates.available' : 'cliUpdates.unknown'
+  const installedMajor = majorOf(entry.version)
+  return {
+    outdated,
+    newer,
+    current,
+    // Something to install or update: an administrator gets the button, anyone else learns why there is none.
+    wanted: entry.enabled && entry.installable !== false && !newer && (!current || installFailed),
+    majorNote: outdated && installedMajor !== null && installedMajor < (majorOf(entry.preferredVersion) ?? 0) ? MAJOR_UPGRADE_NOTES[entry.agent] : undefined,
+  }
 }
 
 /**
@@ -76,14 +90,8 @@ export function CliVersionRow({ entry, canManage }: { entry: BuiltinAvailability
   const label = agentLabel(entry.agent)
   const install = useAgentInstall(entry, label)
   const cancel = useCancelAgentInstall()
-  const outdated = cliNeedsUpdate(entry)
-  const newer = entry.version !== null && (compareCliVersions(entry.version, entry.preferredVersion) ?? 0) > 0
-  const current = entry.installed && entry.version === entry.preferredVersion
-  // Something to install or update: an administrator gets the button, anyone else learns why there is none.
-  const wanted = entry.enabled && entry.installable !== false && !newer && (!current || install.failed)
+  const { outdated, current, wanted, majorNote } = cliVersionFacts(entry, install.failed)
   const canInstall = canManage && wanted
-  const installedMajor = majorOf(entry.version)
-  const majorNote = outdated && installedMajor !== null && installedMajor < (majorOf(entry.preferredVersion) ?? 0) ? MAJOR_UPGRADE_NOTES[entry.agent] : undefined
 
   // Without a version the title already says « not installed » or « not checked »: no badge to
   // repeat it, except « disabled », which the title cannot tell.

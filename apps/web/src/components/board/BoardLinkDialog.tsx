@@ -1,106 +1,35 @@
 import { ExternalLink, EyeOff, Lock, RefreshCw, Unlink } from 'lucide-react'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  DEFAULT_BOARD_LINK_SETTINGS,
-  MAX_BOARD_INSTRUCTIONS_CHARS,
-  MAX_BOARD_SESSIONS_PER_HOUR,
-  MAX_BOARD_SIGNATURE_CHARS,
-  githubRepoSchema,
-  type BoardLinkSettings,
-  type BoardLinkStateDto,
-  type ProjectDto,
-} from '@sillage/protocol'
-import { useAgentList } from '../../lib/agent-identities'
-import { useConversationAgent } from '../../lib/agents'
-import { useResetHiddenIssues, useSaveBoardLink, useSyncBoard, useUnlinkBoard } from '../../lib/board-link'
-import { startingConfig } from '../../lib/card-launch'
+import { MAX_BOARD_INSTRUCTIONS_CHARS, MAX_BOARD_SESSIONS_PER_HOUR, MAX_BOARD_SIGNATURE_CHARS } from '@sillage/protocol'
 import { translateError, useTranslate } from '../../lib/i18n'
 import { formatAgo } from '../../lib/format'
-import { useUserSettings } from '../../lib/user-settings'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentSelect } from '../AgentSelect'
-import { useAgentSettings } from '../chat/agent-settings'
-import type { SettingGroup } from '../chat/ComposerSettings'
 import { GroupField } from '../schedule/GroupField'
 import { Banner, Button, ChoiceList, ConfirmDialog, Field, Select, Switch, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { BoardLinkWindow } from './BoardLinkWindow'
 import { GitHubMark } from './GitHubMark'
-import { DecisionSettingsField, decisionSettingsValid } from '../decisions/DecisionSettingsField'
+import { DecisionSettingsField } from '../decisions/DecisionSettingsField'
+import { isPrimarySetting, useBoardLinkForm, useMaintenanceAgent, useMaintenanceSession, type BoardLinkDialogProps, type MaintenanceSettingsProps } from './use-board-link-form'
 
 /**
  * Link boards to GitHub issues or configure existing links through the same form. Linking is the
  * first settings save. Link-only synchronization state, hidden issues, and unlink actions surround
  * unchanged fields.
  */
-export function BoardLinkDialog({
-  projectId,
-  project,
-  state,
-  canEdit,
-  open,
-  onClose,
-}: {
-  projectId: string
-  project: ProjectDto
-  state: BoardLinkStateDto
-  canEdit: boolean
-  open: boolean
-  onClose: () => void
-}) {
+export function BoardLinkDialog(props: BoardLinkDialogProps) {
+  return usePhoneLayout() ? <PhoneBoardLink {...props} /> : <BoardLinkWindow {...props} />
+}
+
+function PhoneBoardLink({ projectId, project, state, canEdit, open, onClose }: BoardLinkDialogProps) {
   const t = useTranslate()
   const { link } = state
-  const initial = (): BoardLinkSettings =>
-    link
-      ? {
-          repo: link.repo,
-          labelFilter: link.labelFilter,
-          closedDays: link.closedDays,
-          newCards: link.newCards,
-          progressLabel: link.progressLabel,
-          reviewLabel: link.reviewLabel,
-          onIssue: link.onIssue,
-          issueInstructions: link.issueInstructions,
-          onComment: link.onComment,
-          commentInstructions: link.commentInstructions,
-          commentDelivery: link.commentDelivery,
-          replyStyle: link.replyStyle,
-          identity: link.identity,
-          signature: link.signature,
-          sessionAgent: link.sessionAgent,
-          sessionConfig: link.sessionConfig,
-          workspace: link.workspace,
-          maxSessionsPerHour: link.maxSessionsPerHour,
-          decisionsEnabled: link.decisionsEnabled,
-          decisionMaxHours: link.decisionMaxHours,
-        }
-      : { repo: state.suggestedRepo ?? '', ...DEFAULT_BOARD_LINK_SETTINGS }
-  const [settings, setSettings] = useState<BoardLinkSettings>(initial)
-  // Reopening starts from server state rather than abandoned input.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (open) setSettings(initial()) }, [open, link?.repo])
   const [tab, setTab] = useState<'sync' | 'maintenance'>('sync')
   const [unlinking, setUnlinking] = useState(false)
   const [keepCards, setKeepCards] = useState(false)
-
-  const save = useSaveBoardLink(projectId)
-  const unlink = useUnlinkBoard(projectId)
-  const sync = useSyncBoard(projectId)
-  const resetHidden = useResetHiddenIssues(projectId)
-  const set = <K extends keyof BoardLinkSettings>(key: K, value: BoardLinkSettings[K]) =>
-    setSettings((current) => ({ ...current, [key]: value }))
-
-  const repoValid = githubRepoSchema.safeParse(settings.repo).success
-  const capValid =
-    Number.isInteger(settings.maxSessionsPerHour) &&
-    settings.maxSessionsPerHour >= 1 &&
-    settings.maxSessionsPerHour <= MAX_BOARD_SESSIONS_PER_HOUR &&
-    decisionSettingsValid(settings)
-  const readOnly = !canEdit || (!link && !state.hasCredential)
-  const dirty = JSON.stringify(settings) !== JSON.stringify(initial())
-  const submit = () => {
-    if (readOnly || !repoValid || !capValid || save.isPending) return
-    save.mutate(settings, { onSuccess: () => { if (!link) onClose() } })
-  }
+  const { settings, set, repoValid, readOnly, dirty, submit, canSubmit, save, unlink, sync, resetHidden } = useBoardLinkForm({ projectId, state, canEdit, open, onClose })
 
   return (
     <Sheet.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
@@ -130,7 +59,7 @@ export function BoardLinkDialog({
         <form className="flex min-h-0 flex-auto flex-col" onSubmit={(event) => { event.preventDefault(); submit() }}>
           <Sheet.Body className="flex flex-col gap-5">
             {tab === 'maintenance' ? (
-              <MaintenanceSettings settings={settings} set={set} project={project} readOnly={readOnly} />
+              <PhoneMaintenance settings={settings} set={set} project={project} readOnly={readOnly} />
             ) : <>
             {link ? (
               <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
@@ -255,7 +184,7 @@ export function BoardLinkDialog({
           <Sheet.Footer>
             <Button type="button" variant="ghost" disabled={save.isPending} onClick={onClose}>{t(link ? 'board.panel.close' : 'board.card.cancel')}</Button>
             {canEdit ? (
-              <Button type="submit" disabled={readOnly || !repoValid || !capValid || save.isPending || (Boolean(link) && !dirty)}>
+              <Button type="submit" disabled={!canSubmit}>
                 {t(save.isPending ? (link ? 'board.card.saving' : 'board.github.linking') : link ? 'board.card.save' : 'board.github.link')}
               </Button>
             ) : null}
@@ -284,31 +213,12 @@ export function BoardLinkDialog({
 }
 
 /**
- * Maintenance-relevant session settings: model, effort, and permissions, the mode of an added agent
- * standing for them. Collapse other CLI-specific details.
- */
-const PRIMARY_SETTINGS = new Set(['model', 'effort', 'permission', 'approval', 'sandbox'])
-const isPrimary = (group: SettingGroup) => group.fixed || PRIMARY_SETTINGS.has(group.key)
-
-type SetSetting = <K extends keyof BoardLinkSettings>(key: K, value: BoardLinkSettings[K]) => void
-
-interface MaintenanceSettingsProps {
-  settings: BoardLinkSettings
-  set: SetSetting
-  project: ProjectDto
-  readOnly: boolean
-}
-
-/**
  * Maintenance sessions: triggers, actions, replies, and settings. Mount only in their tab because
  * model selection probes the server CLI unnecessarily for synchronization-only viewers.
  */
-export function MaintenanceSettings({ settings, set, project, readOnly }: MaintenanceSettingsProps) {
+export function PhoneMaintenance({ settings, set, project, readOnly }: MaintenanceSettingsProps) {
   const t = useTranslate()
-  const agent = settings.sessionAgent
-  const { refusal, usable } = useConversationAgent(agent)
-  // A newer version may have chosen an agent this one does not know: named too, it has no settings here.
-  const known = useAgentList().includes(agent)
+  const { agent, refusal, configurable, choose } = useMaintenanceAgent({ settings, set })
 
   return (
     <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-6">
@@ -381,16 +291,9 @@ export function MaintenanceSettings({ settings, set, project, readOnly }: Mainte
       </Group>
 
       <Group title={t('board.github.session')}>
-        <AgentSelect
-          value={agent}
-          onChange={(value) => {
-            set('sessionAgent', value)
-            // Never convert settings from other CLIs: use the selected CLI's own defaults.
-            set('sessionConfig', null)
-          }}
-        />
+        <AgentSelect value={agent} onChange={choose} />
         {refusal ? <Banner>{refusal}</Banner> : null}
-        {known && usable ? <SessionSettings settings={settings} set={set} project={project} readOnly={readOnly} /> : null}
+        {configurable ? <SessionSettings settings={settings} set={set} project={project} readOnly={readOnly} /> : null}
         <ChoiceList
           label={t('board.github.workspace')}
           value={settings.workspace}
@@ -424,25 +327,19 @@ export function MaintenanceSettings({ settings, set, project, readOnly }: Mainte
 }
 
 /** The chosen CLI's own settings. Mount only for one that can answer: another has none to start from. */
-function SessionSettings({ settings, set, project, readOnly }: MaintenanceSettingsProps) {
+function SessionSettings(props: MaintenanceSettingsProps) {
   const t = useTranslate()
-  const { data: userSettings } = useUserSettings()
-  const agent = settings.sessionAgent
-  // What a new conversation would start with. Until edited the board follows those settings (null
-  // in the database).
-  const defaults = startingConfig(project, userSettings, agent)
-  const config = settings.sessionConfig?.agent === agent ? settings.sessionConfig : defaults
-  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: (next) => set('sessionConfig', next), disabled: readOnly })
+  const { groups, catalogError } = useMaintenanceSession(props)
 
   return (
     <>
       {catalogError ? <Banner tone="caution">{t('composer.catalog.unavailable')}</Banner> : null}
-      {groups.filter(isPrimary).map((group) => <GroupField key={group.key} group={group} />)}
-      {groups.some((group) => !isPrimary(group)) ? (
+      {groups.filter(isPrimarySetting).map((group) => <GroupField key={group.key} group={group} />)}
+      {groups.some((group) => !isPrimarySetting(group)) ? (
         <details className="rounded-xl border border-line">
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-ink-soft">{t('board.github.session.more')}</summary>
           <div className="flex flex-col gap-4 border-t border-line p-4">
-            {groups.filter((group) => !isPrimary(group)).map((group) => <GroupField key={group.key} group={group} />)}
+            {groups.filter((group) => !isPrimarySetting(group)).map((group) => <GroupField key={group.key} group={group} />)}
           </div>
         </details>
       ) : null}

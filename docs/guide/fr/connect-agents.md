@@ -1,5 +1,5 @@
 ---
-source: 28fed4b35792
+source: 46a64c553f99
 title: Installer et connecter tes agents
 nav: Les CLI des agents
 summary: Installe les six CLI d’agents depuis leurs pages dans les réglages, garde leurs versions à jour et connecte-les avec les connexions déjà présentes sur la machine ou depuis l’interface.
@@ -21,30 +21,32 @@ Un CLI garde une seule connexion par machine : la **connexion de l’hôte**. To
 
 ## Trouver les réglages d’un CLI
 
-Chaque CLI a sa page dans {{ui:settings.title}}, listée sous son nom dans {{ui:settings.group.agents}}. Son adresse est `/settings/` suivi du CLI : `claude`, `codex`, `opencode`, `grok`, `antigravity` ou `copilot`. L’en-tête donne l’éditeur et la version installée, avec un badge quand le CLI manque, est désactivé ou a une mise à jour. Pour les administrateurs, un point sur l’entrée d’un CLI dans la liste signale une mise à jour.
+Chaque CLI a sa page dans {{ui:settings.title}}, listée sous son nom dans {{ui:settings.group.agents}}. Son adresse est `/settings/` suivi du CLI : `claude`, `codex`, `opencode`, `grok`, `antigravity` ou `copilot`. La barre de la page donne l’éditeur et la version installée, avec un badge quand le CLI manque ou a une mise à jour. Pour les administrateurs, un point sur l’entrée d’un CLI dans la liste signale une mise à jour.
 
 | Onglet | Ce qu’il contient |
 | --- | --- |
-| {{ui:cliSettings.tab.general}} | La version installée face à la version recommandée, avec le bouton d’installation ou de mise à jour pour les administrateurs ; les autres comptes lisent {{ui:cliUpdates.adminOnly.short}} à sa place. Tant que le CLI manque, les administrateurs ont aussi un interrupteur qui affiche ou masque la proposition de l’installer sur la page de nouvelle conversation. Pour Claude Code, la [signature des commits](#retirer-la-signature-des-commits-de-claude-code). |
+| {{ui:cliSettings.tab.general}} | Sur un ordinateur, si le CLI est prêt, c’est-à-dire installé et connecté, avec un bouton qui démarre une conversation. Puis la version installée, avec le bouton d’installation ou de mise à jour pour les administrateurs ; les autres comptes lisent {{ui:cliUpdates.adminOnly.short}} à sa place. Pour Claude Code, la [signature des commits](#retirer-la-signature-des-commits-de-claude-code). |
 | {{ui:cliSettings.tab.defaults}} | Ce avec quoi démarrent tes nouvelles conversations avec ce CLI : les réglages du composeur, comme le modèle, l’effort, les permissions et le compte, et les serveurs MCP. Ils ne valent que pour ton compte : voir [composer-and-status-line](composer-and-status-line.md). |
 | {{ui:cliSettings.tab.accounts}} | La connexion de l’hôte, pour les administrateurs (Claude Code, Codex, Grok Build et Copilot), puis tes comptes supplémentaires : voir [agent-accounts](agent-accounts.md). |
+
+Tant qu’un CLI manque, sa page sur un ordinateur ne propose que de l’installer, et les onglets viennent avec lui. Les administrateurs y ont aussi un interrupteur qui affiche ou masque la proposition de l’installer sur la page de nouvelle conversation.
 
 La page s’ouvre sur {{ui:cliSettings.tab.general}} ; les autres onglets ont leur propre adresse, comme `/settings/claude?section=accounts`. Pour OpenCode, le troisième onglet est {{ui:cliSettings.tab.providers}}, ses fournisseurs de modèles. Les administrateurs ont en plus {{ui:cliSettings.tab.endpoints}} et {{ui:cliSettings.tab.models}} ; pour les autres comptes, {{ui:cliSettings.tab.providers}} indique seulement qu’un administrateur les gère. Voir [agent-accounts](agent-accounts.md#connecter-un-fournisseur-opencode).
 
 ## Installer un CLI depuis les réglages
 
-1. Ouvre la page du CLI dans {{ui:settings.title}}. Son onglet {{ui:cliSettings.tab.general}} indique {{ui:cliUpdates.missing}} quand le CLI n’est pas installé.
+1. Ouvre la page du CLI dans {{ui:settings.title}}. Elle le dit quand le CLI n’est pas installé.
 2. Clique sur **Installer** suivi de la version recommandée par Sillage. Une ligne de progression montre ce qui est téléchargé. Le paquet pèse plusieurs centaines de mégaoctets : compte quelques minutes. Tu peux continuer à utiliser Sillage pendant ce temps.
 3. Si l’installation échoue, clique sur {{ui:agent.install.retry}}.
 
-Quand un CLI manque, la page de nouvelle conversation montre aussi aux administrateurs le même bouton d’installation à côté de lui, et un bouton {{ui:agent.install.dismiss}} qui arrête de le suggérer. Tant que le CLI manque, l’interrupteur {{ui:cliSettings.offerInstall.title}} de son onglet {{ui:cliSettings.tab.general}} rétablit cette suggestion, ou la retire. L’installation demande un administrateur : les autres comptes n’ont ni le bouton ni l’interrupteur. Sur Desktop, l’application embarque l’environnement nécessaire pour installer les CLI : Node.js n’a pas besoin d’être présent sur l’ordinateur.
+Quand un CLI manque, la page de nouvelle conversation propose aussi aux administrateurs de l’installer une fois qu’ils l’ont choisi, et un bouton {{ui:agent.install.dismiss}} arrête de le suggérer. Tant que le CLI manque, l’interrupteur {{ui:cliSettings.offerInstall.title}} de sa page rétablit cette suggestion, ou la retire. L’installation demande un administrateur : les autres comptes n’ont ni le bouton ni l’interrupteur. Sur Desktop, l’application embarque l’environnement nécessaire pour installer les CLI : Node.js n’a pas besoin d’être présent sur l’ordinateur.
 
 > [!NOTE]
 > Sillage n’installe ni ne met à jour un CLI configuré avec un exécutable personnalisé. Sa ligne indique : {{ui:cliUpdates.custom}}
 
 ## Garder les versions à jour
 
-Sillage garde une version recommandée pour chaque CLI et la compare à la version installée quand tu ouvres l’application. Le groupe {{ui:cliSettings.version.title}} de l’onglet {{ui:cliSettings.tab.general}} du CLI montre la version installée, la {{ui:cliUpdates.recommended}} et un état :
+Sillage garde une version recommandée pour chaque CLI et la compare à la version installée quand tu ouvres l’application. Le groupe {{ui:cliSettings.version.title}} de l’onglet {{ui:cliSettings.tab.general}} du CLI montre la version installée et un état, avec la version recommandée quand elle diffère :
 
 | État | Sens |
 | --- | --- |
@@ -57,11 +59,11 @@ Sillage garde une version recommandée pour chaque CLI et la compare à la versi
 
 Pour mettre à jour :
 
-1. Ouvre la page du CLI dans {{ui:settings.title}}. Le bouton d’actualisation du groupe {{ui:cliSettings.version.title}}, {{ui:cliUpdates.check}}, relit les versions.
-2. Clique sur **Mettre à jour vers** la version recommandée.
+1. Ouvre la page du CLI dans {{ui:settings.title}}. {{ui:cliVersion.check}}, dans le groupe {{ui:cliSettings.version.title}}, relit les versions ; quand une mise à jour attend, c’est la flèche ronde à côté du bouton d’installation.
+2. Clique sur **Installer** suivi de la version recommandée (**Mettre à jour vers** sur un téléphone).
 3. Si des sessions de ce CLI tournent, la mise à jour attend la fin de ses sessions, de ses questions et de ses tâches d’arrière-plan. {{ui:cliUpdates.cancel}} la retire.
 
-Le détail sous la ligne de version indique si le CLI est géré par Sillage ou s’il s’agit d’une installation du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Si l’installation du système devient plus récente que la copie de Sillage, sans changer de version majeure, Sillage lance celle du système : un CLI qui se met à jour seul, comme Claude Code, apporte ainsi ses nouveaux modèles sans attendre la version suivante de Sillage. Le détail donne alors la version de la copie mise de côté, et la liste des modèles suit dans la minute. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.
+{{ui:cliVersion.place}} donne le chemin de l’exécutable, et l’icône d’information de la ligne de version dit s’il vient de Sillage ou du système. Installer par-dessus une installation du système ajoute une copie gérée par Sillage, que Sillage utilise ensuite ; celle du système n’est pas touchée. Si l’installation du système devient plus récente que la copie de Sillage, sans changer de version majeure, Sillage lance celle du système : un CLI qui se met à jour seul, comme Claude Code, apporte ainsi ses nouveaux modèles sans attendre la version suivante de Sillage. La ligne nomme alors la version de la copie mise de côté, et la liste des modèles suit dans la minute. Passer OpenCode à une nouvelle version majeure migre l’historique OpenCode de la machine à son premier démarrage : la ligne te prévient avant.
 
 Seul un administrateur peut installer ou mettre à jour. Les autres comptes voient les versions, sans les boutons.
 
@@ -76,12 +78,12 @@ Si tu utilises déjà un CLI dans un terminal sur la même machine, il est déj�
 Un administrateur peut connecter le CLI de l’hôte sans terminal :
 
 1. Ouvre l’onglet {{ui:cliSettings.tab.accounts}} du CLI : {{ui:settings.title > "Claude Code" > cliSettings.tab.accounts}}, ou le même onglet de Codex, Grok Build ou GitHub Copilot.
-2. Dans le groupe {{ui:hostLogin.group}}, regarde l’état : {{ui:hostLogin.state.connected}}, {{ui:hostLogin.state.disconnected}} ou {{ui:hostLogin.state.unavailable}}. Le bouton d’actualisation à côté le relit.
+2. Le premier groupe de l’onglet est la connexion de la machine. Regarde son état : {{ui:hostLogin.state.connected}}, {{ui:hostLogin.state.disconnected}} ou {{ui:hostLogin.state.unavailable}}. Le bouton d’actualisation à côté le relit.
 3. Clique sur {{ui:hostLogin.open}}.
 4. Ouvre la page que Sillage affiche, connecté au compte que l’instance doit utiliser.
    - Pour Codex, Grok et Copilot, saisis le code affiché. Il reste valable quinze minutes. Codex refuse les codes d’appareil tant que le compte ChatGPT ne les autorise pas dans ses réglages de sécurité.
    - Pour Claude, autorise Claude Code, puis colle le code que la page affiche et valide-le.
-5. La fenêtre confirme quand le CLI est de nouveau connecté. Les conversations sans compte à elles l’utilisent dès leur prochain tour.
+5. La fenêtre se ferme toute seule quand le CLI est de nouveau connecté, et un message le dit. Les conversations sans compte à elles l’utilisent dès leur prochain tour.
 
 Fermer la fenêtre avant de confirmer arrête la tentative et laisse la connexion actuelle telle quelle.
 

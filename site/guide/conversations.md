@@ -15,14 +15,14 @@ A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok B
 
 ## Start a conversation
 
-1. Open a project, then click **New conversation** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
-2. Under **Agent**, pick the agent. A tile shows when you last used it in this project. For an administrator, an agent whose CLI is missing offers an install button; **Don't offer again** hides it.
-3. Under **Account**, pick the account the session starts on, if you have several. See [agent accounts](agent-accounts.md).
-4. Under **Working directory**, choose where the agent works (see below). This list appears only when the project is a Git repository.
-5. Optional: pick a topic, or detach the card shown when you came from the board.
+1. Open a project, then click **New conversation** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md). The Sillage logo, at the top of the rail, opens **Home**: the same page for any of your projects, picked above the field.
+2. Above the field, pick the agent, with the mouse or the arrow keys. Hover it (on a touch screen, rest a finger on it) for its version and when you last used it in this project. An agent whose CLI is missing carries a download icon: an administrator picks it to install it, or to stop seeing it with **Don't offer again**. On a phone, the button above the field that names the agent opens the same list.
+3. Below the field, read how much of each account is already used, and pick the one the session starts on if you have several. See [agent accounts](agent-accounts.md).
+4. With **Working directory**, the first button below the field, choose where the agent works (see below). It appears only when the project is a Git repository.
+5. Optional: pick a topic beside it, or detach the card shown in the field when you came from the board.
 6. Set the model, effort and permissions from the composer's chip and settings, then write your request and send it.
 
-Nothing exists until you send the first message: leaving the page creates no empty conversation. The first turn gives the conversation its title, or the card's title when it starts from a card. The new conversation takes its starting model and permissions from the project's defaults (**Project settings › Agents**) when it has some for that agent, otherwise from yours (the **Defaults** tab of the CLI's page in **Settings**).
+Nothing exists until you send the first message: leaving the page creates no empty conversation, and your text, the agent, the account and the options you chose are there when you come back. The first turn gives the conversation its title, or the card's title when it starts from a card. The new conversation takes its starting model and permissions from the project's defaults (**Project settings › Agents**) when it has some for that agent, otherwise from yours (the **Defaults** tab of the CLI's page in **Settings**).
 
 ### Choose where it works
 
@@ -32,11 +32,11 @@ Nothing exists until you send the first message: leaving the page creates no emp
 - An existing worktree, listed by name. It is marked **Uncommitted changes** when it holds changes.
 - **New worktree...**: type a **Branch name** (an existing branch is reused as is), optionally the branch to start **From**, then click **Create**.
 
-Starting from a board card suggests the card's worktree, or a branch named after the card. See [worktrees](worktrees.md).
+Starting from a board card proposes the card's worktree or, when it has none, a new one named after it, created with the first message. See [worktrees](worktrees.md).
 
 ### Resume a session started in a terminal
 
-For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](added-agents.md) that can list and reopen their sessions, a draft in the project folder lists the agent's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
+For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](added-agents.md) that can list and reopen their sessions, a new conversation in the project folder offers **Resume a session** below the field. Search a session by its title, first message or branch, then click it to adopt it (on a phone, the list is in the agent's panel): Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The button goes away when a worktree is chosen, or when the agent has no session in that folder.
 
 ## Send, queue and steer
 
@@ -45,7 +45,7 @@ Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
 - **Steer**: click **Now** to send a message during the current turn. Your message appears in the thread right away, above the agent’s activity. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
 - **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
-- **Interrupt**: click **Stop** (the square to the left of the send controls below the message field). Your draft stays in the field.
+- **Interrupt**: click **Stop** (the square to the left of the send controls below the message field), or press <kbd>Esc</kbd> twice; between the two, the line under the field says what the second one does. Your draft stays in the field.
 
 Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. GitHub Copilot CLI supports steering from version 1.0.125. Older versions keep the message in the queue. With Google Antigravity, you can queue a message or interrupt the turn.
 
@@ -73,13 +73,15 @@ To ask « where are you at? » or « why this choice? » without interrupting th
 When the agent needs you, the conversation shows **Waiting for you** and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
 
 - **Permission**: a card titled "… is requesting a permission" shows the command or path. Click **Allow**, **Allow for the session** or **Deny**. **Allow for the session** appears only when the CLI can keep that approval for the rest of the session. When the CLI gives a reason, the card shows it under the title: Codex says why it asks again to rerun a command outside its sandbox, and GitHub Copilot CLI (1.0.128 or later, with **Assisted** permissions) sums up what a long or chained shell command will do. For a file edit, Claude Code offers instead to accept every edit, which this card does not apply: to stop being asked, set **Permissions** to **Edits accepted** in **Conversation settings**.
-- **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. **Don't answer** declines.
+- **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. An answer you started waits while you look at another session, until you reload Sillage. **Don't answer** declines.
 - **Plan**: for CLIs that submit plans (Claude Code and Grok Build), read the plan, then approve it, choosing how freely the agent may act (**Approve and let it write** or **Approve and ask**), or **Keep planning**.
 - **Service input**: an MCP server may ask for information; answer or **Decline**.
 
 With Codex's **Automatic review** (see [the composer](composer-and-status-line.md)), its reviewer decides instead of you. An action it denies shows in the thread with the command and the reviewer's reason. **Allow once** allows that exact action, once: Codex records your approval and the agent retries it, right away if the turn has ended. It is not a request, so the turn does not wait for it; once used, the button gives way to **Allowed**; it is disabled when the session has moved to another Codex thread.
 
-Every request is a card built the same way: what is asked and why, the main answer first, the way out last, explanations behind the info icon. A coloured rim around a card means your answer is expected; it goes once you have answered, and the card shrinks to what was decided.
+Every request is a card built the same way: what is asked and why, the main answer first, the way out last, explanations behind the info icon. A coloured rim around a card means your answer is expected; it goes once you have answered, and what was decided stays in the thread as a line you can open.
+
+Without the mouse: from an empty message field, <kbd>↑</kbd> goes to the request that waits, <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> picks an answer, and <kbd>Ctrl</kbd> <kbd>J</kbd> (<kbd>⌘</kbd> <kbd>J</kbd> on a Mac) opens the next session that waits for you.
 
 Only the owner of a conversation can decide. Other members see the request without the rim, and **Only the conversation owner can answer.**.
 
@@ -120,7 +122,7 @@ An administrator can also have inactive conversations archived on a schedule, in
 
 ## What the header offers
 
-The bar at the top of a conversation keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
+The bar at the top of a conversation names its project, its branch and its card; a click on one opens it. When the session works in a worktree, it also carries **Start a guided review**, **Changes** with their number, the pull request and, once the branch is merged, **Clean up**: see [worktrees](worktrees.md). It keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
 
 > [!NOTE]
 > Settings changed during a turn that need a restart apply when the turn ends; the line **Setting not in force yet** says so.

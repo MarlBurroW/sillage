@@ -1,9 +1,15 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react'
-import { Children, createContext, useContext, useEffect, useId, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
+import { ChevronRight, CircleCheck, type LucideIcon } from 'lucide-react'
+import { Children, createContext, Fragment, isValidElement, useContext, useEffect, useId, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { focusComposer } from '../../lib/composer-focus'
+import { giveFocus } from '../../lib/focus-ring'
+import { formatDuration } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
+import { digitOf } from '../../lib/keys'
+import { answers } from '../../lib/shortcuts'
 import { usePhoneLayout } from '../../lib/viewport'
 import { wsClient } from '../../lib/ws-client'
 import { Badge, cx, InfoHint } from '../ui'
+import { StepLine, StepTime } from './StepLine'
 
 /**
  * True under a thread the server has not confirmed yet (`ChatStream.confirmed`): its owner cannot
@@ -22,10 +28,13 @@ export const UnconfirmedThread = createContext(false)
  *
  * The coloured rim means one thing, an answer is expected from the person looking, and goes once it is
  * given; nothing else in the thread may wear it. Colours live in `.sg-request` (index.css).
+ *
+ * Off a phone it stands where the step that asked would (`withoutAskedSteps`), and once answered it is
+ * a line of the thread like the steps around it, which opens on what was asked.
  */
-export function RequestCard({ icon: Icon, title, detail, info, pending, canAnswer, outcome, aside, error, children, ...rest }: {
+export function RequestCard({ icon: Icon, title, detail, info, pending, canAnswer, outcome, answered, tookMs, aside, kept = false, error, children, ...rest }: {
   icon: LucideIcon
-  title: ReactNode
+  title: string
   /** Why it is asked, then facts about it: one short line each. */
   detail?: ReactNode
   /** What a newcomer may wonder, behind the info icon while the request is open. */
@@ -35,15 +44,34 @@ export function RequestCard({ icon: Icon, title, detail, info, pending, canAnswe
   canAnswer: boolean
   /** How it ended; `positive` when the user said yes. */
   outcome?: { label: string; positive: boolean } | null
+  /** What was answered, in a few words, for the line it leaves. */
+  answered?: string | null
+  /** How long the agent waited for it, where the call that asked is not in the thread to say so. */
+  tookMs?: number
   /** Replaces the outcome when a step remains, such as signing in to an installed server. */
   aside?: ReactNode
+  /** Its content stays in the page once answered: it leads elsewhere, and coming back must find it whole. */
+  kept?: boolean
   error?: string | null
 } & Omit<ComponentPropsWithRef<'div'>, 'title'>) {
   const t = useTranslate()
   const titleId = useId()
   const unconfirmed = useContext(UnconfirmedThread)
+  const phone = usePhoneLayout()
+  const card = useRef<HTMLDivElement>(null)
+  const giveBack = useCaretBack(card, pending && canAnswer && !phone)
+
+  if (!phone && !pending && !kept) {
+    return <PastRequest {...rest} title={title} outcome={outcome} answered={answered} tookMs={tookMs} aside={aside}>
+      {says(detail) ? <div className="flex flex-col gap-0.5">{detail}</div> : null}
+      {children}
+      {error ? <p role="alert" className="mt-2 text-xs sg-notice sg-notice-critical sg-notice-message">{error}</p> : null}
+    </PastRequest>
+  }
+  const content = phone ? children : <div className="sg-request-body">{children}</div>
   return (
-    <div {...rest} role="group" aria-labelledby={titleId} className="sg-request" data-awaiting={(pending && canAnswer) || undefined}>
+    <div {...rest} ref={card} role="group" aria-labelledby={titleId} className="sg-request" data-awaiting={(pending && canAnswer) || undefined}
+      onKeyDown={phone ? undefined : (event) => onAnswerKeys(event, giveBack)}>
       <div className="flex items-start gap-2.5">
         <Icon size={16} className="mt-0.5 shrink-0 text-accent phone:mt-px phone:size-5" aria-hidden />
         <div className="min-w-0 flex-1">
@@ -55,12 +83,83 @@ export function RequestCard({ icon: Icon, title, detail, info, pending, canAnswe
           : outcome ? <Badge tone={outcome.positive ? 'positive' : 'neutral'}>{outcome.label}</Badge> : null)}
       </div>
 
-      {children}
+      {content}
 
       {pending && !canAnswer && !unconfirmed ? <p className="mt-2 text-xs text-ink-faint">{t('request.ownerOnly')}</p> : null}
       {error ? <p role="alert" className="mt-2 text-xs sg-notice sg-notice-critical sg-notice-message">{error}</p> : null}
     </div>
   )
+}
+
+/** Whether there is anything to open the line on: a card gives its details in a fragment that may well be empty. */
+const says = (node: ReactNode): boolean => Children.toArray(node).some((child) =>
+  isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? says(child.props.children) : true)
+
+/** A request that was answered, or that nobody can answer any more: one line, as the step it stood for. */
+function PastRequest({ title, outcome, answered, tookMs, aside, children, ...rest }: {
+  title: string
+  outcome?: { label: string; positive: boolean } | null
+  answered?: string | null
+  tookMs?: number
+  aside?: ReactNode
+  children: ReactNode
+} & Omit<ComponentPropsWithRef<'div'>, 'title'>) {
+  const [open, setOpen] = useState(false)
+  return (
+    <StepLine {...rest} name={title} className="sg-request-past" bodyClassName="sg-request-body"
+      detail={[outcome?.label, answered].filter(Boolean).join(', ')}
+      end={<>
+        {outcome?.positive ? <CircleCheck size={14} aria-hidden="true" className="shrink-0 text-positive" /> : null}
+        {tookMs === undefined ? null : <StepTime>{formatDuration(tookMs)}</StepTime>}
+      </>}
+      keys={aside} open={open} onToggle={says(children) ? () => setOpen(!open) : undefined} onFound={setOpen}>{children}</StepLine>
+  )
+}
+
+/**
+ * Answers without the mouse: a digit points at one of them, the choices of a question first, and Enter
+ * gives it, as on any button; Escape goes back to the message, which keeps what was being written.
+ */
+function onAnswerKeys(event: KeyboardEvent<HTMLDivElement>, giveBack: () => void) {
+  const card = event.currentTarget
+  // What opens from it has its own keys, wherever React says it stands.
+  if (event.defaultPrevented || !(event.target instanceof Element) || !card.contains(event.target)) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    giveBack()
+    return
+  }
+  if (!answers(event.nativeEvent, 'pickAnswer')) return
+  const nth = digitOf(event.nativeEvent)! - 1
+  const group = event.target.closest('[data-choices]') ?? card.querySelector('[data-choices]')
+  const answer = group
+    ? group.querySelectorAll<HTMLButtonElement>('[data-choice]:not(:disabled)')[nth]
+    : card.querySelectorAll<HTMLElement>('.sg-request-actions > :is(button, a)')[nth]
+  if (!answer) return
+  event.preventDefault()
+  giveFocus(answer, { ring: true })
+  // One that is chosen stays so, but where several can be.
+  if (group && (answer.role === 'checkbox' || answer.ariaChecked !== 'true')) answer.click()
+}
+
+/** After an answer the caret is back in the message, unless the reader has gone elsewhere since. */
+function useCaretBack(card: RefObject<HTMLDivElement | null>, asked: boolean): () => void {
+  useEffect(() => {
+    const node = card.current
+    if (!asked || !node) return
+    const page = node.parentElement
+    let inside = node.contains(document.activeElement)
+    // The button that answers goes with the card, and leaves the focus to nobody; some browsers never gave it to it.
+    const follow = (event: Event) => { inside = event.target instanceof Node && node.contains(event.target) }
+    document.addEventListener('focusin', follow)
+    document.addEventListener('pointerdown', follow)
+    return () => {
+      document.removeEventListener('focusin', follow)
+      document.removeEventListener('pointerdown', follow)
+      if (inside && page?.isConnected) focusComposer(page)
+    }
+  }, [asked, card])
+  return () => focusComposer(card.current)
 }
 
 /**

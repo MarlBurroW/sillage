@@ -261,7 +261,9 @@ html[data-sheet-strip] .app-layer { background-color: var(--sg-canvas); }
   @variant roomy {
     &:not([data-passing]) {
       --toast-from: -0.5rem;
-      top: calc(var(--sg-window-bar, 0px) + var(--sg-bar) + 1rem);
+      top: calc(var(--sg-window-bar, 0px) + var(--sg-bar) + var(--sg-panel-strip, 0px) + 1rem);
+      /* Beside an open panel, whose tools have a second row of keys there (`usePanelRoom`). */
+      right: max(1rem, var(--sg-safe-right), min(var(--sg-panel-over, 0px) + 1rem, 100vw - 25rem));
       bottom: auto;
     }
     &[data-passing] { --toast-from: 0.5rem; align-items: flex-end; width: auto; max-width: 24rem; }
@@ -300,7 +302,7 @@ body:has(> .sg-sheet) .sg-tray { --tray-bar: calc(var(--sg-safe-top) + 4.25rem) 
       @media (pointer: coarse) { min-height: 2.75rem; padding: 6px 12px; font-size: 0.9375rem; }
     }
     .sg-menu-row:not(.text-critical):is([data-highlighted], [data-state='open']) { background: var(--sg-surface-high); color: var(--sg-ink); }
-    .sg-menu-row > .sg-menu-icon { color: var(--sg-ink-faint); }
+    .sg-menu-row > .sg-menu-icon { display: flex; color: var(--sg-ink-faint); }
     .sg-menu-row.text-critical > .sg-menu-icon { color: inherit; }
     .sg-menu-row > .sg-menu-icon > svg { width: 1rem; height: 1rem; }
     .sg-menu-choice { padding-right: 2rem; }

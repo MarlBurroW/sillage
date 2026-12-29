@@ -8,24 +8,26 @@ import {
   resolveVoiceJob,
   VOICE_JOBS,
   VOICE_PROVIDER_IDS,
-  VOICE_PROVIDERS,
   type CustomVoiceJob,
   type VoiceJob,
   type VoiceProviderId,
   type VoiceSettings,
 } from '@sillage/protocol'
-import { GroupAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { DeskVoice } from '../components/settings/DeskVoice'
+import { GroupAction, SettingsGroup, SettingsHeader, SettingsRow, TabBones } from '../components/settings/SettingsKit'
+import { useVoiceProvider } from '../components/settings/voice-provider'
 import { FeatureSwitch } from '../components/features/FeatureSwitch'
-import { Banner, Button, ConfirmDialog, cx, EmptyState, IconButton, Switch, Tabs } from '../components/ui'
+import { Button, cx, EmptyState, IconButton, PageState, Switch, Tabs } from '../components/ui'
 import type { ConnectDialogProps } from '../components/voice/ConnectDialog'
+import { DisconnectProvider } from '../components/voice/DisconnectProvider'
 import { BrowserDictationRow, CuesRow, DictationStatusRow, JobRow, ListeningModelRow, SpeechModelRow, SpokenLanguageRow, TurnRows, VoiceRows } from '../components/voice/VoiceControls'
 import { useAppSettings } from '../lib/app-settings'
 import { useTranslate } from '../lib/i18n'
 import { lazyWithReload } from '../lib/lazy-reload'
 import { useCurrentUser } from '../lib/session'
 import { jobNames, useUpdateVoice } from '../lib/voice/api'
+import { usePhoneLayout } from '../lib/viewport'
 import { dictationBrowser, useBrowserDictates } from '../lib/voice/dictation-choice'
-import { useParakeet } from '../lib/voice/parakeet'
 
 const ConnectDialog = lazyWithReload(() => import('../components/voice/ConnectDialog'))
 
@@ -43,10 +45,13 @@ export function VoiceSettingsPage() {
   const { data: me } = useCurrentUser()
   const isAdmin = me?.isAdmin === true
   const browserDictates = useBrowserDictates()
-  const { data: settings } = useAppSettings()
+  const app = useAppSettings()
+  const { data: settings } = app
   const [params, setParams] = useSearchParams()
+  const phone = usePhoneLayout()
   const [connect, setConnect] = useState<Connect & { open: boolean }>({ open: false, needs: [] })
-  if (!settings || !me) return null
+  const header = <SettingsHeader title={t('settings.section.voice')} description={t('settings.section.voice.description')} hint={t('voice.connect.hint')} />
+  if (!settings || !me) return phone ? null : <>{header}<TabBones /><PageState query={app} rows={4} failed={t('settings.loadError')}>{null}</PageState></>
 
   const { voice } = settings
   const listening = resolveVoiceJob(voice, 'listening')
@@ -58,8 +63,9 @@ export function VoiceSettingsPage() {
   const mode = <Mode isAdmin={isAdmin} hears={hears} speaks={speaks} onConnect={open} />
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsHeader title={t('settings.section.voice')} description={t('settings.section.voice.description')} hint={t('voice.connect.hint')} />
+    <>
+    {!phone ? <>{header}<DeskVoice voice={voice} isAdmin={isAdmin} onConnect={open} /></> : <div className="flex flex-col gap-4">
+      {header}
       <FeatureSwitch id="voice" />
 
       {!hears && !speaks ? <>
@@ -100,13 +106,14 @@ export function VoiceSettingsPage() {
           ) : mode}
         </>
       )}
+    </div>}
 
-      {connect.open ? (
-        <Suspense fallback={null}>
-          <ConnectDialog {...connect} onOpenChange={(next) => setConnect({ ...connect, open: next })} />
-        </Suspense>
-      ) : null}
-    </div>
+    {connect.open ? (
+      <Suspense fallback={null}>
+        <ConnectDialog {...connect} onOpenChange={(next) => setConnect({ ...connect, open: next })} />
+      </Suspense>
+    ) : null}
+    </>
   )
 }
 
@@ -192,14 +199,8 @@ function CorrectionRow({ voice }: { voice: VoiceSettings }) {
 
 function ProviderRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: VoiceSettings; onConnect: () => void }) {
   const t = useTranslate()
-  const update = useUpdateVoice()
   const [confirming, setConfirming] = useState(false)
-  const { name, keyUrl, local, builtIn } = VOICE_PROVIDERS[id]
-  const connection = voice.providers[id]
-  const { data: parakeet } = useParakeet()
-  const coming = builtIn && parakeet?.state === 'installing' ? parakeet : null
-  const lacks = connection?.lacks ?? []
-  const used = [...VOICE_JOBS.map((job) => resolveVoiceJob(voice, job)), resolveCleanup(voice)].some((target) => target?.provider === id)
+  const { name, keyUrl, local, builtIn, connection, coming, lacks, used } = useVoiceProvider(id, voice)
   return (
     <>
       <SettingsRow
@@ -207,7 +208,7 @@ function ProviderRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: Voi
         title={name}
         // On two lines on a phone rather than cut: its end says as much as its beginning.
         detail={<span className={cx('block whitespace-normal', lacks.length > 0 && 'text-caution')}>
-          {coming ? t('voice.parakeet.percent', { percent: Math.floor(coming.received / coming.total * 100) })
+          {coming !== null ? t('voice.parakeet.percent', { percent: coming })
             : !connection ? t(`voice.provider.${id}`)
             : lacks.length > 0 ? t('voice.provider.lacks', { jobs: jobNames(lacks) })
             : <span className={cx('flex items-center gap-1', used && 'text-positive')}><Check size={12} aria-hidden />{t(used ? 'voice.provider.connected' : 'voice.provider.unused')}</span>}
@@ -216,20 +217,9 @@ function ProviderRow({ id, voice, onConnect }: { id: VoiceProviderId; voice: Voi
         {connection ? <>
           {keyUrl || local ? <IconButton label={t(local ? 'voice.servers.change' : 'voice.provider.changeKey')} onClick={onConnect}><Pencil size={15} /></IconButton> : null}
           <IconButton label={t(builtIn ? 'voice.parakeet.remove' : 'voice.provider.disconnect')} className="hover:text-critical" onClick={() => setConfirming(true)}><Unplug size={15} /></IconButton>
-        </> : <Button size="sm" variant={connectedProviders(voice).length > 0 ? 'ghost' : 'primary'} onClick={onConnect}>{t(coming ? 'voice.parakeet.follow' : builtIn ? 'voice.parakeet.install' : 'voice.connect.submit')}</Button>}
+        </> : <Button size="sm" variant={connectedProviders(voice).length > 0 ? 'ghost' : 'primary'} onClick={onConnect}>{t(coming !== null ? 'voice.parakeet.follow' : builtIn ? 'voice.parakeet.install' : 'voice.connect.submit')}</Button>}
       </SettingsRow>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t(builtIn ? 'voice.parakeet.remove.title' : 'voice.provider.disconnect.title', { provider: name })}
-        confirmLabel={t(builtIn ? 'voice.parakeet.remove' : 'voice.provider.disconnect')}
-        tone="critical"
-        busy={update.isPending}
-        onConfirm={() => update.mutate({ kind: 'disconnect', provider: id }, { onSuccess: () => setConfirming(false) })}
-      >
-        <p>{t(builtIn ? 'voice.parakeet.remove.body' : keyUrl ? 'voice.provider.disconnect.body' : 'voice.provider.disconnect.keyless')}</p>
-        {update.error instanceof Error ? <Banner>{update.error.message}</Banner> : null}
-      </ConfirmDialog>
+      <DisconnectProvider id={id} open={confirming} onOpenChange={setConfirming} />
     </>
   )
 }

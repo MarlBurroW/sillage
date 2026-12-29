@@ -124,6 +124,10 @@ n’exposent pas l’app.</p>
 qu’il lance.</p>
 </li>
 <li>
+<p>Choisis sa <span class="ui-path"><span class="ui">Durée de vie</span></span> : <span class="ui-path"><span class="ui">Jusqu'à révocation</span></span>, ou une expiration
+de 30, 90 ou 365 jours.</p>
+</li>
+<li>
 <p>Coche les <span class="ui-path"><span class="ui">Actions autorisées</span></span>. Toutes sont cochées au départ, sauf la création de
 projets et la portée sans surveillance :</p>
 <div class="table-scroll"><table>
@@ -162,29 +166,24 @@ projets et la portée sans surveillance :</p>
 </table></div>
 </li>
 <li>
-<p>Sous <span class="ui-path"><span class="ui">Projets</span></span>, règle <span class="ui-path"><span class="ui">Accès aux projets</span></span> sur
+<p>Règle <span class="ui-path"><span class="ui">Accès aux projets</span></span> sur
 <span class="ui-path"><span class="ui">Tous les projets</span></span> (chaque projet que tu vois) ou <span class="ui-path"><span class="ui ui-long">Seulement les projets sélectionnés</span></span>.
 Un jeton restreint ainsi ne peut pas créer de projets, et atteint moins de choses s’il fuite.</p>
 </li>
 <li>
-<p>Choisis sa <span class="ui-path"><span class="ui">Durée de vie</span></span> : <span class="ui-path"><span class="ui">Jusqu'à révocation</span></span>, ou une expiration
-de 30, 90 ou 365 jours.</p>
-</li>
-<li>
-<p>Règle ce que les sessions qu’il lance peuvent utiliser : CLI, modèles et effort autorisés, un
-plafond de budget par session facultatif (Claude seulement, <span class="ui-path"><span class="ui ui-long">Budget maximal par session (USD)</span></span>), et,
-sous <span class="ui-path"><span class="ui ui-long">Valeurs par défaut des nouvelles sessions</span></span>, le CLI, le modèle, l’effort et les
-<span class="ui-path"><span class="ui">Permissions</span></span> utilisés quand le client n’en choisit pas. Les
+<p>Sous <span class="ui-path"><span class="ui ui-long">CLI, modèles et efforts autorisés</span></span>, règle ce que les sessions qu’il lance peuvent utiliser. Les
 <a href="added-agents.html">agents ajoutés par un administrateur</a> sont à part, sous
 <span class="ui-path"><span class="ui">Autres agents</span></span>, et désactivés au départ.</p>
 </li>
 <li>
-<p>Quand le jeton peut lancer des sessions, ouvre si tu veux <span class="ui-path"><span class="ui">URL de webhook</span></span> :
-l’adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
+<p>Quand le jeton peut lancer des sessions, ouvre <span class="ui-path"><span class="ui ui-long">Permissions, valeurs par défaut, budget, webhook</span></span> pour le reste : le CLI, le
+modèle, l’effort et les <span class="ui-path"><span class="ui">Permissions</span></span> utilisés quand le client n’en choisit
+pas, un plafond de budget par session facultatif (Claude seulement,
+<span class="ui-path"><span class="ui ui-long">Budget maximal par session (USD)</span></span>) et une <span class="ui-path"><span class="ui">URL de webhook</span></span>. Cette adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
 arrêtée, et signée avec un secret affiché à la création.</p>
 </li>
 <li>
-<p>Clique sur <span class="ui-path"><span class="ui">Créer le jeton</span></span> et copie le jeton tout de suite. Seule son empreinte
+<p>Clique sur <span class="ui-path"><span class="ui">Créer la clé</span></span> (<span class="ui-path"><span class="ui">Créer le jeton</span></span> sur un téléphone) et copie le jeton tout de suite. Seule son empreinte
 est conservée : il ne peut pas être affiché de nouveau.</p>
 </li>
 </ol>
@@ -266,10 +265,10 @@ portée <span class="ui-path"><span class="ui">Exécuter sans validation</span><
 <p>C’est l’inverse de <a href="mcp-servers.html">brancher des serveurs MCP</a> : un agent ailleurs utilise Sillage
 comme serveur. Les outils sont filtrés par les portées du jeton et limités à ses projets.</p>
 <p><strong>En HTTP</strong>, pour un client sur une autre machine. Sous
-<span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API et MCP</span></span>, <span class="ui-path"><span class="ui">Brancher un client MCP</span></span> montre les trois
+<span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API et MCP</span></span>, <span class="ui-path"><span class="ui">Brancher un client</span></span> (<span class="ui-path"><span class="ui">Brancher un client MCP</span></span> sur un téléphone) montre les trois
 réglages dont tout client a besoin : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 <code>https://&lt;ton-adresse&gt;/api/v1/mcp</code>, et l’authentification, un en-tête
-<code>Authorization: Bearer &lt;jeton&gt;</code>. Pour Claude Code :</p>
+<code>Authorization: Bearer &lt;jeton&gt;</code>. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :</p>
 <div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-297" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-297"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;jeton&gt;&quot;
 </code></pre>

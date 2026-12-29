@@ -66,7 +66,7 @@ export function TerminalKeys({
         else action()
       }}
       className={cx(
-        'flex h-10 min-w-11 shrink-0 items-center justify-center rounded-md border px-2 font-mono text-xs',
+        'flex h-(--sg-control) phone:h-10 min-w-11 shrink-0 items-center justify-center rounded-md border px-2 font-mono text-xs',
         options.active ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface text-ink active:bg-surface-high',
       )}
     >

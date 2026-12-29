@@ -21,3 +21,15 @@ export function splitPath(path: string): { dir: string; name: string } {
   const at = path.lastIndexOf('/')
   return at === -1 ? { dir: '', name: path } : { dir: path.slice(0, at + 1), name: path.slice(at + 1) }
 }
+
+/** The names several of these paths share: two `index.ts` in one list, their name alone does not tell which is which. */
+export function sharedNames(paths: readonly string[]): ReadonlySet<string> {
+  const places = new Map<string, string>()
+  const shared = new Set<string>()
+  for (const path of paths) {
+    const { name } = splitPath(path)
+    if ((places.get(name) ?? path) !== path) shared.add(name)
+    places.set(name, path)
+  }
+  return shared
+}

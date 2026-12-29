@@ -101,7 +101,7 @@ then belongs to no project and only you see it (see
 <li>Under <span class="ui-path"><span class="ui">Starts</span></span>, choose <span class="ui-path"><span class="ui">From a webhook</span></span>.</li>
 <li>Pick a <span class="ui-path"><span class="ui">Template</span></span>: <span class="ui-path"><span class="ui">Generic webhook</span></span>, or a preset for
 GitHub (an issue labelled &quot;sillage&quot;, a &quot;/sillage&quot; comment, a new pull request, a failed CI run)
-or GitLab. Give it a <span class="ui-path"><span class="ui">Name</span></span> and a <span class="ui-path"><span class="ui">Prompt</span></span>, then click
+or GitLab. Give it a <span class="ui-path"><span class="ui">Name</span></span>, then click
 <span class="ui-path"><span class="ui">Create and configure</span></span>.</li>
 <li>On the automation page, under <span class="ui-path"><span class="ui">Configuration</span></span>, open
 <span class="ui-path"><span class="ui">Connection</span></span>. Give the service the <span class="ui-path"><span class="ui">URL</span></span> and
@@ -113,7 +113,7 @@ conditions expect.</li>
 <span class="ui-path"><span class="ui">Token in a header</span></span> (GitLab) or <span class="ui-path"><span class="ui">None</span></span>. With none,
 anyone who gets the address can start sessions on the project: keep it for tests.</li>
 </ol>
-<p><span class="ui-path"><span class="ui">New address and secret</span></span> replaces the address and the secret; the old address stops working
+<p>You can replace the address and the secret at any time in the same place; the old address stops working
 at once, so update the calling service.</p>
 <h2 id="decide-which-calls-start-a-session" data-alternate="decider-quels-appels-demarrent-une-session">Decide which calls start a session<a class="anchor" href="#decide-which-calls-start-a-session" aria-label="Link to this section">#</a></h2>
 <p>Under <span class="ui-path"><span class="ui">Configuration</span></span>, the automation page has five sections:
@@ -128,9 +128,8 @@ sandboxed script (no network, no files, 100 ms at most) that returns <code>null<
 <li><strong>Prompt.</strong> What each session receives. Quote the call with <code>{{payload.…}}</code> and the script's
 values with <code>{{vars.name}}</code>. Click a field in the test bench to insert it.</li>
 <li><strong>Agent.</strong> The CLI, model, effort and permissions of the session each call opens.</li>
-<li><strong>Safeguards.</strong> The session's <span class="ui-path"><span class="ui">Maximum duration (min)</span></span>, what happens
-<span class="ui-path"><span class="ui ui-long">If the previous run is still going</span></span> (<span class="ui-path"><span class="ui">skip</span></span> drops the call,
-<span class="ui-path"><span class="ui">wait</span></span> queues it, merging waiting calls about the same subject),
+<li><strong>Safeguards.</strong> How long a session may last, what happens when one is still running (the call is
+ignored, or waits its turn, and waiting calls about the same subject are merged),
 whether the agent may ask you a decision (see below), the <span class="ui-path"><span class="ui">Subject</span></span> field,
 the <span class="ui-path"><span class="ui">Delivery ID header</span></span> header (to ignore a call a service sends twice), and
 <span class="ui-path"><span class="ui">Runs per hour before pausing</span></span> (10 by default). Past that limit the automation pauses itself and
@@ -140,17 +139,19 @@ Sessions that mark their own GitHub or GitLab publications are recognised and co
 launch-chain limit, to stop loops.</li>
 </ul>
 <h2 id="test-before-you-rely-on-it" data-alternate="tester-avant-de-t-y-fier">Test before you rely on it<a class="anchor" href="#test-before-you-rely-on-it" aria-label="Link to this section">#</a></h2>
-<p>Open the <strong><span class="ui-path"><span class="ui">Test</span></span></strong> view of the automation. The
-<span class="ui-path"><span class="ui">Test bench</span></span> takes an example call or a received one, and shows live what your
+<p>The <span class="ui-path"><span class="ui">Test bench</span></span> stands beside the settings on a wide screen, and under the
+<strong><span class="ui-path"><span class="ui">Test</span></span></strong> tab everywhere. It takes an example call or a received one, and shows live what your
 settings would do with it: the verdict, the first message the session would get, and the script's
 result. Nothing is launched. <span class="ui-path"><span class="ui">Copy as curl</span></span> gives the command that sends the call for
 real, signature included, which may start a session.</p>
-<p>The <strong><span class="ui-path"><span class="ui">History</span></span></strong> view is the <span class="ui-path"><span class="ui">Log</span></span>: the last
+<p>The <strong><span class="ui-path"><span class="ui">Runs</span></span></strong> tab (<span class="ui-path"><span class="ui">History</span></span> on a phone) keeps the last
 100 calls received, each with its verdict (<span class="ui-path"><span class="ui">Launched</span></span>,
 <span class="ui-path"><span class="ui">Filtered</span></span>, <span class="ui-path"><span class="ui">Duplicate</span></span>,
 <span class="ui-path"><span class="ui">Rejected</span></span>, <span class="ui-path"><span class="ui">Circuit breaker</span></span> and others) and a link
 to the session it opened. <span class="ui-path"><span class="ui">Run this call again for real</span></span> re-sends a received call, and
-<span class="ui-path"><span class="ui">Try</span></span> loads it into the test bench.</p>
+<span class="ui-path"><span class="ui">Try it on the bench</span></span> loads it into the test bench.</p>
+<p>Changes are saved together, with <span class="ui-path"><span class="ui">Save</span></span> at the top of the page or
+<kbd>Ctrl</kbd>+<kbd>S</kbd>.</p>
 <h2 id="maintain-a-github-repository-s-issues" data-alternate="entretenir-les-issues-d-un-depot-github">Maintain a GitHub repository's issues<a class="anchor" href="#maintain-a-github-repository-s-issues" aria-label="Link to this section">#</a></h2>
 <p>Link the project's board to a GitHub repository, and its issues appear as cards. Maintenance goes
 further: a new issue opens a session on its card, and later comments reach that session, so it
@@ -181,11 +182,11 @@ instantly. See <a href="board.html">the board</a> for the sync options.</p>
 allow it, the agent can request a decision: it asks without blocking, then resumes in its session
 once you answer. This is separate from a CLI's permission requests.</p>
 <ol>
-<li>Switch on <span class="ui-path"><span class="ui ui-long">The agent can ask you to decide</span></span>: in the <span class="ui-path"><span class="ui">Safeguards</span></span> section
-of a scheduled task or of a webhook automation, or in the board's
-<span class="ui-path"><span class="ui">Maintenance</span></span> tab. Personal automations do not offer it: questions wait
-in a project's Activity.</li>
-<li>Set the <span class="ui-path"><span class="ui ui-long">Longest wait for an answer (hours)</span></span> (1 to 168). After that, the question's default choice
+<li>Switch it on: <span class="ui-path"><span class="ui">May ask you for a decision</span></span> (<span class="ui-path"><span class="ui ui-long">The agent can ask you to decide</span></span> on a phone), in the
+<span class="ui-path"><span class="ui">Safeguards</span></span> section of a scheduled task or of a webhook automation, or
+<span class="ui-path"><span class="ui ui-long">The agent can ask you to decide</span></span> in the board's <span class="ui-path"><span class="ui">Maintenance</span></span> tab. Personal
+automations do not offer it: questions wait in a project's Activity.</li>
+<li>Set how long an answer is waited for (1 to 168 hours). After that, the question's default choice
 applies, or the agent is told nobody answered.</li>
 </ol>
 <p>The question reaches the account that owns the task or the board link, as a toast

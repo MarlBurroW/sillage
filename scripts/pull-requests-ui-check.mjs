@@ -38,6 +38,8 @@ async function run(profile) {
     if (shots) await seen.screenshot({ path: join(shots, `${profile}-${name}.png`), animations: 'disabled' })
   }
   const button = (key, scope = page, params) => scope.getByRole('button', { name: t(key, params), exact: true })
+  /** The main key of the bar, whose name ends with what waits behind it. */
+  const finish = (count) => page.getByRole('main').getByRole('button', { name: count ? `${t('pulls.finish')} ${count}` : t('pulls.finish'), exact: true })
   const tab = (key, scope = page) => scope.getByRole('tab', { name: new RegExp(`^${t(key)}( \\d+)?$`) })
   try {
     const settings = await call('GET', '/api/me/settings')
@@ -66,49 +68,65 @@ async function run(profile) {
 
     const rail = page.locator('[data-nav-space="pulls"]')
     await rail.getByText('4', { exact: true }).waitFor()
+    const main = page.getByRole('main')
     const column = page.locator('[data-nav-column="pulls"]')
-    const rows = (scope = column) => scope.locator('[data-pull]').evaluateAll((links) => links.map((link) => link.getAttribute('data-pull')))
-    await column.locator('[data-pull]').first().waitFor()
-    // Rows group by repository until the projects are known.
-    await column.getByText('acme/workshop', { exact: true }).waitFor({ state: 'detached' })
-    assert.deepEqual(await rows(), ['acme/billing#479', 'acme/workshop#482', 'acme/workshop#475', 'acme/infra#91'])
-    for (const reason of ['requested', 'team', 'newCommits']) await column.getByText(t(`pulls.reason.${reason}`)).first().waitFor()
-    await page.getByRole('main').getByText(t('pulls.pick')).waitFor()
+    const rows = (scope = main) => scope.locator('[data-pull]').evaluateAll((links) => links.map((link) => link.getAttribute('data-pull')))
+    // The page is the list, what is asked of the reader first, each expectation under its own name.
+    await main.getByRole('heading', { name: t('pulls.reason.requested') }).waitFor()
+    assert.deepEqual(await rows(), ['acme/workshop#482', 'acme/infra#91', 'acme/billing#479', 'acme/workshop#475'])
+    for (const reason of ['requested', 'team', 'newCommits']) await main.getByRole('heading', { name: t(`pulls.reason.${reason}`) }).waitFor()
     await capture('list')
+
+    // Its column keeps the list to one repository; the address holds the choice, and the search what is typed.
+    const place = (name) => column.locator(`[data-pull-place="${name}"]`)
+    await place('acme/infra').click()
+    await page.waitForURL('**/pulls?repo=acme%2Finfra')
+    await main.locator('[data-pull="acme/workshop#482"]').waitFor({ state: 'detached' })
+    assert.deepEqual(await rows(), ['acme/infra#91'])
+    assert.equal(await place('acme/infra').getAttribute('aria-current'), 'page')
+    await place('').click()
     await tab('pulls.tab.mine').click()
-    await column.getByText(t('pulls.note.approved'), { exact: true }).waitFor()
+    await main.getByRole('heading', { name: t('pulls.group.ready') }).waitFor()
     assert.deepEqual(await rows(), ['acme/billing#481', 'acme/workshop#474'])
     await tab('pulls.tab.all').click()
-    await column.getByText(t('pulls.unreadable', { repos: 'acme/private' })).waitFor()
+    await main.getByText(t('pulls.unreadable', { repos: 'acme/private' })).waitFor()
     assert.equal((await rows()).length, 8)
-    await button('pulls.search', column).click()
-    await page.getByRole('searchbox', { name: t('pulls.search') }).fill('home')
-    await column.locator('[data-pull="acme/workshop#470"]').waitFor()
-    assert.equal((await rows()).length, 1)
-    await button('pulls.search', column).click()
+    const search = main.getByRole('searchbox', { name: t('pulls.search') })
+    await search.fill('home')
+    await main.locator('[data-pull="acme/workshop#482"]').waitFor({ state: 'detached' })
+    assert.deepEqual(await rows(), ['acme/workshop#470'])
+    await search.fill('nothing like it')
+    await button('desk.state.clearSearch', main).click()
+    assert.equal(await search.inputValue(), '')
     await tab('pulls.tab.review').click()
 
-    // Reading one: the discussion, then the files with what was already said on a line.
-    await column.locator('[data-pull="acme/workshop#482"]').click()
-    const main = page.getByRole('main')
+    // Reading one: the discussion beside the queue, then the files with what was already said on a line.
+    await main.locator('[data-pull="acme/workshop#482"]').click()
     await main.getByText('Tested on staging').waitFor()
+    assert.deepEqual(await rows(column), ['acme/workshop#482', 'acme/infra#91', 'acme/billing#479', 'acme/workshop#475'])
+    assert.equal(await column.locator('[data-pull][aria-current="page"], [data-pull] [aria-current="page"]').count(), 1)
     assert.equal(await main.getByText('template').count(), 0, 'hidden comments stay hidden')
     await capture('discussion')
     await main.getByRole('button', { name: 'src/routes/login.ts:42' }).click()
     const login = main.locator('[data-pull-file="src/routes/login.ts"]')
-    await login.getByText(t('pulls.thread.earlier')).waitFor()
     await login.getByText(/request\.ip.*the visitor/).waitFor()
     await main.getByText(t('pulls.file.noDiff')).first().waitFor({ state: 'attached' })
 
     // Two remarks, one on a removed line. They outlive a reload, unsent.
-    const remark = async (name, text) => {
-      await login.getByRole('button', { name, exact: true }).click()
+    const remark = async (line, text) => {
+      await line.click()
       await login.getByRole('textbox', { name: t('review.remark.label') }).fill(text)
     }
-    await remark(t('review.remark.on', { line: 44 }), 'Whole seconds, please.')
+    const line = (at) => login.locator(`.remark-line[${at}]`)
+    await remark(line('data-line="44"'), 'Whole seconds, please.')
     await button('review.remark.add', login).click()
     // Return makes a line: what is written here ends on GitHub, so sending asks for Ctrl with it.
-    await remark(t('review.remark.onRemoved', { line: 41 }), 'Keep this call last.')
+    const removed = line('data-line-before="41"')
+    // A line is read by its code and by what became of it; what pressing it does comes after.
+    const code = (await removed.evaluate((node) => node.children[3].textContent)).trim()
+    assert.equal(await login.getByRole('button', { name: `${t('review.line.removed')} ${code}`, exact: true }).count(), 1)
+    assert.equal(await removed.evaluate((node) => document.getElementById(node.getAttribute('aria-describedby')).getAttribute('aria-label')), t('review.remark.onRemoved', { line: 41 }))
+    await remark(removed, 'Keep this call last.')
     await login.getByRole('textbox', { name: t('review.remark.label') }).press('Control+Enter')
     await main.getByText(t('pulls.pending.many', { count: 2 })).waitFor()
     await capture('files')
@@ -117,7 +135,7 @@ async function run(profile) {
     await main.getByText('Tested on staging').waitFor()
     assert.equal(api.writes.length, 0)
 
-    await button('pulls.finish', main).click()
+    await finish(2).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByText('Keep this call last.').waitFor()
     const verdict = (key) => dialog.getByRole('radio', { name: new RegExp(`^${t(key)}`) })
@@ -171,7 +189,7 @@ async function run(profile) {
     await capture('project')
     await main.locator('[data-pull="acme/workshop#474"]').click()
     await page.waitForURL(`**/p/${workshop.id}/pulls/474`)
-    assert.equal(await button('pulls.finish', main).count(), 0, 'nobody reviews their own work without a remark')
+    assert.equal(await finish().count(), 0, 'nobody reviews their own work without a remark')
     await button('pulls.merge', main).click()
     await dialog.getByText(t('pulls.merge.text', { branch: 'feat/morning-digest', base: 'main' })).waitFor()
     await capture('merge')

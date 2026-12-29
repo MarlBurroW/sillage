@@ -22,7 +22,7 @@ import { useCurrentUser } from '../lib/session'
 import { Badge, Banner, Button, IconButton, Select, Switch } from './ui'
 import { SettingsGroup, SettingsRow } from './settings/SettingsKit'
 
-const SERVICES: Record<PushServiceKind, string> = {
+export const SERVICES: Record<PushServiceKind, string> = {
   apple: 'Apple',
   google: 'Google',
   mozilla: 'Mozilla',
@@ -31,7 +31,7 @@ const SERVICES: Record<PushServiceKind, string> = {
 }
 
 /** Operating system and browser from the subscribed device's user agent. */
-function describeDevice(userAgent: string | null): string {
+export function describeDevice(userAgent: string | null): string {
   if (!userAgent) return '?'
   const os = /iPhone/.test(userAgent)
     ? 'iPhone'
@@ -59,7 +59,7 @@ function describeDevice(userAgent: string | null): string {
 }
 
 /** iPhone notifications require a home-screen-installed app. */
-function iosOutsideHomeScreen(): boolean {
+export function iosOutsideHomeScreen(): boolean {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
   return ios && !standalone
@@ -122,11 +122,11 @@ function ThisDevice() {
           detail={devices ? <Badge tone={subscribed ? 'positive' : 'neutral'}>{t(subscribed ? 'push.status.on' : 'push.status.off')}</Badge> : null}
         >
           {subscribed ? (
-            <Button variant="secondary" size="sm" icon={<BellOff size={15} />} disabled={busy} onClick={() => unsubscribe.mutate()}>
+            <Button variant="secondary" size="sm" icon={<BellOff size={15} className="roomy:size-4" />} disabled={busy} onClick={() => unsubscribe.mutate()}>
               {t('push.disable')}
             </Button>
           ) : (
-            <Button size="sm" icon={<Bell size={15} />} disabled={busy || !status} onClick={() => status && subscribe.mutate(status.publicKey)}>
+            <Button size="sm" icon={<Bell size={15} className="roomy:size-4" />} disabled={busy || !status} onClick={() => status && subscribe.mutate(status.publicKey)}>
               {t('push.enable')}
             </Button>
           )}
@@ -221,10 +221,10 @@ function Deliveries({ deliveries }: { deliveries: PushDeliveryDto[] }) {
  * answered, a finished session shows there as unread, a message stays in Notifications. A switch
  * only decides whether it also alerts; the place keeps it either way.
  */
-type AlertGroup = 'questions' | 'sessions' | 'messages'
+export type AlertGroup = 'questions' | 'sessions' | 'messages'
 
 /** `admin`: only administrators receive this kind, so only they see its switch. `noToast`: it never shows one. */
-const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey; group: AlertGroup; admin?: boolean; noToast?: boolean }> = [
+export const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey; group: AlertGroup; admin?: boolean; noToast?: boolean }> = [
   { kind: 'decision', label: 'push.prefs.decision', hint: 'push.prefs.decision.hint', group: 'questions' },
   { kind: 'cliRequest', label: 'push.prefs.cliRequest', hint: 'push.prefs.cliRequest.hint', group: 'questions' },
   { kind: 'turnCompleted', label: 'push.prefs.turnCompleted', hint: 'push.prefs.turnCompleted.hint', group: 'sessions', noToast: true },
@@ -242,10 +242,10 @@ const KINDS: Array<{ kind: NotificationKind; label: MessageKey; hint: MessageKey
 ]
 
 /** Each group names the place that keeps its kinds, with that place's own rail icon. */
-const GROUPS: Array<{ id: AlertGroup; title: MessageKey; hint: MessageKey; place: { to: string; label: MessageKey; icon: ReactNode } }> = [
-  { id: 'questions', title: 'push.prefs.group.questions', hint: 'push.prefs.group.questions.hint', place: { to: '/wall', label: 'shell.overview.heading', icon: <Activity size={13} /> } },
-  { id: 'sessions', title: 'push.prefs.group.sessions', hint: 'push.prefs.group.sessions.hint', place: { to: '/wall', label: 'shell.overview.heading', icon: <Activity size={13} /> } },
-  { id: 'messages', title: 'push.prefs.group.messages', hint: 'push.prefs.group.messages.hint', place: { to: '/notifications', label: 'notifications.page.title', icon: <Bell size={13} /> } },
+export const GROUPS: Array<{ id: AlertGroup; title: MessageKey; hint: MessageKey; place: { to: string; label: MessageKey; icon: ReactNode } }> = [
+  { id: 'questions', title: 'push.prefs.group.questions', hint: 'push.prefs.group.questions.hint', place: { to: '/wall', label: 'shell.overview.heading', icon: <Activity size={13} className="roomy:size-3.5" /> } },
+  { id: 'sessions', title: 'push.prefs.group.sessions', hint: 'push.prefs.group.sessions.hint', place: { to: '/wall', label: 'shell.overview.heading', icon: <Activity size={13} className="roomy:size-3.5" /> } },
+  { id: 'messages', title: 'push.prefs.group.messages', hint: 'push.prefs.group.messages.hint', place: { to: '/notifications', label: 'notifications.page.title', icon: <Bell size={13} className="roomy:size-3.5" /> } },
 ]
 
 /** A switch column's width, shared by its label above and its cells below so they line up. */

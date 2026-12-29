@@ -1,4 +1,5 @@
 import { createContext, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lessMotion } from './less-motion'
 import { trackScrollPhase, type ScrollPhase, type ScrollPhaseTracker } from './scroll-phase'
 import { FIELD_MARGIN_PX, takesText } from './viewport'
 
@@ -100,7 +101,7 @@ function insetsOf(node: HTMLElement): [number, number] {
 const drawn = (element: Element) => element.isConnected && element.getClientRects().length > 0
 
 /** Movement that stands for nothing: none for a reader who asked for less, nor in a hidden tab. */
-const still = () => document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches
+const still = () => document.hidden || lessMotion()
 
 /**
  * Engines that keep a glide going when a script moves the content under it: they came to it with

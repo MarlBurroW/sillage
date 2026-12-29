@@ -22,7 +22,7 @@ Open **Settings › General**.
 
 ## Appearance
 
-Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Reading**, **Fonts**, **Animations**, **Code** and **Agent**. Your visual choices follow your account on all your devices.
+Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Reading**, **Fonts**, **Animations**, **Code** and **Agent**. Your visual choices follow your account on all your devices. On a computer, one preview stays beside the settings, whichever tab you are in: the list of sessions and a short conversation, in your colours.
 
 ### From the rail
 
@@ -32,12 +32,12 @@ On a phone, the entry is in **More**, or in the bar at the bottom when you keep 
 
 ### Interface: theme and session list
 
-- **Theme.** **Theme and colors** offers **Light**, **Dark** and **High contrast dark**. For the light and dark themes, pick a colour preset, or open **Fine-tune colors** to set the **Hue** (it drives surfaces and the accent), the **Tint** and the **Brightness**. The high contrast theme is neutral by design: only brightness changes it.
-- **Session list.** **Session list** chooses what each session shows in the navigation column. Pick one of nine presets: **Minimal**, **Standard** (the default), **Status in words**, **Model and account**, **Git**, **Usage**, **Organization**, **Last message** and **Complete**. A preview shows your latest sessions as the list will display them.
+- **Theme.** **Theme and colors** offers **Light**, **Dark** and **High contrast dark**. For the light and dark themes, pick an **Ambience** under **Colours**, or set the **Hue** (it drives surfaces and the accent), the **Tint** and the **Brightness** yourself. On a phone, these three are under **Fine-tune colors**. The high contrast theme is neutral by design: only brightness changes it.
+- **Session list.** **Session list** chooses what each session shows in the navigation column. Pick one of nine presets: **Minimal**, **Standard** (the default), **Status in words**, **Model and account**, **Git**, **Usage**, **Organization**, **Last message** and **Complete**. The preview shows what each one gives.
 
 ### Reading: width and comfort
 
-**Reading comfort** sets the **Conversation width** (the maximum width of messages and the composer), the **Text size**, the **Line height**, the **Text softness** and the **Message contrast**. A live preview sits beside the controls.
+This tab sets the **Conversation width** (the maximum width of messages and the composer), the **Text size**, the **Line height**, the **Text softness** and the **Message contrast**. **Reset** appears once one of them has moved.
 
 Focus mode hides the navigation and secondary controls and keeps the conversation, the composer and temporary file panels. Use the **Enter focus mode** button at the right of a conversation's header, or the command palette. **Exit focus mode** restores the previous layout with your draft and reading position.
 
@@ -74,9 +74,9 @@ The radio switch of the rail, in its **More** menu unless you keep it in view, p
 
 News is off until you turn it on. Open **Settings › News**:
 
-1. Switch on **Show news during turns**. One headline shows every 12 seconds while a turn runs, and pauses when you hover it or focus it with the keyboard.
-2. Under **Add an RSS or Atom feed**, paste the public address of an RSS or Atom feed, check it with **Test feed**, then click **Add source**. You can have up to 20 sources, on any topic.
-3. Turn individual sources on or off, or remove them, in **Sources**.
+1. In the **Sources** tab, switch on **Show during turns**. One headline shows every 12 seconds while a turn runs, and pauses when you hover it or focus it with the keyboard.
+2. Click **Add a source**, paste the public address of an RSS or Atom feed, check it with **Test feed**, then add it with **Add source**. You can have up to 20 sources, on any topic.
+3. Turn a source on or off with its switch, or remove it, in the same tab.
 
 Enabled sources are checked hourly while news is on, and **Recent articles** lists articles from the last 30 days. On a headline, **Pause news** and **Next article** control the rotation, and **Hide for this turn** hides the news for the current turn.
 

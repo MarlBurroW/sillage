@@ -16,16 +16,16 @@ related: [conversations, projects, board, session-wall, appearance-and-preferenc
 
 Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> on a Mac), or click {{ui:shell.search}} at the top of the rail. {{ui:search.empty.start}}
 
-Before you type, the palette puts first what waits on you ({{ui:search.group.attention}}): sessions asking for input, sessions that failed and you have not seen, and open decisions. Then your recent conversations and shortcuts.
+Before you type, the palette puts first what waits on you ({{ui:search.group.attention}}): sessions asking for input, sessions that failed and you have not seen, and open decisions. Then your recent conversations, the commands of the open conversation, the project's actions and pages, and your other projects. On a computer, each group shows a few lines; click "Show … more", or press <kbd>→</kbd> on its last line, for the rest.
 
-Type to filter. Results are ranked by kind: named things (projects, conversations, cards, automations, skills, MCP servers, settings, actions, commands) first, then files, then excerpts of messages.
+Type to filter; Sillage's pages also answer to everyday words, such as "options" or "tasks". Results are ranked by kind: named things (projects, conversations, cards, automations, skills, MCP servers, settings, actions, commands) first, then files, then excerpts of messages.
 
 - **Messages**: from three characters, the palette searches the text of your conversations, with the last word matched as a prefix. Excerpts show the match; open one to jump into the thread. Search covers what you and the agents wrote, not conversation titles (those are filtered as you type), and leaves out archived conversations.
 - **Scope**: inside a project, the palette searches that project first and shows a token with its name. Press <kbd>Tab</kbd> when the typed text names a project to scope to it; otherwise <kbd>Tab</kbd> jumps from one group of results to the next. Press <kbd>Backspace</kbd> at the start of the field, or <kbd>Ctrl</kbd> <kbd>K</kbd> again, to search everywhere; {{ui:search.widen}} lists results from the other projects when nothing matches here.
-- **Prefixes**: start with `>` for commands, `#` for cards and `/` for files.
+- **Prefixes**: start with `>` for commands, `#` for cards and `/` for files, or click these buttons at the foot of the palette. The foot also says what the keys do with the chosen line.
 - **Open aside**: <kbd>Ctrl</kbd> <kbd>Enter</kbd> opens the result in a new tab (a new window on Desktop).
-- **Create**: inside a project, typed text of three characters or more offers {{ui:search.create.session}} and {{ui:search.create.card}} from it.
-- **Actions on the open conversation**: with a conversation open, the palette lists its actions: rename it, archive it, link it to a card, move it to a topic, export it, open a panel tab, and more. It also runs project actions and applies a theme.
+- **Create**: inside a project, typed text of three characters or more offers {{ui:search.create.session}} and {{ui:search.create.card}} from it. When nothing is found, no line is chosen: <kbd>Enter</kbd> creates nothing by surprise.
+- **Actions on the open conversation**: with a conversation open, the palette lists its actions: rename it, archive it, link it to a card, move it to a topic, export it, open a panel tab, and more. It also runs project actions and applies a theme. <kbd>Escape</kbd> goes back one thing at a time: the step under way, then the text, then the palette.
 
 Message search sees only what you may open: your personal discussions, and the conversations of your own projects and of shared projects.
 
@@ -50,6 +50,7 @@ Press <kbd>?</kbd>, or search "{{ui:shortcuts.title}}" in the palette, for the w
 | <kbd>Shift</kbd> <kbd>F10</kbd> | {{ui:shortcuts.openMenu}} |
 | <kbd>Ctrl</kbd> <kbd>,</kbd> | {{ui:shortcuts.settings}} |
 | <kbd>/</kbd> | {{ui:shortcuts.focusComposer}} |
+| <kbd>Ctrl</kbd> <kbd>Enter</kbd> | {{ui:shortcuts.openAside}} (on a line of a list) |
 | <kbd>?</kbd> | {{ui:shortcuts.help}} |
 
 <kbd>/</kbd> and <kbd>?</kbd> do nothing while you are typing in a field. Terminals and the code editor keep these keys for themselves, and nothing answers behind an open window. Changing session follows the column's order and filter.
@@ -63,7 +64,7 @@ Selecting a project in the rail lists its sessions in the column. Activity gathe
 
 In a project's column:
 
-1. Click {{ui:shell.sessions.filter}} (the magnifier next to the heading), then type in {{ui:shell.sessions.search}}. It matches titles, and worktree or branch names. {{ui:shell.sessions.clear}} empties it, <kbd>Esc</kbd> closes it.
+1. Click {{ui:shell.sessions.filter}} (the magnifier next to the heading), then type in the field that takes the heading's place. It matches titles, topics, and worktree or branch names. <kbd>Esc</kbd> or {{ui:shell.sessions.clear}} puts the whole list back.
 2. Sessions grouped under topics fold and unfold; the filter opens the groups that match. See [topics](topics.md).
 3. Archived sessions sit at the bottom under "Archived", folded. Open it to read them, and use {{ui:shell.conversation.unarchive}} on a row to bring one back.
 4. {{ui:shell.refresh}} reloads the list from the column's `…` menu.

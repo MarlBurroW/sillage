@@ -59,7 +59,7 @@ export function SaveSay({ state, className }: { state: SaveState; className?: st
  * when something is typed. In words what is not saved yet, then « Save »; « Cancel » only as long as
  * there is something to put back. Goes last in the card, inside its form.
  */
-export function FormFoot({ dirty, busy = false, invalid = false, onReset, onSave, saveLabel, extra }: {
+export function FormFoot({ dirty, busy = false, invalid = false, onReset, onSave, extra }: {
   dirty: boolean
   busy?: boolean
   invalid?: boolean
@@ -67,7 +67,6 @@ export function FormFoot({ dirty, busy = false, invalid = false, onReset, onSave
   onReset?: () => void
   /** Without a form around it. */
   onSave?: () => void
-  saveLabel?: string
   /** At the left: what else one can do with it (test it, run it now). */
   extra?: ReactNode
 }) {
@@ -92,7 +91,7 @@ export function FormFoot({ dirty, busy = false, invalid = false, onReset, onSave
       ) : null}
       <span ref={save} className="contents">
         <Button type={onSave ? 'button' : 'submit'} size="sm" variant={due ? 'primary' : 'secondary'}
-          busy={busy} disabled={!dirty || invalid} onClick={onSave}>{saveLabel ?? t('common.save')}</Button>
+          busy={busy} disabled={!dirty || invalid} onClick={onSave}>{t('common.save')}</Button>
       </span>
     </div>
   )

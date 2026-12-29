@@ -13,9 +13,10 @@ import {
   type VariantMeasure,
 } from '@sillage/protocol'
 import { formatListPrice } from '../../lib/benchmark-lineup'
-import { METRIC_LABELS, formatMetric, isOpenRun, type MetricKey } from '../../lib/benchmarks'
+import { cliVersion, gapText, marginText, runnerUp, singleRuns, startsApart } from '../../lib/benchmark-page'
+import { METRIC_LABELS, formatMetric, type MetricKey } from '../../lib/benchmarks'
 import { formatDate } from '../../lib/dates'
-import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
+import { locale, useTranslate } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
 import { FollowUpBadge, followUpEntries } from './FollowUps'
@@ -34,14 +35,6 @@ const COMPARED: BenchmarkComparedKey[] = [
 
 /** Measures worth a verdict tile: the questions a reader asks first. */
 const VERDICTS: BenchmarkComparedKey[] = ['durationMs', 'costUsd', 'rating', 'passRate']
-
-const MARGIN_LABELS: Partial<Record<BenchmarkComparedKey, MessageKey>> = {
-  durationMs: 'benchmark.compare.margin.faster',
-  firstTextMs: 'benchmark.compare.margin.sooner',
-  costUsd: 'benchmark.compare.margin.cheaper',
-}
-
-const DAY = 24 * 60 * 60 * 1000
 
 /**
  * Two to four variants measure by measure. Two make a duel: who wins what, by how much, bars
@@ -85,16 +78,8 @@ export default function ComparisonView({
   // Trophies mark what the tally counts, so a column's trophies always add up to its "N wins".
   const counts = (row: ComparisonRow) => COMPARISON_VERDICT_KEYS.includes(row.key) && (row.key !== 'rating' || rated)
 
-  // Medians resting on a single usable run each, and no more on the way: a gap can then be chance,
-  // whether one run was asked for or failures left one. The pass rate counts every checked run,
-  // failed ones included, so it says nothing about how many runs a median stands on.
-  const used = (variantId: string) => Math.max(0, ...rows.filter((row) => row.key !== 'passRate')
-    .map((row) => row.measures.find((measure) => measure.variantId === variantId)?.count ?? 0))
-  const pending = benchmark.runs.some((run) => ids.includes(run.variantId) && isOpenRun(run))
-  const singleRuns = rows.length > 0 && !pending && variants.every((variant) => used(variant.id) <= 1)
-  const starts = variants.map((variant) => Math.min(...benchmark.runs.filter((run) => run.variantId === variant.id && run.startedAt !== null).map((run) => run.startedAt!)))
-  const known = starts.filter(Number.isFinite)
-  const apart = known.length > 1 && Math.max(...known) - Math.min(...known) > DAY
+  const single = singleRuns(benchmark, variants.map((variant) => variant.id), rows)
+  const apart = startsApart(benchmark, ids)
 
   const label = (key: BenchmarkComparedKey) => t(key === 'passRate' ? 'benchmark.compare.passRate' : METRIC_LABELS[key])
   const value = (key: BenchmarkComparedKey, measure: VariantMeasure): string => {
@@ -109,8 +94,9 @@ export default function ComparisonView({
   const legend = [variants.length > 2 ? t('benchmark.compare.matrixLegend') : null, t('benchmark.compare.legend'), t('benchmark.compare.trophyLegend')].filter(Boolean).join(' ')
 
   /** A contestant's heading; mirrored on the duel's right side so actions sit beside each name. */
-  const header = (variant: BenchmarkVariantDto, index: number, mirrored = false) => (
-    <div className={cx('flex min-w-0 flex-col gap-1', mirrored && 'items-end text-right')} data-compare-head={variant.id}>
+  const header = (variant: BenchmarkVariantDto, index: number, mirrored = false) => {
+    const version = cliVersion(benchmark.runs.filter((run) => run.variantId === variant.id))
+    return <div className={cx('flex min-w-0 flex-col gap-1', mirrored && 'items-end text-right')} data-compare-head={variant.id}>
       <div className={cx('flex min-w-0 max-w-full items-center gap-2', mirrored && 'flex-row-reverse')}>
         <AgentIcon agent={variantAgent(variant)} size={16} />
         <span className="min-w-0 truncate font-medium">{nameOf(variant.id).label}</span>
@@ -130,9 +116,9 @@ export default function ComparisonView({
       <p className="max-w-full truncate text-xs text-ink-faint">
         {[
           variant.technicalLabel !== variant.label ? variant.technicalLabel : null,
-          cliVersion(benchmark, variant.id) ? `v${cliVersion(benchmark, variant.id)}` : null,
+          version ? `v${version}` : null,
           variant.listPrice ? t('benchmark.compare.listPricePair', { price: formatListPrice(variant.listPrice, lang) }) : null,
-          apart && Number.isFinite(starts[index]) ? t('benchmark.compare.ranOn', { date: formatDate(starts[index]!, { dateStyle: 'medium' }) }) : null,
+          apart?.has(variant.id) ? t('benchmark.compare.ranOn', { date: formatDate(apart.get(variant.id)!, { dateStyle: 'medium' }) }) : null,
         ].filter(Boolean).join(' · ')}
       </p>
       <span className={cx('flex items-center gap-1.5', mirrored ? 'self-end' : 'self-start')}>
@@ -143,11 +129,11 @@ export default function ComparisonView({
         <span className="inline-flex items-center gap-1 text-xs text-accent"><Trophy size={12} aria-hidden />{t(wins.get(variant.id) === 1 ? 'benchmark.compare.wins.one' : 'benchmark.compare.wins', { count: wins.get(variant.id)! })}</span>
       ) : null}
     </div>
-  )
+  }
 
   return (
     <section className="flex flex-col gap-5" data-benchmark-compare={variants.length === 2 ? 'duel' : 'matrix'}>
-      {singleRuns ? (
+      {single ? (
         <Banner tone="info">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{t('benchmark.compare.singleRun')}</span>
@@ -189,7 +175,7 @@ export default function ComparisonView({
                   <th scope="row" className="sticky left-0 bg-surface px-3 py-2 text-left text-xs font-medium whitespace-nowrap text-ink-soft">{label(row.key)}</th>
                   {row.measures.map((measure, index) => {
                     const won = row.winner === measure.variantId
-                    const delta = index === 0 ? null : relative(row.key, measure.median, row.measures[0]!.median, lang)
+                    const delta = index === 0 ? null : gapText(row.key, measure.median, row.measures[0]!.median, lang)
                     return (
                       <td key={measure.variantId} className={cx('px-3 py-2 tabular-nums', won && 'bg-accent-wash/60')} data-compare-cell={measure.variantId} data-compare-winner={won || undefined}>
                         <span className={cx('inline-flex items-center gap-1 font-medium', won && 'text-accent')}>
@@ -234,9 +220,8 @@ function Verdict({ row, label, benchmark, nameOf, lang }: {
   let answer: ReactNode
   let margin: string | null = null
   if (winner && row.best !== null) {
-    const runnerUp = competing.filter((measure) => measure.variantId !== row.winner)
-      .sort((a, b) => (row.direction === 'lower' ? a.median! - b.median! : b.median! - a.median!))[0]
-    margin = runnerUp ? marginText(t, row, row.best, runnerUp, benchmark, lang) : null
+    const second = runnerUp(row)
+    margin = second ? marginText(t, row, second, benchmark, lang) : null
     answer = (
       <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-accent">
         <Trophy size={14} aria-hidden className="shrink-0" />
@@ -255,60 +240,6 @@ function Verdict({ row, label, benchmark, nameOf, lang }: {
       {!winner && competing.length < 2 ? <span className="text-xs text-ink-faint">{t('benchmark.compare.noWinnerHint')}</span> : null}
     </div>
   )
-}
-
-/** "2.3× cheaper", "18 % faster", "+1 point": the winner's lead over the runner-up, in the reader's words. */
-function marginText(
-  t: ReturnType<typeof useTranslate>,
-  row: ComparisonRow,
-  best: number,
-  runnerUp: VariantMeasure,
-  benchmark: BenchmarkDto,
-  lang: string,
-): string | null {
-  const other = runnerUp.median
-  if (other === null) return null
-  if (row.key === 'rating') {
-    return t('benchmark.compare.margin.rating', { amount: (best - other).toLocaleString(lang, { maximumFractionDigits: 1 }) })
-  }
-  if (row.key === 'passRate') {
-    const rate = (variantId: string) => passRate(benchmark, benchmark.runs.filter((run) => run.variantId === variantId))
-    const winner = rate(row.winner!)
-    const loser = rate(runnerUp.variantId)
-    return winner && loser ? t('benchmark.compare.margin.passRate', { winner: `${winner.passed}/${winner.checked}`, other: `${loser.passed}/${loser.checked}` }) : null
-  }
-  const key = MARGIN_LABELS[row.key]
-  if (!key) {
-    return row.key === 'toolErrors' ? t(other - best === 1 ? 'benchmark.compare.margin.fewerErrors.one' : 'benchmark.compare.margin.fewerErrors', { count: other - best }) : null
-  }
-  if (best <= 0 || other <= 0) return null
-  return t(key, { amount: lead(other, best, lang) })
-}
-
-/** The lead of a smaller amount over a larger one: a factor from twice, a share of the larger below. */
-function lead(larger: number, smaller: number, lang: string): string {
-  const factor = larger / smaller
-  if (factor >= 2) return `${factor.toLocaleString(lang, { maximumFractionDigits: 1 })}×`
-  return `${Math.round(((larger - smaller) / larger) * 100).toLocaleString(lang)} %`
-}
-
-/**
- * A value against the baseline: a signed share while they stay within a factor of two, a factor
- * beyond, a difference for scales whose zero means nothing.
- */
-function relative(key: BenchmarkComparedKey, value: number | null, baseline: number | null, lang: string): string | null {
-  if (value === null || baseline === null) return null
-  if (key === 'rating' || key === 'passRate') {
-    const difference = key === 'passRate' ? Math.round((value - baseline) * 100) : value - baseline
-    if (difference === 0) return '='
-    const text = Math.abs(difference).toLocaleString(lang, { maximumFractionDigits: 1 })
-    return `${difference > 0 ? '+' : '−'}${text}${key === 'passRate' ? ' pts' : ''}`
-  }
-  if (baseline === 0 || value === 0) return value === baseline ? '=' : null
-  const ratio = value / baseline
-  if (ratio === 1) return '='
-  if (ratio >= 2 || ratio <= 0.5) return `×${ratio.toLocaleString(lang, { maximumFractionDigits: ratio < 1 ? 2 : 1 })}`
-  return `${ratio > 1 ? '+' : '−'}${Math.round(Math.abs(ratio - 1) * 100).toLocaleString(lang)} %`
 }
 
 /**
@@ -373,8 +304,4 @@ function DuelRow({ row, label, trophy, format }: {
       {side(right, 'right')}
     </li>
   )
-}
-
-function cliVersion(benchmark: BenchmarkDto, variantId: string): string | null {
-  return benchmark.runs.filter((run) => run.variantId === variantId).map((run) => run.cliVersion).find((version) => version !== null) ?? null
 }

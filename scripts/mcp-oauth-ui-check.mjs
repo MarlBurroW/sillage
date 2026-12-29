@@ -94,6 +94,8 @@ const provider = createHttpServer(async (request, response) => {
 provider.listen(0, '127.0.0.1')
 await once(provider, 'listening')
 const providerBase = `http://127.0.0.1:${provider.address().port}`
+/** Opens the form of a server: the button of the page's bar on a computer, « Nouveau serveur », and that of a phone's header. */
+const declareServer = (page) => page.locator('main').getByRole('button', { name: /^(Nouveau serveur|Déclarer un serveur)$/ }).first().click()
 async function exercise(context, base, profile) {
   page = await context.newPage()
   const errors = []
@@ -103,7 +105,7 @@ async function exercise(context, base, profile) {
     const name = `atlassian-${profile}-${label}`
     await page.setViewportSize(viewport)
     await page.goto(`${base}/settings/mcp`)
-    await page.getByRole('button', { name: 'Déclarer un serveur' }).first().click()
+    await declareServer(page)
     await page.getByRole('textbox', { name: 'Nom', exact: true }).fill(name)
     await page.getByRole('combobox', { name: 'Transport' }).click()
     await page.getByRole('option', { name: 'HTTP', exact: true }).click()

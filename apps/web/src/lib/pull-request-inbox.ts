@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router-dom'
 import type {
   AgentConfig, CommentPullRequestBody, MergePullRequestResult, OpenPullRequestsDto, ProjectDto, PullRequestDetailDto, PullRequestFileDto,
   PullRequestFilesDto, PullRequestInboxDto, PullRequestLinksDto, PullRequestRef, PullRequestSummaryDto,
@@ -13,6 +14,7 @@ import { useTranslate, type MessageKey } from './i18n'
 import { usePullRequests } from './pull-requests'
 import { queryKeys } from './query-keys'
 import { uuidv4 } from './uuid'
+import { hasWords, typedWords } from './typed-words'
 
 /**
  * Pull requests the account reads and answers itself. Sillage following one for a session is
@@ -115,14 +117,39 @@ export type PullTab = (typeof PULL_TABS)[number]
 /** The tab outlives the list: on a phone each pull request opened replaces it. */
 const tabs = new Map<string, PullTab>()
 const listeners = new Set<() => void>()
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+const tell = () => { for (const listener of listeners) listener() }
 
 export function usePullTab(projectId: string | null): [PullTab, (tab: PullTab) => void] {
   const scope = projectId ?? ''
-  const tab = useSyncExternalStore((listener) => {
-    listeners.add(listener)
-    return () => listeners.delete(listener)
-  }, () => tabs.get(scope) ?? 'review')
-  return [tab, (next) => { tabs.set(scope, next); for (const listener of listeners) listener() }]
+  const tab = useSyncExternalStore(subscribe, () => tabs.get(scope) ?? 'review')
+  return [tab, (next) => { tabs.set(scope, next); tell() }]
+}
+
+/** What a repository goes by in the column and in an address: its project, or its own name. */
+export const placeOf = (pull: Pick<PullRequestSummaryDto, 'repo' | 'projectId'>) => pull.projectId ?? pull.repo.toLowerCase()
+
+export const placePath = (place: string) => (place ? `/pulls?${new URLSearchParams({ repo: place })}` : '/pulls')
+
+let keptPlace = ''
+
+/**
+ * The repository the list is kept to, empty for all of them. The list has it in its address; the
+ * queue beside an open pull request, and the way back from it, find the one it was opened from.
+ */
+export function usePullPlace(): string {
+  const { pathname, search } = useLocation()
+  const kept = useSyncExternalStore(subscribe, () => keptPlace)
+  const here = pathname === '/pulls' ? new URLSearchParams(search).get('repo') ?? '' : null
+  useEffect(() => {
+    if (here === null || here === keptPlace) return
+    keptPlace = here
+    tell()
+  }, [here])
+  return here ?? kept
 }
 
 export interface PullLists {
@@ -133,6 +160,8 @@ export interface PullLists {
   unreadable: string[]
   truncated: string[]
   repo: string | null
+  /** Projects whose repository is on GitHub. */
+  projects: string[]
 }
 
 /** Everything open in the projects, with what waits elsewhere: a repository absent from Sillage counts too. */
@@ -155,28 +184,102 @@ export function usePullLists(projectId: string | null, tab: PullTab) {
     return {
       connected: data.connected, hiddenBySso: data.hiddenBySso || Boolean(open.data?.hiddenBySso), pulls,
       unreadable: open.data?.unreadable ?? [], truncated: open.data?.truncated ?? [], repo: open.data?.repo ?? null,
+      projects: inbox.data?.projects ?? [],
     }
   }, [source, projectId, open.data, inbox.data])
   const failed = source.error ?? (tab === 'all' ? open.error : null)
-  return { lists, error: failed, retry: () => Promise.all([source.refetch(), tab === 'all' ? open.refetch() : null]) }
+  const retry = () => Promise.all([source.refetch(), tab === 'all' ? open.refetch() : null])
+  const asked = tab === 'all' ? [source, open] : [source]
+  return {
+    lists, error: failed, retry,
+    /** The tab one looks at as a single request, in the shape of a TanStack query: what a page's state is told by. */
+    query: {
+      data: lists && (!lists.connected || lists.pulls[tab]) ? lists : undefined,
+      error: failed, isError: failed !== null, refetch: retry,
+      isFetching: asked.some((one) => one.isFetching),
+      dataUpdatedAt: Math.min(...asked.map((one) => one.dataUpdatedAt)),
+      errorUpdateCount: Math.max(...asked.map((one) => one.errorUpdateCount)),
+    },
+  }
 }
 
 export interface PullGroup { key: string; name: string; project: ProjectDto | null; pulls: PullRequestSummaryDto[] }
 
+/** What a pull request is looked for by: its words, and those of where it is. */
+function matches(pull: PullRequestSummaryDto, name: string, query: string): boolean {
+  return hasWords(typedWords(query), name, pull.repo, pull.title, pull.author, pull.branch, `#${pull.number}`)
+}
+
 /** By project, those of Sillage first; a repository without one goes under its own name. */
 export function groupPulls(pulls: PullRequestSummaryDto[], projects: readonly ProjectDto[], query = ''): PullGroup[] {
-  const wanted = query.trim().toLocaleLowerCase()
   const groups = new Map<string, PullGroup>()
   for (const pull of pulls) {
     const project = projects.find((entry) => entry.id === pull.projectId) ?? null
     const name = project?.name ?? pull.repo
-    if (wanted && ![name, pull.repo, pull.title, pull.author ?? '', pull.branch, `#${pull.number}`].some((text) => text.toLocaleLowerCase().includes(wanted))) continue
+    if (!matches(pull, name, query)) continue
     const key = project?.id ?? pull.repo.toLowerCase()
     const group = groups.get(key) ?? { key, name, project, pulls: [] }
     group.pulls.push(pull)
     groups.set(key, group)
   }
   return [...groups.values()].sort((a, b) => Number(!a.project) - Number(!b.project) || a.name.localeCompare(b.name))
+}
+
+export interface PullSection {
+  key: string
+  /** What is expected of the reader, or the repository's name; neither where the page says it. */
+  expects?: MessageKey
+  name?: string
+  project: ProjectDto | null
+  pulls: PullRequestSummaryDto[]
+}
+
+const held = (pull: PullRequestSummaryDto) => pull.conflict || pull.checks === 'failure' || pull.decision === 'changesRequested'
+
+/** What each tab is sorted by: what is asked of the reader, what is left to do on their own. */
+const EXPECTED: Record<Exclude<PullTab, 'all'>, { key: MessageKey; holds: (pull: PullRequestSummaryDto) => boolean }[]> = {
+  review: [
+    { key: 'pulls.reason.requested', holds: (pull) => pull.reason === 'requested' },
+    { key: 'pulls.reason.newCommits', holds: (pull) => pull.reason === 'newCommits' },
+    { key: 'pulls.reason.team', holds: (pull) => pull.reason === 'team' },
+  ],
+  mine: [
+    { key: 'pulls.group.fix', holds: held },
+    { key: 'pulls.group.ready', holds: (pull) => !held(pull) && pull.decision === 'approved' && !pull.draft },
+    { key: 'pulls.note.waiting', holds: (pull) => !held(pull) && (pull.decision !== 'approved' || pull.draft) },
+  ],
+}
+
+/**
+ * The list as a page shows it: by what is expected of the reader, or everything by repository.
+ * `place` keeps it to one of them, whose name is then said once, by the page.
+ */
+export function pullSections(pulls: PullRequestSummaryDto[], { tab, projects, place = '', query = '' }: {
+  tab: PullTab
+  projects: readonly ProjectDto[]
+  place?: string
+  query?: string
+}): PullSection[] {
+  const here = place ? pulls.filter((pull) => placeOf(pull) === place) : pulls
+  const groups = groupPulls(here, projects, query)
+  if (tab === 'all') return groups.map((group) => (place ? { ...group, name: undefined } : group))
+  const found = new Set(groups.flatMap((group) => group.pulls))
+  return EXPECTED[tab].map(({ key, holds }) => ({ key, expects: key, project: null, pulls: here.filter((pull) => found.has(pull) && holds(pull)) }))
+    .filter((section) => section.pulls.length > 0)
+}
+
+/** Every repository there is to look at: the projects', those only a request comes from, and the ones out of the token's reach. */
+export function pullPlaces(lists: PullLists | null, projects: readonly ProjectDto[], place = ''): { projects: ProjectDto[]; repos: string[]; unreadable: string[] } {
+  if (!lists) return { projects: [], repos: [], unreadable: [] }
+  const repos = new Map<string, string>()
+  for (const pulls of Object.values(lists.pulls)) for (const pull of pulls ?? []) if (!pull.projectId) repos.set(pull.repo.toLowerCase(), pull.repo)
+  // Kept to one that has none left: it stays where it was chosen.
+  if (place.includes('/') && !repos.has(place)) repos.set(place, place)
+  return {
+    projects: projects.filter((project) => lists.projects.includes(project.id)),
+    repos: [...repos.values()].sort((a, b) => a.localeCompare(b)),
+    unreadable: lists.unreadable,
+  }
 }
 
 type Tone = 'caution' | 'critical' | 'positive' | 'neutral'

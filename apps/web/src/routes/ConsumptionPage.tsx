@@ -1,30 +1,21 @@
 import type { AgentKind, ConsumptionAmount, ConsumptionReport } from '@sillage/protocol'
 import { conversationPath } from '@sillage/protocol'
 import { ChartColumn, RefreshCw } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { AgentIcon } from '../components/AgentIcon'
-import { ConsumptionChart, Swatch, type ChartMetric } from '../components/consumption/ConsumptionChart'
+import { ConsumptionChart, Swatch } from '../components/consumption/ConsumptionChart'
+import { ConsumptionDesk } from '../components/consumption/ConsumptionDesk'
 import { SupervisionPage } from '../components/supervision/SupervisionPage'
-import { Banner, Button, Card, EmptyState, Segmented, Select, Tabs, TabStrip, cx } from '../components/ui'
+import { Banner, Button, Card, EmptyState, Segmented, Tabs, TabStrip, cx } from '../components/ui'
 import { agentLabel } from '../lib/agent-identities'
-import { CONSUMPTION_PERIODS, PERIOD_LABELS, seriesOf, totalTokens, useConsumption, useRefreshPrices, type ConsumptionPeriod } from '../lib/consumption'
+import { BREAKDOWN_LABELS, CONSUMPTION_PERIODS, PERIOD_LABELS, seriesOf, totalTokens, useConsumptionPage, type Breakdown } from '../lib/consumption'
 import { formatCompactCount, formatCount, formatUsd } from '../lib/format'
 import { formatDate, formatDateTime } from '../lib/dates'
-import { locale, useTranslate, type MessageKey } from '../lib/i18n'
+import { locale, useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 import { usePhoneLayout } from '../lib/viewport'
 import '../styles/consumption.css'
-
-type Breakdown = 'agents' | 'models' | 'projects' | 'accounts' | 'conversations'
-
-const BREAKDOWN_LABELS: Record<Breakdown, MessageKey> = {
-  agents: 'consumption.by.agents',
-  models: 'consumption.by.models',
-  projects: 'consumption.by.projects',
-  accounts: 'consumption.by.accounts',
-  conversations: 'consumption.by.conversations',
-}
 
 /**
  * What the instance consumes and what it would cost at public API prices. A tool page like
@@ -32,26 +23,14 @@ const BREAKDOWN_LABELS: Record<Breakdown, MessageKey> = {
  * breakdown at a time below the chart.
  */
 export function ConsumptionPage() {
+  return usePhoneLayout() ? <PhoneConsumption /> : <ConsumptionDesk />
+}
+
+function PhoneConsumption() {
   const t = useTranslate()
   const lang = locale()
-  const phone = usePhoneLayout()
   const { data: user } = useCurrentUser()
-  const [params, setParams] = useSearchParams()
-  const asked = params.get('period') as ConsumptionPeriod | null
-  const period = asked && CONSUMPTION_PERIODS.includes(asked) ? asked : '30d'
-  const [metric, setMetric] = useState<ChartMetric>('cost')
-  const [breakdown, setBreakdown] = useState<Breakdown>('agents')
-  const query = useConsumption(period)
-  const refresh = useRefreshPrices()
-  const report = query.data
-  const periods = CONSUMPTION_PERIODS.map((value) => ({ value, label: t(PERIOD_LABELS[value]), text: t(PERIOD_LABELS[value]) }))
-  const setPeriod = (value: ConsumptionPeriod) => setParams(value === '30d' ? {} : { period: value }, { replace: true })
-
-  // One account, as on a desktop install, has nothing to compare.
-  const breakdowns = (Object.keys(BREAKDOWN_LABELS) as Breakdown[]).filter((key) => key !== 'accounts' || (report?.accounts.length ?? 0) > 1)
-  const current = breakdowns.includes(breakdown) ? breakdown : 'agents'
-  const unpriced = report?.models.filter((row) => row.price === null) ?? []
-  const prices = refresh.data ?? report?.prices
+  const { period, setPeriod, metric, setMetric, breakdowns, breakdown: current, setBreakdown, query, report, refresh, prices, unpriced } = useConsumptionPage()
 
   const source = prices ? <>
     {t(prices.origin === 'bundled' ? 'consumption.prices.bundled' : 'consumption.prices.online', { date: formatDate(prices.updatedAt, { dateStyle: 'long' }) })}
@@ -63,14 +42,9 @@ export function ConsumptionPage() {
 
   return (
     <SupervisionPage current="consumption" data-consumption-page="" onRefresh={() => query.refetch()}
-      info={phone ? { label: t('consumption.method.title'), text: <><span className="block">{t('consumption.method')}</span>{source ? <span className="mt-2 block">{source}</span> : null}</> } : undefined}
-      controls={phone ? undefined : <>
-        {/* Five choices do not fit a narrow header beside the title. */}
-        <div className="hidden md:block"><Segmented label={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} /></div>
-        <Select className="w-36 md:hidden" placeholder={t('consumption.period.label')} value={period} onChange={setPeriod} options={periods} />
-      </>}>
+      info={{ label: t('consumption.method.title'), text: <><span className="block">{t('consumption.method')}</span>{source ? <span className="mt-2 block">{source}</span> : null}</> }}>
         <div className="mx-auto flex max-w-5xl flex-col gap-6 phone:gap-4">
-          {phone ? <TabStrip look="chips" label={t('consumption.period.label')} className="-mx-3 px-3" value={period} onChange={setPeriod} items={CONSUMPTION_PERIODS.map((value) => ({ value, label: t(PERIOD_LABELS[value]) }))} /> : null}
+          <TabStrip look="chips" label={t('consumption.period.label')} className="-mx-3 px-3" value={period} onChange={setPeriod} items={CONSUMPTION_PERIODS.map((value) => ({ value, label: t(PERIOD_LABELS[value]) }))} />
           {query.error ? <Banner>{t('consumption.loadError')} {query.error.message}</Banner> : null}
           {report && !report.historyReady ? <Banner tone="info">{t('consumption.history.reading')}</Banner> : null}
           {query.isPending ? <p role="status" className="text-sm text-ink-faint">{t('consumption.loading')}</p>
@@ -108,22 +82,11 @@ export function ConsumptionPage() {
                 </>
               ) : null}
 
-          {prices && (!phone || refreshPrices || prices.error) ? (
+          {prices && (refreshPrices || prices.error) ? (
             <footer className="flex flex-col gap-2 border-t border-line pt-4 text-xs leading-relaxed text-ink-faint">
-              {phone ? refreshPrices : (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <p className="max-w-2xl" data-consumption-prices={prices.origin}>{source}</p>
-                  {refreshPrices}
-                </div>
-              )}
+              {refreshPrices}
               {refresh.error ? <p className="sg-notice sg-notice-critical sg-notice-message">{refresh.error.message}</p> : null}
               {prices.error ? <p className="sg-notice sg-notice-caution sg-notice-message">{t(prices.error === 'invalid' ? 'consumption.prices.error.invalid' : 'consumption.prices.error.network')}</p> : null}
-              {phone ? null : (
-                <details>
-                  <summary className="w-fit cursor-pointer hover:text-ink">{t('consumption.method.title')}</summary>
-                  <p className="mt-2 max-w-2xl">{t('consumption.method')}</p>
-                </details>
-              )}
             </footer>
           ) : null}
         </div>

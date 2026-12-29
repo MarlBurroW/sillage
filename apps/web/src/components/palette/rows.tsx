@@ -143,7 +143,7 @@ export function GroupHeader({ id, group, project, current, onScope }: {
 }
 
 /** Text with matching characters highlighted. */
-function Highlighted({ text, positions }: { text: string; positions: readonly number[] }) {
+export function Highlighted({ text, positions }: { text: string; positions: readonly number[] }) {
   if (positions.length === 0) return <>{text}</>
   const marked = new Set(positions)
   const parts: { text: string; hit: boolean }[] = []

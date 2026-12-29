@@ -1,6 +1,5 @@
-import { useConcentration } from '../../lib/concentration'
 import { TooltipButton } from '../ui/Tooltip'
-import { MoreHorizontal, ChevronRight, FileText, GitBranch, GitPullRequest, MessagesSquare } from 'lucide-react'
+import { MoreHorizontal, ChevronRight, FileText, GitFork, GitPullRequest, MessagesSquare } from 'lucide-react'
 import { memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { conversationPath, isAcpAgent, isAudioType, isPlayableMediaType, parsePullRequestWake, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
@@ -16,72 +15,39 @@ import { useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
 import { usePlainThread } from '../../lib/plain-thread'
 import { thinkingDisplay as thinkingDisplayPreference, thinkingDuration, type ThinkingDisplay } from '../../lib/thinking-display'
-import { cx } from '../ui'
+import { Tooltip, cx } from '../ui'
 import { Hint } from '../ui/InfoHint'
 import { CopyButton } from './CopyButton'
-import { ImageGallery } from './ImageViewer'
+import { ImageGallery } from './ImageGallery'
 import { Markdown } from './Markdown'
 import { OutgoingFooter } from './OutgoingFooter'
+import { StepLine, StepTime, ThreadRule } from './StepLine'
 
-/** Message action bar: timestamp then available actions. */
-function MessageFooter({
-  ts,
-  text,
-  label,
-  align,
-  summarized = false,
-  onFork,
-}: {
-  ts: number
-  text: string
+/**
+ * What stands under a message on a larger screen: when, then what can be done with it. The answer a
+ * turn ended on and what the user wrote have it in the page, in a line of 16 px; what the agent wrote on
+ * its way there shows it under the pointer, over the gap below, and takes no room for it.
+ */
+function MessageMeta({ held: { text, ts, summarized, onFork }, label, align = 'start', floating = false }: {
+  held: HeldMessage
   label: string
-  align: 'start' | 'end'
-  /** The text is the API's summary of what the agent wrote. */
-  summarized?: boolean
-  /** Offered only for user messages, which open turns. */
-  onFork?: () => void
+  align?: 'start' | 'end'
+  floating?: boolean
 }) {
   const t = useTranslate()
-  const concentration = useConcentration()
-  const [expanded, setExpanded] = useState(false)
   return (
-    <div
-      className={cx(
-        'sg-message-footer flex items-center gap-1 px-1.5 text-[0.6875rem] text-ink-faint',
-        concentration && 'sg-quiet-footer',
-        expanded && 'sg-footer-expanded',
-        align === 'end' && 'flex-row-reverse',
-      )}
-    >
-      {concentration ? <TooltipButton type="button" aria-expanded={expanded} aria-label={t('concentration.actions')} title={t('concentration.actions')}
-        className="sg-message-reveal hidden size-11 items-center justify-center pointer-coarse:flex"
-        onClick={() => setExpanded(!expanded)}><MoreHorizontal size={16} /></TooltipButton> : null}
-      {/* Always visible unlike actions: reading markers would be useless if hover-only. */}
-      <time dateTime={new Date(ts).toISOString()} title={formatDateTime(ts)}>
-        {formatMoment(ts)}
-      </time>
+    <div className="sg-message-footer thread-meta" data-align={align} data-floating={floating || undefined}>
+      <Tooltip label={formatDateTime(ts)}><time dateTime={new Date(ts).toISOString()}>{formatMoment(ts)}</time></Tooltip>
       {summarized ? (
         <Hint label={t('message.summarized')} content={t('message.summarized.hint')}>
-          <button type="button" className="rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:py-2">
-            · {t('message.summarized')}
-          </button>
+          <button type="button" className="thread-act" data-shown="">{t('message.summarized')}</button>
         </Hint>
       ) : null}
-      <CopyButton text={text} label={label} />
+      <CopyButton text={text} label={label} meta />
       {onFork ? (
-        <button
-          type="button"
-          onClick={onFork}
-          title={t('message.fork.title')}
-          className={cx(
-            'hit flex items-center gap-1 rounded-md px-1.5 py-1 transition-[color,opacity]',
-            'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
-            'text-ink-faint hover:text-ink',
-          )}
-        >
-          <GitBranch size={13} />
-          {t('message.fork.action')}
-        </button>
+        <Tooltip label={t('message.fork.title')}>
+          <button type="button" onClick={onFork} className="thread-act"><GitFork size={12} aria-hidden="true" />{t('message.fork.action')}</button>
+        </Tooltip>
       ) : null}
     </div>
   )
@@ -131,7 +97,7 @@ export const MessageBubble = memo(function MessageBubble({
   onFork?: (message: MessageItem) => void
   /** Thread search is open: folded reasoning opens so matches inside are found. */
   reveal?: boolean
-  /** On a phone only, for an answer; see `PhoneActions`. */
+  /** For an answer. A larger screen has two forms only: in the page, or under the pointer (`MessageMeta`). */
   actions?: PhoneActions
 }) {
   const t = useTranslate()
@@ -190,6 +156,7 @@ export const MessageBubble = memo(function MessageBubble({
   if (message.role === 'user') {
     const wake = !hasAttachments && parsePullRequestWake(text)
     if (wake) {
+      if (!phone) return <WakeLine wake={wake} text={text} held={heldMessage} />
       return <div className="group flex flex-col gap-1">
         <div {...held} className="sg-bubble border-l-2 border-accent bg-accent-wash px-3 py-2 text-sm">
           <div className="flex flex-wrap items-center gap-2 font-medium">
@@ -204,7 +171,6 @@ export const MessageBubble = memo(function MessageBubble({
             <pre className="mt-2 text-ink-soft whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
           </details>
         </div>
-        {phone ? null : <MessageFooter ts={message.ts} text={text} label={t('message.copy.user')} align="start" onFork={onFork ? () => onFork(message) : undefined} />}
       </div>
     }
     const sending = isOutgoing(message)
@@ -215,26 +181,19 @@ export const MessageBubble = memo(function MessageBubble({
       </div>
     )
     return (
-      <div className="group flex flex-col items-end gap-0.5">
+      <div className="group flex flex-col items-end gap-0.5 roomy:gap-2">
         {phone ? <div className="flex w-full items-end justify-end">
           {shown && !sending ? <PhoneMessageActions held={heldMessage} actions="more" copyLabel={t('message.copy.user')} /> : null}
           {bubble}
         </div> : bubble}
-        {sending ? <OutgoingFooter id={message.id} /> : shown && !phone ? (
-          <MessageFooter
-            ts={message.ts}
-            text={shown}
-            label={t('message.copy.user')}
-            align="end"
-            onFork={onFork ? () => onFork(message) : undefined}
-          />
-        ) : null}
+        {sending ? <OutgoingFooter id={message.id} /> : shown && !phone ? <MessageMeta held={heldMessage} label={t('message.copy.user')} align="end" /> : null}
       </div>
     )
   }
 
   return (
-    <div className="group flex flex-col gap-2">
+    // The foot that floats over the thread is placed against it, on a computer.
+    <div className={cx('group flex flex-col gap-2 roomy:gap-3', !phone && 'relative')}>
       {reasoningShown ? (
         <ThinkingBlock
           text={reasoning}
@@ -257,12 +216,33 @@ export const MessageBubble = memo(function MessageBubble({
             </AgentMessageContext.Provider>
           </div>
           {phone ? <PhoneMessageActions held={heldMessage} actions={actions} copyLabel={t('message.copy.agent')} />
-            : <MessageFooter ts={message.ts} text={shown} label={t('message.copy.agent')} align="start" summarized={heldMessage.summarized} />}
+            : <MessageMeta held={heldMessage} label={t('message.copy.agent')} floating={actions !== 'full'} />}
         </>
       ) : null}
     </div>
   )
 })
+
+/** What woke the agent, across the thread: nobody wrote it here. The words it was given open under it. */
+function WakeLine({ wake, text, held }: { wake: NonNullable<ReturnType<typeof parsePullRequestWake>>; text: string; held: HeldMessage }) {
+  const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  const parts = wake.url.split('/')
+  return (
+    <div className="group flex flex-col gap-2">
+      <ThreadRule icon={<GitPullRequest size={14} aria-hidden="true" className="shrink-0" />} data-pr-wake="">
+        {t('pr.history.woke')}{', '}
+        <a href={wake.url} target="_blank" rel="noreferrer" className="rounded-xs text-accent hover:underline">{parts.slice(3, 5).join('/')}#{parts[6]}</a>
+        {', '}{wake.events.map((event) => t(`pr.event.${event}`)).join(', ')}
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-3 rounded-xs underline underline-offset-3 hover:text-ink">{t('pr.prompt')}</button>
+      </ThreadRule>
+      {open ? <>
+        <pre className="text-xs text-ink-soft whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</pre>
+        <MessageMeta held={held} label={t('message.copy.user')} />
+      </> : null}
+    </div>
+  )
+}
 
 const PEER_LABELS = {
   message: 'message.peer.from',
@@ -297,11 +277,11 @@ function PeerMessage({
   const sender = envelope.title || envelope.from
 
   return (
-    <div className={cx('group flex', phone ? 'items-end' : 'flex-col items-start gap-0.5')}>
-      <div {...held} className="sg-bubble flex min-w-0 max-w-[85%] flex-col gap-2 rounded-lg rounded-bl-sm border border-dashed border-accent/50 bg-accent-wash/40 px-3.5 py-2.5">
+    <div className={cx('group flex', phone ? 'items-end' : 'flex-col items-start gap-2')} data-peer="">
+      <div {...held} className="sg-bubble flex min-w-0 max-w-[85%] flex-col gap-2 rounded-lg rounded-bl-sm border border-dashed border-accent/50 bg-accent-wash/40 px-3.5 py-2.5 roomy:gap-1 roomy:border-solid roomy:border-line roomy:bg-surface">
         {/* Wraps so another project's name moves to its own line rather than being cut on phones. */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-soft">
-          <MessagesSquare size={13} className="shrink-0 text-accent" />
+          <MessagesSquare size={13} className="shrink-0 text-accent roomy:size-3.5" />
           <span className="shrink-0">{t(PEER_LABELS[envelope.kind])}</span>
           {href ? (
             <Link
@@ -321,13 +301,7 @@ function PeerMessage({
         </div>
         <Markdown text={envelope.body} />
       </div>
-      {phone ? <PhoneMessageActions held={heldMessage} actions="more" copyLabel={t('message.copy.peer')} /> : <MessageFooter
-        ts={ts}
-        text={envelope.body}
-        label={t('message.copy.peer')}
-        align="start"
-        onFork={onFork}
-      />}
+      {phone ? <PhoneMessageActions held={heldMessage} actions="more" copyLabel={t('message.copy.peer')} /> : <MessageMeta held={heldMessage} label={t('message.copy.peer')} />}
     </div>
   )
 }
@@ -409,12 +383,20 @@ function ThinkingBlock({ text, live, display, reveal, durationMs }: {
   const duration = durationMs === null ? null : thinkingDuration(durationMs)
   const body = useRef<HTMLDivElement>(null)
   const [clipped, setClipped] = useState(false)
+  const phone = useContext(MessageMenuContext) !== null
   // Fade the top only once early lines are actually cut off, or short reasoning looks dimmed.
   useLayoutEffect(() => {
     const node = body.current
     setClipped(!!node && live && node.scrollHeight > node.clientHeight)
   }, [text, live, open])
 
+  if (!phone) return (
+    <StepLine name={t('message.thinking.label')} detail={open ? null : preview} end={duration ? <StepTime>{duration}</StepTime> : null}
+      open={open} onToggle={text ? () => setChosen(!open) : undefined}
+      className={cx('sg-thinking', live && 'sg-thinking-live')}>
+      <div ref={body} className={cx('sg-thinking-body', clipped && 'sg-thinking-clipped')}><Markdown text={text} /></div>
+    </StepLine>
+  )
   return (
     <div className={cx('sg-thinking', live && 'sg-thinking-live', live && !open && 'sg-thinking-pending')}>
       <button

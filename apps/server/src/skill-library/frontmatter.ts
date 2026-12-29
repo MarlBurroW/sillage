@@ -62,3 +62,9 @@ export function updateSkillMarkdown(
   if (changes.description !== undefined) parsed.document.set('description', changes.description)
   return serializeSkillMarkdown(parsed.document, changes.body ?? parsed.body)
 }
+
+/** A header that no longer parses, written again: the text under it is kept as it is, and so is all of it when no header can be told apart. */
+export function rewriteSkillHeader(text: string, { name, description, body }: { name: string; description: string; body?: string }): string {
+  const under = text.replace(FENCE, '').replace(/^\r?\n/, '')
+  return newSkillMarkdown(name, description, body ?? under)
+}

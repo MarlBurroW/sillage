@@ -1,3 +1,5 @@
+import type { AgentKind } from './events.js'
+
 /**
  * Entry kind: an agent or terminal (`launcher`), a launched command and all descendants
  * (`command`), an agent tool such as an MCP server (`helper`), or a process whose launcher
@@ -35,6 +37,8 @@ export interface ServiceDto {
   projectName: string | null
   conversationId: string | null
   conversationTitle: string | null
+  /** The CLI of that conversation. */
+  agent: AgentKind | null
   origin: 'agent' | 'terminal' | 'unknown'
   canStop: boolean
 }

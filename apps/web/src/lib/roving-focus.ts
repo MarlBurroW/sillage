@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefCallback, type RefObject } from 'react'
 import { giveFocus } from './focus-ring'
 import { bare } from './keys'
+import { foldForMatch } from '@sillage/protocol'
 
 /**
  * One Tab stop for a whole group (a list, a toolbar, a table), and the arrows inside it: Tab goes from
@@ -32,6 +33,12 @@ export interface Roving {
   typeahead?: boolean
   /** The line one is on, where nothing says `aria-current` or `aria-selected`. */
   current?: string
+  /** Where Tab enters before anything in the group had the focus, when it is not the first one: the keys of a bar rather than the words that open it. */
+  first?: string
+  /** A segmented choice is part of the group: in a toolbar the arrows go through its segments, and Enter or Space chooses. */
+  choices?: boolean
+  /** Lines that answer to the arrows themselves, as a tree that folds with them and selects on its way: one Tab stop, and nothing else of ours. */
+  answering?: string
 }
 
 export interface Place { line: number; cell: number }
@@ -93,7 +100,7 @@ export function nearestIn(boxes: readonly Box[], from: number, key: string): num
 }
 
 /** Without case or accents: « e » finds « Écran ». */
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+const plain = (text: string) => foldForMatch(text).trim()
 
 /** The next line whose words start with what was typed, from the one after `from`; the same letter again goes on. */
 export function typedIn(words: readonly string[], from: number, typed: string): number | null {
@@ -123,8 +130,9 @@ export function heirOf<T>(was: readonly T[], now: readonly T[], index: number, o
 
 const TYPED_MS = 600
 const CONTROLS = 'a[href], button, summary, input[type=checkbox], [role=button], [role=link], [role=tab], [role=switch], [role=checkbox], [role=option], [tabindex]'
-/** What answers to the arrows itself, inside a group: a field, a segmented choice. It keeps a Tab stop of its own. */
-const OWN_ARROWS = 'input:not([type=checkbox]), textarea, select, [contenteditable=""], [contenteditable=true], [role=tablist], [role=radiogroup], [role=slider], [role=listbox], [role=menu], [role=separator]'
+/** What answers to the arrows itself, inside a group: a field, tabs. It keeps a Tab stop of its own, and so does a segmented choice but in a toolbar (`choices`). */
+const FIELDS = 'input:not([type=checkbox]), textarea, select, [contenteditable=""], [contenteditable=true], [role=tablist], [role=slider], [role=listbox], [role=menu], [role=separator]'
+const OWN_ARROWS = `${FIELDS}, [role=radiogroup]`
 const CURRENT = '[aria-current]:not([aria-current=false]), [aria-selected=true]'
 
 const shown = (node: HTMLElement) => node.checkVisibility({ visibilityProperty: true })
@@ -150,16 +158,17 @@ export function rove(group: HTMLElement, options: () => Roving): () => void {
   let passing = false
   let typed = { text: '', at: 0 }
 
+  const ownArrows = () => options().choices ? FIELDS : OWN_ARROWS
   const setTab = (node: HTMLElement, value: '0' | '-1') => {
     if (!before.has(node)) before.set(node, node.getAttribute('tabindex'))
     if (node.getAttribute('tabindex') !== value) node.setAttribute('tabindex', value)
   }
   const reachable = (node: HTMLElement, named: boolean) => {
     if (node.matches(':disabled') || node.closest('[data-roving]') !== group) return false
-    const own = node.parentElement?.closest(OWN_ARROWS)
+    const own = node.parentElement?.closest(ownArrows())
     if (own && own !== group && group.contains(own)) return false
-    // Kept out of the Tab order by whoever wrote it, a clear button for one: not ours to bring back.
-    return named || before.has(node) || node.getAttribute('tabindex') !== '-1'
+    // Kept out of the Tab order by whoever wrote it, a clear button for one: not ours to bring back. A segment is not: its group keeps all but one out.
+    return named || before.has(node) || node.getAttribute('tabindex') !== '-1' || (options().choices === true && node.matches('[role=radio]'))
   }
   const controlsOf = (line: HTMLElement, rows: string): HTMLElement[] => {
     const inside = [...line.querySelectorAll<HTMLElement>(CONTROLS)].filter((node) => reachable(node, false) && node.checkVisibility())
@@ -167,12 +176,13 @@ export function rove(group: HTMLElement, options: () => Roving): () => void {
     if (inside.length > 0) return inside
     return line.matches(CONTROLS) && (line.matches(rows) ? !line.matches(':disabled') : reachable(line, false)) ? [line] : []
   }
-  const collect = () => {
+  /** `known`: the controls of the lines that did not change. */
+  const collect = (known?: Map<HTMLElement, HTMLElement[]>) => {
     const { rows, others, items, axis } = options()
     if (rows) {
       lines = [...group.querySelectorAll<HTMLElement>(others ? `${rows}, ${CONTROLS}` : rows)]
         .filter((line) => shown(line) && (!others || line.matches(rows) || !line.parentElement!.closest(rows)))
-      cells = lines.map((line) => controlsOf(line, rows))
+      cells = lines.map((line) => known?.get(line) ?? controlsOf(line, rows))
       lines = lines.filter((_, row) => cells[row]!.length > 0)
       cells = cells.filter((inside) => inside.length > 0)
       return
@@ -190,6 +200,28 @@ export function rove(group: HTMLElement, options: () => Roving): () => void {
       const at = line ? lines.indexOf(line) : -1
       if (at !== -1) cells[at] = controlsOf(line!, rows)
     }
+  }
+
+  /** After a change of the page: a turn under way writes in its own line, and a column has hundreds of them. */
+  const reread = (records: readonly MutationRecord[]) => {
+    const { rows } = options()
+    if (!rows) return collect()
+    const known = new Map(lines.map((line, row) => [line, cells[row]!]))
+    const changed = new Set<HTMLElement>()
+    let listed = false
+    for (const { target, attributeName } of records) {
+      const line = (target as HTMLElement).closest<HTMLElement>(rows)
+      // Outside a line, lines may have come and gone; one hidden, or without a control so far, too.
+      if (!line || !group.contains(line) || !known.has(line) || (line === target && attributeName === 'hidden')) listed = true
+      if (line) changed.add(line)
+    }
+    if (!listed) {
+      recollect(...changed)
+      if (cells.every((inside) => inside.length > 0)) return
+    }
+    // What is a line without being one of `rows` is read again: they are few.
+    for (const line of known.keys()) if (changed.has(line) || !line.matches(rows)) known.delete(line)
+    collect(known)
   }
 
   const placeOf = (node: Element | null): Place | null => {
@@ -215,7 +247,8 @@ export function rove(group: HTMLElement, options: () => Roving): () => void {
     const all = cells.flat()
     const held = placeOf(focused)
     if (held) last = cells[held.line]![held.cell]!
-    const next = (held ? last : currentStop()) ?? (last && all.includes(last) ? last : null) ?? all[0] ?? null
+    const { first } = options()
+    const next = (held ? last : currentStop()) ?? (last && all.includes(last) ? last : null) ?? (first && all.find((node) => node.matches(first))) ?? all[0] ?? null
     const lined = lines.filter((line, row) => options().rows && line.hasAttribute('tabindex') && cells[row]![0] !== line)
     for (const line of lined) setTab(line, '-1')
     for (const node of all) setTab(node, node === next ? '0' : '-1')
@@ -235,12 +268,13 @@ export function rove(group: HTMLElement, options: () => Roving): () => void {
     on = units()[index] ?? null
   }
 
-  const onChange = () => {
+  const onChange = (records: readonly MutationRecord[]) => {
     const was = units()
     const lost = focused !== null && !focused.isConnected
     const nowhere = document.activeElement === null || document.activeElement === document.body
     if (lost) focused = null
-    sync()
+    reread(records)
+    settle()
     // Someone else may have taken it meanwhile: a window, the field that renames the row.
     if (!lost || !nowhere) return
     const heir = heirOf(was, units(), index, on)
@@ -275,7 +309,11 @@ export function rove(group: HTMLElement, options: () => Roving): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement
     if (event.defaultPrevented || event.isComposing || !bare(event)) return
-    const own = target.closest(OWN_ARROWS)
+    const { answering } = options()
+    if (answering && target.closest(answering)) return
+    // Lifted by the keyboard, a line goes up and down with these keys (dnd-kit): the focus stays on its handle.
+    if (target.matches('[aria-roledescription][aria-pressed=true]')) return
+    const own = target.closest(ownArrows())
     if (own && own !== group && group.contains(own)) return
     collect()
     const place = placeOf(target)

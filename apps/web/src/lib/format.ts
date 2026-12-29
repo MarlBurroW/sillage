@@ -130,3 +130,7 @@ export function formatUsd(value: number, lang: string = locale(), { trim = false
   const digits = value >= 1000 ? 0 : value >= 1 || value === 0 ? 2 : 3
   return numbers(lang, { style: 'currency', currency: 'USD', minimumFractionDigits: trim ? Math.min(digits, 2) : digits, maximumFractionDigits: digits }).format(value)
 }
+
+/** A phrase that goes on after another one, behind a comma, or that opens a line of its own. */
+export const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase(locale()) + text.slice(1)
+export const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase(locale()) + text.slice(1)

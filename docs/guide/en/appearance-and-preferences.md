@@ -22,22 +22,22 @@ Open {{ui:settings.title > settings.section.general}}.
 
 ## Appearance
 
-Open {{ui:settings.title > settings.section.appearance}}. Six tabs split the page: {{ui:appearance.category.interface}}, {{ui:appearance.category.reading}}, {{ui:appearance.category.fonts}}, {{ui:appearance.category.motion}}, {{ui:appearance.category.code}} and {{ui:appearance.category.tools}}. Your visual choices follow your account on all your devices.
+Open {{ui:settings.title > settings.section.appearance}}. Six tabs split the page: {{ui:appearance.category.interface}}, {{ui:appearance.category.reading}}, {{ui:appearance.category.fonts}}, {{ui:appearance.category.motion}}, {{ui:appearance.category.code}} and {{ui:appearance.category.tools}}. Your visual choices follow your account on all your devices. On a computer, one preview stays beside the settings, whichever tab you are in: the list of sessions and a short conversation, in your colours.
 
 ### From the rail
 
-The {{ui:settings.appearance.title}} entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's {{ui:toolbar.more}} menu, just above {{ui:shell.settings.label}}, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the {{ui:appearance.hue.title}}, {{ui:appearance.tint.title}} and {{ui:appearance.lift.title}}, the {{ui:appearance.readingSize.title}} and {{ui:appearance.conversationWidth.title}}, the tool display, the thinking display and the activity indicator. {{ui:quickAppearance.all}} opens the full page for the rest.
+The {{ui:settings.appearance.title}} entry of the rail opens a short panel over the page, so you see each change on the conversation behind it. It waits in the rail's {{ui:toolbar.more}} menu, just above {{ui:settings.title}}, unless you keep it in view ([interface-tour](interface-tour.md#choose-what-stays-in-view)); chosen from the menu, the panel opens beside it. It holds the theme, the {{ui:appearance.hue.title}}, {{ui:appearance.tint.title}} and {{ui:appearance.lift.title}}, the {{ui:appearance.readingSize.title}} and {{ui:appearance.conversationWidth.title}}, the tool display, the thinking display and the activity indicator. {{ui:quickAppearance.all}} opens the full page for the rest.
 
 On a phone, the entry is in {{ui:toolbar.more}}, or in the bar at the bottom when you keep it there, and opens the panel at the bottom of the screen, with the page still visible above. The width is left out there, since a phone is narrower than the narrowest conversation. Close the panel with {{ui:common.close}}.
 
 ### Interface: theme and session list
 
-- **Theme.** {{ui:settings.theme.title}} offers {{ui:theme.light}}, {{ui:theme.dark}} and {{ui:theme.darkContrast}}. For the light and dark themes, pick a colour preset, or open {{ui:appearance.advanced}} to set the {{ui:appearance.hue.title}} (it drives surfaces and the accent), the {{ui:appearance.tint.title}} and the {{ui:appearance.lift.title}}. The high contrast theme is neutral by design: only brightness changes it.
-- **Session list.** {{ui:sessionRows.title}} chooses what each session shows in the navigation column. Pick one of nine presets: {{ui:sessionRows.minimal}}, {{ui:sessionRows.standard}} (the default), {{ui:sessionRows.status}}, {{ui:sessionRows.model}}, {{ui:sessionRows.git}}, {{ui:sessionRows.usage}}, {{ui:sessionRows.organisation}}, {{ui:sessionRows.message}} and {{ui:sessionRows.complete}}. A preview shows your latest sessions as the list will display them.
+- **Theme.** {{ui:settings.theme.title}} offers {{ui:theme.light}}, {{ui:theme.dark}} and {{ui:theme.darkContrast}}. For the light and dark themes, pick an {{ui:appearance.ambience.title}} under {{ui:appearance.colours.group}}, or set the {{ui:appearance.hue.title}} (it drives surfaces and the accent), the {{ui:appearance.tint.title}} and the {{ui:appearance.lift.title}} yourself. On a phone, these three are under {{ui:appearance.advanced}}. The high contrast theme is neutral by design: only brightness changes it.
+- **Session list.** {{ui:sessionRows.title}} chooses what each session shows in the navigation column. Pick one of nine presets: {{ui:sessionRows.minimal}}, {{ui:sessionRows.standard}} (the default), {{ui:sessionRows.status}}, {{ui:sessionRows.model}}, {{ui:sessionRows.git}}, {{ui:sessionRows.usage}}, {{ui:sessionRows.organisation}}, {{ui:sessionRows.message}} and {{ui:sessionRows.complete}}. The preview shows what each one gives.
 
 ### Reading: width and comfort
 
-{{ui:settings.reading.title}} sets the {{ui:appearance.conversationWidth.title}} (the maximum width of messages and the composer), the {{ui:appearance.readingSize.title}}, the {{ui:appearance.readingLeading.title}}, the {{ui:appearance.readingSoftness.title}} and the {{ui:appearance.messageContrast.title}}. A live preview sits beside the controls.
+This tab sets the {{ui:appearance.conversationWidth.title}} (the maximum width of messages and the composer), the {{ui:appearance.readingSize.title}}, the {{ui:appearance.readingLeading.title}}, the {{ui:appearance.readingSoftness.title}} and the {{ui:appearance.messageContrast.title}}. {{ui:appearance.reset}} appears once one of them has moved.
 
 Focus mode hides the navigation and secondary controls and keeps the conversation, the composer and temporary file panels. Use the {{ui:concentration.enter}} button at the right of a conversation's header, or the command palette. {{ui:concentration.exit}} restores the previous layout with your draft and reading position.
 
@@ -74,9 +74,9 @@ The radio switch of the rail, in its {{ui:toolbar.more}} menu unless you keep it
 
 News is off until you turn it on. Open {{ui:settings.title > news.title}}:
 
-1. Switch on {{ui:news.enabled}}. One headline shows every 12 seconds while a turn runs, and pauses when you hover it or focus it with the keyboard.
-2. Under {{ui:news.add}}, paste the public address of an RSS or Atom feed, check it with {{ui:news.test}}, then click {{ui:news.addSource}}. You can have up to 20 sources, on any topic.
-3. Turn individual sources on or off, or remove them, in {{ui:news.sources}}.
+1. In the {{ui:news.sources}} tab, switch on {{ui:news.enabled.short}}. One headline shows every 12 seconds while a turn runs, and pauses when you hover it or focus it with the keyboard.
+2. Click {{ui:news.sources.add}}, paste the public address of an RSS or Atom feed, check it with {{ui:news.test}}, then add it with {{ui:news.addSource}}. You can have up to 20 sources, on any topic.
+3. Turn a source on or off with its switch, or remove it, in the same tab.
 
 Enabled sources are checked hourly while news is on, and {{ui:news.recent}} lists articles from the last 30 days. On a headline, {{ui:news.pause}} and {{ui:news.next}} control the rotation, and {{ui:news.hide}} hides the news for the current turn.
 

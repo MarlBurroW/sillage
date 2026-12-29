@@ -59,7 +59,7 @@ const ROWS = '.wall-tile-earlier > *, .wall-tile-ask > *, .wall-tile-thread-body
 /** Between a row the card hides and the one it follows. */
 const ROW_GAP = 8
 /** Where a thread seen by its end starts to show, and how it fades out above the composer. */
-const FADE_ABOVE = 34
+const fadeAbove = () => phone() ? 34 : 26
 const FADE_BELOW = 24
 /** The request's own, as tall as its lower padding. */
 const REQUEST_FADE = 22
@@ -114,6 +114,7 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
   const { scrollbar = whole ? undefined : true } = places.thread
   Object.assign(scroller.style, { height: `${room}px`, overflowY: scrollbar === undefined ? 'auto' : scrollbar ? 'scroll' : 'hidden' })
   const column = element(THREAD_COLUMN)
+  column.toggleAttribute('data-on-hold', live('.wall-tile-body').hasAttribute('data-on-hold'))
   scroller.append(column)
   const signal = element('flex')
   foot.prepend(document.createElement('span'))
@@ -130,6 +131,11 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
   part('.wall-tile-actions')!.style.opacity = getComputedStyle(live('.wall-tile-actions')).opacity
   bed.append(scroller, signal, head, foot)
   host.replaceChildren(bed)
+  // A page says how tall it is in the conversation alone: on the way back, what is under it stands by that.
+  rows.forEach((row, index) => {
+    const real = places.drawn.get(keys[index]!)?.row?.querySelectorAll<HTMLElement>(PAGE)
+    row.querySelectorAll<HTMLElement>(PAGE).forEach((page, at) => { if (real?.[at]) page.style.height = `${real[at].offsetHeight}px` })
+  })
 
   // A whole thread that fits starts at the top. Any other is seen by its end, which is scrolled to by whole pixels.
   const beyond = onGrid(inHost(column).height) - onGrid(room)
@@ -202,7 +208,8 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
   const front = cut.sheet.part()
   const shared = new Map<string, Shared>()
   // Earlier turns come down from under the header, ahead of the request.
-  const earlierMove: Place = { ...HOME, x: onGrid(threadInCard.x - inHost(column).x - parseFloat(getComputedStyle(column).paddingLeft)), y: ask < 0 ? 0 : onGrid(inHost(originals[ask]!).y - askAt!.y) }
+  const askInCard = ask < 0 ? null : originals[ask]!.getClientRects().length ? inHost(originals[ask]!) : threadInCard
+  const earlierMove: Place = { ...HOME, x: onGrid(threadInCard.x - inHost(column).x - parseFloat(getComputedStyle(column).paddingLeft)), y: askInCard ? onGrid(askInCard.y - askAt!.y) : 0 }
   let last: Box | null = null
   // Above one end and below the other, it passes by on the way.
   const seenFrom = (top: number): Tracing['seen'] => (here, there) =>
@@ -233,7 +240,12 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
   })
   // The start of an answer cut in the card, the end of a request cut there, and what is still below the window.
   const veil = (sheet: Sheet, name: string, here: Box, there: Box, fade: Fade) => sheet.under(element(`wall-ink ${name}`), { at: there, card: moving(here, there) }, fade)
-  if (thread.dataset.fit === 'end') veil(answer.sheet, 'wall-veil-above', { ...answerInCard, height: FADE_ABOVE }, { ...answerInWindow(places, askAt), height: FADE_ABOVE }, SINKING)
+  if (thread.dataset.fit === 'end') {
+    // The step that its top would cut is covered whole rather than faded (tile-fit.ts).
+    const step = phone() ? 0 : parseFloat(thread.style.getPropertyValue('--wall-cut')) || 0
+    const height = step || fadeAbove()
+    veil(answer.sheet, step ? 'wall-veil-step' : 'wall-veil-above', { ...answerInCard, height }, { ...answerInWindow(places, askAt), height }, SINKING)
+  }
   if (request >= 0) {
     const [here, there] = [inHost(originals[request]!), to[request]!]
     const { borderBottomWidth, borderBottomLeftRadius } = getComputedStyle(originals[request]!)
@@ -431,8 +443,8 @@ export function rowsOf(card: HTMLElement): Map<string, HTMLElement> {
   return new Map(keysOf(rows).map((key, index) => [key, rows[index]!]))
 }
 
-/** The logo, the project and the title, which a card has too. */
-export const HEADING = '[data-window-top] > [role="img"], .sg-conversation-heading > p, .sg-conversation-heading > div > :first-child'
+/** The logo, the project and the title, which a card has too: in the bar of a page, then in that of a phone. */
+export const HEADING = '.desk-bar-mark, .desk-bar-context > :first-child, .desk-bar-title > h2, [data-window-top] > [role="img"]'
 
 /** What a conversation keeps above its thread: its header, then its bars. */
 export function topOf(content: HTMLElement): HTMLElement[] {
@@ -463,7 +475,7 @@ function composerOf(content: HTMLElement): { tools: Element[]; around: Element[]
 /** Where a conversation on screen has what its card also has. */
 export function placesIn(content: HTMLElement): Places | null {
   const head = content.querySelector<HTMLElement>('[data-window-top]')
-  const logo = head?.querySelector('[role="img"]')
+  const logo = head?.querySelector('.desk-bar-mark') ?? head?.querySelector('[role="img"]')
   const composer = content.querySelector('.sg-composer-frame')
   const thread = content.querySelector('.sg-conversation-content')?.parentElement
   if (!head || !logo?.nextElementSibling || !composer || !thread) return null
@@ -487,8 +499,10 @@ export function placesIn(content: HTMLElement): Places | null {
   }
   for (const chip of content.querySelectorAll<HTMLElement>('[data-signals] > *')) drawn.set(signalKey(chip), { ...inWindow(chip), row: chip })
   composerSeen = { scale: devicePixelRatio, height: inWindow(composer).height }
-  const end = origin.width - heading.x - heading.width
-  if (aroundThread(origin.width) === WIDE) headEndSeen = end
+  // The bar of a window is as wide as its words there: a longer title would go up to its first key.
+  const keys = head.querySelector('.desk-bar-keys')
+  const end = origin.width - (keys ? inWindow(keys).x : heading.x + heading.width)
+  if (!phone()) headEndSeen = end
   return {
     head: { height: inWindow(head).height, start: start.x, gap: heading.x - start.x - start.width, end },
     thread: { top: seen.y, bottom: seen.y + seen.height, scrollbar: thread.offsetWidth > thread.clientWidth },
@@ -498,38 +512,33 @@ export function placesIn(content: HTMLElement): Places | null {
 }
 
 /**
- * What a conversation keeps around its thread, as its header, worktree bar, signals and composer
- * draw it. Only a first guess, for a conversation not drawn yet: a difference with the real one is
- * made up for when that one takes over.
+ * What a conversation keeps around its thread, as its bar, signals and composer draw it. Only a first
+ * guess, for a conversation not drawn yet: a difference with the real one is made up for when that one
+ * takes over.
  */
-// `end` is the title's room given up to the default toolbar (four buttons and « More », toolbars.ts)
-// and to the panel and close buttons.
-const WIDE = { head: 52, start: 16, gap: 12, end: 400, composer: 100, under: 56, above: 4, bar: 36 }
-/** The header's buttons take a line of their own, then its edges come closer. */
-const MEDIUM = { ...WIDE, head: 108, end: 160 }
-const NARROW = { ...MEDIUM, head: 102, start: 8, gap: 6, end: 148 }
-const PHONE = { ...NARROW, start: 58, end: 54, composer: 102, under: 72, bar: 45 }
-const SIGNALS = 24.5
+// `end` is the title's room given up to the default toolbar (toolbars.ts) and to the keys of the window.
+const DESK = { head: 52, start: 16, gap: 12, end: 368, composer: 94, under: 40, above: 0, signals: 0 }
+const PHONE = { head: 102, start: 58, gap: 6, end: 54, composer: 102, under: 72, above: 4, signals: 24.5 }
 /** A line as thin as the screen can draw it at its scale: whole pixels, one at least. */
 const hairline = () => Math.max(1, Math.floor(devicePixelRatio)) / devicePixelRatio
 
-const aroundThread = (width: number) => phone() ? PHONE : width >= 896 ? WIDE : width >= 704 ? MEDIUM : NARROW
-
 /** An empty composer, as the last window had it: the height of its lines of text depends on the screen's scale. */
 let composerSeen: { scale: number; height: number } | null = null
-/** Beside the title, the toolbar the account chose (toolbars.ts), as the last wide window had it. */
+/** Beside the title, the toolbar the account chose (toolbars.ts), as the last window had it. */
 let headEndSeen: number | null = null
 
 export function expectedPlaces(card: HTMLElement, { width, height }: { width: number; height: number }): Places {
-  const around = aroundThread(width)
-  const side = Math.max(12, columnStart(width))
+  const onPhone = phone()
+  const around = onPhone ? PHONE : DESK
+  // Its frame goes past the words of the thread, by as much on each side.
+  const side = onPhone ? Math.max(12, columnStart(width)) : Math.max(8, columnStart(width) + 32)
   const head = around.head + hairline()
   const tall = composerSeen?.scale === devicePixelRatio && Math.abs(composerSeen.height - around.composer) < 1 ? composerSeen.height : around.composer
   return {
-    head: { height: head, start: around.start, gap: around.gap, end: around === WIDE ? headEndSeen ?? around.end : around.end },
+    head: { height: head, start: around.start, gap: around.gap, end: onPhone ? around.end : headEndSeen ?? around.end },
     thread: {
-      top: head + (card.querySelector('.wall-tile-tree') ? around.bar : 0),
-      bottom: height - around.under - tall - around.above - (card.querySelector('.wall-tile-done') ? 0 : SIGNALS),
+      top: head,
+      bottom: height - around.under - tall - around.above - (card.querySelector('.wall-tile-done') ? 0 : around.signals),
     },
     composer: { x: side, y: height - around.under - tall, width: width - 2 * side, height: tall },
     drawn: new Map(),

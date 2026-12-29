@@ -101,19 +101,23 @@ try {
   for (let i = 0; i < 150; i++) { if (await fetch(origin).then((r) => r.ok).catch(() => false)) break; await delay(100) }
   browser = await chromium.launch()
   for (const width of [1440, 390]) {
+    // Reasoning is a line of the thread like every step on a computer, and its own row on a phone.
+    const row = width >= 700
+      ? { heading: '.step-line', preview: '.step-detail', duration: '.step-time', pending: '.sg-thinking-live' }
+      : { heading: '.sg-thinking-heading', preview: '.sg-thinking-preview', duration: '.sg-thinking-duration', pending: '.sg-thinking-pending' }
     for (const style of ['console', 'inline', 'cards']) {
       const { context, page } = await open(width, style, 'live')
       const thinking = page.locator('.sg-thinking')
       // Finished reasoning is folded, titled by its first line without Markdown marks, after its duration.
       assert.equal(await thinking.first().locator('.sg-thinking-body').count(), 0)
-      assert.equal(await thinking.first().locator('.sg-thinking-preview').innerText(), 'Listing primes through 60')
-      assert.equal(await thinking.first().locator('.sg-thinking-duration').innerText(), '12 s')
-      assert.equal(await thinking.nth(1).locator('.sg-thinking-duration').count(), 0, 'No duration when the log cannot tell')
+      assert.equal(await thinking.first().locator(row.preview).innerText(), 'Listing primes through 60')
+      assert.equal(await thinking.first().locator(row.duration).innerText(), '12 s')
+      assert.equal(await thinking.nth(1).locator(row.duration).count(), 0, 'No duration when the log cannot tell')
       // No frame or background: a tool row's box must not be mistaken for reasoning.
       const box = await thinking.first().evaluate((node) => { const s = getComputedStyle(node); return [s.borderTopWidth, s.backgroundColor] })
       assert.deepEqual(box, ['0px', 'rgba(0, 0, 0, 0)'])
       await page.screenshot({ path: `${output}/${style}-${width}-folded.png`, fullPage: true })
-      await thinking.nth(1).locator('.sg-thinking-heading').click()
+      await thinking.nth(1).locator(row.heading).click()
       assert.match(await thinking.nth(1).locator('.sg-thinking-body').innerText(), /agent-requests-previews\.ts/)
       assert.equal(await thinking.nth(1).locator('.sg-thinking-body code').count(), 2, 'Markdown is rendered')
       await page.screenshot({ path: `${output}/${style}-${width}-open.png`, fullPage: true })
@@ -131,6 +135,8 @@ try {
           await page.keyboard.press('Escape')
           await page.getByRole('menu').waitFor({ state: 'detached' })
         } else {
+          // What a message says of itself between two others shows with the pointer on it.
+          await bubble.hover()
           await page.getByRole('button', { name: 'résumé' }).hover()
           await page.getByText('Le texte exact n’est pas disponible').first().waitFor()
           await page.mouse.move(0, 0)
@@ -141,7 +147,7 @@ try {
         assert.match(await live.locator('.sg-thinking-body').innerText(), /Étape 14/)
         await page.screenshot({ path: `${output}/live-${width}.png`, fullPage: true })
         await page.evaluate(() => window.setItems(window.cases.starting))
-        await page.locator('.sg-thinking-pending').waitFor()
+        await page.locator(row.pending).waitFor()
         assert.equal(await page.locator('.sg-thinking-body, .sg-thinking svg').count(), 0, 'Started reasoning shows its pulsing line, nothing to unfold')
         await page.screenshot({ path: `${output}/starting-${width}.png`, fullPage: true })
         await page.evaluate(() => window.setItems(window.cases.liveShort))
@@ -160,17 +166,17 @@ try {
       const { context, page } = await open(width, 'inline', 'folded')
       const thinking = page.locator('.sg-thinking')
       assert.equal(await thinking.count(), 2)
-      assert.equal(await page.locator('.sg-thinking-body, .sg-thinking-preview').count(), 0)
-      assert.equal((await thinking.first().locator('.sg-thinking-heading').innerText()).replace(/\s+/g, ' ').trim(), 'Réflexion 12 s', 'The separator comes from CSS')
+      assert.equal(await page.locator(`.sg-thinking-body, .sg-thinking ${row.preview}`).count(), 0)
+      assert.equal((await thinking.first().locator(row.heading).innerText()).replace(/\s+/g, ' ').trim(), 'Réflexion 12 s', 'The separator comes from CSS')
       await page.screenshot({ path: `${output}/folded-${width}.png`, fullPage: true })
-      await thinking.first().locator('.sg-thinking-heading').click()
+      await thinking.first().locator(row.heading).click()
       assert.match(await thinking.first().locator('.sg-thinking-body').innerText(), /primes up to 60/)
       await page.evaluate(() => window.setReveal(true))
       await page.waitForFunction(() => document.querySelectorAll('.sg-thinking-body').length === 2)
       // Search unfolds every block, but a click must still fold one: forcing them left all stuck open.
-      await thinking.nth(1).locator('.sg-thinking-heading').click()
+      await thinking.nth(1).locator(row.heading).click()
       assert.equal(await page.locator('.sg-thinking-body').count(), 1, 'A click folds reasoning while search is open')
-      await thinking.first().locator('.sg-thinking-heading').click()
+      await thinking.first().locator(row.heading).click()
       assert.equal(await page.locator('.sg-thinking-body').count(), 0)
       await page.screenshot({ path: `${output}/search-folded-${width}.png`, fullPage: true })
       // Reopening the search unfolds them all again.
@@ -178,11 +184,11 @@ try {
       await page.evaluate(() => window.setReveal(true))
       await page.waitForFunction(() => document.querySelectorAll('.sg-thinking-body').length === 2)
       await page.evaluate(() => { window.setReveal(false); window.setItems(window.cases.live) })
-      await page.locator('.sg-thinking-pending').waitFor()
+      await page.locator(row.pending).waitFor()
       assert.equal(await page.locator('.sg-thinking-body').count(), 0, 'Live reasoning stays folded')
       await page.screenshot({ path: `${output}/folded-live-${width}.png`, fullPage: true })
       await page.evaluate(() => window.setItems(window.cases.starting))
-      await page.waitForFunction(() => document.querySelector('.sg-thinking-pending') && !document.querySelector('.sg-thinking-body'))
+      await page.waitForFunction((pending) => document.querySelector(pending) && !document.querySelector('.sg-thinking-body'), row.pending)
       await context.close()
     }
 

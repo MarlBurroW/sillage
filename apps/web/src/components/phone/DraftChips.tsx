@@ -23,11 +23,11 @@ import { mcpCount } from '../chat/McpControl'
 import { SettingOptions, SettingsPanel } from '../chat/SettingsPanel'
 import { SkillsInventory } from '../chat/SkillsControl'
 import { TopicMark } from '../TopicMark'
-import { TopicSelect } from '../TopicSelect'
-import { WorktreeSelect } from '../WorktreeSelect'
 import { Banner, ListGroup, ListRow, PickerDialog } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { ChoiceRows } from './ChoiceRows'
+import { TopicSelect } from './TopicSelect'
+import { WorktreeSelect } from './WorktreeSelect'
 
 type Open = 'agent' | 'model' | 'mode' | 'worktree' | 'card' | 'topic'
 
@@ -183,7 +183,7 @@ export function DraftChips(props: DraftChipsProps) {
           <Sheet.Content aria-describedby={undefined} data-draft-sheet="worktree">
             <Sheet.Header title={t('worktree.select.label')} />
             <Sheet.Body className="px-4 pt-1">
-              <WorktreeSelect layout="rows" projectId={projectId} value={worktreeId} onChange={pick(onWorktree)} isRepository={inTrees}
+              <WorktreeSelect projectId={projectId} value={worktreeId} onChange={pick(onWorktree)} isRepository={inTrees}
                 suggestedName={card ? cardBranchName(card.number, card.title) : undefined} />
             </Sheet.Body>
           </Sheet.Content>
@@ -192,7 +192,7 @@ export function DraftChips(props: DraftChipsProps) {
           <Sheet.Content aria-describedby={undefined} data-draft-sheet="topic">
             <Sheet.Header title={t('draft.topic')} />
             <Sheet.Body className="px-4 pt-1">
-              <TopicSelect layout="rows" projectId={projectId} topics={topics} value={topicId} onChange={pick(onTopic)} />
+              <TopicSelect projectId={projectId} topics={topics} value={topicId} onChange={pick(onTopic)} />
             </Sheet.Body>
           </Sheet.Content>
         </Sheet.Root>

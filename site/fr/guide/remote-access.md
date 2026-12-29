@@ -18,7 +18,7 @@ Desktop n’écoute que sur `127.0.0.1`. **Réglages › Accès distant** l’ou
 
 1. Installe [Tailscale](https://tailscale.com/download) sur cet ordinateur et sur tes appareils, et connecte-les au même tailnet.
 2. Ouvre **Réglages › Accès distant** et active **Joignable depuis mes autres appareils**. L’interrupteur reste éteint tant que Tailscale est absent, non connecté, ou que les certificats HTTPS sont désactivés pour le tailnet ; la page dit lequel.
-3. Ouvre sur ton téléphone l’adresse affichée sous **Ouvrir sur ton téléphone**, ou scanne son QR code. **Copier l’adresse** copie l’adresse.
+3. Ouvre sur ton téléphone l’adresse affichée sous **Ouvrir sur ton téléphone**, ou scanne son QR code. L’icône à côté de l’adresse la copie.
 
 Sillage n’accepte que le compte Tailscale propriétaire de la machine. Un appareil connecté à ce compte est connecté à Sillage tout de suite, sans mot de passe. Les autres membres du tailnet, et les visiteurs passant par Funnel, sont refusés ; si la page avertit que Funnel est actif, désactive-le.
 
@@ -67,7 +67,7 @@ Les notifications sont propres à chaque appareil et demandent du HTTPS.
 
 1. Sur l’appareil, ouvre l’app installée (sur iPhone, depuis l’icône de l’écran d’accueil).
 2. Va dans **Réglages › Notifications**, onglet **Appareils**.
-3. Clique sur **Activer sur cet appareil**.
+3. Clique sur **Activer sur cet appareil** (**Activer** sur un ordinateur).
 4. Vérifie avec **Tester les notifications** : choisis un délai, clique sur **Envoyer une notification de test**, et ferme Sillage pour voir la notification arriver.
 5. Dans l’onglet **Alertes**, la colonne **Appareils** choisit ce qui arrive sur tes appareils : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.
 

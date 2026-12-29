@@ -20,7 +20,7 @@ The header shows **Personal discussion · no project**. A discussion has no proj
 
 ## Where its files live
 
-Each discussion receives its own managed folder on the host, where the agent works and writes files. Open **Discussion folders** in the column to browse them: each discussion has one, and a folder stays there after you delete its discussion (**Retained folder · discussion deleted**). It can be deleted separately with **Delete this folder** once no discussion uses it; this cannot be undone. Forks and CLI continuations of a discussion reuse its folder.
+Each discussion receives its own managed folder on the host, where the agent works and writes files. Open **Folders** at the top of the column to browse them: each folder bears the name of its discussion, and stays there after you delete that discussion. Clicking a folder opens its files on a page of their own. It can be deleted separately with **Delete this folder** once no discussion uses it; this cannot be undone. Forks and CLI continuations of a discussion reuse its folder.
 
 On Server these files live on the host; on Desktop, on your machine.
 
@@ -28,7 +28,7 @@ On Server these files live on the host; on Desktop, on your machine.
 
 All your discussions share one personal memory: notes where the agent keeps lasting preferences and decisions. It is separate from every project's memory.
 
-1. Open **Personal memory** in the column, or choose **Memory and instructions** in the **More** menu of a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
+1. Open **Memory** at the top of the column, or choose **Memory and instructions** in the **More** menu of a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
 2. Read and edit the notes. **Add a memory** creates one: give it a **Name of the note** and write **What to remember**.
 3. **Recent changes** lists the last 100 changes, agents' included, with the text **Before** and **After**.
 
@@ -40,7 +40,7 @@ When an idea needs a repository, a board or several sessions, create a project f
 
 1. In the discussion's header, click **Create a project**.
 2. Write the **Brief for the new session**: the idea, decisions and next steps to carry over. This is the only conversation content that crosses.
-3. Optionally tick files from the discussion's folder under **Files to copy (optional)**; type two characters or more to search subfolders. They are copied; the originals stay.
+3. Optionally tick files from the discussion's folder under **Files to copy**; type two characters or more to search subfolders. They are copied; the originals stay.
 4. Fill in the new project's name, parent folder and visibility, as when you create a project (see [projects](projects.md)).
 5. To launch the agent at once, tick **Start the agent after creating the project** and edit **First request in the project**; otherwise the session is prepared and waits for your message.
 

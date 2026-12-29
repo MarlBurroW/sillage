@@ -1,0 +1,92 @@
+/*
+ * The page of a skill on larger screens (SkillPage): the column of its files, the one that is open
+ * beside them. Under 760 px of page the column becomes a strip over it.
+ */
+.skill-frame { flex: 1; min-width: 0; min-height: 0; container: skill-page / inline-size; }
+.skill-work { display: grid; grid-template: 100% / 248px minmax(0, 1fr); height: 100%; }
+.skill-head { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: var(--sg-strip); padding: 0 16px 0 24px; border-bottom: 1px solid var(--sg-line); }
+
+.skill-files { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--sg-line); }
+.skill-files > .skill-head { gap: 8px; padding: 0 8px 0 16px; }
+.skill-files-title { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); }
+.skill-files > ul { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.skill-file { position: relative; display: flex; align-items: center; height: 2rem; color: var(--sg-ink-soft); @media (pointer: coarse) { height: 2.75rem; } }
+.skill-file > button:first-child { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 100%; padding: 0 16px; font-size: 0.8125rem; line-height: 1.25rem; text-align: left; outline-offset: -2px; }
+.skill-file { @variant hover { background: var(--sg-surface-high); } }
+.skill-file[aria-current] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); box-shadow: inset 2px 0 0 var(--sg-accent); color: var(--sg-ink); }
+.skill-file-dot { flex-shrink: 0; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--sg-accent); @media (forced-colors: active) { background: Highlight; } }
+/* Its key takes the place of its dot, when the line is under the pointer or has the keyboard. */
+.skill-file > .skill-file-key { position: absolute; right: 8px; opacity: 0; }
+.skill-file:is(:hover, :focus-within) > .skill-file-key { opacity: 1; }
+.skill-file:has(> .skill-file-key):is(:hover, :focus-within) > button:first-child { padding-right: 44px; }
+@media (pointer: coarse) {
+  .skill-file > .skill-file-key { opacity: 1; }
+  .skill-file:has(> .skill-file-key) > button:first-child { padding-right: 48px; }
+}
+
+.skill-document { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* The card goes down to the foot of the page, whatever the text is worth. */
+.skill-body { display: flex; flex-direction: column; min-height: calc(100% - 48px); }
+.skill-body > .skill-sheet { flex: 1 0 auto; }
+.skill-body > :not(.skill-sheet) { width: 100%; }
+.skill-sheet { display: flex; flex-direction: column; min-width: 0; overflow: clip; }
+.skill-props { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: start; gap: 12px 16px; padding: 20px; }
+.skill-props > :is(label, div:has(> label)) { display: flex; align-items: center; min-height: var(--sg-control); margin: 0; }
+.skill-name { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.skill-name > .skill-name-field { flex: 0 1 220px; min-width: 7.5rem; }
+.skill-call { display: flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: var(--sg-ink-faint); }
+.skill-call > code { overflow: hidden; margin-right: 10px; font-size: 0.75rem; line-height: 1rem; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink-soft); }
+.skill-gaps { position: relative; flex-shrink: 0; height: 20px; margin-left: auto; padding: 0 8px; border-radius: 6px; background: var(--sg-surface-high); font-size: 0.6875rem; line-height: 1rem; font-weight: 500; color: var(--sg-ink-soft); white-space: nowrap; }
+.skill-gaps { @variant hover { color: var(--sg-ink); } }
+@media (pointer: coarse) { .skill-gaps::before { content: ''; position: absolute; inset: -12px -4px; } }
+.skill-gap { display: flex; gap: 10px; width: 100%; padding: 8px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.25rem; text-align: left; color: var(--sg-ink-soft); }
+
+/* The text has no scroller of its own: it grows with what is written, and the page moves. */
+.skill-code {
+  flex: 1;
+  min-width: 0;
+  border-top: 1px solid var(--sg-line);
+  --editor-text: 0.8125rem;
+  --editor-line: 1.25rem;
+  --editor-ground: transparent;
+  --editor-gutter-rule: 0;
+}
+.skill-sheet > .skill-code:first-child { border-top: 0; }
+.skill-code { display: flex; flex-direction: column; min-height: 20rem; }
+.skill-code > div { flex: 1; height: auto; overflow: visible; }
+.skill-code .cm-editor { height: 100%; }
+.skill-code .cm-scroller { overflow: visible; min-height: 100%; }
+.skill-code .cm-content { padding: 20px 0; }
+.skill-code .cm-line { padding: 0 20px 0 2px; }
+.skill-code .cm-lineNumbers .cm-gutterElement { min-width: 40px; padding: 0; font-size: 0.75rem; }
+.skill-code .cm-foldGutter .cm-gutterElement { width: 18px; padding: 0; text-align: center; }
+.skill-code .cm-editor:not(.cm-focused) :is(.cm-activeLine, .cm-activeLineGutter) { background: none; }
+.skill-preview { flex: 1; max-width: 672px; padding: 20px 20px 32px; border-top: 1px solid var(--sg-line); }
+.skill-sheet > .skill-preview { max-width: none; }
+.skill-preview > * { max-width: 632px; }
+.skill-sheet > .skill-preview:first-child { border-top: 0; }
+
+/* The search of a text, over it (components/panel/EditorFind.tsx). */
+.editor-find { display: flex; flex-shrink: 0; align-items: center; gap: 4px; min-height: var(--sg-strip); padding: 7px 16px 7px 24px; border-bottom: 1px solid var(--sg-line); background: var(--sg-surface); }
+.editor-find .desk-search { flex: 0 1 220px; min-width: 90px; }
+.editor-find-count { min-width: 56px; margin: 0 4px; font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); white-space: nowrap; }
+.editor-find-replace { display: contents; }
+
+@container skill-page (max-width: 47.5rem) {
+  .skill-work { display: flex; flex-direction: column; }
+  .skill-files { flex-direction: row-reverse; flex-shrink: 0; height: var(--sg-strip); border-right: 0; border-bottom: 1px solid var(--sg-line); }
+  .skill-files > .skill-head { height: auto; border-bottom: 0; }
+  .skill-files-title { display: none; }
+  .skill-files > ul { display: flex; align-items: center; gap: 2px; padding: 0 8px 0 16px; overflow: auto hidden; scrollbar-width: none; }
+  .skill-file { flex-shrink: 0; max-width: 16rem; height: 2rem; border-radius: 6px; @media (pointer: coarse) { height: 2.25rem; } }
+  .skill-file[aria-current] { box-shadow: none; }
+  .skill-file > button:first-child { padding: 0 10px; border-radius: 6px; }
+  .skill-document { flex: 1; }
+}
+@container skill-page (max-width: 60rem) { .editor-find { flex-wrap: wrap; } }
+@container desk-body (max-width: 40rem) {
+  .skill-props { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .skill-props > :is(label, div:has(> label)):not(:first-child) { margin-top: 8px; }
+  .skill-name { flex-wrap: wrap; gap: 8px 16px; }
+  .skill-name > .skill-name-field { flex: 1 0 100%; }
+}

@@ -44,29 +44,25 @@
 
 /*
  * While the column comes or goes, for 200 ms: it has its own ground and edge, and passes under the
- * rail. The page, already at its final width, leaves bare its right edge, or what its panel stood on:
- * its ground goes on there, and its bar with it.
+ * rail. As it comes, the page stands already beside its place: what it has not covered yet shows the
+ * page's ground and its lines (`data-goes-on`), and the title starts from there, out of the page's own box.
  */
 .app-main { position: relative; }
 .app-layer[data-sliding] > aside { border-color: transparent; background: none; }
 .app-layer[data-sliding] .nav-rail { position: relative; z-index: 1; }
 .app-layer[data-sliding] .nav-column { background: var(--sg-gradient-surface); background-color: var(--sg-surface); box-shadow: 1px 0 0 var(--sg-line); }
-.app-layer[data-sliding] > .app-main::after {
+.app-layer[data-sliding='in'] { background: var(--sg-canvas); }
+.app-layer[data-sliding='in'] :is(#main, #main > :is(.overflow-clip, .wall-page)) { overflow: visible; }
+.wall-band[data-goes-on] { position: relative; z-index: 0; overflow: visible; }
+[data-goes-on]::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 0 -100vw 0 0;
-  background: var(--sg-canvas);
+  inset: 0 100% -1px -100vw;
+  border-bottom: inherit;
+  background: inherit;
   pointer-events: none;
 }
-.app-layer[data-sliding] > .app-main:has(.desk-bar)::after {
-  background:
-    linear-gradient(var(--sg-line), var(--sg-line)) 0 calc(var(--sg-bar) - 1px) / 100% 1px no-repeat,
-    var(--sg-gradient-surface) 0 0 / 100% var(--sg-bar) no-repeat,
-    var(--sg-canvas);
-}
-/* The panel is held outside the page's box, which is not to cut it: a page that has one scrolls inside. */
-.app-layer[data-sliding] > .app-main :has([data-panel="workspace"]:not([inert])) { overflow: visible; }
 
 /* A text cut by an ellipsis, whole (components/CutTextTip.tsx). A tooltip like any other, placed by hand. */
 .cut-text-tip {

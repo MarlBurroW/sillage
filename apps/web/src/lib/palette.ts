@@ -10,6 +10,7 @@ import {
   type PaletteFilesDto,
 } from '@sillage/protocol'
 import { api } from './api'
+import { MOD } from './keys'
 import { useDebounced } from './search'
 import { queryKeys } from './query-keys'
 
@@ -137,6 +138,12 @@ export interface PaletteItem {
   icon: ReactNode
   /** Right-hand annotation: result kind or conversation state. */
   aside?: string
+  /** The same end of the line on a computer, whose headings already say the kind: a lane, a folder, a next run. */
+  note?: string
+  /** What a family of places shares, before the title on a computer: « Réglages », « Supervision ». */
+  family?: string
+  /** The session the line stands for: on a computer it wears the marks of its line in the column. */
+  session?: ConversationDto
   /** Result timestamp: displayed as age after `aside`, also breaks ties in favor of newer results. */
   at?: number
   fields: PaletteField[]
@@ -173,7 +180,7 @@ export interface PaletteGroup {
   score: number
 }
 
-const GENERAL_GROUP = 'general'
+export const GENERAL_GROUP = 'general'
 /** Commands acting on the open session. */
 export const SESSION_GROUP = 'session'
 /** Sessions waiting on the user, leading the palette before any query. */
@@ -318,6 +325,21 @@ export function browsePalette(items: readonly PaletteItem[], context: RankContex
 export const PROJECTS_GROUP = 'projects'
 
 /**
+ * A computer's list goes by kind inside the project one works in: with the width of a window and three
+ * lines a group, a card must not hide behind eight conversations.
+ */
+export const CONVERSATIONS_GROUP = 'conversations'
+export const DISCUSSIONS_GROUP = 'discussions'
+export const CARDS_GROUP = 'cards'
+export const SCHEDULES_GROUP = 'schedules'
+export const RUNS_GROUP = 'runs'
+export const TOOLS_GROUP = 'tools'
+export const FILES_GROUP = 'files'
+export const MESSAGES_GROUP = 'messages'
+/** What the other projects hold, when the one searched holds nothing. */
+export const AWAY_GROUP = 'away'
+
+/**
  * Threads of no project sit in the general group beside commands and settings. A scope hides them
  * like any other content found outside the project.
  */
@@ -367,6 +389,61 @@ export function scopePalette(groups: readonly PaletteGroup[], scopeId: string): 
   return { groups: kept, elsewhere, fallback: false }
 }
 
+/** An action of the project, apart from the places of the project: both are of the kind « action ». */
+const isRun = (item: PaletteItem) => item.key.startsWith('run:')
+
+function kindGroupOf(item: PaletteItem, home: string | null): Pick<PaletteGroup, 'key' | 'projectId'> {
+  const named = (key: string) => ({ key, projectId: null })
+  if (item.group) return named(item.group)
+  if (item.kind === 'project' && item.projectId !== home) return named(PROJECTS_GROUP)
+  // What another project holds stays together under its name.
+  if (item.projectId !== null && item.projectId !== home) return { key: item.projectId, projectId: item.projectId }
+  if (item.projectId === null && THREAD_KINDS.has(item.kind)) return named(DISCUSSIONS_GROUP)
+  switch (item.kind) {
+    case 'conversation': return named(CONVERSATIONS_GROUP)
+    case 'card': return named(CARDS_GROUP)
+    case 'schedule': return named(SCHEDULES_GROUP)
+    case 'skill':
+    case 'mcp': return named(TOOLS_GROUP)
+    case 'file': return named(FILES_GROUP)
+    case 'message': return named(MESSAGES_GROUP)
+    case 'setting':
+    case 'command': return named(GENERAL_GROUP)
+    default: return isRun(item) || item.projectId === null ? named(RUNS_GROUP) : { key: item.projectId, projectId: item.projectId }
+  }
+}
+
+/** The order of groups nothing ranks, and of those that rank the same. */
+const GROUP_ORDER = [SESSION_GROUP, CONVERSATIONS_GROUP, CARDS_GROUP, SCHEDULES_GROUP, RUNS_GROUP, 'home', TOOLS_GROUP, GENERAL_GROUP, DISCUSSIONS_GROUP, FILES_GROUP, MESSAGES_GROUP]
+
+/**
+ * Ranked results arranged as a computer shows them: by kind for `home`, the project the search started
+ * from, and by project for the others. A group stands where its best result ranks; `browsing`, with a
+ * sign and no word, groups and lines keep their own order. When the project searched holds nothing,
+ * what was found elsewhere is one list: its lines name their project.
+ */
+export function groupByKind({ groups, fallback }: Pick<ScopedPalette, 'groups' | 'fallback'>, { home, projectOrder, browsing = false }: {
+  home: string | null
+  projectOrder: readonly string[]
+  browsing?: boolean
+}): PaletteGroup[] {
+  const hits = groups.flatMap((group) => group.hits)
+    .sort(browsing ? (a, b) => b.score - a.score || (b.item.rank ?? 0) - (a.item.rank ?? 0) : compareHits)
+  if (fallback) return [{ key: AWAY_GROUP, projectId: null, hits, score: 0 }]
+  const arranged = new Map<string, PaletteGroup>()
+  for (const hit of hits) {
+    const { key, projectId } = kindGroupOf(hit.item, home)
+    const group = arranged.get(key)
+    if (group) group.hits.push(hit)
+    else arranged.set(key, { key, projectId, hits: [hit], score: hit.score + (home !== null && hit.item.projectId === home ? CURRENT_PROJECT_BONUS : 0) })
+  }
+  const place = (group: PaletteGroup) => {
+    const known = GROUP_ORDER.indexOf(group.projectId !== null && group.projectId === home ? 'home' : group.key)
+    return known >= 0 ? known : GROUP_ORDER.length + projectOrder.indexOf(group.projectId ?? '')
+  }
+  return [...arranged.values()].sort((a, b) => (browsing ? 0 : groupTier(a) - groupTier(b) || b.score - a.score) || place(a) - place(b))
+}
+
 /**
  * A first character that restricts the search to one family of results, the way editors do it.
  * Kind names typed as words keep working; the prefix is the short form that never collides with
@@ -378,7 +455,7 @@ const PALETTE_PREFIXES = {
   '/': ['file'],
 } as const satisfies Record<string, readonly PaletteKind[]>
 
-type PalettePrefix = keyof typeof PALETTE_PREFIXES
+export type PalettePrefix = keyof typeof PALETTE_PREFIXES
 
 export function parsePaletteQuery(raw: string): { prefix: PalettePrefix | null; text: string } {
   const trimmed = raw.trimStart()
@@ -439,6 +516,79 @@ export function paletteUsageBoosts(now = Date.now()): Map<string, number> {
   return boosts
 }
 
+/** Sessions worth going back to, newest first: not the open one, which leads nowhere, nor runs nobody follows. */
+function recentConversations(conversations: readonly ConversationDto[], { currentConversationId, waiting, visibleProjects }: {
+  currentConversationId: string | null
+  waiting: ReadonlySet<string>
+  visibleProjects: ReadonlySet<string>
+}): ConversationDto[] {
+  return conversations
+    .filter(
+      (entry) =>
+        entry.id !== currentConversationId &&
+        !waiting.has(`conversation:${entry.id}`) &&
+        entry.archivedAt === null &&
+        entry.scheduleId === null &&
+        (entry.projectId === null || visibleProjects.has(entry.projectId)),
+    )
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+const plainHit = (item: PaletteItem): PaletteHit => ({ item, score: 0, title: [], detail: [] })
+
+/**
+ * What a computer lists before anything is typed: what waits, the conversations to go back to, the
+ * commands of the open session, then what the project holds and the other projects. Everything is
+ * given; the window shows a few lines of each and offers the rest.
+ */
+export function restingPalette(
+  conversations: readonly ConversationDto[],
+  items: readonly PaletteItem[],
+  { scopeId, homeId, currentConversationId, projectOrder, usage, attention }: {
+    /** The project searched, null for everywhere. */
+    scopeId: string | null
+    /** The project the search started from, scoped to it or not. */
+    homeId: string | null
+    currentConversationId: string | null
+    projectOrder: readonly string[]
+    usage: ReadonlyMap<string, number>
+    attention: readonly PaletteItem[]
+  },
+): PaletteGroup[] {
+  const byKey = new Map(items.map((item) => [item.key, item]))
+  const visibleProjects = new Set(projectOrder)
+  // The runs of a benchmark are read on its page.
+  const recent = recentConversations(conversations, { currentConversationId, waiting: new Set(attention.map((item) => item.key)), visibleProjects })
+    .filter((entry) => !entry.benchmarkId)
+  const often = (list: readonly PaletteItem[]) => [...list].sort((a, b) => (usage.get(b.key) ?? 0) - (usage.get(a.key) ?? 0))
+
+  const session = items.filter((item) => item.group === SESSION_GROUP)
+  // The one command that is a place of its own: habits sort the others under it.
+  const concentration = session.filter((item) => item.key === 'command:concentration')
+  const visited = [...new Set(recent.flatMap((entry) => entry.projectId ?? []))]
+  const projects = [...visited, ...projectOrder.filter((id) => !visited.includes(id))].filter((id) => id !== homeId)
+
+  const groups: [key: string, projectId: string | null, items: readonly (PaletteItem | undefined)[]][] = [
+    [ATTENTION_GROUP, null, attention],
+    [CONVERSATIONS_GROUP, null, recent.filter((entry) => scopeId === null || entry.projectId === scopeId).map((entry) => byKey.get(`conversation:${entry.id}`))],
+    [SESSION_GROUP, null, [...concentration, ...often(session.filter((item) => !concentration.includes(item)))]],
+    ...(scopeId === null ? [] : [
+      [RUNS_GROUP, null, items.filter((item) => isRun(item) && item.projectId === scopeId)],
+      [scopeId, scopeId, items.filter((item) => item.kind === 'action' && !isRun(item) && item.projectId === scopeId)],
+    ] satisfies [string, string | null, readonly PaletteItem[]][]),
+    [PROJECTS_GROUP, null, projects.map((id) => byKey.get(`project:${id}`))],
+    // Its places and its commands in their order, then every page of the settings.
+    ...(scopeId === null ? [[GENERAL_GROUP, null, [
+      ...items.filter((item) => item.kind === 'command' && !item.group),
+      ...items.filter((item) => item.kind === 'setting'),
+    ]] satisfies [string, null, readonly PaletteItem[]]] : []),
+  ]
+  return groups.flatMap(([key, projectId, list]) => {
+    const hits = list.flatMap((item) => (item ? [plainHit(item)] : []))
+    return hits.length > 0 ? [{ key, projectId, hits, score: 0 }] : []
+  })
+}
+
 /** Conversations offered with no query, by project. */
 const RECENT_IN_CURRENT = 5
 const RECENT_PER_PROJECT = 3
@@ -466,17 +616,7 @@ export function recentPalette(
 ): PaletteGroup[] {
   const waiting = new Set(attention.map((item) => item.key))
   const byProject = new Map<string, ConversationDto[]>()
-  const recent = [...conversations]
-    .filter(
-      (entry) =>
-        entry.id !== currentConversationId &&
-        !waiting.has(`conversation:${entry.id}`) &&
-        entry.archivedAt === null &&
-        entry.scheduleId === null &&
-        (entry.projectId === null || visibleProjects.has(entry.projectId)),
-    )
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-  for (const entry of recent) {
+  for (const entry of recentConversations(conversations, { currentConversationId, waiting, visibleProjects })) {
     const list = byProject.get(entry.projectId ?? '') ?? []
     list.push(entry)
     byProject.set(entry.projectId ?? '', list)
@@ -497,14 +637,13 @@ export function recentPalette(
     return 0
   })
 
-  const blank = (item: PaletteItem): PaletteHit => ({ item, score: 0, title: [], detail: [] })
   const others = scoped
     ? order
         .filter((projectId) => projectId !== '' && projectId !== currentProjectId)
         .slice(0, RECENT_PROJECTS)
         .map((projectId) => items.get(`project:${projectId}`))
         .filter((item) => item !== undefined)
-        .map(blank)
+        .map(plainHit)
     : []
   const shown = scoped ? order.filter((projectId) => projectId === currentProjectId) : order.slice(0, RECENT_PROJECTS)
 
@@ -514,22 +653,22 @@ export function recentPalette(
       .slice(0, limit)
       .map((entry) => items.get(`conversation:${entry.id}`))
       .filter((item) => item !== undefined)
-      .map((item): PaletteHit => ({ item, score: 0, title: [], detail: [] }))
+      .map(plainHit)
     const lead = projectId === currentProjectId
-      ? runs.map((item): PaletteHit => ({ item, score: 0, title: [], detail: [] }))
+      ? runs.map(plainHit)
       : []
     return { key: projectId || GENERAL_GROUP, projectId: projectId || null, hits: [...lead, ...hits], score: 0 }
   })
   return [
-    ...(attention.length > 0 ? [{ key: ATTENTION_GROUP, projectId: null, hits: attention.map(blank), score: 0 }] : []),
+    ...(attention.length > 0 ? [{ key: ATTENTION_GROUP, projectId: null, hits: attention.map(plainHit), score: 0 }] : []),
     ...groups,
     ...(others.length > 0 ? [{ key: PROJECTS_GROUP, projectId: null, hits: others, score: 0 }] : []),
   ]
 }
 
 /** The modifier key the platform actually uses, as written on its keyboards. */
-export const PALETTE_MODIFIER = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl'
-export const PALETTE_SHORTCUT = `${PALETTE_MODIFIER} K`
+export const PALETTE_MODIFIER = MOD
+export const PALETTE_SHORTCUT = `${MOD} K`
 
 /**
  * Lists filtered by the palette itself: cards and skills from all projects. Reread on every opening

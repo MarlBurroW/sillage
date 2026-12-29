@@ -139,7 +139,8 @@ test('useAgentAccounts reads the list of whichever CLI it is given, and nothing 
   assert.deepEqual(read('codex').accounts?.map((account) => account.id), ['work', 'new'])
   // A draft switching CLI reads the other list through the same hook.
   assert.deepEqual(read('copilot').summaries, [{ id: 'gh', label: 'gh', ready: true, kind: 'plan' }])
-  assert.deepEqual(read(null), { accounts: undefined, summaries: undefined })
+  const none = read(null)
+  assert.deepEqual([none.accounts, none.summaries], [undefined, undefined])
   client.clear()
 })
 

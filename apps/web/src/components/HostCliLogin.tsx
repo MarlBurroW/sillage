@@ -1,13 +1,17 @@
 import { ExternalLink, KeyRound, LogIn, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { HostLoginAgent, HostLoginDto } from '@sillage/protocol'
-import { Badge, Banner, Button, IconButton } from './ui'
+import { Badge, Banner, Button, IconButton, RowCause, Tag } from './ui'
+import * as Sheet from './ui/Sheet'
+import { SignInBusy, SignInCode, SignInFailure, SignInWaiting } from './settings/SignInKit'
 import { FormDialog, SettingsGroup, SettingsRow } from './settings/SettingsKit'
 import { agentLabel } from '../lib/agent-identities'
-import { ApiRequestError } from '../lib/api'
+import { refusalOf } from '../lib/api'
 import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
 import { useCancelHostLogin, useHostLogin, useRefreshHostLogin, useStartHostLogin } from '../lib/host-logins'
+import { pushToast } from '../lib/toasts'
+import { usePhoneLayout } from '../lib/viewport'
 
 /**
  * The host sign-in of Codex, Grok and Copilot: the CLI's own login, which every conversation
@@ -23,9 +27,6 @@ const TERMINAL_LOGIN: Record<HostLoginAgent, string> = {
   copilot: 'copilot login',
 }
 
-const errorOf = (error: unknown): string | null =>
-  error instanceof ApiRequestError ? error.message : null
-
 /** "Host CLI" group of an account page, for administrators: state, identity, sign in again. */
 export function HostLoginGroup({ agent }: { agent: HostLoginAgent }) {
   const t = useTranslate()
@@ -33,29 +34,31 @@ export function HostLoginGroup({ agent }: { agent: HostLoginAgent }) {
   const admin = Boolean(user?.isAdmin)
   const { data, isPending } = useHostLogin(agent, admin)
   const refresh = useRefreshHostLogin(agent)
+  const phone = usePhoneLayout()
   if (!admin) return null
   const state = data?.state ?? 'unavailable'
+  const says = t(isPending ? 'hostLogin.checking' : `hostLogin.state.${state}`)
   return (
     <SettingsGroup title={t('hostLogin.group')} hint={t('hostLogin.description')}>
       <SettingsRow
         icon={<KeyRound size={16} />}
         title={<>
           <span className="truncate">{t('hostLogin.title')}</span>
-          <Badge tone={state === 'connected' || state === 'env' ? 'positive' : 'neutral'}>
-            {t(isPending ? 'hostLogin.checking' : `hostLogin.state.${state}`)}
-          </Badge>
+          {phone ? <Badge tone={state === 'connected' || state === 'env' ? 'positive' : 'neutral'}>{says}</Badge> : null}
         </>}
+        tag={<Tag tone={state === 'connected' ? 'positive' : state === 'disconnected' ? 'critical' : undefined}>{says}</Tag>}
         hintLabel={t('hostLogin.renewInfo')}
         hint={<>
           {t('hostLogin.renewHint')} <code>{TERMINAL_LOGIN[agent]}</code>
-          {state === 'env' ? <><br /><br />{t('hostLogin.envHint')}</> : null}
+          {state === 'env' && phone ? <><br /><br />{t('hostLogin.envHint')}</> : null}
           {/* Codex refuses device codes until the ChatGPT account allows them. */}
           {agent === 'codex' ? <><br /><br />{t('codexAccounts.device.hint')}</> : null}
         </>}
-        detail={data?.identity ?? undefined}
+        detail={data?.identity ?? (phone ? undefined : t(isPending ? 'hostLogin.checking' : `hostLogin.none.${state}`))}
+        below={!phone && state === 'env' ? <RowCause tone="info">{t('hostLogin.envHint')}</RowCause> : undefined}
       >
         <IconButton label={t('hostLogin.refresh')} size="sm" disabled={isPending || refresh.isPending} onClick={() => refresh.mutate()}>
-          <RefreshCw size={15} />
+          <RefreshCw size={phone ? 15 : 16} className={!phone && (isPending || refresh.isPending) ? 'motion-safe:animate-spin' : undefined} />
         </IconButton>
         <HostLoginButton agent={agent} variant={state === 'disconnected' ? 'primary' : 'secondary'} />
       </SettingsRow>
@@ -76,6 +79,7 @@ function HostLoginButton({ agent, variant = 'secondary' }: { agent: HostLoginAge
   // The start's answer leads until polling takes over: it carries the code at once.
   const status = data ?? start.data
   const login = status?.login
+  const phone = usePhoneLayout()
 
   const begin = () => {
     start.reset()
@@ -87,12 +91,43 @@ function HostLoginButton({ agent, variant = 'secondary' }: { agent: HostLoginAge
     setOpen(false)
   }
 
+  const failure = start.isError ? (refusalOf(start.error) ?? t('hostLogin.failedToStart')) : null
+  const over = Boolean(failure) || (!start.isPending && login?.state === 'failed')
+  const code = !over && !start.isPending && login?.state === 'pending' ? login.userCode : null
+  // Only one started from here: what the server remembers of the last one would close the window as it opens.
+  const signedIn = !phone && open && start.isSuccess && login?.state === 'done'
+  useEffect(() => {
+    if (!signedIn) return
+    pushToast({ kind: 'said', about: 'sign-in', text: t('hostLogin.done') }, { ttlMs: 6000 })
+    setOpen(false)
+  }, [signedIn, t])
+
   return (
     <>
-      <Button type="button" size="sm" variant={variant} icon={<LogIn size={15} />} onClick={begin} disabled={start.isPending}>
+      <Button type="button" size="sm" variant={variant} icon={<LogIn size={phone ? 15 : 16} />} onClick={begin} disabled={start.isPending}>
         {t('hostLogin.open')}
       </Button>
-      <FormDialog
+      {!phone ? (
+        <FormDialog
+          open={open}
+          sticky={Boolean(code)}
+          dirty={false}
+          onOpenChange={(next) => { if (!next) close() }}
+          title={t('hostLogin.dialogTitle', { cli: agentLabel(agent) })}
+          footer={
+            <Sheet.Footer>
+              <Button type="button" size="sm" variant="ghost" onClick={close}>{t(over ? 'common.close' : 'common.cancel')}</Button>
+              {over ? <Button type="button" size="sm" onClick={begin}>{t('hostLogin.retry')}</Button> : null}
+            </Sheet.Footer>
+          }
+        >
+          {over ? <SignInFailure>{failure ?? login?.error ?? t('hostLogin.failedToStart')}</SignInFailure>
+            : code ? <>
+              <SignInCode text={t('signIn.device.text.host')} code={code} url={login?.verificationUrl ?? null} open={t('hostLogin.openPage')} />
+              <SignInWaiting>{t('hostLogin.waiting')}</SignInWaiting>
+            </> : <SignInBusy>{t('hostLogin.starting')}</SignInBusy>}
+        </FormDialog>
+      ) : <FormDialog
         open={open}
         onOpenChange={(next) => { if (!next) close() }}
         title={t('hostLogin.dialogTitle', { cli: agentLabel(agent) })}
@@ -100,11 +135,11 @@ function HostLoginButton({ agent, variant = 'secondary' }: { agent: HostLoginAge
       >
         <HostLoginSteps
           login={start.isPending ? undefined : login}
-          startError={start.isError ? (errorOf(start.error) ?? t('hostLogin.failedToStart')) : null}
+          startError={failure}
           onRetry={begin}
           onClose={close}
         />
-      </FormDialog>
+      </FormDialog>}
     </>
   )
 }

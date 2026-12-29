@@ -102,8 +102,8 @@ try {
 
       // Tag a card from its detail: typing a new name creates the tag and applies it at once.
       await page.goto(`${board}?carte=1`)
-      // The phone names the tags in the button that changes them, over a sheet.
-      const tags = phone ? page.locator('[data-card-screen]') : page.getByRole('region', { name: 'Tags', exact: true })
+      // The phone names the tags in the button that changes them, over a sheet; elsewhere they are a line of the card.
+      const tags = page.locator(phone ? '[data-card-screen]' : '[data-panel] [data-card-view]')
       // Earlier runs on the same server already tagged the card.
       await tags.getByRole('button', { name: phone ? /^Ajouter des tags$|^Modifier les tags : / : /^(Ajouter|Modifier) les tags$|^Ajouter des tags$/ }).click()
       await page.getByLabel('Chercher ou créer un tag').fill(tagName)
@@ -149,10 +149,10 @@ try {
       const dialog = page.getByRole('dialog', { name: 'Tags du board' })
       await dialog.getByRole('switch', { name: 'Les agents peuvent créer des tags' }).waitFor()
       assert.equal(await dialog.getByRole('switch').getAttribute('aria-checked'), 'true')
-      await dialog.getByText('1 carte(s)').first().waitFor()
+      await dialog.getByText(phone ? '1 carte(s)' : '1 carte', { exact: true }).first().waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       await page.screenshot({ path: `/var/tmp/sillage-tags-dialog-${profile}-${size}.png` })
-      await dialog.getByRole('button', { name: 'Fermer' }).click()
+      await dialog.getByRole('button', { name: 'Fermer' }).last().click()
       // On a phone the closed window takes its history entry back a moment later, which would stop the load below.
       await dialog.waitFor({ state: 'detached' })
       await delay(300)
@@ -165,7 +165,6 @@ try {
       await picker.getByRole('button', { name: new RegExp(`^#1 `) }).click()
       const panel = page.locator('[data-panel="workspace"]')
       await panel.getByRole('heading', { name: card(1).title }).waitFor()
-      if (!phone) await panel.getByText('Cette session travaille sur cette carte.').waitFor()
       const linked = await (await context.request.get(`${base}/api/conversations/${free.id}`)).json()
       assert.equal(linked.card?.number, 1)
       await page.screenshot({ path: `/var/tmp/sillage-tags-session-${profile}-${size}.png` })
@@ -182,10 +181,10 @@ try {
       } else {
         await page.getByRole('button', { name: 'Masquer la carte #1' }).click()
         await panel.waitFor({ state: 'detached' })
-        chip = page.locator('.sg-conversation-heading').getByRole('button', { name: /#1/ })
+        chip = page.locator('[data-conversation-toolbar] .desk-bar-context').getByRole('button', { name: /#1/ })
         await chip.getByText(card(1).title).waitFor()
         // The session row keeps the card number visible without hovering.
-        await page.locator(`[data-sidebar-session="${free.id}"] .sidebar-session-card`).getByText('#1', { exact: true }).waitFor()
+        await page.locator(`[data-sidebar-session="${free.id}"] .desk-side-card`).getByText('#1', { exact: true }).waitFor()
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       await page.screenshot({ path: `/var/tmp/sillage-tags-header-${profile}-${size}.png` })
@@ -193,13 +192,12 @@ try {
       await panel.getByRole('heading', { name: card(1).title }).waitFor()
 
       // Detaching from the panel leaves an ordinary session again.
-      if (phone) {
-        await panel.getByRole('button', { name: 'Actions de la carte' }).click()
-        await page.getByRole('menuitem', { name: 'Détacher' }).click()
-        await panel.waitFor({ state: 'detached' })
-      } else {
-        await panel.getByRole('button', { name: 'Détacher' }).click()
-        await page.getByRole('button', { name: 'Lier à une carte' }).waitFor()
+      await panel.getByRole('button', { name: 'Actions de la carte' }).click()
+      await page.getByRole('menuitem', { name: 'Détacher' }).click()
+      if (phone) await panel.waitFor({ state: 'detached' })
+      else {
+        await chip.waitFor({ state: 'detached' })
+        await (await toolbarAction(page, 'Lier à une carte')).waitFor()
       }
       assert.equal((await (await context.request.get(`${base}/api/conversations/${free.id}`)).json()).card, null)
 

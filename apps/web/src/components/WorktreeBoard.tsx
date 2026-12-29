@@ -16,14 +16,16 @@ import { WorktreeStateIcon, WorktreeStateLine } from './WorktreeTag'
 import { useConversations } from '../lib/conversations'
 import { useLiveStatus } from '../lib/conversation-status'
 import { compactRelativeDate, relativeDate } from '../lib/dates'
-import { translate, useTranslate } from '../lib/i18n'
+import { useTranslate } from '../lib/i18n'
 import { buildSidebarSignals, presentSignal } from '../lib/signals'
-import { isBulkCleanable, useForgetKeptFiles, useWorktreeStatuses, worktreeCounts, worktreeGroup, type WorktreeGroup } from '../lib/worktrees'
+import { isBulkCleanable, treeFigure, useForgetKeptFiles, useWorktreeStatuses, worktreeCounts, worktreeGroup, type WorktreeGroup } from '../lib/worktrees'
 
 /** Branch, session, changes, activity, actions; one line each from `sm` up, two lines on a phone. Every row is its own grid, so only the text columns may flex: an `auto` column would size per row and break the alignment with the header. */
 const GRID = 'grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 sm:grid-cols-[1.25rem_minmax(0,1.3fr)_minmax(0,1.3fr)_6.5rem_3.5rem_7.5rem]'
 
 /**
+ * On a phone, where they are a section of the project's page; larger screens have WorktreesPage.
+ *
  * Project worktrees known to Git or Sillage as a table in two tabs: trees still at work, and done
  * trees that can be cleaned. A row keeps to what tells trees apart (state icon, branch, latest
  * session, divergence, age); everything else (state name, full counts, PR, folder, every session)
@@ -76,7 +78,7 @@ export function WorktreeBoard({ projectId, isRepository, canClean, showEmpty = f
           <Button
             variant="ghost"
             size="sm"
-            icon={<BrushCleaning size={15} />}
+            icon={<BrushCleaning size={15} className="roomy:size-4" />}
             aria-label={t('worktrees.bulk.action', { count: cleanable })}
             title={t('worktrees.bulk.actionHint')}
             onClick={() => setBulk(true)}
@@ -164,11 +166,11 @@ function WorktreeRow({ projectId, tree, base, byId, canClean }: { projectId: str
 function WorktreeDetails({ tree, base, linked }: { tree: WorktreeStatusDto; base: string | null; linked: Linked[] }) {
   const t = useTranslate()
   const facts: string[] = []
-  if (tree.modified > 0) facts.push(plural('worktrees.modified', tree.modified))
-  if (tree.untracked > 0) facts.push(plural('worktrees.untracked', tree.untracked))
-  if (tree.ahead > 0) facts.push(plural('worktrees.ahead', tree.ahead))
-  if (tree.behind > 0) facts.push(plural('worktrees.behind', tree.behind))
-  if (tree.kept > 0) facts.push(plural('worktrees.kept', tree.kept))
+  if (tree.modified > 0) facts.push(treeFigure('worktrees.modified', tree.modified))
+  if (tree.untracked > 0) facts.push(treeFigure('worktrees.untracked', tree.untracked))
+  if (tree.ahead > 0) facts.push(treeFigure('worktrees.ahead', tree.ahead))
+  if (tree.behind > 0) facts.push(treeFigure('worktrees.behind', tree.behind))
+  if (tree.kept > 0) facts.push(treeFigure('worktrees.kept', tree.kept))
   const when = tree.lastEditAt
     ? t('worktrees.lastEdit', { when: relativeDate(tree.lastEditAt) })
     : tree.lastCommitAt ? t('worktrees.lastCommit', { when: relativeDate(tree.lastCommitAt) }) : null
@@ -228,9 +230,9 @@ function Divergence({ tree, base, empty = false }: { tree: WorktreeStatusDto; ba
   const t = useTranslate()
   const files = tree.modified + tree.untracked
   const parts: ReactNode[] = []
-  if (files > 0) parts.push(<span key="files" className="shrink-0">{plural('worktrees.files', files)}</span>)
+  if (files > 0) parts.push(<span key="files" className="shrink-0">{treeFigure('worktrees.files', files)}</span>)
   if (tree.ahead > 0 || tree.behind > 0) {
-    const label = [tree.ahead > 0 ? plural('worktrees.ahead', tree.ahead) : null, tree.behind > 0 ? plural('worktrees.behind', tree.behind) : null].filter(Boolean).join(' · ')
+    const label = [tree.ahead > 0 ? treeFigure('worktrees.ahead', tree.ahead) : null, tree.behind > 0 ? treeFigure('worktrees.behind', tree.behind) : null].filter(Boolean).join(' · ')
     parts.push(
       <Tooltip key="commits" label={label}>
         <span className="shrink-0 tabular-nums" aria-label={label}>
@@ -287,38 +289,26 @@ function RowActions({ projectId, tree, base }: { projectId: string; tree: Worktr
     <span className="flex items-center justify-end">
       {tree.state === 'leftovers' ? (
         <IconButton size="sm" label={t('worktrees.leftovers.review')} onClick={() => setReviewing(true)}>
-          <FileCheck size={15} />
+          <FileCheck size={15} className="roomy:size-4" />
         </IconButton>
       ) : null}
       {tree.kept > 0 ? (
-        <IconButton size="sm" label={t('worktrees.kept.forget')} title={`${plural('worktrees.kept', tree.kept)}. ${t('worktrees.kept.hint')}`} disabled={forget.isPending} onClick={() => forget.mutate(tree.path)}>
-          <FileX size={15} />
+        <IconButton size="sm" label={t('worktrees.kept.forget')} title={`${treeFigure('worktrees.kept', tree.kept)}. ${t('worktrees.kept.hint')}`} disabled={forget.isPending} onClick={() => forget.mutate(tree.path)}>
+          <FileX size={15} className="roomy:size-4" />
         </IconButton>
       ) : null}
       {/* Clean trees whether known to Sillage or not: Git owns them, not the database. */}
       {labelled ? (
-        <Button variant="ghost" size="sm" icon={<BrushCleaning size={15} />} aria-label={t('worktrees.clean')} title={t('worktrees.clean.title', { name: tree.name })} onClick={() => setCleaning(true)}>
+        <Button variant="ghost" size="sm" icon={<BrushCleaning size={15} className="roomy:size-4" />} aria-label={t('worktrees.clean')} title={t('worktrees.clean.title', { name: tree.name })} onClick={() => setCleaning(true)}>
           <span className="max-sm:hidden">{t('worktrees.clean')}</span>
         </Button>
       ) : (
         <IconButton size="sm" label={t('worktrees.clean.title', { name: tree.name })} onClick={() => setCleaning(true)}>
-          <BrushCleaning size={15} />
+          <BrushCleaning size={15} className="roomy:size-4" />
         </IconButton>
       )}
       {cleaning ? <WorktreeCleanupDialog projectId={projectId} tree={tree} base={base} onClose={() => setCleaning(false)} /> : null}
       {reviewing ? <WorktreeLeftoversDialog projectId={projectId} tree={tree} base={base} onClose={() => setReviewing(false)} /> : null}
     </span>
   )
-}
-
-type PluralPrefix =
-  | 'worktrees.modified'
-  | 'worktrees.untracked'
-  | 'worktrees.ahead'
-  | 'worktrees.behind'
-  | 'worktrees.kept'
-  | 'worktrees.files'
-
-function plural(prefix: PluralPrefix, count: number): string {
-  return translate(`${prefix}.${count > 1 ? 'many' : 'one'}`, { count })
 }

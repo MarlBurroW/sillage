@@ -1,10 +1,12 @@
-import { useCliSignInLabel } from '../../lib/account-name'
-import { useState, type CSSProperties } from 'react'
+import { Fragment, useState, type CSSProperties } from 'react'
 import { configAccount, type AgentConfig, type AgentUsage, type UsageWindow } from '@sillage/protocol'
+import { useCliSignInLabel } from '../../lib/account-name'
 import { ACCOUNT_SOURCES, isExtraAccountAgent, useAgentAccounts, withAccount, type AccountSummary } from '../../lib/agent-accounts'
 import { useAgentCapabilities } from '../../lib/agents'
+import { upperFirst } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
-import { busiestWindows, useAccountsUsage } from '../../lib/usage'
+import { busiestWindows, shortWindowLabel, useAccountsUsage } from '../../lib/usage'
+import { radioKeys } from '../start/radio-keys'
 import { cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { Tooltip } from '../ui/Tooltip'
@@ -49,30 +51,34 @@ function rankedWindows(usage: AgentUsage | undefined): UsageWindow[] {
 
 /** CLIs report plans in lower case (`max`, `plus`). */
 function planLabel(plan: string): string {
-  return plan.charAt(0).toUpperCase() + plan.slice(1)
+  return upperFirst(plan)
 }
 
-const RING_RADIUS = 17
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS
+/** On a phone, and beside the smaller words of a chip. */
+const RINGS = { 40: { radius: 17, stroke: 3.5 }, 32: { radius: 13.5, stroke: 3 } }
 
 /**
  * One ring for the most loaded window, its percentage in the middle. Nested rings for every window
  * were tried and read poorly: the eye had to match each circle to its window. The other windows
  * are spelled out beside it.
  */
-function Ring({ peak }: { peak: number | null }) {
+function Ring({ peak, size = 40 }: { peak: number | null; size?: keyof typeof RINGS }) {
+  const { radius, stroke } = RINGS[size]
+  const length = 2 * Math.PI * radius
+  const circle = { cx: size / 2, cy: size / 2, r: radius, fill: 'none', strokeWidth: stroke }
+  const box = size === 40 ? 'size-10' : 'size-8'
   return (
-    <span className="relative size-10 shrink-0">
-      <svg viewBox="0 0 40 40" className="size-10 -rotate-90" aria-hidden>
-        <circle cx="20" cy="20" r={RING_RADIUS} fill="none" strokeWidth="3.5" className="stroke-line" strokeDasharray={peak === null ? '3 4' : undefined} />
+    <span className={cx('relative shrink-0', box)}>
+      <svg viewBox={`0 0 ${size} ${size}`} className={cx('-rotate-90', box)} aria-hidden>
+        <circle {...circle} className="stroke-line" strokeDasharray={peak === null ? '3 4' : undefined} />
         {peak !== null ? (
-          <circle cx="20" cy="20" r={RING_RADIUS} fill="none" strokeWidth="3.5" strokeLinecap="round" stroke="currentColor"
-            className={toneText(peak)} strokeDasharray={`${RING_LENGTH * Math.min(peak, 1)} ${RING_LENGTH}`} />
+          <circle {...circle} strokeLinecap="round" stroke="currentColor"
+            className={toneText(peak)} strokeDasharray={`${length * Math.min(peak, 1)} ${length}`} />
         ) : null}
       </svg>
       {peak !== null ? (
         // Hidden from screen readers: the text beside it reads the same percentage with its window.
-        <span aria-hidden className="absolute inset-0 grid place-items-center text-[0.6875rem] font-semibold tabular-nums text-ink">{Math.round(peak * 100)}</span>
+        <span aria-hidden className="absolute inset-0 grid place-items-center text-11 phone:leading-[inherit] font-semibold tabular-nums text-ink">{Math.round(peak * 100)}</span>
       ) : null}
     </span>
   )
@@ -84,7 +90,7 @@ function Details({ usage, className }: { usage: AgentUsage; className?: string }
   return (
     <span className={cx('flex flex-col gap-2.5', className)}>
       {rankedWindows(usage).map((window) => <UsageBar key={window.id} window={window} />)}
-      <span className="text-[0.6875rem] text-ink-faint">{t('usage.readAt', { age: readAge(usage.fetchedAt) })}</span>
+      <span className="text-11 phone:leading-[inherit] text-ink-faint">{t('usage.readAt', { age: readAge(usage.fetchedAt) })}</span>
     </span>
   )
 }
@@ -110,7 +116,7 @@ function AccountCard({ row, selected, roomy, onSelect }: { row: Row; selected: b
       <Ring peak={row.peak} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
-          <span className="truncate text-[0.8125rem] font-semibold text-ink">{row.label}</span>
+          <span className="truncate text-13 phone:leading-[inherit] font-semibold text-ink">{row.label}</span>
           {row.usage?.plan ? <span className="shrink-0 text-xs text-ink-faint">{planLabel(row.usage.plan)}</span> : null}
         </span>
         <span className="block truncate text-xs text-ink-faint">
@@ -233,8 +239,8 @@ export function AccountChoice({ config, onChange, enabled, untitled = false }: A
     if (!row?.usage) return null
     return (
       <div className="flex flex-col gap-1.5">
-        {untitled ? null : <span className="text-xs font-medium text-ink-soft">{t('draft.account.legend')}</span>}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {untitled ? null : <span className="text-xs font-medium text-ink-soft roomy:text-sm roomy:text-ink">{t('draft.account.legend')}</span>}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 roomy:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
           <AccountCard row={row} selected={false} roomy={false} />
         </div>
         <Details usage={row.usage} className="hidden pt-1 pointer-coarse:flex" />
@@ -246,8 +252,8 @@ export function AccountChoice({ config, onChange, enabled, untitled = false }: A
 
   return (
     <div className="flex flex-col gap-1.5">
-      {untitled ? null : <span className="text-xs font-medium text-ink-soft">{t('draft.account.legend')}</span>}
-      <div role="radiogroup" aria-label={t('draft.account.legend')} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {untitled ? null : <span className="text-xs font-medium text-ink-soft roomy:text-sm roomy:text-ink">{t('draft.account.legend')}</span>}
+      <div role="radiogroup" aria-label={t('draft.account.legend')} className="grid grid-cols-1 gap-2 sm:grid-cols-3 roomy:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]">
         {rows.map((row) => (
           <AccountCard
             key={row.value}
@@ -299,5 +305,76 @@ export function AccountGlance({ config, onChange, enabled }: AccountChoiceProps)
         </Sheet.Content>
       </Sheet.Root>
     </>
+  )
+}
+
+/**
+ * The same under the field of a starting page: one chip per account, every window of each of them in
+ * words. Nothing to open and nothing to point at: the choice is made on what is left. The tooltip
+ * adds when each window starts again; on touch, the chosen account says it under the line.
+ */
+export function AccountChips({ config, onChange, enabled }: Omit<AccountChoiceProps, 'untitled'>) {
+  const t = useTranslate()
+  const accounts = useAccountRows(config, enabled)
+  // The second test only narrows the type, as in `useAccountRows`.
+  if (!accounts || !('account' in config)) return null
+  const { rows, value, roomy } = accounts
+  const chosen = rows.find((row) => row.value === (value ?? CLI_ACCOUNT))
+  const choose = (next: string) => onChange(withAccount(config, next === CLI_ACCOUNT ? null : next))
+  const label = t('draft.account.legend')
+  return (
+    <div className="start-accounts">
+      <div
+        className="start-account-line"
+        data-count={Math.min(rows.length, 5)}
+        {...(value === null ? null : { role: 'radiogroup', 'aria-label': label, onKeyDown: radioKeys(rows.map((row) => row.value), choose) })}
+      >
+        {rows.map((row) => {
+          const own = { row, freer: row.value === roomy }
+          return value === null
+            ? <AccountChip key={row.value} {...own} label={label} />
+            : <AccountChip key={row.value} {...own} chosen={row.value === value} onSelect={() => choose(row.value)} />
+        })}
+      </div>
+      {chosen?.usage && chosen.peak !== null ? <Details usage={chosen.usage} className="start-account-touch" /> : null}
+    </div>
+  )
+}
+
+function AccountChip({ row, freer, chosen = false, label, onSelect }: { row: Row; freer: boolean; chosen?: boolean; label?: string; onSelect?: () => void }) {
+  const t = useTranslate()
+  const windows = rankedWindows(row.usage)
+  const body = <>
+    <Ring peak={row.peak} size={32} />
+    <span className="start-account-words">
+      <span className="start-account-name">
+        <span className="truncate">{row.label}</span>
+        {row.usage?.plan ? <small>{planLabel(row.usage.plan)}</small> : null}
+      </span>
+      <span className="start-account-windows">
+        {windows.length === 0 ? row.note : windows.map((window, index) => (
+          <Fragment key={window.id}>
+            {/* Colour only where it runs hot: the ring already says which window leads. */}
+            <span className={toneText(window.utilization, '')}>{shortWindowLabel(window)} {Math.round((window.utilization ?? 0) * 100)}{'\u00a0'}%</span>
+            {index < windows.length - 1 ? ' ' : null}
+          </Fragment>
+        ))}
+      </span>
+    </span>
+    {freer ? <span className="start-account-roomy">{t('draft.account.moreRoom')}</span> : null}
+  </>
+  const chip = onSelect
+    // As on the pills of the agents: a press leaves the caret in the message.
+    ? <button type="button" role="radio" aria-checked={chosen} tabIndex={chosen ? 0 : -1} data-choice={row.value} onMouseDown={(event) => event.preventDefault()} onClick={onSelect} className="start-account">{body}</button>
+    : <div role="group" aria-label={label} className="start-account">{body}</div>
+  if (!row.usage || windows.length === 0) return chip
+  return (
+    <Tooltip side="bottom" label={
+      <span className="flex w-56 flex-col gap-2.5 px-1 py-1.5">
+        <span className="font-semibold">{row.label}</span>
+        <Details usage={row.usage} />
+        {freer ? <span className="text-positive">{t('draft.account.moreRoomHint')}</span> : null}
+      </span>
+    }>{chip}</Tooltip>
   )
 }

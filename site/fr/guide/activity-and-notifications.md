@@ -28,7 +28,8 @@ les projets :
   les exécutions de benchmark bloquées sur une demande et les sessions coupées par un redémarrage que
   tu peux reprendre. Réponds depuis la conversation ; la ligne
   quitte la liste une fois traitée.
-- **En cours** : les sessions qui travaillent.
+- **En cours** : les sessions qui travaillent. Sur un ordinateur, les benchmarks en
+  cours ont leur propre titre juste en dessous.
 - **Non lues** : les conversations qui ont changé pendant que tu étais ailleurs.
 - **Favoris** et tes **Vues** enregistrées.
 
@@ -46,7 +47,8 @@ Une tâche planifiée, une automatisation par webhook ou la maintenance GitHub p
 trancher sans surveillance. La question apparaît en toast (**Décision à prendre**) et en ligne
 sous **À décider** dans l’Activité. Clique sur **Répondre**,
 choisis une réponse suggérée ou écris la tienne, puis **Envoyer**.
-**Plus tard** la laisse en attente. L’icône d’historique de la colonne Activité
+**Plus tard** la laisse en attente. Cliquer directement sur une réponse ouvre la même
+fenêtre avec cette réponse déjà choisie : rien ne part avant **Envoyer**. L’icône d’historique de la colonne Activité
 (**Toutes les décisions**) ouvre la page **Décisions**, avec
 **En attente** et **Toutes** (répondues, expirées, retirées). Leur mise
 en place est décrite dans [webhooks et issues](webhooks-and-issues.md#laisser-un-agent-sans-surveillance-te-poser-une-question).
@@ -54,9 +56,15 @@ en place est décrite dans [webhooks et issues](webhooks-and-issues.md#laisser-u
 ## Lire tes notifications
 
 Choisis **Notifications** dans le rail. Une notification est un message qui n’appelle
-pas de réponse. Ouvre-en une pour la lire, avec ses détails, les fichiers que la tâche a joints et
-les liens vers la session ou la tâche (**Ouvrir la session**,
-**Ouvrir la tâche**). Certaines portent un bouton d’action, comme
+pas de réponse. La page les liste jour par jour. Sur un ordinateur, ses onglets les trient
+(**Toutes**, **Non lues**,
+**Messages**, **Alertes**) et la colonne dit qui parle :
+**Tout ce qui arrive**, Sillage, puis chaque tâche, session ou profil de navigateur.
+Choisis-en un pour ne garder que ses messages.
+
+Rien ne s’ouvre tout seul. Ouvre une notification pour la lire, avec ses détails, les fichiers que la
+tâche a joints et les liens vers la session ou la tâche (**Ouvrir la session**,
+**Ouvrir la tâche**) ; elle s’affiche à côté de la liste, et <kbd>Échap</kbd> la ferme. Certaines portent un bouton d’action, comme
 **Mettre à jour** ou **Relancer**.
 
 - **Tout marquer comme lu** remet le compteur de non-lus à zéro.
@@ -104,8 +112,8 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
 1. Ouvre Sillage en HTTPS. Sur iPhone et iPad, ajoute-le d’abord à l’écran d’accueil, puis ouvre-le
    depuis son icône.
 2. Ouvre **Réglages › Notifications**, onglet
-   **Appareils**, clique sur **Activer sur cet appareil**, puis accepte la demande
-   d’autorisation du navigateur.
+   **Appareils**, clique sur **Activer sur cet appareil** (**Activer** sur un
+   ordinateur), puis accepte la demande d’autorisation du navigateur.
 3. Dans l’onglet **Alertes**, chaque type a deux interrupteurs, valables
    pour tous tes appareils : **Dans Sillage** pour un toast quand Sillage est ouvert
    devant toi, et **Appareils** pour une notification sur tes appareils abonnés.

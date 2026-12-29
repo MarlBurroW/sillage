@@ -1,5 +1,5 @@
 ---
-source: 17f6c03f7eb7
+source: 89011af820da
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
@@ -29,7 +29,8 @@ les projets :
   les exécutions de benchmark bloquées sur une demande et les sessions coupées par un redémarrage que
   tu peux reprendre. Réponds depuis la conversation ; la ligne
   quitte la liste une fois traitée.
-- {{ui:shell.activity.running}} : les sessions qui travaillent.
+- {{ui:shell.activity.running}} : les sessions qui travaillent. Sur un ordinateur, les benchmarks en
+  cours ont leur propre titre juste en dessous.
 - {{ui:shell.activity.unread}} : les conversations qui ont changé pendant que tu étais ailleurs.
 - {{ui:shell.favorites.heading}} et tes {{ui:shell.activity.views}} enregistrées.
 
@@ -47,7 +48,8 @@ Une tâche planifiée, une automatisation par webhook ou la maintenance GitHub p
 trancher sans surveillance. La question apparaît en toast ({{ui:toast.decision.title}}) et en ligne
 sous {{ui:decision.sidebar.heading}} dans l’Activité. Clique sur {{ui:toast.decision.answer}},
 choisis une réponse suggérée ou écris la tienne, puis {{ui:decision.dialog.send}}.
-{{ui:decision.dialog.later}} la laisse en attente. L’icône d’historique de la colonne Activité
+{{ui:decision.dialog.later}} la laisse en attente. Cliquer directement sur une réponse ouvre la même
+fenêtre avec cette réponse déjà choisie : rien ne part avant {{ui:decision.dialog.send}}. L’icône d’historique de la colonne Activité
 ({{ui:decision.sidebar.history}}) ouvre la page {{ui:decision.page.title}}, avec
 {{ui:decision.page.pending}} et {{ui:decision.page.all}} (répondues, expirées, retirées). Leur mise
 en place est décrite dans [webhooks et issues](webhooks-and-issues.md#laisser-un-agent-sans-surveillance-te-poser-une-question).
@@ -55,9 +57,15 @@ en place est décrite dans [webhooks et issues](webhooks-and-issues.md#laisser-u
 ## Lire tes notifications
 
 Choisis {{ui:notifications.page.title}} dans le rail. Une notification est un message qui n’appelle
-pas de réponse. Ouvre-en une pour la lire, avec ses détails, les fichiers que la tâche a joints et
-les liens vers la session ou la tâche ({{ui:notifications.notice.session}},
-{{ui:notifications.notice.task}}). Certaines portent un bouton d’action, comme
+pas de réponse. La page les liste jour par jour. Sur un ordinateur, ses onglets les trient
+({{ui:notifications.filter.all}}, {{ui:notifications.filter.unread}},
+{{ui:notifications.filter.messages}}, {{ui:notifications.filter.alerts}}) et la colonne dit qui parle :
+{{ui:notifications.sender.all}}, Sillage, puis chaque tâche, session ou profil de navigateur.
+Choisis-en un pour ne garder que ses messages.
+
+Rien ne s’ouvre tout seul. Ouvre une notification pour la lire, avec ses détails, les fichiers que la
+tâche a joints et les liens vers la session ou la tâche ({{ui:notifications.notice.session}},
+{{ui:notifications.notice.task}}) ; elle s’affiche à côté de la liste, et <kbd>Échap</kbd> la ferme. Certaines portent un bouton d’action, comme
 {{ui:notifications.action.update}} ou {{ui:notifications.action.retry}}.
 
 - {{ui:notifications.page.markAllRead}} remet le compteur de non-lus à zéro.
@@ -105,8 +113,8 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.
 1. Ouvre Sillage en HTTPS. Sur iPhone et iPad, ajoute-le d’abord à l’écran d’accueil, puis ouvre-le
    depuis son icône.
 2. Ouvre {{ui:settings.title > settings.section.notifications}}, onglet
-   {{ui:settings.notifications.tab.devices}}, clique sur {{ui:push.enable}}, puis accepte la demande
-   d’autorisation du navigateur.
+   {{ui:settings.notifications.tab.devices}}, clique sur {{ui:push.enable}} ({{ui:push.enable.short}} sur un
+   ordinateur), puis accepte la demande d’autorisation du navigateur.
 3. Dans l’onglet {{ui:settings.notifications.tab.alerts}}, chaque type a deux interrupteurs, valables
    pour tous tes appareils : {{ui:push.prefs.column.app}} pour un toast quand Sillage est ouvert
    devant toi, et {{ui:push.prefs.column.devices}} pour une notification sur tes appareils abonnés.

@@ -7,7 +7,8 @@ import { restoreCheckpoint } from '../../lib/checkpoints'
 import { forkConversation } from '../../lib/conversations'
 import { useRefreshGit } from '../../lib/git'
 import { useTranslate } from '../../lib/i18n'
-import { Banner, ConfirmDialog } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, CheckBox, ConfirmDialog } from '../ui'
 import { queryKeys } from '../../lib/query-keys'
 
 /**
@@ -32,6 +33,7 @@ export function RestoreCheckpointDialog({
   onClose: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const refresh = useRefreshGit(conversationId)
@@ -95,7 +97,7 @@ export function RestoreCheckpointDialog({
           <p>{t('checkpoint.restore.confirm.commits')}</p>
         </>
       )}
-      {undo ? null : <label className="flex items-start gap-2 text-sm">
+      {undo ? null : phone ? <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
           className="mt-0.5"
@@ -108,7 +110,12 @@ export function RestoreCheckpointDialog({
           <br />
           <span className="text-ink-faint">{t('checkpoint.restore.fork.hint')}</span>
         </span>
-      </label>}
+      </label> : (
+        <CheckBox checked={fork} disabled={busy} onChange={setFork} className="items-start">
+          <span className="block font-medium">{t('checkpoint.restore.fork.label')}</span>
+          <span className="block text-ink-faint">{t('checkpoint.restore.fork.hint')}</span>
+        </CheckBox>
+      )}
       {error ? <Banner>{error}</Banner> : null}
     </ConfirmDialog>
   )

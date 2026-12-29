@@ -33,6 +33,8 @@ interface Layer {
   ofPage: boolean
   /** Whether Back closes it: not with a mouse, whose Back is for pages. */
   back: boolean
+  /** Whether it would ask before losing something: then even a mouse's Back waits for the answer. */
+  asks: () => boolean
 }
 
 export interface LayerOptions {
@@ -41,6 +43,8 @@ export interface LayerOptions {
   /** Opening another page closes it too: the tool panel shows the one it was opened on. */
   ofPage?: boolean
   back?: boolean
+  /** Whether closing it now would ask something first. */
+  asks?: () => boolean
 }
 
 interface Browser {
@@ -133,6 +137,15 @@ export function createOverlayHistory({ history, href, touched }: Browser) {
       settle()
       return
     }
+    // Left to a mouse, Back takes the page with the window over it: what was typed there is asked about first.
+    const asking = delta === 0 ? undefined : layers.filter((layer) => !layer.back && layer.asks()).at(-1)
+    if (asking) {
+      event.stopImmediatePropagation()
+      settle()
+      asking.close()
+      hold(asking, () => history.go(delta))
+      return
+    }
     if (mark.depth > 0) {
       // A mark whose layer is gone. Nothing to show there: on to the page beyond it, or back.
       event.stopImmediatePropagation()
@@ -168,6 +181,12 @@ export function createOverlayHistory({ history, href, touched }: Browser) {
     else owed.delete(mark.pos)
   }
 
+  /** Keeps `then` for when the layer, which has something to ask, closes on its answer. */
+  function hold(layer: Layer, then: () => void): void {
+    const waiting = held = { layer, then }
+    setTimeout(() => { if (held === waiting) held = null }, ANSWER_MS)
+  }
+
   /**
    * Closes every layer, from the top, then runs `then`. One that stays, having something to ask
    * first, holds it until the person has answered; what they go on doing there drops it.
@@ -176,8 +195,7 @@ export function createOverlayHistory({ history, href, touched }: Browser) {
     held = null
     const layer = [...layers].reverse().find((open) => open.close() === false)
     if (!layer) return then()
-    const waiting = held = { layer, then }
-    setTimeout(() => { if (held === waiting) held = null }, ANSWER_MS)
+    hold(layer, then)
   }
 
   // Loaded again while a layer was open: the layer is gone, its entry with it.
@@ -192,8 +210,8 @@ export function createOverlayHistory({ history, href, touched }: Browser) {
     pushPage,
     replacePage,
     /** Declares an open layer; the function returned says it has closed. */
-    open(close: Layer['close'], { mark = true, ofPage = false, back = true }: LayerOptions = {}): () => void {
-      const layer: Layer = { close, marked: false, ofPage, back }
+    open(close: Layer['close'], { mark = true, ofPage = false, back = true, asks = () => false }: LayerOptions = {}): () => void {
+      const layer: Layer = { close, marked: false, ofPage, back, asks }
       if (mark && back && touched()) {
         const { pos, depth } = markOf()
         if (depth > layers.filter((other) => other.marked).length) {
@@ -220,6 +238,8 @@ export function createOverlayHistory({ history, href, touched }: Browser) {
       }
     },
     closeAll,
+    /** One goes on with the layer that asked: the page that was waiting no longer comes by itself. */
+    stay: () => { held = null },
     /**
      * The document is about to go. A step back now would call the reload off; the marks left are
      * dealt with when the page is loaded again, or on the way back to it.
@@ -251,13 +271,17 @@ export function useBackClosesLayers(): boolean {
 /**
  * While `open`, Back calls `close` instead of leaving the page. Return `false` from it to stay open.
  */
-export function useOverlayHistory(open: boolean, close: () => boolean | void, { mark = true, ofPage = false }: LayerOptions = {}): void {
+export function useOverlayHistory(open: boolean, close: () => boolean | void, { mark = true, ofPage = false, asks }: LayerOptions = {}): void {
   const back = useBackClosesLayers()
   const latest = useRef(close)
-  useEffect(() => { latest.current = close })
+  const latestAsks = useRef(asks)
+  useEffect(() => {
+    latest.current = close
+    latestAsks.current = asks
+  })
   useEffect(() => {
     if (!open) return
-    const closed = overlays?.open(() => latest.current(), { mark, ofPage, back })
+    const closed = overlays?.open(() => latest.current(), { mark, ofPage, back, asks: () => latestAsks.current?.() ?? false })
     const unwatch = back && !mark ? watchClose(() => latest.current()) : undefined
     return () => {
       unwatch?.()
@@ -293,3 +317,6 @@ export function closeLayers(then: () => void): void {
   if (overlays) overlays.closeAll(then)
   else then()
 }
+
+/** The window that asked stays, and so does its page. */
+export const stayOnPage = (): void => overlays?.stay()

@@ -4,9 +4,11 @@ import { actionView, describeActionState, useActions, useRunAction } from '../..
 import { useConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
 import { registeredActionIdOf } from '../../lib/sillage-tools'
+import { usePhoneLayout } from '../../lib/viewport'
 import { useActionDialogs } from '../actions/ActionList'
 import { outputText } from '../tools/payload'
-import { Button } from '../ui'
+import { Button, Tooltip } from '../ui'
+import { ThreadStrip } from './StepLine'
 
 /**
  * Below register_action calls, the action the agent proposed: reviewed and launched from the
@@ -23,8 +25,37 @@ export function ActionProposalStrip({ tool, conversationId }: { tool: ToolItem; 
   const here = action && conversation?.projectId === action.projectId ? conversationId : undefined
   const { handlers, dialogs } = useActionDialogs(action?.projectId ?? '')
   const run = useRunAction()
+  const phone = usePhoneLayout()
   // Deleted since: nothing left to review or run.
   if (!action) return null
+
+  if (!phone) {
+    if (action.status === 'proposed') return <>
+      <ThreadStrip data-action-proposal="" tone="caution" icon={<ShieldQuestion size={16} />}
+        action={<Button size="low" variant="secondary" onClick={() => handlers.onReview(action)}>{t('actions.review')}</Button>}>
+        {t('actions.inline.pending', { label: action.label })}
+      </ThreadStrip>
+      {dialogs}
+    </>
+    const { href, primary } = actionView(action)
+    return (
+      <ThreadStrip data-action-proposal="" tone="accent" icon={<Zap size={16} />}
+        action={primary === 'run' ? <Button size="low" variant="secondary" icon={<Play size={14} />} disabled={run.isPending} onClick={() => run.mutate({ action, conversationId: here })}>{t('actions.run')}</Button> : null}>
+        <p>{t('actions.inline.ready', { label: action.label })}</p>
+        <p className="flex min-w-0 flex-wrap gap-x-2 text-xs">
+          <span>{describeActionState(action, t)}</span>
+          {href ? (
+            <Tooltip label={t('actions.open', { url: href })}>
+              <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center gap-1 text-accent hover:underline">
+                <span className="truncate">{href.replace(/^https?:\/\//, '')}</span>
+                <ExternalLink size={12} aria-hidden="true" className="shrink-0" />
+              </a>
+            </Tooltip>
+          ) : null}
+        </p>
+      </ThreadStrip>
+    )
+  }
 
   if (action.status === 'proposed') {
     return (

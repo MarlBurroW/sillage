@@ -16,6 +16,7 @@ import {
   type BenchmarkVariantDto,
 } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
+import { checkSummary, cliVersion, toolBreakdown } from '../../lib/benchmark-page'
 import { METRIC_KEYS, METRIC_LABELS, RUN_STATUS_LABELS, RUN_TONES, formatMetric, metricValue, type MetricKey } from '../../lib/benchmarks'
 import { useLiveStatus } from '../../lib/conversation-status'
 import { formatDate } from '../../lib/dates'
@@ -30,7 +31,7 @@ export interface Sort {
   direction: 'asc' | 'desc'
 }
 
-interface VariantBlock {
+export interface VariantBlock {
   variant: BenchmarkVariantDto
   runs: BenchmarkRunDto[]
   medians: Partial<Record<MetricKey, number | null>>
@@ -88,7 +89,7 @@ export function variantBlocks(benchmark: BenchmarkDto, sort: Sort | null): Varia
  * scanning a row of fifteen numbers is easier when "how long", "how much" and "how many tools"
  * each sit in their own band. Single-measure families keep one header cell.
  */
-const GROUPS: { label: MessageKey | null; keys: MetricKey[] }[] = [
+export const GROUPS: { label: MessageKey | null; keys: MetricKey[] }[] = [
   { label: null, keys: ['rating'] },
   { label: 'benchmark.table.group.time', keys: ['durationMs', 'waitingMs', 'firstTextMs'] },
   { label: 'benchmark.table.group.tokens', keys: ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheCreationTokens'] },
@@ -98,7 +99,7 @@ const GROUPS: { label: MessageKey | null; keys: MetricKey[] }[] = [
 ]
 
 /** Inside a family the header already says "Tokens" or "Tools": the column only names its part. */
-const SHORT_LABELS: Partial<Record<MetricKey, MessageKey>> = {
+export const SHORT_LABELS: Partial<Record<MetricKey, MessageKey>> = {
   inputTokens: 'benchmark.table.short.input',
   outputTokens: 'benchmark.table.short.output',
   cacheReadTokens: 'benchmark.table.short.cacheRead',
@@ -109,9 +110,9 @@ const SHORT_LABELS: Partial<Record<MetricKey, MessageKey>> = {
 }
 
 /** Counts that run to millions read better as "8.35 M"; the exact value stays in the tooltip. */
-const COMPACT = new Set<MetricKey>(['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'outputChars', 'contextTokens'])
+export const COMPACT = new Set<MetricKey>(['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'outputChars', 'contextTokens'])
 
-function compactValue(key: MetricKey, value: number | null, lang: string): string {
+export function compactValue(key: MetricKey, value: number | null, lang: string): string {
   if (value === null || !COMPACT.has(key) || Math.abs(value) < 10_000) return formatMetric(key, value, lang)
   return new Intl.NumberFormat(lang, { notation: 'compact', maximumSignificantDigits: 3 }).format(value)
 }
@@ -379,20 +380,4 @@ function RunStatus({ run }: { run: BenchmarkRunDto }) {
       <button type="button" className="hit inline-flex cursor-help items-center gap-1.5">{status}</button>
     </Hint>
   )
-}
-
-/** CLI release shared by a variant's runs; the first one known when they differ. */
-function cliVersion(runs: BenchmarkRunDto[]): string | null {
-  return runs.map((run) => run.cliVersion).find((value) => value !== null) ?? null
-}
-
-/** First lines of what the script printed, to see why a run failed without opening it. */
-function checkSummary(run: BenchmarkRunDto): string | undefined {
-  const text = [run.check?.stdout, run.check?.stderr].filter(Boolean).join('\n').trim()
-  return text ? text.split('\n').slice(0, 8).join('\n') : undefined
-}
-
-function toolBreakdown(run: BenchmarkRunDto): string | undefined {
-  const entries = Object.entries(run.metrics?.toolsByName ?? {}).sort((a, b) => b[1] - a[1])
-  return entries.length ? entries.map(([name, count]) => `${name} ${count}`).join(' · ') : undefined
 }

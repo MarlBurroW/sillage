@@ -111,8 +111,9 @@ export function useConversationTools({
       label: card ? t(cardShown ? 'conversation.card.hide' : 'conversation.card.show', { number: card.number }) : t('conversation.card.link'),
       icon: TOOL_ICONS.card,
       pressed: cardShown,
+      afterClose: !card,
       run: () => {
-        if (!card) dialogs.setCardLinkOpen(true)
+        if (!card) dialogs.setCardLinkOpen(!dialogs.cardLinkOpen)
         else if (cardShown) setPanelOpen(false)
         else showCard()
       },
@@ -144,7 +145,7 @@ export function useConversationTools({
       run: toggleConcentration,
     })
   }
-  add({ key: 'turns', label: t('toolbar.tool.turns'), icon: TOOL_ICONS.turns, run: () => dialogs.setTurnsOpen(true) })
+  add({ key: 'turns', label: t('toolbar.tool.turns'), icon: TOOL_ICONS.turns, afterClose: true, run: () => dialogs.setTurnsOpen(!dialogs.turnsOpen) })
   add({ key: 'details', label: t('conversation.meta.details'), icon: TOOL_ICONS.details, run: () => dialogs.setMetaOpen(true) })
   add({ key: 'usage', label: t('conversation.usage.title'), icon: TOOL_ICONS.usage, run: () => dialogs.setUsageOpen(true) })
   add({

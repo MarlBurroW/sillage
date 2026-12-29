@@ -41,23 +41,29 @@ try {
   const column = page.locator('[data-nav-column]')
   const main = page.locator('main')
 
+  // Automations and benchmarks have their list in the page, without a column.
   for (const [path, line, empty, ...scopes] of [
     [`/p/${project.id}`, missing.conversations, 'shell.conversations.empty', column],
     ['/discussions/memory', missing.conversations, 'discussions.empty', column],
-    ['/automations', missing.schedules, 'schedule.emptyAll', column, main],
-    [`/automations/${schedules[0].id}`, missing.schedules, 'automation.notFound', column, main],
-    ['/benchmarks', missing.benchmarks, 'benchmark.empty', column, main],
-    ['/benchmarks/newer', missing.benchmarks, 'benchmark.notFound', column, main],
+    ['/automations', missing.schedules, 'schedule.emptyAll', main],
+    [`/automations/${schedules[0].id}`, missing.schedules, 'automation.notFound', main],
+    ['/benchmarks', missing.benchmarks, 'benchmark.empty', main],
+    ['/benchmarks/newer', missing.benchmarks, 'benchmark.notFound', main],
   ]) {
     await page.goto(path)
     for (const scope of scopes) await text(scope, line).waitFor()
     assert.equal(await text(page, t(empty)).count(), 0, `${path} still says « ${t(empty)} »`)
   }
 
-  const button = (key) => main.getByRole('button', { name: t(key), exact: true })
+  // What one may do to a key is in the menu of its line.
+  const keyMenu = async () => {
+    await main.getByRole('button', { name: t('apiKeys.actions', { name: 'Newer' }), exact: true }).click()
+    await page.getByRole('menuitem', { name: t('apiTokens.action.revoke'), exact: true }).waitFor()
+    return (key) => page.getByRole('menuitem', { name: t(key), exact: true }).count()
+  }
   await page.goto('/settings/api')
   await text(main, t('apiTokens.unreadable')).waitFor()
-  assert.deepEqual([await button('apiTokens.action.revoke').count(), await button('apiTokens.edit.action').count()], [1, 0])
+  assert.equal(await (await keyMenu())('apiTokens.edit.action'), 0)
 
   const phone = await stack.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const mobile = await phone.newPage()
@@ -113,7 +119,7 @@ try {
   await text(main, t('benchmark.empty')).waitFor()
   assert.equal(await text(page, missing.benchmarks).count(), 0)
   await page.goto('/settings/api')
-  await button('apiTokens.edit.action').waitFor()
+  assert.equal(await (await keyMenu())('apiTokens.edit.action'), 1)
   assert.equal(await text(main, t('apiTokens.unreadable')).count(), 0)
 
   assert.deepEqual(stack.errors, [])

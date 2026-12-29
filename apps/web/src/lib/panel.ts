@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { BESIDE_FROM, wantedFrom, type WantedWidth } from './panel-width'
+import { rootScale } from './root-scale'
 import { PHONE_LAYOUT } from './viewport'
 
 /**
@@ -8,35 +10,12 @@ import { PHONE_LAYOUT } from './viewport'
  */
 
 const OPEN_KEY = 'sillage.panelOpen'
-/**
- * Separate key from the old `sillage.panelWidth`: width now describes an overlay sheet rather than
- * a column taking space from the thread. Reusing the old preference would reopen it just as narrow
- * as before, without benefiting the thread.
- */
+/** Over the page and beside it, the panel has not the same room: two widths, kept apart. */
 const WIDTH_KEY = 'sillage.sheetWidth'
 const DOCKED_WIDTH_KEY = 'sillage.panelDockedWidth'
 const EXPANDED_KEY = 'sillage.panelExpanded'
 const TREE_KEY = 'sillage.panelTree'
 const TREE_WIDTH_KEY = 'sillage.treeWidth'
-
-/** Below this width the tree and editor no longer fit side by side. */
-const MIN_WIDTH = 280
-
-/** Thread space left visible behind the panel so it remains accessible. */
-const MIN_THREAD = 160
-
-function maxWidth(): number {
-  return Math.max(MIN_WIDTH, window.innerWidth - MIN_THREAD)
-}
-
-/**
- * Opening width when no preference is saved. Start wide: the panel overlays the thread instead of
- * taking its column, so narrowness no longer benefits the thread. It needs room for both explorer
- * and editor or the Files tab has little purpose.
- */
-function defaultWidth(): number {
-  return Math.min(1040, Math.round(window.innerWidth * 0.72))
-}
 
 let open = localStorage.getItem(OPEN_KEY) === '1'
 /**
@@ -65,8 +44,8 @@ const listeners = new Set<() => void>()
 const phoneLayout = typeof window === 'undefined' ? undefined : window.matchMedia?.(PHONE_LAYOUT)
 setPanelOverlay('phone', phoneLayout?.matches ?? false)
 phoneLayout?.addEventListener('change', () => {
-  // Resized with the panel in sight: it stays there, in its other shape.
-  const shown = isPanelOpen()
+  // Resized with the panel in sight: it stays there, in its other shape. A card of the board has its own on a phone.
+  const shown = isPanelOpen() && !lentFrom
   setPanelOverlay('phone', phoneLayout.matches)
   if (shown) setPanelOpen(true)
 })
@@ -82,7 +61,11 @@ export function setPanelExpanded(next: boolean): void {
   for (const notify of listeners) notify()
 }
 
-/** Actual space remaining after the sidebar determines whether the thread and changes fit. */
+/**
+ * Whether the panel stands beside a page or lies over it, told by the room the page and the panel
+ * share. A page that takes a panel puts `containerRef` on the row holding both: a flex box, and the
+ * one the panel is positioned in.
+ */
 export function usePanelLayout() {
   const [width, setWidth] = useState(0)
   const isExpanded = useSyncExternalStore(subscribe, () => expanded || overlayOpen !== null, () => false)
@@ -96,7 +79,7 @@ export function usePanelLayout() {
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const canDock = width >= 960 && !overlay
+  const canDock = width >= BESIDE_FROM * rootScale() && !overlay
   return { containerRef, canDock, docked: canDock && !isExpanded }
 }
 
@@ -115,7 +98,8 @@ export function usePanelOpen(): boolean {
 
 /**
  * How long a closed panel stays mounted, so that its exit plays: longer than its slide (`.sg-side`
- * in overlays.css) and than the way out left by a finger (`exitTime` in use-sheet-drag.ts).
+ * in overlays.css) and than the way out left by a finger (`exitTime` in use-sheet-drag.ts). The page
+ * has its whole width back from the first frame: a panel on its way out is over it, not beside it.
  */
 export const PANEL_LINGER_MS = 360
 
@@ -140,16 +124,63 @@ export function usePanelPresence(): { mounted: boolean; open: boolean } {
   return { mounted, open }
 }
 
+/** Panels on the page, on their way out included. */
+let drawn = 0
+
+/** Called by the panel: it is there, with its own key. */
+export function useDrawsPanel(): void {
+  // Before the first picture of the panel, so that the page's key leaves as the panel's stands in its place.
+  useLayoutEffect(() => {
+    drawn += 1
+    for (const listener of listeners) listener()
+    return () => {
+      drawn -= 1
+      for (const listener of listeners) listener()
+    }
+  }, [])
+}
+
+/**
+ * Open, and there. Between the two its code may still be on its way: the key pressed keeps its place
+ * until then, or the whole bar would move under the pointer for nothing one can see.
+ */
+export function usePanelInPlace(): boolean {
+  return useSyncExternalStore(subscribe, () => isPanelOpen() && drawn > 0, () => false)
+}
+
+let fetchPanel = () => {}
+
+/** Where the panel's code comes from, told by the file that draws it: the bars that hold its key must not bring it along. */
+export function panelComesFrom(fetch: () => void): void {
+  fetchPanel = fetch
+}
+
+/** Somebody reaches for the panel: its code starts coming before the press. */
+export function panelAhead(): void {
+  fetchPanel()
+}
+
+/** Somebody has just opened it: it takes the focus once, and not when a page comes back with it. */
+let justOpened = false
+
+export function panelJustOpened(): boolean {
+  const was = justOpened
+  justOpened = false
+  return was
+}
+
 export function setPanelOpen(next: boolean): void {
   if (overlayOpen !== null) {
     if (overlayOpen === next) return
     overlayOpen = next
+    justOpened = next
     // The one panel of a phone: only a launch ignores how it was left.
     if (overlayOwners.size === 1 && overlayOwners.has('phone')) keepOpen(next)
     for (const listener of listeners) listener()
     return
   }
   if (next === open) return
+  justOpened = next
   keepOpen(next)
   for (const listener of listeners) listener()
 }
@@ -201,6 +232,11 @@ export function usePanelTab(): PanelTab {
 
 export function setPanelTab(next: PanelTab): void {
   if (next === tab) return
+  // Another tool, chosen by hand: the panel is one's own again, open as it stands.
+  if (lentFrom) {
+    lentFrom = null
+    keepOpen(open)
+  }
   tab = next
   storeTab(next)
   // Clicking the tab means show subagents rather than reopen the previously viewed one: selection
@@ -212,12 +248,46 @@ export function setPanelTab(next: PanelTab): void {
   for (const listener of listeners) listener()
 }
 
+/** What the panel goes back to once the board takes its card away; null when it shows none. */
+let lentFrom: { tab: PanelTab; open: boolean } | null = null
+
+/**
+ * Has the panel show something for as long as a page is there: the card one opens on the board. Nothing
+ * of it is written down, so that another page, another browser tab or a reload elsewhere finds the panel
+ * as it was left, not open on a card tool that has no card.
+ */
+export function lendPanel(next: PanelTab): void {
+  if (overlayOpen !== null) {
+    setPanelTab(next)
+    setPanelOpen(true)
+    return
+  }
+  if (open && tab === next) return
+  lentFrom ??= { tab, open }
+  justOpened ||= !open
+  open = true
+  tab = next
+  for (const listener of listeners) listener()
+}
+
+/** The panel as it was before `lendPanel`; closed meanwhile, it stays closed. */
+export function returnPanel(): void {
+  const before = lentFrom
+  if (!before) return
+  lentFrom = null
+  open &&= before.open
+  tab = before.tab
+  for (const listener of listeners) listener()
+}
+
 /**
  * Turn whose changes the Git tab displays, selected from the thread. Stored here for the same
  * reason as subagent selection: a single thread action must open the panel, choose the tab, and
  * select the turn.
  */
 let checkpointKey: string | null = null
+/** File of it the thread was clicked on: open there, and in sight. A new object each time, so that the same file asked again shows again. */
+let checkpointFile: { path: string } | null = null
 /** Guided review shown in the Git tab, selected the same way. One or the other, never both. */
 let reviewGuideId: string | null = null
 
@@ -229,13 +299,18 @@ export function usePanelCheckpoint(): string | null {
   )
 }
 
-/** Show a turn's changes in the Git tab with the panel open. */
-export function showCheckpoint(key: string): void {
+export function usePanelCheckpointFile(): { path: string } | null {
+  return useSyncExternalStore(subscribe, () => checkpointFile, () => null)
+}
+
+/** Show a turn's changes in the Git tab with the panel open, on one of its files if asked. */
+export function showCheckpoint(key: string, path?: string): void {
   setPanelOpen(true)
   tab = 'git'
   storeTab(tab)
   subAgentId = null
   checkpointKey = key
+  checkpointFile = path === undefined ? null : { path }
   reviewGuideId = null
   for (const listener of listeners) listener()
 }
@@ -399,29 +474,53 @@ export function clearSubAgent(): void {
 }
 
 /**
- * Panel width published as a CSS variable. As with the sidebar, dragging emits an event per frame;
- * rerendering the tree each time would make resizing sluggish. Write `localStorage` only on
- * release.
+ * The width a person gave the panel beside a page, null for the standard one and « large » for the one
+ * that follows the window. Published as a CSS variable, as the column's: dragging emits an event per
+ * frame, and rendering the panel each time would make it stick. Written down only on release.
  */
-export function setPanelWidth(px: number, persist: boolean): number {
-  const width = Math.round(Math.min(maxWidth(), Math.max(MIN_WIDTH, px)))
-  document.documentElement.style.setProperty('--panel-width', `${width}px`)
-  if (persist) localStorage.setItem(WIDTH_KEY, String(width))
-  return width
+let dockedWidth: WantedWidth = null
+/** The same over the page. */
+let overWidth: number | null = null
+
+const kept = (key: string): WantedWidth => {
+  const value = localStorage.getItem(key)
+  if (value === 'large') return value
+  const width = Number(value)
+  return Number.isFinite(width) && width > 0 ? width : null
+}
+
+/** How it is drawn is in panel.css, which keeps it within the room there is whatever is asked. */
+function publish(): void {
+  const style = document.documentElement.style
+  const set = (name: string, value: string | null) => { if (value === null) style.removeProperty(name); else style.setProperty(name, value) }
+  // `largeWidth` in CSS, of a page the panel shares its row with.
+  set('--panel-beside', dockedWidth === null ? null : dockedWidth === 'large' ? 'calc(100% - clamp(26rem, 100% - 55rem, 45rem))' : `${dockedWidth / 16}rem`)
+  set('--panel-over', overWidth === null ? null : `${overWidth / 16}rem`)
+}
+
+/** In pixels of a root of 16, beside a page (and its panel) `page` wide. */
+export function setDockedPanelWidth(width: number, page: number, persist: boolean): void {
+  dockedWidth = wantedFrom(width, page)
+  publish()
+  if (!persist) return
+  if (dockedWidth === null) localStorage.removeItem(DOCKED_WIDTH_KEY)
+  else localStorage.setItem(DOCKED_WIDTH_KEY, String(dockedWidth))
+}
+
+/** Null gives back the width it has over a page at first. */
+export function setPanelWidth(width: number | null, persist: boolean): void {
+  overWidth = width === null ? null : Math.round(width)
+  publish()
+  if (!persist) return
+  if (overWidth === null) localStorage.removeItem(WIDTH_KEY)
+  else localStorage.setItem(WIDTH_KEY, String(overWidth))
 }
 
 export function restorePanelWidth(): void {
-  const stored = Number(localStorage.getItem(WIDTH_KEY))
-  setPanelWidth(Number.isFinite(stored) && stored > 0 ? stored : defaultWidth(), false)
-  const docked = Number(localStorage.getItem(DOCKED_WIDTH_KEY))
-  if (Number.isFinite(docked) && docked > 0) setDockedPanelWidth(docked, false)
-}
-
-export function setDockedPanelWidth(px: number, persist: boolean): number {
-  const width = Math.round(Math.max(320, Math.min(window.innerWidth - 416, px)))
-  document.documentElement.style.setProperty('--panel-docked-width', `${width}px`)
-  if (persist) localStorage.setItem(DOCKED_WIDTH_KEY, String(width))
-  return width
+  dockedWidth = kept(DOCKED_WIDTH_KEY)
+  const over = kept(WIDTH_KEY)
+  overWidth = over === 'large' ? null : over
+  publish()
 }
 
 /**

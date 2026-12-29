@@ -4,7 +4,7 @@ import { lazyWithReload } from './lib/lazy-reload'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppRouter } from './components/AppRouter'
 import { AppShell } from './components/AppShell'
-import { lazyPage, PageRoutes, usePagesAtRest } from './components/LazyPage'
+import { lazyPage, Nothing, PageRoutes, usePagesAtRest } from './components/LazyPage'
 import { PageNotFound, StripPageFrame } from './components/PageLoading'
 import { DiscussionsScreen } from './components/phone/DiscussionsScreen'
 import { PhoneList } from './components/phone/PhoneList'
@@ -12,6 +12,7 @@ import { ProjectsScreen } from './components/phone/ProjectsScreen'
 import { dismissBootMark } from './lib/boot-mark'
 import { ServerUnreachable } from './components/ServerUnreachable'
 import { useInstance } from './lib/instance'
+import { HOME_PATH } from './lib/nav-space'
 import { openAccount } from './lib/persisted-map'
 import { queryKeys } from './lib/query-keys'
 import { useCurrentUser } from './lib/session'
@@ -21,30 +22,33 @@ import { useProjects } from './lib/projects'
 import { ConversationPage } from './routes/ConversationPage'
 import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
+import { StartPage } from './routes/StartPage'
 import { LoginPage } from './routes/LoginPage'
 import { builtinAgentSchema, isAcpAgent, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
-import { NewProjectPage } from './routes/NewProjectPage'
 import { LegacyCliSettingsRedirect, SettingsLayout, SettingsSectionLoading } from './routes/SettingsPage'
 
 /** Settings sections: only the layout and its section list stay in the main bundle. */
 const settingsPage: typeof lazyPage = (fetch, options) => lazyPage(fetch, { frame: SettingsSectionLoading, ...options })
 
-const BoardPage = lazyPage(() => import('./routes/BoardPage').then((module) => ({ default: module.BoardPage })), { ready: true })
+const BoardPage = lazyPage(() => import('./routes/BoardPage').then((module) => ({ default: module.BoardPage })), { frame: StripPageFrame, ready: true })
+const WorktreesPage = lazyPage(() => import('./routes/WorktreesPage').then((module) => ({ default: module.WorktreesPage })), { ready: true })
 const ProjectPage = lazyPage(() => import('./routes/ProjectPage').then((module) => ({ default: module.ProjectPage })), { ready: true })
 // Beside the page, the panel shows them.
 const ProjectFilesScreen = lazyPage(() => import('./components/phone/ProjectFilesScreen').then((module) => ({ default: module.ProjectFilesScreen })))
+/** As the starting pages it belongs with: the ground alone, no bar to outline. */
+const NewProjectPage = lazyPage(() => import('./routes/NewProjectPage').then((module) => ({ default: module.NewProjectPage })), { frame: Nothing, ready: true })
 const LinkBrowserPage = lazyPage(() => import('./routes/LinkBrowserPage').then((module) => ({ default: module.LinkBrowserPage })))
 // Load on demand: explorer and script editor are used only here and the main bundle has no precache headroom.
 const AutomationPage = lazyPage(() => import('./routes/AutomationPage').then((module) => ({ default: module.AutomationPage })))
 // The wall pulls its own styles and query tooling: keep them out of the main bundle, close to the precache limit.
-const ConsumptionPage = lazyPage(() => import('./routes/ConsumptionPage').then((module) => ({ default: module.ConsumptionPage })), { ready: true })
+const ConsumptionPage = lazyPage(() => import('./routes/ConsumptionPage').then((module) => ({ default: module.ConsumptionPage })), { frame: StripPageFrame, ready: true })
 const WallPage = lazyPage(() => import('./routes/WallPage').then((module) => ({ default: module.WallPage })), { ready: true })
 // Onboarding runs once per account: its code, including QR generation, does not belong in the main bundle.
 const OnboardingPage = lazyWithReload(() => import('./routes/OnboardingPage').then((module) => ({ default: module.OnboardingPage })))
 // The benchmark form carries the lineup editor and presets: only people creating a benchmark load them.
 const NewBenchmarkPage = lazyPage(() => import('./routes/NewBenchmarkPage').then((module) => ({ default: module.NewBenchmarkPage })))
 // Same for a benchmark's page, with its tables, comparison and outputs viewer.
-const BenchmarkPage = lazyPage(() => import('./routes/BenchmarkPage').then((module) => ({ default: module.BenchmarkPage })))
+const BenchmarkPage = lazyPage(() => import('./routes/BenchmarkPage').then((module) => ({ default: module.BenchmarkPage })), { frame: StripPageFrame })
 // Rarely opened, and the main bundle sits at the PWA precache limit: kept out of it.
 const SkillEditorPage = lazyPage(() => import('./routes/SkillEditorPage').then((module) => ({ default: module.SkillEditorPage })))
 const DesignPage = lazyPage(() => import('./routes/DesignPage').then((module) => ({ default: module.DesignPage })))
@@ -54,16 +58,15 @@ const ReleaseNotesSection = settingsPage(() => import('./routes/ReleaseNotesSect
 // must stay under the PWA precache limit, and every lazy chunk is precached all the same.
 const DiscussionFilesPage = lazyPage(() => import('./routes/DiscussionFilesPage').then((module) => ({ default: module.DiscussionFilesPage })))
 const PersonalMemoryPage = lazyPage(() => import('./routes/PersonalMemoryPage').then((module) => ({ default: module.PersonalMemoryPage })), { frame: StripPageFrame })
-const PullRequestsPage = lazyPage(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestsPage })), { ready: true })
+const PullRequestsPage = lazyPage(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestsPage })), { frame: StripPageFrame, ready: true })
 const PullRequestPage = lazyPage(() => import('./routes/PullRequestsPage').then((module) => ({ default: module.PullRequestPage })), { ready: true })
-const BenchmarksPage = lazyPage(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })), { ready: true })
-const ResourcesPage = lazyPage(() => import('./routes/ResourcesPage').then((module) => ({ default: module.ResourcesPage })), { ready: true })
-const ServicesPage = lazyPage(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })), { ready: true })
+const BenchmarksPage = lazyPage(() => import('./routes/BenchmarksPage').then((module) => ({ default: module.BenchmarksPage })), { frame: StripPageFrame, ready: true })
+const ResourcesPage = lazyPage(() => import('./routes/ResourcesPage').then((module) => ({ default: module.ResourcesPage })), { frame: StripPageFrame, ready: true })
+const ServicesPage = lazyPage(() => import('./routes/ServicesPage').then((module) => ({ default: module.ServicesPage })), { frame: StripPageFrame, ready: true })
 const BrowserProfilePage = lazyPage(() => import('./routes/BrowserProfilePage').then((module) => ({ default: module.BrowserProfilePage })))
 const SchedulePage = lazyPage(() => import('./routes/SchedulePage').then((module) => ({ default: module.SchedulePage })), { ready: true })
 const DecisionsPage = lazyPage(() => import('./routes/DecisionsPage').then((module) => ({ default: module.DecisionsPage })), { ready: true })
 const NotificationsPage = lazyPage(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationsPage })), { ready: true })
-const NotificationPage = lazyPage(() => import('./routes/NotificationsPage').then((module) => ({ default: module.NotificationPage })), { ready: true })
 const AboutSection = settingsPage(() => import('./routes/AboutSection').then((module) => ({ default: module.AboutSection })), { ready: true })
 const AccountSection = settingsPage(() => import('./routes/AccountSection').then((module) => ({ default: module.AccountSection })), { ready: true })
 const StorageSettingsPage = settingsPage(() => import('./routes/StorageSettingsPage').then((module) => ({ default: module.StorageSettingsPage })))
@@ -257,6 +260,7 @@ export function App() {
         <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
         <Route element={<AppShell />}>
           <Route path="/" element={<HomePage />} />
+          <Route path={HOME_PATH} element={<StartPage />} />
           {/* The lists of a phone: they stand beside the page on a larger screen, which goes on from there. */}
           <Route path="/projects" element={<PhoneList><ProjectsScreen /></PhoneList>} />
           <Route path="/p/:projectId/sessions" element={<PhoneList><ProjectsScreen /></PhoneList>} />
@@ -264,6 +268,7 @@ export function App() {
           <Route path="/discussions" element={<PhoneList otherwise={newConversationPath(null)}><DiscussionsScreen /></PhoneList>} />
           <Route path="/discussions/new" element={<DraftConversationPage key="personal" />} />
           <Route path="/discussions/files" element={<Suspense fallback={null}><DiscussionFilesPage /></Suspense>} />
+          <Route path="/discussions/files/:folderId" element={<Suspense fallback={null}><DiscussionFilesPage /></Suspense>} />
           <Route path="/discussions/memory" element={<Suspense fallback={null}><PersonalMemoryPage /></Suspense>} />
           <Route path="/discussions/:conversationId" element={<ConversationPage key="personal" />} />
           <Route path="/pulls" element={<Suspense fallback={null}><PullRequestsPage /></Suspense>} />
@@ -280,10 +285,12 @@ export function App() {
           <Route path="/consumption" element={<Suspense fallback={null}><ConsumptionPage /></Suspense>} />
           <Route path="/decisions" element={<Suspense fallback={null}><DecisionsPage /></Suspense>} />
           <Route path="/notifications" element={<Suspense fallback={null}><NotificationsPage /></Suspense>} />
-          <Route path="/notifications/:id" element={<Suspense fallback={null}><NotificationPage /></Suspense>} />
+          {/* The same page: the list stays where it is when a message opens beside it. */}
+          <Route path="/notifications/:id" element={<Suspense fallback={null}><NotificationsPage /></Suspense>} />
           <Route path="/wall" element={<Suspense fallback={null}><WallPage /></Suspense>} />
           <Route path="/p/:projectId" element={<ProjectPage />} />
           <Route path="/p/:projectId/board" element={<BoardPage />} />
+          <Route path="/p/:projectId/worktrees" element={<WorktreesPage />} />
           <Route path="/p/:projectId/pulls" element={<Suspense fallback={null}><PullRequestsPage /></Suspense>} />
           <Route path="/p/:projectId/pulls/:number" element={<Suspense fallback={null}><PullRequestPage /></Suspense>} />
           <Route path="/p/:projectId/schedules" element={<Suspense fallback={null}><SchedulePage /></Suspense>} />

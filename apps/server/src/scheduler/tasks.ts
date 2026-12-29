@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, lt } from 'drizzle-orm'
 import {
   automationWebhooks,
   conversations,
@@ -144,12 +144,15 @@ export function aliasMoves(runs: { id: string; requested: string | null; model: 
   return moves
 }
 
-export function taskToDto(db: Db, row: ScheduledTaskRow, publicUrl: string): ScheduledTaskDto {
-  const hook = db.select().from(automationWebhooks).where(eq(automationWebhooks.taskId, row.id)).get()
+/**
+ * A page of a task's runs, newest first: its latest ones, or those that started before `before`. A
+ * model that moved is told within the page, not across two of them.
+ */
+export function listTaskRuns(db: Db, taskId: string, before?: number): ScheduledRunDto[] {
   const runs = db
     .select()
     .from(scheduledRuns)
-    .where(eq(scheduledRuns.taskId, row.id))
+    .where(and(eq(scheduledRuns.taskId, taskId), before === undefined ? undefined : lt(scheduledRuns.startedAt, before)))
     .orderBy(desc(scheduledRuns.startedAt))
     .limit(RUNS_PER_TASK)
     .all()
@@ -170,6 +173,15 @@ export function taskToDto(db: Db, row: ScheduledTaskRow, publicUrl: string): Sch
     const thread = run.conversationId ? threads.get(run.conversationId) : undefined
     return { id: run.id, ...(thread ? resolvedModelOf(thread) : { requested: null, model: null }) }
   }))
+  return runs.map((run) => ({
+    ...runToDto(run),
+    conversationId: run.conversationId && threads.has(run.conversationId) ? run.conversationId : null,
+    modelAliasMoved: moves.get(run.id) ?? null,
+  }))
+}
+
+export function taskToDto(db: Db, row: ScheduledTaskRow, publicUrl: string): ScheduledTaskDto {
+  const hook = db.select().from(automationWebhooks).where(eq(automationWebhooks.taskId, row.id)).get()
   return {
     id: row.id,
     projectId: row.projectId,
@@ -189,11 +201,8 @@ export function taskToDto(db: Db, row: ScheduledTaskRow, publicUrl: string): Sch
     decisionMaxHours: row.decisionMaxHours,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    runs: runs.map((run) => ({
-      ...runToDto(run),
-      conversationId: run.conversationId && threads.has(run.conversationId) ? run.conversationId : null,
-      modelAliasMoved: moves.get(run.id) ?? null,
-    })),
+    runs: listTaskRuns(db, row.id),
+    runCount: db.select({ total: count() }).from(scheduledRuns).where(eq(scheduledRuns.taskId, row.id)).get()?.total ?? 0,
     webhook: hook ? webhookToDto(hook, publicUrl) : null,
     check: row.checkScript
       ? {

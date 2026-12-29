@@ -116,32 +116,45 @@ try {
 
     const dialog = page.getByRole('dialog')
     const row = (text) => page.getByRole('listitem').filter({ hasText: text })
+    /** The providers offered: a list of the window's own on a phone, the picker of every long list on a computer. */
+    const choices = phone ? dialog.getByRole('option') : dialog.locator('[data-choice]')
+    const searchProvider = (text) => dialog.locator('input').first().fill(text)
     const openConnect = async (search, name) => {
       await page.getByRole('button', { name: 'Connecter un fournisseur' }).first().click()
       await dialog.waitFor()
-      await dialog.getByLabel('Fournisseur').first().fill(search)
-      await dialog.getByRole('option', { name }).click()
+      await searchProvider(search)
+      await choices.filter({ hasText: name }).click()
+    }
+    const field = (name) => dialog.getByRole('textbox', { name, exact: true })
+    const key = dialog.locator('input[name=provider-key]')
+    /** An act on a connected account: a button of its line on a phone, in the menu of the line on a computer. */
+    const act = async (line, name) => {
+      if (phone) return line.getByRole('button', { name, exact: true }).click()
+      await line.getByRole('button', { name: /^Actions de / }).click()
+      await page.getByRole('menuitem', { name, exact: true }).click()
     }
 
     // 1. An API key, typed once. A provider with nothing to start from here is not offered.
     await page.getByRole('button', { name: 'Connecter un fournisseur' }).first().click()
     await dialog.waitFor()
-    assert.equal(await dialog.getByRole('option', { name: /Vertex/ }).count(), 0)
-    await dialog.getByLabel('Fournisseur').first().fill('anth')
-    assert.equal(await dialog.getByRole('option').count(), 1)
-    await dialog.getByRole('option', { name: /Anthropic/ }).click()
-    await dialog.getByLabel('Clé API Anthropic').fill('sk-ant-typed')
-    await dialog.getByLabel('Nom').fill('Travail')
+    await choices.first().waitFor()
+    assert.equal(await choices.filter({ hasText: 'Vertex' }).count(), 0)
+    await searchProvider('anth')
+    await choices.nth(1).waitFor({ state: 'detached' })
+    assert.equal(await choices.count(), 1)
+    await choices.filter({ hasText: 'Anthropic' }).click()
+    await key.fill('sk-ant-typed')
+    await field('Nom').fill('Travail')
     await shot('key')
     await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
-    await row('Anthropic').getByText('Travail', { exact: true }).waitFor()
+    await row('Anthropic').getByText(/^Travail(,|$)/).waitFor()
     // The key never comes back to the page.
     assert.equal((await page.content()).includes('sk-ant-typed'), false)
 
     // 2. What the method asks besides the key (an Azure resource name) is asked, and required.
     await openConnect('azu', /Azure/)
-    await dialog.getByLabel('Clé API Azure').fill('azure-key')
+    await key.fill('azure-key')
     assert.equal(await dialog.getByRole('button', { name: 'Connecter', exact: true }).isDisabled(), true)
     await dialog.getByLabel('Enter Azure Resource Name').fill('my-models')
     await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
@@ -155,7 +168,7 @@ try {
     await dialog.getByText('Login with GitHub Copilot').waitFor()
     // The second field only shows for an enterprise deployment.
     assert.equal(await dialog.getByLabel('Enter your GitHub Enterprise URL or domain').count(), 0)
-    await dialog.getByLabel('Nom').fill('Perso')
+    await field('Nom').fill('Perso')
     await dialog.getByRole('button', { name: 'Continuer' }).click()
     await dialog.getByText('6D96-40AE').waitFor()
     assert.equal(await dialog.getByRole('link', { name: 'Ouvrir la page' }).getAttribute('href'), 'https://github.com/login/device')
@@ -170,7 +183,7 @@ try {
     await dialog.getByRole('button', { name: 'Continuer' }).click()
     // The terms the provider attaches to this sign-in are shown before the page is opened.
     await dialog.getByText('Requests on this plan follow the Unpaid Services Terms.').waitFor()
-    await dialog.getByLabel('Adresse de la dernière page').fill('http://localhost:1455/auth/callback?code=abc')
+    await field('Adresse de la dernière page').fill('http://localhost:1455/auth/callback?code=abc')
     await shot('redirect')
     await dialog.getByRole('button', { name: 'Valider' }).click()
     await dialog.waitFor({ state: 'detached', timeout: 15_000 })
@@ -178,16 +191,16 @@ try {
 
     // 5. A second account of a provider: the one in use is marked, and can be changed and renamed.
     await openConnect('anth', /Anthropic/)
-    await dialog.getByLabel('Clé API Anthropic').fill('sk-ant-second')
-    await dialog.getByLabel('Nom').fill('Maison')
+    await key.fill('sk-ant-second')
+    await field('Nom').fill('Maison')
     await dialog.getByRole('button', { name: 'Connecter', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
     await row('Maison').getByText('Utilisé').waitFor()
     assert.equal(await row('Travail').getByText('Utilisé').count(), 0)
-    await row('Travail').getByRole('button', { name: 'Utiliser ce compte' }).click()
+    await act(row('Travail'), 'Utiliser ce compte')
     await row('Travail').getByText('Utilisé').waitFor()
-    await row('Travail').getByRole('button', { name: 'Renommer' }).click()
-    await dialog.getByLabel('Nom').fill('Bureau')
+    await act(row('Travail'), 'Renommer')
+    await field('Nom').fill('Bureau')
     await dialog.getByRole('button', { name: 'Enregistrer' }).click()
     await dialog.waitFor({ state: 'detached' })
     await row('Bureau').getByText('Utilisé').waitFor()
@@ -198,13 +211,13 @@ try {
     await page.getByText('Aucune adresse personnalisée').waitFor()
     await page.getByRole('button', { name: 'Ajouter une adresse' }).first().click()
     await dialog.waitFor()
-    await dialog.getByLabel('Nom').fill('Acme Local')
+    await field('Nom').fill('Acme Local')
     await dialog.getByText('acme-local/…').waitFor()
     await dialog.getByLabel('Adresse de l’API').fill(endpointUrl)
-    await dialog.getByLabel('Clé API').fill('sk-acme')
+    await dialog.locator('input[type=password]').fill('sk-acme')
     await dialog.getByRole('button', { name: 'Détecter' }).click()
     await dialog.getByText('2 modèles trouvés.').waitFor()
-    assert.equal(await dialog.getByLabel('Modèles').inputValue(), 'qwen3-coder\ntiny')
+    assert.equal(await field('Modèles').inputValue(), 'qwen3-coder\ntiny')
     // The typed key is used to ask, as it will be to answer.
     assert.deepEqual(asked.at(-1), ['/v1/models', 'Bearer sk-acme'])
     await shot('custom-add')
@@ -225,7 +238,7 @@ try {
     await page.getByRole('button', { name: 'Ajouter une adresse' }).first().click()
     await dialog.getByRole('combobox', { name: 'Type' }).click()
     await page.getByRole('option', { name: /Ollama/ }).click()
-    assert.equal(await dialog.getByLabel('Nom').count(), 0)
+    assert.equal(await field('Nom').count(), 0)
     assert.equal(await dialog.getByRole('textbox', { name: 'Modèles' }).count(), 0)
     await dialog.getByLabel('Adresse de l’API').fill('http://192.168.1.20:11434/v1')
     await shot('custom-runtime')
@@ -243,9 +256,12 @@ try {
     // and the pickers follow at once. Everything checked again offers all of them.
     const offered = async () => (await (await context.request.get(`${base}/api/agents/opencode/models`)).json()).models.map((model) => model.value)
     await openTab('Modèles', 'models')
-    await row('Fixture Cloud').getByText('Tous proposés (1)').waitFor()
-    await row('GitHub Copilot').getByText('Tous proposés (2)').waitFor()
-    await row('GitHub Copilot').getByRole('button', { name: 'Choisir les modèles' }).click()
+    const every = (count) => phone ? `Tous proposés (${count})` : `Tous proposés, ${count}`
+    await row('Fixture Cloud').getByText(every(1)).waitFor()
+    await row('GitHub Copilot').getByText(every(2)).waitFor()
+    // The id in front of its models, where its name does not say it.
+    await row('GitHub Copilot').getByText('github-copilot', { exact: true }).waitFor()
+    await row('GitHub Copilot').getByRole('button', { name: /^Choisir les modèles/ }).click()
     await dialog.getByRole('radio', { name: 'Cochés (2)' }).waitFor()
     await dialog.getByRole('checkbox', { name: 'Tous les modèles' }).uncheck()
     await dialog.getByText('Aucun modèle de GitHub Copilot ne sera proposé.').waitFor()
@@ -255,7 +271,7 @@ try {
     await dialog.getByLabel('Chercher un modèle').fill('')
     assert.equal(await dialog.getByRole('checkbox', { name: /^Auto/ }).isChecked(), false)
     assert.equal(await dialog.getByRole('checkbox', { name: /^Claude/ }).isChecked(), true)
-    assert.equal(await dialog.getByRole('checkbox', { name: 'Tous les modèles' }).evaluate((box) => box.indeterminate), true)
+    assert.equal(await dialog.getByRole('checkbox', { name: 'Tous les modèles' }).evaluate((box) => box.indeterminate ?? box.getAttribute('aria-checked') === 'mixed'), true)
     // « Checked » lists the selection, and keeps a row unticked there until the view changes.
     await dialog.getByRole('radio', { name: 'Cochés (1)' }).click()
     assert.equal(await dialog.getByRole('checkbox', { name: /^Auto/ }).count(), 0)
@@ -267,14 +283,14 @@ try {
     await shot('models-choose')
     await dialog.getByRole('button', { name: 'Enregistrer' }).click()
     await dialog.waitFor({ state: 'detached' })
-    await row('GitHub Copilot').getByText('Proposés : 1 sur 2').waitFor()
+    await row('GitHub Copilot').getByText(phone ? 'Proposés : 1 sur 2' : '1 proposé sur 2').waitFor()
     assert.deepEqual(await offered(), ['fixture/small', 'github-copilot/claude'])
     await shot('models', { fullPage: true })
-    await row('GitHub Copilot').getByRole('button', { name: 'Choisir les modèles' }).click()
+    await row('GitHub Copilot').getByRole('button', { name: /^Choisir les modèles/ }).click()
     await dialog.getByRole('checkbox', { name: 'Tous les modèles' }).check()
     await dialog.getByRole('button', { name: 'Enregistrer' }).click()
     await dialog.waitFor({ state: 'detached' })
-    await row('GitHub Copilot').getByText('Tous proposés (2)').waitFor()
+    await row('GitHub Copilot').getByText(every(2)).waitFor()
     assert.deepEqual(await offered(), ['fixture/small', 'github-copilot/auto', 'github-copilot/claude'])
 
     // 9. Everything disconnected again, after confirmation: the next viewport starts clean.
@@ -282,10 +298,11 @@ try {
     await page.getByText('GOOGLE_CLOUD_PROJECT').waitFor()
     // The list is read again from an OpenCode started without the endpoint: its row leaves then.
     await row('Acme Local').waitFor({ state: 'detached' })
-    for (let left = await page.getByRole('button', { name: 'Déconnecter' }).count(); left > 0; left--) {
-      await page.getByRole('button', { name: 'Déconnecter' }).first().click()
+    const connected = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: phone ? 'Déconnecter' : /^Actions de / }) })
+    for (let left = await connected.count(); left > 0; left--) {
+      await act(connected.first(), 'Déconnecter')
       await page.getByRole('alertdialog').or(dialog).getByRole('button', { name: 'Déconnecter' }).click()
-      await assert.doesNotReject(page.waitForFunction((count) => document.querySelectorAll('button[aria-label="Déconnecter"]').length === count, left - 1))
+      await connected.nth(left - 1).waitFor({ state: 'detached' })
     }
     assert.equal('providers' in (await launched()), false)
     assert.deepEqual(errors, [])

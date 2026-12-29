@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { disabledAgents, paste, sentAndKept, startStack, translator } from './checks/harness.mjs'
 import { chooseDraftAgent, draftAgent, openAs, scriptedAgents, sheetsClosed } from './checks/scripted-agents.mjs'
+import { agentPages } from './checks/settings-pages.mjs'
 
 /**
  * Settings › Other agents (docs/ACP-AGENTS.md), against the scripted agent: an administrator
@@ -45,6 +46,7 @@ async function life(stack, tour) {
   const dialog = page.getByRole('dialog')
   const button = (name, within = page) => within.getByRole('button', { name: t(name), exact: true })
   const said = (name, values) => page.getByText(t(name, values), { exact: true })
+  const { add, ready, asked } = agentPages(page, t, tour.isMobile)
   /** Of the thread: the outline of a long one repeats its replies. */
   const reads = (words) => page.getByText(words, { exact: true }).first().waitFor()
   const sockets = new Set()
@@ -84,7 +86,7 @@ async function life(stack, tour) {
 
   // Added, and checked: it wants a sign-in.
   await page.goto('/settings/other-agents')
-  await button('acp.list.add').click()
+  await add('add')
   await dialog.getByLabel(t('mcp.name.label'), { exact: true }).fill(name)
   await dialog.getByLabel(t('mcp.command.label'), { exact: true }).fill(process.execPath)
   for (const [position, value] of agent.args.entries()) {
@@ -109,9 +111,13 @@ async function life(stack, tour) {
   await context.setOffline(false)
   await dialog.getByLabel(t('acp.signIn.answer'), { exact: true }).fill('open sesame')
   await button('acp.signIn.enter', dialog).click()
-  await dialog.getByText(t('acp.signIn.done'), { exact: true }).waitFor()
-  await button('common.close', dialog).last().click()
-  await said('acp.state.ready').first().waitFor()
+  // On a computer the window closes by itself and leaves its last word in a corner.
+  await (tour.isMobile ? dialog : page).getByText(t('acp.signIn.done'), { exact: true }).first().waitFor()
+  if (tour.isMobile) await button('common.close', dialog).last().click()
+  await dialog.waitFor({ state: 'detached' })
+  await ready(name)
+  // On a phone it gives back the step it took in the history a beat later: a page opened meanwhile would be given up.
+  await page.waitForFunction(() => !history.state?.sg?.depth)
 
   // A session begun outside Sillage goes on here. That of the other project is not offered.
   await page.goto(`/p/${own.id}/c/new?agent=${key}`)
@@ -119,7 +125,7 @@ async function life(stack, tour) {
   if (tour.isMobile) {
     await page.locator('[data-draft-chip=agent]').tap()
     await page.locator('[data-draft-past]').tap()
-  } else await said('draft.cliSessions.title', { label: name }).click()
+  } else await page.locator('main [data-start-resume]').click()
   const outside = page.getByRole('button', { name: /^Begun in a terminal/ })
   await outside.waitFor()
   assert.equal(await page.getByText('Of another project').count(), 0)
@@ -156,7 +162,7 @@ async function life(stack, tour) {
   await page.getByRole('switch', { name: t('acp.offer.label', { agent: name }), exact: true }).click()
   await said('cliUpdates.disabled').first().waitFor()
   await button('acp.remove.action').click()
-  await button('acp.remove.action', dialog).click()
+  await button('acp.remove.action', asked()).click()
   await page.waitForURL('**/settings/other-agents')
   await page.goto(conversation)
   await page.getByText(t('error.agent_removed', { agent: name })).waitFor()
@@ -190,6 +196,7 @@ try {
     const dialog = page.getByRole('dialog')
     const button = (name, within = page) => within.getByRole('button', { name: t(name), exact: true })
     const said = (name, values) => page.getByText(t(name, values), { exact: true })
+    const { add, ready, asked } = agentPages(page, t, tour.isMobile)
     /** The definition as one types it, the environment apart. */
     const describe = async () => {
       await dialog.getByLabel(t('mcp.command.label'), { exact: true }).fill(process.execPath)
@@ -204,7 +211,7 @@ try {
     await page.goto('/settings/other-agents')
     await (index === 0 ? said('acp.list.empty.title') : page.getByText(process.execPath)).waitFor()
     await shot('list-before')
-    await button('acp.list.add').click()
+    await add('add')
     await dialog.getByLabel(t('mcp.name.label'), { exact: true }).fill(tour.name)
     await describe()
     await button('mcp.env.add', dialog).click()
@@ -222,7 +229,7 @@ try {
     await shot('add-secret-exists')
     await button('acp.form.replaceSecret', dialog).click()
     await page.waitForURL(`**/settings/${key}`)
-    await said('acp.state.ready').first().waitFor()
+    await ready(tour.name)
     await page.getByText('Scripted agent').waitFor()
     await shot('page')
     assert.ok(agent.launches().length >= 2, 'the check of the form, then the one of what was saved')
@@ -248,7 +255,7 @@ try {
     await button('mcpInstall.secret.keep', dialog).last().click()
     await button('common.save', dialog).click()
     await dialog.waitFor({ state: 'detached' })
-    await said('acp.state.ready').first().waitFor()
+    await ready(tour.name)
     assert.equal(agent.launches().at(-1).env.FIXTURE_TOKEN, `${SECRET}-2`)
     assert.ok((await (await context.request.get('/api/secrets')).json()).secrets.some(({ name }) => name === secret))
 
@@ -279,8 +286,10 @@ try {
     await page.getByRole('link', { name: t('acp.error.cause') }).click()
     await page.waitForURL(`**/settings/${key}`)
     await said('acp.check.failed.start').waitFor()
-    // Beside the version and in the header, which reads what everyone does.
-    await said('acp.state.failed').nth(1).waitFor()
+    // Beside the version and in the header, which reads what everyone does. On a computer the line of the check
+    // says it in words.
+    await said('acp.state.failed').nth(tour.isMobile ? 1 : 0).waitFor()
+    if (!tour.isMobile) await said('acp.stands.failed', { label: tour.name }).waitFor()
     await said('acp.check.output').click()
     await page.getByText('fixture: no such profile').waitFor()
     await shot('failed')
@@ -288,7 +297,7 @@ try {
     // The other outcomes, asked again from the page.
     agent.answers({ signIn: { error: { code: -32000, message: 'Authentication required' } } })
     await button('acp.check.action').click()
-    await said('acp.check.signIn').waitFor()
+    await (tour.isMobile ? said('acp.check.signIn') : said('acp.stands.signIn', { label: tour.name })).waitFor()
     await shot('sign-in')
     agent.answers({ initialize: { protocolVersion: 2 } })
     await button('acp.check.action').click()
@@ -296,7 +305,7 @@ try {
     await shot('protocol')
     agent.answers()
     await button('acp.check.action').click()
-    await said('acp.state.ready').first().waitFor()
+    await ready(tour.name)
 
     // Turned off, nobody is offered it.
     const offered = page.getByRole('switch', { name: t('acp.offer.label', { agent: tour.name }), exact: true })
@@ -308,7 +317,7 @@ try {
     await page.getByText(t('error.agent_disabled', { agent: tour.name })).waitFor()
     await page.goto(`/settings/${key}`)
     await offered.click()
-    await said('acp.state.ready').first().waitFor()
+    await ready(tour.name)
 
     // Everyone has its page; the rest is between administrators.
     const member = await open(tour, 'member')
@@ -318,28 +327,30 @@ try {
     assert.ok(!(await member.page.content()).includes(process.execPath), 'a member reads no command')
     await member.shot('page')
     await member.page.goto('/settings/other-agents')
-    await member.page.getByText(t('secrets.adminOnly.title'), { exact: true }).waitFor()
+    await member.page.getByText(t(tour.isMobile ? 'secrets.adminOnly.title' : 'cliUpdates.adminOnly.short'), { exact: true }).waitFor()
     await member.context.close()
 
     // Removed, its conversation stays; restored, it answers there again.
     await button('acp.remove.action').click()
-    await page.getByRole('dialog', { name: t('acp.remove.confirm', { agent: tour.name }) }).waitFor()
+    await asked().and(page.getByLabel(t('acp.remove.confirm', { agent: tour.name }))).waitFor()
     await shot('remove')
-    await button('acp.remove.action', dialog).click()
+    await button('acp.remove.action', asked()).click()
     await page.waitForURL('**/settings/other-agents')
     assert.ok(!(await (await context.request.get('/api/secrets')).json()).secrets.some(({ name }) => name === secret), 'its secret went with it')
     await page.goto(conversation)
     await page.getByText(t('error.agent_removed', { agent: tour.name })).waitFor()
     await page.goto('/settings/other-agents')
-    await page.getByRole('tab', { name: t('acp.list.removed'), exact: true, selected: false }).click()
-    await page.getByRole('tab', { name: t('acp.list.removed'), exact: true, selected: true }).waitFor()
+    // Followed by how many it holds, once the list is read.
+    const removedTab = (selected) => page.getByRole('tab', { name: new RegExp(`^${t('acp.list.removed')}`), selected })
+    await removedTab(false).click()
+    await removedTab(true).waitFor()
     await shot('removed')
     await page.getByRole('listitem').filter({ hasText: tour.name }).getByRole('button', { name: t('acp.list.restore'), exact: true }).click()
     await page.getByRole('dialog', { name: t('acp.form.restore', { agent: tour.name }) }).waitFor()
     await shot('restore')
     await button('common.cancel', dialog).click()
     // Typed again instead, its name says that it was there, and with what.
-    await button('acp.list.add').click()
+    await add('add')
     await dialog.getByLabel(t('mcp.name.label'), { exact: true }).fill(tour.name)
     await describe()
     await button('acp.form.add.action', dialog).click()
@@ -347,7 +358,7 @@ try {
     await shot('restorable')
     await button('acp.list.restore', dialog).click()
     await page.waitForURL(`**/settings/${key}`)
-    await said('acp.state.ready').first().waitFor()
+    await ready(tour.name)
     await page.goto(conversation)
     await page.locator('textarea').fill('Still there?')
     await page.locator('textarea').press('Enter')
@@ -371,9 +382,10 @@ try {
     const list = async () => (await (await request.get('/api/acp-agents')).json()).agents
     const own = async (key = 'acp-banc') => (await list()).find((agent) => agent.key === key)
     const saved = () => dialog.waitFor({ state: 'detached' })
+    const { add, ready: stands, asked } = agentPages(page, t, false)
     /** Ready, and no check going on, which would hold a removal. */
     const ready = async () => {
-      await said('acp.state.ready').first().waitFor()
+      await stands((await list()).find(({ key }) => page.url().includes(`/settings/${key}`)).name)
       await said('acp.check.pending').waitFor({ state: 'detached' })
     }
     const follows = async (first, second) => first.evaluate((node, next) => Boolean(node.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING), await second.elementHandle())
@@ -384,7 +396,7 @@ try {
     await page.goto('/settings/acp-banc')
     await ready()
     await button('acp.withheld.choose').click()
-    await dialog.getByLabel('FIXTURE_SERVER_TOKEN', { exact: true }).check()
+    await dialog.getByRole('checkbox', { name: 'FIXTURE_SERVER_TOKEN', exact: true }).check()
     await button('common.save', dialog).click()
     await saved()
     await page.getByRole('switch', { name: t('acp.github.label', { agent: 'Banc' }), exact: true }).click()
@@ -448,7 +460,7 @@ try {
 
     // A turn that starts while the removal is asked holds it, and no longer once it is over.
     await button('acp.remove.action').click()
-    await button('acp.remove.action', dialog).waitFor()
+    await button('acp.remove.action', asked()).waitFor()
     const talk = await context.newPage()
     await talk.goto('/discussions/new?agent=acp-banc')
     await draftAgent(talk, 'Banc').waitFor()
@@ -458,15 +470,16 @@ try {
       assert.ok(tries < 100, 'the turn did not start')
       await delay(200)
     }
-    const remove = button('acp.remove.action', dialog)
+    const remove = button('acp.remove.action', asked())
+    const held = asked().getByText(t('error.agent_busy', { agent: 'Banc', turns: 1 }), { exact: true })
     await remove.click()
-    await dialog.getByText(t('error.agent_busy', { agent: 'Banc', turns: 1 }), { exact: true }).waitFor()
+    await held.waitFor()
     assert.equal(await remove.isDisabled(), true)
     await shot('remove-held')
     await sent('post', `/api${new URL(talk.url()).pathname.replace('discussions', 'conversations')}/interrupt`, undefined, request)
     await page.waitForFunction((name) => ![...document.querySelectorAll('[role=dialog] button')].find((node) => node.textContent === name).matches(':disabled, [aria-disabled=true]'), t('acp.remove.action'))
-    assert.equal(await dialog.getByRole('alert').count(), 0, 'nothing holds it any more')
-    await button('common.cancel', dialog).click()
+    assert.deepEqual([await held.count(), await asked().getByRole('alert').count()], [0, 0], 'nothing holds it any more')
+    await button('common.cancel', asked()).click()
     await talk.close()
 
     // Turned off during a check: that is what was asked, not a failure.
@@ -488,13 +501,14 @@ try {
     // While it is off, its defaults say why there are none, and ask it nothing.
     await offered.click()
     await said('cliUpdates.disabled').first().waitFor()
-    const asked = []
-    page.on('request', (request) => { if (request.url().includes('/api/agents/acp-banc/')) asked.push(request.url()) })
+    const requested = []
+    page.on('request', (request) => { if (request.url().includes('/api/agents/acp-banc/')) requested.push(request.url()) })
     await page.goto('/settings/acp-banc?section=defaults')
     await said('error.agent_disabled', { agent: 'Banc' }).waitFor()
-    await said('cliDefaults.group.title').waitFor()
+    // A computer has one state in place of the empty group.
+    await said('acp.defaults.none.title').waitFor()
     await shot('defaults-off')
-    assert.deepEqual(asked, [])
+    assert.deepEqual(requested, [])
     await page.goto('/settings/acp-banc')
     await offered.click()
     await ready()
@@ -503,7 +517,7 @@ try {
     await button('acp.remove.action').click()
     await remove.click()
     await page.waitForURL('**/settings/other-agents')
-    await button('acp.list.add').click()
+    await add('add')
     await field('mcp.name.label').fill('Banc')
     await field('mcp.command.label').fill(process.execPath)
     for (const [position, value] of agent.args.entries()) {

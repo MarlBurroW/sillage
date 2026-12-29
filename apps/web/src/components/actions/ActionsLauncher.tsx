@@ -1,101 +1,63 @@
-import { PanelRight, Plus, Zap } from 'lucide-react'
-import { useState } from 'react'
-import { useActions, useActionsSummary } from '../../lib/actions'
+import type { ProjectActionDto } from '@sillage/protocol'
+import { Eye, Play, Plus, Settings2, Square, SquareTerminal } from 'lucide-react'
+import { useEffect, type ReactElement } from 'react'
+import { actionView, useActions, useRunAction } from '../../lib/actions'
 import { useTranslate } from '../../lib/i18n'
-import { setPanelOpen, setPanelTab } from '../../lib/panel'
-import { Banner, Button, Popover, cx } from '../ui'
-import { TooltipButton } from '../ui/Tooltip'
-import { ActionList, useActionDialogs, type ActionHandlers } from './ActionList'
+import { setPanelOpen, setPanelTab, showTerminal } from '../../lib/panel'
+import { pushToast } from '../../lib/toasts'
+import { Menu, MenuItem, MenuSeparator, cx } from '../ui'
+import { useActionDialogs } from './ActionList'
 
 /**
- * Header project-action launcher available everywhere without panel navigation. Lightning counts
- * running services, including forgotten development servers; badges also identify actions awaiting
- * user review.
+ * The project's actions from a key of a page's bar, without going to the panel. `trigger` is that
+ * key, which the bar draws itself (`BarKey.wrap`).
  */
-export function ActionsLauncher({ projectId, conversationId, size = 'md' }: {
+export function ActionsLauncher({ projectId, conversationId, trigger }: {
   projectId: string
   conversationId?: string
-  size?: 'sm' | 'md'
+  trigger: ReactElement
 }) {
   const t = useTranslate()
   const { data } = useActions()
-  const [open, setOpen] = useState(false)
+  // Beside the menu: they would close with it.
   const { handlers, create, dialogs, failure } = useActionDialogs(projectId)
-  // Dialogs opened from popovers close them, so own dialogs outside.
-  const closing: ActionHandlers = {
-    onReview: (action) => { setOpen(false); handlers.onReview(action) },
-    onEdit: (action) => { setOpen(false); handlers.onEdit(action) },
-    onDelete: (action) => { setOpen(false); handlers.onDelete(action) },
-  }
   const actions = (data ?? []).filter((action) => action.projectId === projectId)
-  const { running, proposed } = useActionsSummary(projectId)
-
-  const label = running > 0 ? t('actions.launcher.labelRunning', { count: running }) : t('actions.launcher.label')
+  // The window is gone by the time it answers: what it could not do is said on its own.
+  useEffect(() => {
+    if (failure) pushToast({ kind: 'said', about: `actions:${projectId}`, text: failure.message }, { ttlMs: 6000 })
+  }, [failure, projectId])
 
   return (
     <>
-      <Popover
-        open={open}
-        onOpenChange={setOpen}
-        label={t('actions.launcher.label')}
-        side="bottom"
-        align="end"
-        className="w-[min(22rem,calc(100vw-1.5rem))] p-0"
-        trigger={
-          <TooltipButton
-            type="button"
-            aria-label={label}
-            title={label}
-            className={cx(
-              'relative inline-flex shrink-0 items-center justify-center gap-1 rounded-md text-ink-faint transition-colors hover:bg-surface-high hover:text-ink',
-              size === 'sm' ? 'h-11 min-w-11 px-2 md:h-7 md:min-w-7 pointer-coarse:h-11' : 'h-11 min-w-11 px-2',
-              open && 'text-accent',
-            )}
-          >
-            <Zap size={size === 'sm' ? 16 : 18} className={cx(running > 0 && 'text-positive')} />
-            {running > 0 ? <span className="text-xs font-semibold tabular-nums text-positive">{running}</span> : null}
-            {proposed ? (
-              <span className="absolute top-2 right-1.5 size-2 rounded-full bg-caution ring-2 ring-surface md:top-1" />
-            ) : null}
-          </TooltipButton>
-        }
-      >
-        <div className="flex max-h-[min(28rem,70dvh)] flex-col">
-          <header className="flex items-center justify-between gap-2 border-b border-line py-1.5 pr-1.5 pl-3">
-            <p className="text-sm font-semibold text-ink">{t('actions.launcher.label')}</p>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<PanelRight size={14} />}
-              onClick={() => {
-                setOpen(false)
-                setPanelTab('actions')
-                setPanelOpen(true)
-              }}
-            >
-              {t('actions.launcher.manage')}
-            </Button>
-          </header>
-          {failure ? (
-            <div className="px-3 pt-2">
-              <Banner>{failure.message}</Banner>
-            </div>
-          ) : null}
-          {actions.length === 0 ? (
-            <div className="flex flex-col items-start gap-2 px-3 py-3">
-              <p className="text-xs text-ink-faint">{t('actions.empty.description')}</p>
-              <Button size="sm" icon={<Plus size={14} />} onClick={() => { setOpen(false); create() }}>
-                {t('actions.new')}
-              </Button>
-            </div>
-          ) : (
-            <div className="min-h-0 overflow-y-auto">
-              <ActionList actions={actions} conversationId={conversationId} handlers={closing} compact />
-            </div>
-          )}
-        </div>
-      </Popover>
+      <Menu trigger={trigger} align="end">
+        {actions.map((action) => <LaunchItem key={action.id} action={action} conversationId={conversationId} onReview={handlers.onReview} />)}
+        {actions.length > 0 ? <>
+          <MenuSeparator />
+          <MenuItem icon={<Settings2 size={16} />} onSelect={() => { setPanelTab('actions'); setPanelOpen(true) }}>{t('actions.launcher.manage')}</MenuItem>
+        </> : <MenuItem icon={<Plus size={16} />} onSelect={create}>{t('actions.new')}</MenuItem>}
+      </Menu>
       {dialogs}
     </>
+  )
+}
+
+const ITEM_ICONS = { review: <Eye size={16} />, run: <Play size={16} />, stop: <Square size={16} />, output: <SquareTerminal size={16} /> } as const
+
+/** One press does what one expects of an action now: start it, stop it, see what it says, read it before its first run. */
+function LaunchItem({ action, conversationId, onReview }: { action: ProjectActionDto; conversationId?: string; onReview: (action: ProjectActionDto) => void }) {
+  const t = useTranslate()
+  const run = useRunAction()
+  const view = actionView(action)
+  const state = action.status === 'proposed' ? ['actions.badge.proposed', 'text-caution'] as const : view.live ? ['actions.badge.running', 'text-accent'] as const : view.failed ? ['actions.badge.failed', 'text-critical'] as const : null
+  return (
+    <MenuItem icon={ITEM_ICONS[view.primary]} onSelect={() => {
+      if (view.primary === 'review') onReview(action)
+      else if (view.primary === 'output' && action.lastRun) showTerminal(action.lastRun.terminalId)
+      // The menu is gone by the time it answers: what it could not do is said on its own.
+      else run.mutate({ action, op: view.primary === 'stop' ? 'stop' : 'run', conversationId }, { onError: (error) => pushToast({ kind: 'said', about: `action:${action.id}`, text: `${action.label} : ${error.message}` }, { ttlMs: 6000 }) })
+    }}>
+      <span className="min-w-0 truncate">{action.label}</span>
+      {state ? <span className={cx('ml-auto pl-6 text-xs', state[1])}>{t(state[0])}</span> : null}
+    </MenuItem>
   )
 }

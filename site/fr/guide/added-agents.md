@@ -40,7 +40,7 @@ Sillage vérifie ensuite l’agent : il le démarre et ouvre une session, sans e
 2. Écris un **Nom** : celui que chacun verra.
 3. Dans **Commande**, écris le programme seul, par exemple `goose`. Donne son chemin complet si Sillage ne le trouve pas.
 4. Clique sur **Ajouter un argument** pour chaque mot qui le suit. Pour goose, il y en a un : `acp`. La documentation de l’agent dit quels mots le démarrent en mode ACP.
-5. Clique sur **Vérifier** pour l’essayer, puis sur **Ajouter**.
+5. Clique sur **Vérifier** pour l’essayer, puis sur **Ajouter un agent** (**Ajouter** sur un téléphone).
 
 ## Lui donner une clé
 

@@ -1,0 +1,41 @@
+/*
+ * The steps of a guided review on larger screens: in the tool panel, and on the page of a pull
+ * request. What frames them is a container: narrower, code starts under the number, not after it.
+ */
+@reference './index.css';
+
+.review-step + .review-step { border-top: 1px solid var(--sg-line); }
+.review-step-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 18px 20px 18px 18px;
+  color: var(--sg-ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  text-align: left;
+  outline-offset: -2px;
+}
+.review-step-head { @variant hover { background: color-mix(in oklch, var(--sg-surface-high) 55%, transparent); } }
+.review-step[data-read] .review-step-head { color: var(--sg-ink-faint); font-weight: 400; }
+.review-step-number { display: grid; flex-shrink: 0; place-items: center; width: 1.25rem; height: 1.25rem; border: 1px solid var(--sg-line-strong); border-radius: 50%; color: var(--sg-ink-soft); font-size: 0.6875rem; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+.review-step[data-read] .review-step-number { border-color: transparent; background: var(--sg-accent); color: var(--sg-accent-ink); }
+
+.review-step-body { display: flex; flex-direction: column; gap: 16px; padding: 0 20px 20px 52px; }
+.review-step-text { max-width: 40rem; font-size: 0.875rem; line-height: 1.25rem; white-space: pre-line; overflow-wrap: anywhere; }
+.review-step-text:first-child { margin-top: -8px; }
+.review-step-eye { padding: 2px 0 2px 14px; border-left: 2px solid var(--sg-caution); color: var(--sg-ink); }
+
+.review-file { overflow: hidden; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-canvas); }
+.review-file-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 2.25rem; padding: 0 4px 0 16px; background: var(--sg-surface); color: var(--sg-ink); font-size: 0.75rem; line-height: 1rem; text-align: left; outline-offset: -2px; @media (pointer: coarse) { height: 2.75rem; } }
+.review-file-head:not(:last-child) { border-bottom: 1px solid var(--sg-line); }
+button.review-file-head { @variant hover { background: var(--sg-surface-high); } }
+.review-file-say { padding: 8px 16px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1.25rem; }
+
+@container (max-width: 40rem) {
+  .review-step-head { padding: 14px 16px; }
+  .review-step-body { padding: 0 16px 16px; }
+  .review-step-text:first-child { margin-top: -4px; }
+}

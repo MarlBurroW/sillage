@@ -17,7 +17,7 @@ Le panneau contient un shell pour les vérifications à la main, et la liste des
 2. Clique sur **Nouveau terminal**. Un shell s’ouvre dans le dossier de travail de la conversation, ou dans le dossier du projet depuis une vue de projet.
 3. Tape dedans. L’onglet nomme l’endroit où se trouve le shell et suit tes `cd` : **workspace** pour le dossier du projet, sinon le nom du répertoire (un worktree affiche le sien).
 
-Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet ou quittes la page. Un point vert sur l’onglet signifie que le shell est vivant, gris qu’il est terminé, rouge qu’il s’est terminé sur un code d’erreur. Un anneau autour du point signale une sortie que tu n’as pas encore vue, et une cloche un terminal qui a sonné pendant que tu regardais ailleurs. Double-clique sur un onglet pour le renommer, fais-le glisser pour le déplacer, et ferme-le avec sa croix. Sur un écran tactile, garde le doigt posé sur un onglet pour le renommer, le fermer ou copier son chemin, et déplace-le de là pour faire glisser l’onglet. L’ordre est celui du projet, le même sur chaque appareil.
+Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet ou quittes la page. Un point vert sur l’onglet signifie que le shell est vivant, gris qu’il est terminé, rouge qu’il s’est terminé sur un code d’erreur. Un anneau autour du point signale une sortie que tu n’as pas encore vue, et une cloche un terminal qui a sonné pendant que tu regardais ailleurs. Double-clique sur un onglet pour le renommer, fais-le glisser pour le déplacer, et ferme-le avec sa croix (une action du projet encore en cours demande d’abord confirmation). Sur un écran tactile, garde le doigt posé sur un onglet pour le renommer, le fermer ou copier son chemin, et déplace-le de là pour faire glisser l’onglet. L’ordre est celui du projet, le même sur chaque appareil.
 
 - Un projet contient au plus 6 terminaux. Ils appartiennent au projet : toute personne qui peut l’ouvrir les voit, et ils sont les mêmes sur chaque appareil.
 - Les terminaux Windows ouvrent PowerShell, de préférence PowerShell 7 s’il est installé.
@@ -27,7 +27,7 @@ Un terminal continue de tourner quand tu fermes le panneau, changes d’onglet o
 
 ## Travailler dans un terminal
 
-- Sélectionne du texte pour le copier (ou <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>C</kbd>), colle avec <kbd>Ctrl</kbd> + <kbd>V</kbd> ou un clic droit, interromps avec <kbd>Ctrl</kbd> + <kbd>C</kbd>. L’icône **Raccourcis du terminal** sous le terminal rappelle ces touches.
+- Sélectionne du texte pour le copier (ou <kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>C</kbd>), colle avec <kbd>Ctrl</kbd> + <kbd>V</kbd> ou un clic droit, interromps avec <kbd>Ctrl</kbd> + <kbd>C</kbd>. **Raccourcis du terminal**, dans le menu **Plus**, rappelle ces touches. Au clavier, <kbd>Maj</kbd> + <kbd>F6</kbd> sort du terminal : <kbd>Tab</kbd> et <kbd>F6</kbd> vont au shell.
 - **Rechercher** (<kbd>Ctrl</kbd> + <kbd>Maj</kbd> + <kbd>F</kbd>) cherche dans l’historique : <kbd>Entrée</kbd> passe au résultat suivant, <kbd>Maj</kbd> + <kbd>Entrée</kbd> au précédent.
 - **Texte plus grand** et **Texte plus petit** (<kbd>Ctrl</kbd> + <kbd>=</kbd> et <kbd>Ctrl</kbd> + <kbd>-</kbd>, <kbd>Ctrl</kbd> + <kbd>0</kbd> pour revenir) changent la taille du texte sur cet appareil.
 - Clique sur une adresse `localhost` affichée par un serveur de dev : elle s’ouvre dans l’onglet [Aperçu](previews.md), sur ce port et cette page. <kbd>Ctrl</kbd> + clic (<kbd>Cmd</kbd> sur macOS) l’ouvre plutôt dans un onglet du navigateur. Les autres liens s’ouvrent dans un nouvel onglet. Sur Server sans domaine d’aperçu, les liens `localhost` s’ouvrent dans un onglet du navigateur.
@@ -68,7 +68,7 @@ Lance-la depuis l’un de ces endroits :
 - l’onglet **Actions** du panneau ;
 - la palette de commandes (**La palette**).
 
-Chaque ligne a un bouton principal qui suit son état : **Lancer**, **Arrêter** pour un service en cours, ou un moyen d’afficher la sortie d’une tâche en cours. La ligne dit où elle en est : **Jamais lancée**, en cours avec ses ports d’écoute, ou comment le dernier lancement s’est terminé. Le pied de liste indique où elle s’exécute : **S’exécute dans le worktree de cette conversation.** ou **S’exécute à la racine du projet.**
+Chaque ligne a un bouton principal qui suit son état : **Lancer**, **Arrêter** pour un service en cours, ou un moyen d’afficher la sortie d’une tâche en cours. La ligne dit où elle en est : **Jamais lancée**, en cours avec ses ports d’écoute, ou comment le dernier lancement s’est terminé. La liste indique où elle s’exécute : **S’exécute dans le worktree de cette conversation.** ou **S’exécute à la racine du projet.**
 
 Un lancement te laisse où tu es. À la fin, une notification le signale (par exemple **Réussie**, ou le code de sortie) avec un bouton pour afficher la sortie ; pour un service, la notification propose d’ouvrir l’application dès qu’elle écoute.
 

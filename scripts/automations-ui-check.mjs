@@ -91,40 +91,42 @@ try {
   // Form creates, page configures: template and name only.
   assert.equal(await dialog.getByLabel('Nom').inputValue(), 'Issues étiquetées sillage')
   assert.equal(await dialog.locator('textarea').count(), 0)
-  await dialog.getByText('Ensuite, sur la page de l’automatisation', { exact: false }).waitFor()
   await dialog.getByLabel('Nom').fill('Issues étiquetées')
   await page.waitForTimeout(300)
   await page.screenshot({ path: join(shots, 'automations-create.png') })
   await dialog.getByRole('button', { name: 'Créer et configurer' }).click()
   await page.waitForURL(/\/schedules\/[0-9a-f-]{36}$/)
   const taskId = page.url().split('/').pop()
-  await page.getByRole('region', { name: 'Banc d’essai' }).waitFor()
-  const configuration = page.getByRole('navigation', { name: 'Rubriques de configuration', exact: true })
-  const views = page.getByRole('navigation', { name: 'Automatisation', exact: true })
-  const go = async (name) => { await configuration.getByRole('link', { name, exact: true }).click() }
-  for (const section of ['Connexion', 'Conditions', 'Prompt', 'Agent', 'Garde-fous']) {
-    await go(section)
-    await page.getByRole('region', { name: section, exact: true }).waitFor()
+  const bench = page.getByRole('region', { name: 'Banc d’essai' })
+  await bench.waitFor()
+  const work = page.getByRole('main')
+  const go = async (name) => { await work.getByRole('tab', { name: new RegExp(`^${name}`) }).click() }
+  const part = (name) => page.locator(`[data-hook-part="${name}"]`)
+  for (const [name, key] of [['Connexion', 'connection'], ['Conditions', 'trigger'], ['Agent', 'agent'], ['Garde-fous', 'guards']]) {
+    await go(name)
+    await part(key).waitFor()
   }
-  await go('Prompt')
-  assert.match(await page.getByRole('textbox', { name: 'Prompt', exact: true }).inputValue(), /Traite l'issue #\{\{payload\.issue\.number\}\}/)
+  // The bench has a part of the same name: the one of the settings comes first.
+  await work.getByRole('tab', { name: 'Prompt', exact: true }).first().click()
+  const prompt = page.getByRole('textbox', { name: 'Prompt', exact: true })
+  assert.match(await prompt.inputValue(), /Traite l'issue #\{\{payload\.issue\.number\}\}/)
   await go('Connexion')
 
   // Address and secret as copied into GitHub.
-  const url = await page.locator('code').first().textContent()
+  const url = await page.locator('[data-hook-url]').textContent()
   assert.match(url, /\/api\/hooks\/[\w-]{20,}$/)
   await page.getByRole('button', { name: 'Afficher le secret' }).click()
-  await page.locator('code', { hasText: /^[0-9a-f]{64}$/ }).waitFor()
+  await page.locator('[data-hook-secret=shown]').filter({ hasText: /^[0-9a-f]{64}$/ }).waitFor()
 
   // Test bench: without received calls, starts from template example and immediately
   // shows what automation would do, including rendered prompt.
-  const bench = page.getByRole('region', { name: 'Banc d’essai' })
+  const words = bench.locator('[data-hook-out]')
   await bench.getByText('Cet appel lancerait une session, sujet « 42 ».').waitFor({ timeout: 15000 })
   assert.equal(await page.locator('[aria-label="Non remplie"]').count(), 0)
-  assert.match(await bench.locator('pre').first().textContent(), /Traite l'issue #42 « Crash on startup when the cache is empty »/)
-  await bench.getByRole('switch', { name: 'Message complet' }).click()
-  assert.match(await bench.locator('pre').first().textContent(), /\[Sillage automation “Issues étiquetées”/)
-  await bench.getByRole('switch', { name: 'Message complet' }).click()
+  assert.match(await words.textContent(), /Traite l'issue #42 « Crash on startup when the cache is empty »/)
+  await bench.locator('[data-hook-full]').click()
+  assert.match(await words.textContent(), /\[Sillage automation “Issues étiquetées”/)
+  await bench.locator('[data-hook-full]').click()
   await page.screenshot({ path: join(shots, 'automations-launch.png') })
 
   // Example variant: another label; failed condition explains itself on both sides.
@@ -140,7 +142,7 @@ try {
   // Call can be edited in place: body scrolls in editor, verdict follows typing.
   await pick('Exemple : GitHub : issue étiquetée « sillage »')
   await bench.getByRole('tab', { name: 'Appel' }).click()
-  await bench.getByRole('tab', { name: 'Modifier' }).click()
+  await bench.locator('[data-hook-by-hand=false]').click()
   const scroller = bench.locator('.cm-scroller')
   assert.ok(await scroller.evaluate((node) => node.scrollHeight > node.clientHeight), 'le corps doit dépasser et défiler')
   await scroller.evaluate((node) => { node.scrollTop = 200 })
@@ -152,23 +154,22 @@ try {
   await bench.getByText('Modifié à la main.').waitFor()
   await page.screenshot({ path: join(shots, 'automations-test-call.png') })
   await bench.getByRole('tab', { name: 'Prompt' }).click()
-  assert.match(await bench.locator('pre').first().textContent(), /Traite l'issue #7 « Typed by hand »/)
+  assert.match(await words.textContent(), /Traite l'issue #7 « Typed by hand »/)
 
   // “Copy as curl”: server-signed command executed for real. Ping passes signature
   // then gets filtered: nothing launches, but entire HTTP path runs and call is journaled.
   await pick(/Exemple : GitHub : ping/)
-  await bench.getByRole('tab', { name: 'Appel' }).click()
-  await bench.getByRole('button', { name: 'Copier en curl' }).click()
-  const command = await bench.locator('pre', { hasText: 'curl' }).textContent()
+  await bench.locator('[data-hook-curl]').click()
+  const command = await bench.locator('.hook-command').locator('code, pre').last().textContent()
   assert.match(command, /x-hub-signature-256: sha256=[0-9a-f]{64}/)
   const output = execFileSync('bash', ['-c', command], { encoding: 'utf8' })
   assert.equal(JSON.parse(output).verdict, 'filtered', output)
-  await views.getByRole('link', { name: 'Historique', exact: true }).click()
-  const journal = page.getByRole('region', { name: 'Historique', exact: true })
-  await journal.getByText('Condition 1 non remplie : `headers.x-github-event` vaut « ping ».').waitFor({ timeout: 15000 })
+  await go('Passages')
+  const call = page.locator('[data-hook-call=filtered]').first()
+  await call.getByText(/condition 1 non remplie : `headers.x-github-event` vaut « ping »/i).waitFor({ timeout: 15000 })
   await page.screenshot({ path: join(shots, 'automations-journal.png') })
   // Received call can be tested with one click, placing it on bench.
-  await journal.getByRole('button', { name: 'Essayer' }).first().click()
+  await call.getByRole('button', { name: 'Essayer sur le banc' }).click()
   await bench.getByRole('combobox', { name: 'Appel testé' }).filter({ hasText: /Reçu .* : ping/ }).waitFor()
   await bench.getByText(/Cet appel serait ignoré\. Condition 1/).waitFor({ timeout: 15000 })
 
@@ -178,43 +179,45 @@ try {
 
   // Explorer: filter a field, insert it into prompt.
   await bench.getByRole('tab', { name: 'Appel' }).click()
-  await bench.getByRole('tab', { name: 'Explorer' }).click()
   await bench.getByRole('button', { name: 'Insérer {{payload.repository}} dans le prompt' }).click()
   // Without cursor position, field appends to prompt rather than prepending.
-  assert.match(await page.getByRole('textbox', { name: 'Prompt', exact: true }).inputValue(), /l'issue\. \{\{payload\.repository\}\}$/)
+  assert.match(await prompt.inputValue(), /l'issue\. \{\{payload\.repository\}\}$/)
+  await go('Tester')
   await bench.getByRole('button', { name: 'Filtrer sur payload.sender.login', exact: true }).click()
+  await part('trigger').waitFor()
   const paths = await page.getByLabel('Champ').evaluateAll((inputs) => inputs.map((input) => input.value))
   assert.ok(paths.includes('payload.sender.login'), paths.join(', '))
 
   // Script skipping call: bench says so immediately and shows its result.
   await page.getByRole('button', { name: 'Ajouter un script' }).click()
-  const editor = page.getByRole('region', { name: 'Conditions', exact: true }).locator('.cm-content')
+  const editor = part('trigger').locator('.cm-content')
   await editor.click()
   await page.keyboard.press('Control+a')
   await page.keyboard.type("export default (event) => event.payload.sender.login === 'alex' ? { skip: 'auteur exclu' } : { vars: {} }")
   await bench.getByText('Cet appel serait ignoré. Écarté par le script : auteur exclu').waitFor({ timeout: 10000 })
   await bench.getByRole('tab', { name: 'Script' }).click()
-  assert.match(await bench.locator('pre').first().textContent(), /"skip": "auteur exclu"/)
+  assert.match(await bench.locator('[data-hook-script-says]').textContent(), /"skip": "auteur exclu"/)
   await page.screenshot({ path: join(shots, 'automations-script.png') })
 
   // Session is configurable here too: maximum duration.
   await go('Garde-fous')
-  await page.getByLabel('Durée maximale (min)').fill('20')
-  await page.getByRole('region', { name: 'Garde-fous', exact: true }).scrollIntoViewIfNeeded()
+  await part('guards').getByRole('spinbutton', { name: 'Durée au plus' }).fill('20')
   await page.screenshot({ path: join(shots, 'automations-session.png') })
 
   // Save then reread: settings persisted.
-  await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await page.getByText('Modifications non enregistrées').waitFor({ state: 'detached' })
+  const save = page.locator('[data-webhook-save]')
+  await save.click()
+  await save.and(page.locator(':disabled, [aria-disabled=true]')).waitFor()
   const saved = (await (await context.request.get(`${base}/api/schedules`)).json()).find((task) => task.id === taskId)
   assert.ok(saved.webhook.script.includes('auteur exclu'))
   assert.ok(saved.webhook.conditions.rules.some((rule) => rule.path === 'payload.sender.login' && rule.value === 'alex'))
   assert.match(saved.prompt, /\{\{payload\.repository\}\}/)
   assert.equal(saved.maxDurationMinutes, 20)
 
-  // Rename from header with one click.
-  await page.getByRole('heading', { name: 'Issues étiquetées' }).getByRole('button').click()
-  await page.getByLabel('Nom', { exact: true }).fill('Issues à traiter')
+  // Its name changes at once, from « Plus ».
+  await page.getByRole('banner').or(work.locator('header')).first().getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Renommer', exact: true }).click()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Nom', exact: true }).fill('Issues à traiter')
   await page.keyboard.press('Enter')
   await page.getByRole('heading', { name: 'Issues à traiter' }).waitFor()
 
@@ -227,14 +230,12 @@ try {
   await english.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
   const en = await english.newPage()
   en.on('pageerror', (error) => errors.push(error.message))
-  await en.goto(`${base}/p/${project.id}/schedules/${taskId}`)
-  await en.getByRole('navigation', { name: 'Automation', exact: true }).getByRole('link', { name: 'History', exact: true }).click()
-  await en.getByText('Condition 1 not met: `headers.x-github-event` is “ping”.').first().waitFor()
-  await en.getByRole('navigation', { name: 'Automation', exact: true }).getByRole('link', { name: 'Configuration', exact: true }).click()
-  await en.getByRole('navigation', { name: 'Configuration sections', exact: true }).getByRole('link', { name: 'Conditions', exact: true }).click()
-  await en.getByRole('button', { name: 'Remove', exact: true }).click()
+  await en.goto(`${base}/p/${project.id}/schedules/${taskId}?view=history`)
+  await en.getByText(/condition 1 not met: `headers.x-github-event` is “ping”/i).first().waitFor()
+  await en.goto(`${base}/p/${project.id}/schedules/${taskId}?section=trigger`)
+  await en.locator('[data-hook-script=remove]').click()
   await en.getByRole('button', { name: 'Add a script' }).click()
-  assert.match(await en.locator('.cm-content').textContent(), /Receives the call/)
+  assert.match(await en.locator('[data-hook-part=trigger] .cm-content').textContent(), /Receives the call/)
   await english.close()
 
   // On a phone.

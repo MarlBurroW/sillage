@@ -15,14 +15,14 @@ import { BranchesSection } from '../panel/git/BranchesSection'
 import { splitPath } from '../panel/git/change-kind'
 import { CommitsSection } from '../panel/git/CommitsSection'
 import { useGitPane } from '../panel/git/context'
-import { OperationBanner } from '../panel/git/RepoHeader'
-import { AloneSection } from '../panel/git/Section'
+import { OperationBanner } from '../panel/git/OperationBanner'
 import { StashesSection } from '../panel/git/StashesSection'
 import { useChangeDiff, useChangePage, useChanges, useCommitChoice, type ChangeSide } from '../panel/git/use-changes'
 import { useCommitDraft } from '../panel/git/use-commit-draft'
 import { useRepoActions } from '../panel/git/use-repo-actions'
 import { useSessionWatch } from '../pull-requests/WatchButton'
-import { WatchDialog, WatchIcon, watchStatus } from '../pull-requests/WatchDialog'
+import { WatchDialog } from '../pull-requests/WatchDialog'
+import { WatchIcon, watchStatus } from '../pull-requests/watch-marks'
 import { WorktreeStateIcon } from '../WorktreeTag'
 import { Button, ContextMenu, ContextMenuItem, EmptyState, ListGroup, ListRow, Screen, ScreenButton, ScreenHeader, ScrollArea, TabStrip, Tile, TileGrid, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
@@ -107,7 +107,7 @@ export function GitScreen({ repo, refresh, notice }: {
             <Sheet.Header title={t(over === 'branches' ? 'git.branches.title' : 'git.stash.title')} onBack={() => setOver('menu')} />
             <Sheet.Body className="px-0!">
               {notice}
-              <AloneSection value>{over === 'branches' ? <BranchesSection repo={repo} /> : <StashesSection repo={repo} />}</AloneSection>
+              {over === 'branches' ? <BranchesSection repo={repo} /> : <StashesSection repo={repo} />}
             </Sheet.Body>
           </> : <RepoMenu repo={repo} actions={actions} changes={changes} draft={draft} refresh={refresh} go={setOver} show={show} />}
         </Sheet.Content>

@@ -1,32 +1,23 @@
-import { ShowOnDiskButton } from '../../NativeFiles'
-import { ChevronRight, Loader, Undo2, X, FileCode } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, Undo2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { CheckpointFile } from '@sillage/protocol'
 import type { TurnCheckpoint } from '../../../lib/chat-fold'
 import { sumLines, useCheckpointFileDiff } from '../../../lib/checkpoints'
 import { parseUnifiedDiff } from '../../../lib/diff'
+import { usePanelCheckpointFile } from '../../../lib/panel'
+import { useRovingFocus } from '../../../lib/roving-focus'
 import { useTranslate } from '../../../lib/i18n'
-import { DiffHunks } from '../../DiffHunks'
 import { ChangedFileLine, DiffNote } from '../../phone/ChangedFile'
 import { DiffSheet } from '../../phone/DiffSheet'
 import { PanelPage, usePhonePanel } from '../../phone/PanelPage'
-import { Button, IconButton, cx } from '../../ui'
+import { Button, IconButton, PageStrip, StateTile, StripButton, StripSpace, Tooltip, cx } from '../../ui'
+import { Changed, ToolHead } from '../ToolLine'
 import { CHANGE_KINDS, splitPath } from './change-kind'
 import { useGitPane } from './context'
+import { DiffBody, DiffScroll } from './DiffScroll'
+import { heightOf, useDiffScroll, type ScrolledFile } from './use-diff-scroll'
 
-/**
- * Single-turn changes temporarily replace repository-wide Git view, asking what changed in this
- * turn rather than working directory. Diffs come from snapshots instead of disk rewritten by later
- * turns.
- */
-export function TurnChangesView({
-  conversationId,
-  checkpoint,
-  label,
-  canRestore,
-  onRestore,
-  onClose,
-}: {
+interface TurnChangesProps {
   conversationId: string
   checkpoint: TurnCheckpoint
   /** Opening message prefix identifying the turn. */
@@ -34,30 +25,95 @@ export function TurnChangesView({
   canRestore: boolean
   onRestore: (checkpoint: TurnCheckpoint) => void
   onClose: () => void
-}) {
+}
+
+/**
+ * Single-turn changes temporarily replace repository-wide Git view, asking what changed in this
+ * turn rather than working directory. Diffs come from snapshots instead of disk rewritten by later
+ * turns.
+ */
+export function TurnChangesView(props: TurnChangesProps) {
+  return usePhonePanel() !== null ? <PhoneTurn {...props} /> : <DeskTurn {...props} />
+}
+
+function useTurnDiff(conversationId: string, checkpointKey: string, path: string, oldPath: string | null) {
+  const { data, error, isPending } = useCheckpointFileDiff(conversationId, checkpointKey, path, oldPath, true)
+  const parsed = useMemo(() => (data ? (parseUnifiedDiff(data.patch)[0] ?? null) : null), [data])
+  return { data, error, isPending, parsed }
+}
+
+/** Beside a page: the files of the turn, and the lines of all of them in one scroll, as before a commit. */
+function DeskTurn({ conversationId, checkpoint, label, canRestore, onRestore, onClose }: TurnChangesProps) {
+  const t = useTranslate()
+  const { openFile } = useGitPane()
+  const { added, removed } = sumLines(checkpoint)
+  const files = useMemo<ScrolledFile[]>(() => checkpoint.files.map((file) => ({ ...file, id: file.path })), [checkpoint])
+  const ids = useMemo(() => files.map((file) => file.id), [files])
+  const scrolling = useDiffScroll(ids)
+  const { show } = scrolling
+  const list = useRovingFocus<HTMLDivElement>({ rows: '.tool-file' })
+  const lines = useCallback((file: ScrolledFile) => <TurnLines conversationId={conversationId} checkpointKey={checkpoint.key} file={file} />, [conversationId, checkpoint.key])
+  // The one clicked in the thread comes up.
+  const asked = usePanelCheckpointFile()
+  useEffect(() => { if (asked && ids.includes(asked.path)) show(asked.path) }, [asked, ids, show])
+
+  return (
+    <PanelPage title={t('checkpoint.view.title')}>
+      <PageStrip label={t('checkpoint.view.title')} className="git-strip">
+        <IconButton size="sm" label={t('checkpoint.view.close')} onClick={onClose}><ArrowLeft size={16} /></IconButton>
+        {label ? <span className="git-about" title={label}>{label}</span> : null}
+        <StripSpace />
+        {canRestore ? <StripButton icon={<Undo2 />} label={t('checkpoint.restore.action')} onClick={() => onRestore(checkpoint)} /> : null}
+      </PageStrip>
+      <div className="git-body">
+        {files.length === 0 ? <StateTile icon={<Undo2 size={22} />} title={t('changes.history.none')} text={t('checkpoint.view.empty')} /> : (
+          <div className="git-review">
+            <div ref={list} className="git-files" role="group" aria-label={t('checkpoint.view.title')}>
+              <ToolHead>
+                <span className="truncate">{t(files.length > 1 ? 'changes.files.countMany' : 'changes.files.countOne', { count: files.length })}{checkpoint.truncated ? ` ${t('checkpoint.summary.truncated')}` : ''}</span>
+                <span className="flex-1" /><span className="mr-[7px] flex gap-2 font-normal"><Changed added={added} removed={removed} /></span>
+              </ToolHead>
+              {files.map((file) => <TurnFile key={`${file.path}\0${file.oldPath ?? ''}`} file={file} current={scrolling.reading === file.id} onOpen={() => show(file.id)} />)}
+              {checkpoint.excluded > 0 ? <Tooltip label={t('checkpoint.view.excluded.hint')}><p className="tool-say" tabIndex={0}>{t('checkpoint.view.excluded', { count: checkpoint.excluded })}</p></Tooltip> : null}
+              {checkpoint.restored ? <p className="tool-say">{t('checkpoint.restored.badge')}</p> : null}
+            </div>
+            <DiffScroll files={files} label={t('git.changes.lines')} scrolling={scrolling} scope={conversationId} onOpenFile={openFile}>{lines}</DiffScroll>
+          </div>
+        )}
+      </div>
+    </PanelPage>
+  )
+}
+
+function TurnFile({ file, current, onOpen }: { file: ScrolledFile; current: boolean; onOpen: () => void }) {
+  const t = useTranslate()
+  const kind = CHANGE_KINDS[file.kind]
+  return (
+    <div className="tool-file" data-path={file.path} data-current={current ? '' : undefined}>
+      <Tooltip label={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}>
+        <button type="button" className="tool-file-open" aria-current={current ? 'true' : undefined} onClick={onOpen}>
+          <span className={cx('tool-letter', kind.tone)} aria-label={t(kind.label)}>{kind.letter}</span>
+          <span className="min-w-0 flex-1 truncate">{splitPath(file.path).name}</span>
+          <Changed added={file.added ?? 0} removed={file.removed ?? 0} />
+        </button>
+      </Tooltip>
+    </div>
+  )
+}
+
+function TurnLines({ conversationId, checkpointKey, file }: { conversationId: string; checkpointKey: string; file: ScrolledFile }) {
+  const { data, error, isPending, parsed } = useTurnDiff(conversationId, checkpointKey, file.path, file.oldPath ?? null)
+  return <DiffBody path={file.path} loading={isPending} error={error} file={parsed} truncated={data?.truncated} height={heightOf(file)} />
+}
+
+/** On a phone, a line per file, whose diff takes the screen. */
+function PhoneTurn({ conversationId, checkpoint, label, canRestore, onRestore }: TurnChangesProps) {
   const t = useTranslate()
   const { added, removed } = sumLines(checkpoint)
-  const phone = usePhonePanel() !== null
 
   return (
     <PanelPage title={t('checkpoint.view.title')} detail={label ? <span className="truncate" title={label}>{label}</span> : null}>
     <div className="flex min-h-0 flex-1 flex-col phone:overflow-y-auto phone:overscroll-contain">
-      {phone ? null : <div className="surface sticky top-0 z-10 flex items-center gap-1.5 border-b border-line px-2.5 py-1.5">
-        <span className="min-w-0 flex-1">
-          <span className="block text-[0.6875rem] font-semibold tracking-wide text-ink-faint uppercase">
-            {t('checkpoint.view.title')}
-          </span>
-          {label ? (
-            <span className="block truncate text-[0.75rem] text-ink-soft" title={label}>
-              {label}
-            </span>
-          ) : null}
-        </span>
-        <IconButton label={t('checkpoint.view.close')} size="sm" onClick={onClose}>
-          <X size={14} />
-        </IconButton>
-      </div>}
-
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line/60 px-2.5 py-1.5 text-[0.6875rem] text-ink-faint">
         <span>
           {checkpoint.files.length > 1
@@ -78,10 +134,8 @@ export function TurnChangesView({
         <p className="px-2.5 py-2 text-xs text-ink-faint">{t('checkpoint.view.empty')}</p>
       ) : null}
 
-      {checkpoint.files.map((file) => phone ? (
+      {checkpoint.files.map((file) => (
         <PhoneFileRow key={`${file.path}\0${file.oldPath ?? ''}`} conversationId={conversationId} checkpointKey={checkpoint.key} file={file} />
-      ) : (
-        <FileRow key={`${file.path}\0${file.oldPath ?? ''}`} conversationId={conversationId} checkpointKey={checkpoint.key} file={file} />
       ))}
 
       {canRestore ? (
@@ -99,7 +153,6 @@ export function TurnChangesView({
   )
 }
 
-/** On a phone, a row whose diff takes the screen. */
 function PhoneFileRow({ conversationId, checkpointKey, file }: { conversationId: string; checkpointKey: string; file: CheckpointFile }) {
   const [open, setOpen] = useState(false)
   return <>
@@ -111,107 +164,10 @@ function PhoneFileRow({ conversationId, checkpointKey, file }: { conversationId:
 function TurnDiffSheet({ conversationId, checkpointKey, file, onClose }: { conversationId: string; checkpointKey: string; file: CheckpointFile; onClose: () => void }) {
   const t = useTranslate()
   const { openFile } = useGitPane()
-  const { data, error, isPending } = useCheckpointFileDiff(conversationId, checkpointKey, file.path, file.oldPath, true)
-  const parsed = useMemo(() => (data ? (parseUnifiedDiff(data.patch)[0] ?? null) : null), [data])
+  const { data, error, isPending, parsed } = useTurnDiff(conversationId, checkpointKey, file.path, file.oldPath)
   return (
     <DiffSheet path={file.path} hunks={parsed?.hunks ?? []} onClose={onClose} citable
       note={<DiffNote loading={isPending} error={error} empty={data !== undefined && !parsed?.hunks.length} binary={parsed?.status === 'binary'} truncated={data?.truncated} />}
       footer={openFile && file.kind !== 'deleted' ? <Button variant="secondary" className="w-full" onClick={() => { onClose(); openFile(file.path) }}>{t('git.changes.open')}</Button> : undefined} />
-  )
-}
-
-/** Turn-changed file expandable to diff using the Git tab's row. */
-function FileRow({
-  conversationId,
-  checkpointKey,
-  file,
-}: {
-  conversationId: string
-  checkpointKey: string
-  file: CheckpointFile
-}) {
-  const t = useTranslate()
-  const { openFile } = useGitPane()
-  const [open, setOpen] = useState(false)
-  const kind = CHANGE_KINDS[file.kind]
-  const { dir, name } = splitPath(file.path)
-
-  return (
-    <div className="border-b border-line/60">
-      <div className="group/change flex items-center gap-0.5 pr-1 hover:bg-surface-high" data-path={file.path}>
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          className="flex h-8 min-w-0 flex-1 items-center gap-1.5 py-1 pl-2 text-left"
-        >
-          <ChevronRight size={12} className={cx('shrink-0 text-ink-faint transition-transform', open && 'rotate-90')} />
-          <span
-            className={cx('w-3 shrink-0 text-center font-mono text-[0.625rem] font-semibold', kind.tone)}
-            title={t(kind.label)}
-            aria-label={t(kind.label)}
-          >
-            {kind.letter}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[0.8125rem]" title={file.path}>
-            <span className="text-ink-faint">{dir}</span>
-            <span className="text-ink-soft">{name}</span>
-            {file.oldPath ? (
-              <span className="text-ink-faint"> · {t('git.changes.renamedFrom', { path: file.oldPath })}</span>
-            ) : null}
-          </span>
-          {file.added ? <span className="shrink-0 font-mono text-[0.625rem] text-positive">+{file.added}</span> : null}
-          {file.removed ? <span className="shrink-0 font-mono text-[0.625rem] text-critical">-{file.removed}</span> : null}
-        </button>
-        {openFile && file.kind !== 'deleted' ? (
-          <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/change:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-            <ShowOnDiskButton path={file.path} scope={conversationId} />
-            <IconButton label={t('git.changes.open')} size="sm" onClick={() => openFile(file.path)}>
-              <FileCode size={14} />
-            </IconButton>
-          </div>
-        ) : null}
-      </div>
-      {open ? <FileDiffBody conversationId={conversationId} checkpointKey={checkpointKey} file={file} /> : null}
-    </div>
-  )
-}
-
-function FileDiffBody({
-  conversationId,
-  checkpointKey,
-  file,
-}: {
-  conversationId: string
-  checkpointKey: string
-  file: CheckpointFile
-}) {
-  const t = useTranslate()
-  const { data, error, isPending } = useCheckpointFileDiff(conversationId, checkpointKey, file.path, file.oldPath, true)
-  const parsed = useMemo(() => (data ? (parseUnifiedDiff(data.patch)[0] ?? null) : null), [data])
-
-  return (
-    <div className="border-t border-line/60 bg-sunken/40">
-      {isPending ? (
-        <p className="flex items-center gap-1.5 px-2.5 py-1.5 text-[0.6875rem] text-ink-faint">
-          <Loader size={11} className="animate-spin" />
-          {t('git.changes.diffLoading')}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-critical sg-notice-message">
-          {error instanceof Error ? error.message : t('changes.diff.error')}
-        </p>
-      ) : null}
-      {data && (!parsed || parsed.hunks.length === 0) ? (
-        <p className="px-2.5 py-1.5 text-[0.6875rem] text-ink-faint">
-          {parsed?.status === 'binary' ? t('changes.file.binary') : t('git.changes.diffEmpty')}
-        </p>
-      ) : null}
-      {parsed && parsed.hunks.length > 0 ? <DiffHunks hunks={parsed.hunks} path={file.path} citable /> : null}
-      {data?.truncated ? (
-        <p className="px-2.5 py-1.5 text-[0.6875rem] sg-notice sg-notice-caution sg-notice-message">{t('changes.diff.truncated')}</p>
-      ) : null}
-    </div>
   )
 }

@@ -215,6 +215,7 @@
     "apps/web/src/components/chat/SkillsControl.tsx": [
       {
         "comparison": "isAcpAgent(config.agent)",
+        "count": 2,
         "reason": "The built-in CLIs find the library by themselves or list what they loaded; an added agent has no channel for either and receives only the skills picked in a message, so the panel must not say otherwise."
       }
     ],
@@ -258,6 +259,44 @@
       {
         "comparison": "isAcpAgent(agent)",
         "reason": "A built-in CLI has a version Sillage targets and options of its own. An added agent has a definition an administrator wrote, with its check and its removal: another tab."
+      }
+    ],
+    "apps/web/src/components/settings/DeskApiKeys.tsx": [
+      {
+        "comparison": "form.agent === 'claude'",
+        "reason": "The key form's permission select for Claude, as on ApiTokensSettingsPage."
+      },
+      {
+        "comparison": "form.agent === 'antigravity'",
+        "count": 2,
+        "reason": "Its permission select for Antigravity, then the Google account it goes with."
+      },
+      {
+        "comparison": "form.agent === 'grok'",
+        "reason": "Its permission select for Grok."
+      },
+      {
+        "comparison": "next.agent === 'antigravity'",
+        "reason": "Narrows AccountChoice's result to Antigravity's configuration."
+      },
+      {
+        "comparison": "config.agent !== 'claude'",
+        "reason": "Claude's effort is an enum without a CLI default, as in ApiTokenPermissionsEditor."
+      }
+    ],
+    "apps/web/src/components/settings/api-key-form.ts": [
+      {
+        "comparison": "agent === 'antigravity'",
+        "count": 2,
+        "reason": "Antigravity's Google account decides the model list, and the key keeps that configuration whole."
+      },
+      {
+        "comparison": "config.agent === 'claude'",
+        "reason": "The key form writes the permission mode it offers for Claude. Candidate, with the entries of the two pages that draw it: a per-CLI permission table that the form and the composer share."
+      },
+      {
+        "comparison": "config.agent === 'grok'",
+        "reason": "The key form writes the permission mode it offers for Grok."
       }
     ],
     "apps/web/src/lib/account-name.ts": [
@@ -307,16 +346,7 @@
     "apps/web/src/routes/ApiTokensSettingsPage.tsx": [
       {
         "comparison": "agent === 'antigravity'",
-        "count": 3,
-        "reason": "The token form chooses Antigravity's Google account, whose sign-in decides the model list, and keeps that configuration. Part of the form's hand-written permission controls below."
-      },
-      {
-        "comparison": "config.agent === 'claude'",
-        "reason": "The token form writes the permission mode it offers for Claude. Candidate, with the entries below: a per-CLI permission table that the form and the composer share."
-      },
-      {
-        "comparison": "config.agent === 'grok'",
-        "reason": "The token form writes the permission mode it offers for Grok."
+        "reason": "The token form chooses Antigravity's Google account and its permission mode together. Part of the form's hand-written permission controls below."
       },
       {
         "comparison": "agent === 'claude'",
@@ -331,16 +361,16 @@
         "reason": "The token form's permission select for Grok."
       }
     ],
-    "apps/web/src/routes/DraftConversationPage.tsx": [
-      {
-        "comparison": "effective.agent === 'antigravity'",
-        "reason": "Drafts list Antigravity's slash commands in the chosen account's home. The Grok and Copilot adapters accept a home too, but their drafts keep listing the CLI sign-in's commands, as before. Candidate for an ACCOUNT_SOURCES flag."
-      }
-    ],
     "apps/web/src/routes/conversation/use-thread-model.ts": [
       {
         "comparison": "conversation?.agent === 'claude'",
         "reason": "Reads Claude's account list (useClaudeAccounts) so that an API-key account, billed per use, shows an amount instead of the CLI sign-in's plan. Candidate: the account summaries of useAgentAccounts, whose kind is apiKey for Codex, Grok and Antigravity API keys too; switching would change what those sessions show."
+      }
+    ],
+    "apps/web/src/routes/draft/use-draft.ts": [
+      {
+        "comparison": "config.agent === 'antigravity'",
+        "reason": "Drafts list Antigravity's slash commands in the chosen account's home. The Grok and Copilot adapters accept a home too, but their drafts keep listing the CLI sign-in's commands, as before. Candidate for an ACCOUNT_SOURCES flag."
       }
     ],
     "packages/protocol/src/permission-choice.ts": [

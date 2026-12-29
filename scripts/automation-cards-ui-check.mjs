@@ -23,7 +23,7 @@ try {
   const tasks = [
     task('Veille OpenCode', 'claude', 'noosoooxooooo'),
     task('Revue des PR', 'codex', 'ooxooosoooor'),
-    task('Alerte CI', 'opencode', 'ooooooxoooxx', { webhook: { trippedAt: null }, cadence: { kind: 'webhook' }, nextRunAt: null }),
+    task('Alerte CI', 'opencode', 'ooooooxoooxx', { webhook: { trippedAt: null, template: 'generic', verification: { kind: 'hmac', header: 'x-hub-signature-256' }, conditions: { match: 'all', rules: [] }, script: null }, cadence: { kind: 'webhook' }, nextRunAt: null }),
     task('Bilan de la semaine', 'claude', 'ooosoooostoo', { enabled: false, nextRunAt: null }),
     task('Relecture des changements en attente de validation', 'codex', ''),
   ]
@@ -36,42 +36,42 @@ try {
     await view.goto(path)
     await view.locator('html[data-theme="' + theme + '"]').waitFor()
     const list = view.locator('main ul').filter({ has: view.locator('[data-schedule]') }).first()
-    return { list, card: (i) => list.locator('[data-schedule="' + tasks[i].name + '"]') }
+    const card = (i) => list.locator('[data-schedule="' + tasks[i].name + '"]')
+    return { list, card, line: (i) => view.locator('main [data-schedule="' + tasks[i].name + '"]') }
   }
 
-  // A card per automation, with its last runs as segments one points at.
+  // A line per automation, its last five runs as bars one points at, every run on its page.
   {
-    const { list, card } = await open(page, 'dark')
-    const first = card(0)
-    const history = first.getByRole('button', { name: t('schedule.history', { count: 13 }), exact: true })
-    await history.waitFor()
-    if (shots) await list.screenshot({ path: join(shots, 'desktop.png'), animations: 'disabled' })
-    assert.ok(await list.evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth))
-    const segments = first.locator('button[aria-pressed]')
-    assert.equal(await segments.count(), 12)
-    assert.equal(await segments.last().getAttribute('aria-pressed'), 'true')
-    await segments.nth(6).hover()
-    await history.getByText(t('schedule.run.failed'), { exact: true }).waitFor()
-    await page.mouse.move(0, 0)
-    await history.getByText(t('schedule.run.succeeded'), { exact: true }).waitFor()
-    await segments.nth(2).focus()
-    await history.getByText(t('schedule.run.skipped'), { exact: true }).waitFor()
-    await history.click()
-    assert.equal(await first.locator('ul > li').count(), 13)
-    assert.ok(await first.evaluate((node) => node.scrollWidth <= node.clientWidth))
-    await history.click()
-    const title = first.getByRole('button', { name: tasks[0].name, exact: true })
-    assert.equal(await first.locator('dl').count(), 0)
-    await title.click()
-    await first.locator('dl').waitFor()
-    await title.click()
-    assert.equal(await card(1).getByRole('button', { name: t('schedule.action.runNow') }).count(), 0)
-    await card(2).getByRole('link', { name: t('automation.action.configure') }).waitFor()
-    await card(3).getByRole('switch', { checked: false }).waitFor()
-    await card(4).getByText(t('schedule.history.empty')).waitFor()
-    await first.getByRole('button', { name: t('actions.more'), exact: true }).click()
-    await page.getByRole('menuitem', { name: t('schedule.action.edit'), exact: true }).waitFor()
-    await page.keyboard.press('Escape')
+    const { line } = await open(page, 'dark')
+    const first = line(0)
+    await first.waitFor()
+    if (shots) await page.screenshot({ path: join(shots, 'desktop.png'), animations: 'disabled' })
+    const bars = first.locator('[data-run]')
+    assert.deepEqual(await bars.evaluateAll((nodes) => nodes.map((node) => node.dataset.run)), ['succeeded', 'succeeded', 'succeeded', 'succeeded', 'succeeded'])
+    // Under the pointer as from a screen reader, a bar says how it went and when.
+    const failed = line(2).locator('[data-run=failed]').first()
+    assert.match(await failed.getAttribute('aria-label'), new RegExp(`^${t('automations.run.failed')}, `))
+    await failed.hover()
+    await page.getByRole('tooltip').getByText(t('automations.run.failed'), { exact: true }).first().waitFor()
+    // The last run is said in words, a failure with its date.
+    await line(2).getByText(t('automations.run.failed'), { exact: true }).first().waitFor()
+    await line(1).getByText(t('automations.run.running'), { exact: true }).waitFor()
+    await line(4).getByText(t('automations.last.never'), { exact: true }).waitFor()
+    // A webhook is started by what calls it: its line leads to its settings instead.
+    assert.equal(await line(2).getByRole('button', { name: t('schedule.action.runNow') }).count(), 0)
+    await line(2).getByRole('link', { name: t('automation.action.configure') }).waitFor()
+    await line(3).getByRole('switch', { checked: false }).waitFor()
+    await line(3).getByText(t('schedule.state.paused'), { exact: true }).waitFor()
+    // While one runs, a second is not offered.
+    assert.equal(await line(1).locator('[data-run-task]').getAttribute('aria-disabled'), 'true')
+    // The same actions under « Plus » and under a right click.
+    for (const reach of [() => first.getByRole('button', { name: t('actions.more'), exact: true }).click(), () => first.click({ button: 'right' })]) {
+      await reach()
+      await page.getByRole('menuitem', { name: t('schedule.action.edit'), exact: true }).waitFor()
+      await page.getByRole('menuitem', { name: t('schedule.action.delete'), exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('menu').waitFor({ state: 'detached' })
+    }
   }
 
   // On a phone, a line each: how it went last and its switch; held, what can be done; tapped, its page with every run.

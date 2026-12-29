@@ -21,14 +21,16 @@ variantes fois exécutions par variante.
 ## Lancer un benchmark
 
 1. Choisis **Benchmarks** dans le rail (dans son menu **Plus** sauf si tu le gardes
-   visible), puis **Nouveau benchmark**.
+   visible). La page liste tes benchmarks et les retrouve par nom, prompt ou variante. Clique sur
+   **Nouveau benchmark**.
 2. Donne-lui un **Nom** et écris le **Prompt** : la même demande
    que reçoit chaque variante. Dis quoi produire et où.
 3. Ajoute si tu veux des **Fichiers de départ** : des fichiers que chaque exécution reçoit
    avec le prompt, comme pièces jointes de son premier message. Les images, comme une image de
    référence, s’affichent sous le prompt sur la page du benchmark.
-4. Sous **Variantes**, ajoute une ligne par configuration à comparer : le CLI, le
-   modèle et l’effort. Ne fais varier qu’une chose à la fois pour lire le résultat.
+4. Sous **Variantes**, ajoute une variante par configuration à comparer : le CLI, le
+   modèle et l’effort. Clique sur une variante pour la régler ou la nommer. Ne fais varier qu’une
+   chose à la fois pour lire le résultat.
    **Ajouter des modèles** ajoute plusieurs modèles d’un coup, et
    **Presets** charge ou enregistre une composition. Glisse les variantes pour les
    ordonner, ou trie-les par prix, effort ou CLI. Un lancement prend 12 variantes au plus, un
@@ -41,6 +43,10 @@ variantes fois exécutions par variante.
    tourne dans son dossier : le code de sortie 0 veut dire réussi, tout autre code échoué. La
    réponse finale se trouve dans le fichier nommé par `SILLAGE_RESPONSE_FILE`.
 7. Clique sur **Lancer le benchmark**.
+
+Tu peux quitter le formulaire pour lire une session ou un autre benchmark : ce que tu as écrit est là
+à ton retour, tant que tu ne recharges pas Sillage. Sur un ordinateur, **Repartir de zéro**
+le vide.
 
 > [!NOTE]
 > Les exécutions se font sans surveillance. Un mode de permission qui demande bloque l’exécution
@@ -64,7 +70,8 @@ vérification.
 
 ## Lire les résultats
 
-La page du benchmark a des onglets :
+Sur un ordinateur, la page du benchmark s’ouvre sur **Comparer** dès qu’un run est
+terminé. Ses onglets :
 
 - **Mesures** : un tableau avec, pour chaque variante, la médiane de ses
   exécutions réussies pour **Durée**, **Premier texte**, les
@@ -73,24 +80,26 @@ La page du benchmark a des onglets :
   vérification. Un tiret veut dire que le CLI n’a rien rapporté, pas zéro. Le coût est
   l’équivalent API selon les prix publics : sur un abonnement, ce n’est pas une facture. Trie par
   n’importe quelle mesure.
-- **Graphique** : une mesure à la fois sur toutes les variantes : des barres pour la
-  médiane, des points pour les exécutions individuelles.
-- Historique, qui apparaît après **Relancer** : les exécutions précédentes du même
+- **Graphique** : un graphique par mesure, avec toutes les variantes : des barres pour
+  la médiane, des points pour les exécutions individuelles. Sur un téléphone, une mesure à la fois.
+- **Historique**, qui apparaît après **Relancer** : les exécutions précédentes du même
   benchmark. **Relancer** relance le benchmark tel qu’il était, mêmes prompt, fichiers,
   script et variantes, pour voir comment une nouvelle version d’un CLI change le résultat.
 - **Comparer**, dès qu’il y a deux variantes ou plus : choisis deux à quatre
-  variantes et compare-les mesure par mesure face à une référence, avec le gagnant de chaque mesure. **Enregistrer la comparaison** garde une
-  comparaison avec le benchmark : la page partagée la met en avant et le diaporama lui donne une
-  diapositive. Un benchmark en garde 8 au plus.
+  variantes et compare-les mesure par mesure face à une référence, avec le gagnant de chaque mesure.
+  Les touches au-dessus des colonnes ajoutent ou retirent une variante, et le menu d’une colonne la
+  prend comme référence. **Enregistrer la comparaison** garde une comparaison avec le benchmark : la
+  page partagée la met en avant et le diaporama lui donne une diapositive. Un benchmark en garde 8 au
+  plus.
 
-**Exporter les résultats** télécharge les résultats, **Mesures en CSV** ou
-**Tout en JSON**. **Ajouter une variante, pour un modèle sorti depuis** ajoute une variante à un benchmark
+Dans **Plus**, **Mesures en CSV** et **Tout en JSON** téléchargent
+les résultats. **Ajouter une variante, pour un modèle sorti depuis** ajoute une variante à un benchmark
 existant, pour un modèle sorti depuis : ses exécutions portent la date d’ajout, car elles ont pu
 tourner sur une autre version du CLI. **Nouveau benchmark à partir de celui-ci** démarre un nouveau benchmark à
 partir de celui-ci.
 
-Sous le prompt, une ligne résume comment le benchmark s’exécute. À côté,
-**Variantes** réordonne, renomme ou retire des variantes, et
+**Prompt et réglages** rappelle ce qui a été demandé et comment le benchmark s’exécute (sur un
+téléphone, en haut de **Mesures**). De là, **Variantes** réordonne, renomme ou retire des variantes, et
 **Réglages** change les runs par variante, les exécutions simultanées et la durée
 maximale : augmenter les runs par variante en met de nouveaux en file, même sur un benchmark terminé.
 

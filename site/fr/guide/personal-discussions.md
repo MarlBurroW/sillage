@@ -20,7 +20,7 @@ L'en-tête affiche **Discussion personnelle · sans projet**. Une discussion n'a
 
 ## Où vivent ses fichiers
 
-Chaque discussion reçoit son propre dossier géré sur l'hôte, où l'agent travaille et écrit des fichiers. Ouvre **Dossiers des discussions** dans la colonne pour les parcourir : chaque discussion en a un, et un dossier reste là après la suppression de sa discussion (**Dossier conservé · discussion supprimée**). Tu peux le supprimer séparément avec **Supprimer ce dossier** quand plus aucune discussion ne l'utilise ; c'est irréversible. Les forks et les continuations par un autre CLI d'une discussion réutilisent son dossier.
+Chaque discussion reçoit son propre dossier géré sur l'hôte, où l'agent travaille et écrit des fichiers. Ouvre **Dossiers** en haut de la colonne pour les parcourir : chaque dossier porte le nom de sa discussion, et reste là après la suppression de celle-ci. Cliquer sur un dossier ouvre ses fichiers sur leur propre page. Tu peux le supprimer séparément avec **Supprimer ce dossier** quand plus aucune discussion ne l'utilise ; c'est irréversible. Les forks et les continuations par un autre CLI d'une discussion réutilisent son dossier.
 
 Sur Server, ces fichiers vivent sur l'hôte ; sur Desktop, sur ta machine.
 
@@ -28,7 +28,7 @@ Sur Server, ces fichiers vivent sur l'hôte ; sur Desktop, sur ta machine.
 
 Toutes tes discussions partagent une seule mémoire personnelle : des notes où l'agent garde tes préférences et décisions durables. Elle est séparée de la mémoire de chaque projet.
 
-1. Ouvre **Mémoire personnelle** dans la colonne, ou choisis **Mémoire et consignes** dans le menu **Plus** de l'en-tête d'une discussion (sa carte **Mémoire personnelle**, à côté de celles de tes consignes personnelles et globales).
+1. Ouvre **Mémoire** en haut de la colonne, ou choisis **Mémoire et consignes** dans le menu **Plus** de l'en-tête d'une discussion (sa carte **Mémoire personnelle**, à côté de celles de tes consignes personnelles et globales).
 2. Lis et modifie les notes. **Ajouter un souvenir** en crée une : donne-lui un **Nom de la note** et écris **Ce qu’il faut retenir**.
 3. **Modifications récentes** liste les 100 derniers changements, y compris ceux des agents, avec le texte **Avant** et **Après**.
 
@@ -40,7 +40,7 @@ Quand une idée a besoin d'un dépôt, d'un board ou de plusieurs sessions, cré
 
 1. Dans l'en-tête de la discussion, clique sur **Créer un projet**.
 2. Écris **Résumé pour la nouvelle session** : l'idée, les décisions et les prochaines étapes à emporter. C'est le seul contenu de la conversation qui passe.
-3. Si tu veux, coche des fichiers du dossier de la discussion sous **Fichiers à copier (facultatif)** ; tape au moins deux caractères pour chercher dans les sous-dossiers. Ils sont copiés ; les originaux restent.
+3. Si tu veux, coche des fichiers du dossier de la discussion sous **Fichiers à copier** ; tape au moins deux caractères pour chercher dans les sous-dossiers. Ils sont copiés ; les originaux restent.
 4. Renseigne le nom, le dossier parent et la visibilité du nouveau projet, comme quand tu crées un projet (vois [projets](projects.md)).
 5. Pour lancer l'agent tout de suite, coche **Démarrer l’agent après la création du projet** et modifie **Première demande dans le projet** ; sinon la session est préparée et attend ton message.
 

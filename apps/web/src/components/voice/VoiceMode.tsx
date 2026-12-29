@@ -188,7 +188,7 @@ function Options() {
       wide={wide}
       side="bottom"
       className="w-[min(30rem,calc(100vw-1.5rem))]"
-      more={{ label: t('voice.options.all'), hint: t('voice.options.all.hint'), to: '/settings/voix' }}
+      more={{ label: t('voice.options.all'), hint: t('voice.options.all.hint'), to: '/settings/voix?section=mode' }}
     >
       <ul data-voice-options className="min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-contain">
         <VoiceRows />

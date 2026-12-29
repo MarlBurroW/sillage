@@ -8,6 +8,7 @@ import { chromium } from 'playwright'
 import { DEFAULT_CLI_OPTIONS } from '../packages/protocol/src/cli-settings.ts'
 
 // Real composer and save queue; mocked API, no CLI launched.
+const APPLE = process.platform === 'darwin'
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url))
 const socket = createServer().listen(0, '127.0.0.1')
 await once(socket, 'listening')
@@ -117,7 +118,7 @@ async function checkQueueRecovery(page) {
   const calls = []
   await page.route('**/api/conversations/codex/queue/**', (route) => {
     const request = route.request()
-    calls.push([request.method(), new URL(request.url()).pathname, request.postDataJSON().recoveryToken])
+    calls.push([request.method(), new URL(request.url()).pathname, request.postDataJSON()?.recoveryToken])
     return route.fulfill({ json: {} })
   })
   const held = { type: 'message.queued', queueId: 'held-id', text: 'Préparer le rapport', attachmentCount: 0, recovery: 'held', recoveryToken: 'held-token' }
@@ -144,6 +145,9 @@ async function checkQueueRecovery(page) {
   await page.getByText('Envoi suspendu', { exact: true }).waitFor()
   await emit({ ...held, recovery: undefined })
   await steer.waitFor()
+  // Sent now, its line goes: on a computer one goes on writing.
+  await Promise.all([page.waitForResponse((response) => response.url().endsWith('/held-id/steer')), steer.click()])
+  if (await page.evaluate(() => !matchMedia('(pointer: coarse)').matches)) await page.waitForFunction(() => document.activeElement?.matches('textarea[data-composer-input]'))
   await emit({ type: 'message.dequeued', queueId: 'held-id' })
   await steer.waitFor({ state: 'detached' })
 
@@ -155,7 +159,7 @@ async function checkQueueRecovery(page) {
   await dialog.waitFor({ state: 'detached' })
   await resend.click()
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click()
-  assert.equal(calls.length, 1)
+  assert.equal(calls.length, 2)
   await resend.click()
   await Promise.all([
     page.waitForResponse((response) => response.url().endsWith('/uncertain-id/resume')),
@@ -163,6 +167,7 @@ async function checkQueueRecovery(page) {
   ])
   assert.deepEqual(calls, [
     ['POST', '/api/conversations/codex/queue/held-id/resume', 'held-token'],
+    ['POST', '/api/conversations/codex/queue/held-id/steer', undefined],
     ['POST', '/api/conversations/codex/queue/uncertain-id/resume', 'second-attempt'],
   ])
   await emit({ type: 'message.dequeued', queueId: 'uncertain-id' })
@@ -289,11 +294,25 @@ try {
       }
       await row(setting).click()
       await dialog.getByRole('radio', { name: option, exact: typeof option === 'string' }).click()
+      // Beside its key the list stays open after a choice; the way back is one's own.
+      if (!narrow) {
+        assert.equal(await dialog.getByRole('radio', { name: option, exact: typeof option === 'string' }).getAttribute('aria-checked'), 'true')
+        await back()
+      }
       await row(setting).waitFor()
     }
-    const mcpView = async () => { await dialog.getByRole('button', { name: 'Serveurs MCP', exact: true }).click(); await dialog.locator('[data-settings-heading]', { hasText: 'Serveurs MCP' }).waitFor() }
+    const mcpView = async () => { await (narrow ? dialog.getByRole('button', { name: 'Serveurs MCP', exact: true }) : row('Serveurs MCP')).click(); await dialog.locator('[data-settings-heading]', { hasText: 'Serveurs MCP' }).waitFor() }
     const back = async () => { await dialog.getByRole('button', { name: 'Retour', exact: true }).click(); await dialog.locator('[data-settings-heading]', { hasText: 'Réglages de la conversation' }).waitFor() }
-    const close = async () => { await page.getByRole('button', { name: 'Terminé', exact: true }).click(); await page.getByRole('dialog').waitFor({ state: 'detached' }) }
+    // Beside its key, as any menu: Escape goes back one level, then closes it and gives the key the focus.
+    const close = async () => {
+      if (narrow) await page.getByRole('button', { name: 'Terminé', exact: true }).click()
+      else {
+        await page.keyboard.press('Escape')
+        await delay(80)
+        if (await dialog.count()) await page.keyboard.press('Escape')
+      }
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
+    }
     if (narrow) {
       assert.equal(await chip().isVisible(), false, 'At rest, the settings leave the line to the message')
       await field.fill('Brouillon')
@@ -360,8 +379,7 @@ try {
       else await page.getByRole('button', { name: 'Modèle et effort : Modèle Beta · Moyen', exact: true }).waitFor()
       assert.equal(await dialog.isVisible(), true, 'Picking a model keeps the menu open')
       await chooseEffort('Faible')
-      await page.getByRole('button', { name: 'Fermer', exact: true }).click()
-      await dialog.waitFor({ state: 'hidden' })
+      await close()
       assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'TEXTAREA')
     }
     await page.getByRole('button', { name: 'Modèle et effort : Modèle Beta · Faible', exact: true }).waitFor()
@@ -378,7 +396,7 @@ try {
     const compactHeight = (await page.locator('form').boundingBox()).height
     await openAll()
     // List fits without scrolling: the purpose of two-level view.
-    if (!narrow) assert.equal(await dialog.locator('.overflow-y-auto').evaluate((node) => node.scrollHeight <= node.clientHeight + 1), viewport.height >= 600, 'The settings list fits without scrolling')
+    if (!narrow) assert.equal(await dialog.locator('.set-list').evaluate((node) => node.scrollHeight <= node.clientHeight + 1), viewport.height >= 600, 'The settings list fits without scrolling')
     // Phone: no pinning or sorting.
     if (narrow) assert.equal(await dialog.getByRole('button', { name: /^Épingler/ }).count(), 0)
     // Codex speed tiers: offered by the model, dropped with a model that lacks them.
@@ -403,7 +421,7 @@ try {
     await page.getByRole('switch', { name: 'Documentation', exact: true }).click()
     assert.equal(await page.getByRole('switch', { name: 'CLI externe' }).count(), 0)
     await back()
-    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Serveurs MCP', 'Back returns focus to the row')
+    assert.match(await page.evaluate(() => document.activeElement.textContent), narrow ? /^Serveurs MCP$/ : /^Serveurs MCP\d+ serveurs?\b/, 'Back returns focus to the row, which counts them')
     const panelBounds = await dialog.boundingBox()
     assert.ok(panelBounds.y >= 0 && panelBounds.y + panelBounds.height <= viewport.height + 1)
     await close()
@@ -433,7 +451,7 @@ try {
     } else {
       await chip().click()
       await chooseEffort('Moyen')
-      await page.getByRole('button', { name: 'Fermer', exact: true }).click()
+      await close()
     }
     await page.getByRole('alert').filter({ hasText: 'Les réglages' }).waitFor()
     assert.equal(await field.inputValue(), 'Encore un brouillon')
@@ -545,7 +563,7 @@ try {
     const [effortBox, dialogBox] = [await effortGroup.boundingBox(), await dialog.boundingBox()]
     assert.ok(effortBox.y >= dialogBox.y && effortBox.y + effortBox.height <= dialogBox.y + dialogBox.height + 1, `${viewport.width}: effort visible without scrolling`)
     if (!narrow) {
-      assert.equal(await dialog.locator('.overflow-y-auto').first().evaluate((node) => node.scrollHeight > node.clientHeight), true, 'The model list scrolls on its own')
+      assert.equal(await dialog.locator('.set-list').first().evaluate((node) => node.scrollHeight > node.clientHeight), true, 'The model list scrolls on its own')
       await page.keyboard.press('Escape')
     } else await close()
     await dialog.waitFor({ state: 'hidden' })
@@ -636,14 +654,16 @@ try {
     await chip().waitFor()
     await openAll()
     await pick('Permissions', /^Tout autoriser/)
-    await dialog.getByText('En vigueur : Demander', { exact: true }).waitFor()
+    // What holds before the next launch: written in the row on a phone, elsewhere said by it, in amber, and in its tooltip.
+    const inForce = (setting, value) => narrow ? dialog.getByText(`En vigueur : ${value}`, { exact: true }) : dialog.locator('[data-setting-row]').and(page.locator(`[aria-label*="En vigueur : ${value}"]`)).filter({ hasText: setting })
+    await inForce('Permissions', 'Demander').waitFor()
     // Claude's next-message suggestions: off by default like the interactive CLI, and like the
     // permission mode they wait for the next launch.
     const suggestions = dialog.getByRole('switch', { name: /^Suggestions :/ })
     assert.equal(await suggestions.getAttribute('aria-checked'), 'false')
     await suggestions.click()
-    await dialog.getByRole('switch', { name: 'Suggestions : Suggérées', exact: true }).waitFor()
-    await dialog.getByText('En vigueur : Coupées', { exact: true }).waitFor()
+    await dialog.getByRole('switch', { name: /^Suggestions : Suggérées/ }).waitFor()
+    await inForce('Suggestions', 'Coupées').waitFor()
     // Bash sandbox: a host that cannot run it shows the choice greyed out with the CLI's reason,
     // until a new check finds it; then launch-only like the suggestions.
     await row('Bac à sable Bash').click()
@@ -654,9 +674,10 @@ try {
     await available.waitFor()
     assert.equal(sandboxRefreshes, 1, 'The button checks past the server cache')
     await available.click()
+    if (!narrow) await back()
     await row('Bac à sable Bash').waitFor()
     await dialog.getByRole('button', { name: /^Bac à sable Bash : Confiné/ }).waitFor()
-    await dialog.getByText('En vigueur : Coupé', { exact: true }).waitFor()
+    await inForce('Bac à sable Bash', 'Coupé').waitFor()
     await mcpView()
     await page.getByRole('switch', { name: /^N'utiliser que les serveurs/ }).click()
     assert.equal(await page.getByRole('switch', { name: /^Mémoire et coordination/ }).isDisabled(), true)
@@ -749,7 +770,8 @@ try {
     const help = page.getByRole('dialog', { name: 'Ajouter au message', exact: true })
     await help.waitFor()
     assert.equal(await help.getByRole('button', { name: 'Commandes et skills', exact: true }).count(), 0)
-    await help.getByRole('button', { name: 'Fermer', exact: true }).click()
+    await (narrow ? help.getByRole('button', { name: 'Fermer', exact: true }).click() : page.keyboard.press('Escape'))
+    await help.waitFor({ state: 'detached' })
     await page.evaluate(() => window.setCatalog(true))
     const beforeMessages = messages.length
     await field.fill('Texte conservé')
@@ -772,7 +794,8 @@ try {
     assert.equal(await field.inputValue(), 'Avant $writing  après')
     assert.equal(messages.length, beforeMessages, 'Insertion never sends or executes a command')
     await insert.click()
-    await help.getByRole('button', { name: 'Fermer', exact: true }).click()
+    await (narrow ? help.getByRole('button', { name: 'Fermer', exact: true }).click() : page.keyboard.press('Escape'))
+    await help.waitFor({ state: 'detached' })
     assert.equal(await field.inputValue(), 'Avant $writing  après', 'Dismissing help preserves the draft')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await page.evaluate(() => window.setReadOnly(true))
@@ -787,11 +810,14 @@ try {
     const steer = page.getByRole('button', { name: 'Maintenant', exact: true, includeHidden: true })
     await stop.waitFor()
     await field.fill('')
-    assert.ok(await queue.isDisabled() && await steer.isDisabled())
+    // Off a phone, « Now » is there only with something to say: it stands before Stop and Send, which it does not move.
+    assert.ok(await queue.isDisabled() && (narrow ? await steer.isDisabled() : await steer.count() === 0))
     if (narrow) assert.equal(await queue.isVisible() || await steer.isVisible(), false, 'Nothing to send, nothing that sends')
     const queueBox = await queue.boundingBox()
+    const stopAtRest = narrow ? null : await stop.boundingBox()
     await field.fill('Une précision immédiate')
     assert.deepEqual(await queue.boundingBox(), queueBox, 'Typing keeps both actions in place')
+    if (stopAtRest) assert.deepEqual(await stop.boundingBox(), stopAtRest, 'Nor does it move Stop')
     const stopBox = await stop.boundingBox()
     const textBox = await field.boundingBox()
     const steerBox = await steer.boundingBox()
@@ -800,12 +826,12 @@ try {
     const [sideways, smallest] = [narrow && viewport.width > viewport.height, viewport.width === 320]
     assert.ok(sideways || stopBox.y >= textBox.y + textBox.height - 1, 'Stop is below the text')
     assert.ok(smallest ? middle(queueBox) < middle(stopBox) : Math.abs(middle(stopBox) - middle(queueBox)) < 1, 'Stop shares the send row')
-    assert.ok(smallest || stopBox.x + stopBox.width + (narrow ? 0 : 8) <= steerBox.x, 'Stop is separated from both send actions')
-    assert.ok(steerBox.x + steerBox.width <= queueBox.x)
+    assert.ok(smallest || stopBox.x + stopBox.width + (narrow ? 0 : 8) <= (narrow ? steerBox : queueBox).x, 'Stop is separated from what sends')
+    assert.ok(steerBox.x + steerBox.width <= (narrow ? queueBox : stopBox).x)
     assert.ok(Math.abs((await insert.boundingBox()).y - stopBox.y) < 1, 'The add button fits on the same row')
     assert.ok(stopBox.width >= (smallest ? 42 : touch ? 44 : 36) && stopBox.height >= (touch ? 44 : 36))
     assert.ok(queueBox.x + queueBox.width <= viewport.width)
-    assert.ok(Math.abs(steerBox.y - queueBox.y) < 1)
+    assert.ok(Math.abs(middle(steerBox) - middle(queueBox)) < 1)
     await field.fill('Une précision\nsur plusieurs\nlignes')
     assert.deepEqual(await stop.boundingBox(), stopBox, 'A growing draft leaves Stop in place')
     await field.fill('Une précision immédiate')
@@ -826,18 +852,21 @@ try {
     assert.equal(await field.inputValue(), 'Une précision immédiate')
     await steer.click()
     assert.equal(await page.evaluate(() => window.steered), true)
-    for (const modifier of ['Control', 'Meta']) {
+    // One modifier for every shortcut: Cmd on a Mac, Ctrl elsewhere, and the other one belongs to the system.
+    for (const [modifier, steered] of [['Control', !APPLE], ['Meta', APPLE]]) {
       await page.evaluate(() => { window.steered = false })
       await field.fill('Une précision au clavier')
       await field.press(modifier + '+Enter')
-      assert.equal(await page.evaluate(() => window.steered), true)
+      assert.equal(await page.evaluate(() => window.steered), steered, modifier)
     }
+    await field.fill('')
     await page.evaluate(() => window.toggleConcentration())
     await field.fill('Message suivant')
     await queue.click()
     assert.equal(messages.at(-1).text, 'Message suivant')
     await page.evaluate(async () => { window.settings.change({ ...window.settings.config, permissionMode: 'plan' }); await window.settings.flush() })
     if (!narrow) {
+      // Nothing around the key says it in its place: it says in words that the session only plans.
       const quietSettings = page.getByRole('button', { name: /^Réglages de la conversation,/ })
       await quietSettings.getByText('Plan', { exact: true }).waitFor()
       assert.ok((await quietSettings.boundingBox()).width >= 60, 'Plan fits beside its settings icon')

@@ -1,5 +1,5 @@
 ---
-source: cf27e650424e
+source: 0db45df6ecfb
 title: Gérer les limites d’abonnement et reprendre après elles
 nav: Limites d’usage
 summary: Vois quelle part de ton quota d’abonnement est utilisée, sache ce qui se passe quand une limite arrête un tour, et laisse Sillage reprendre la session quand la limite saute.
@@ -19,7 +19,7 @@ Les quotas s’affichent à trois endroits :
 
 - **La barre d’état d’une conversation.** L’élément de quota montre les fenêtres d’usage que le CLI rapporte, en barre, en anneau ou en texte. Il est actif par défaut. Clique dessus pour ouvrir le panneau d’usage : chaque fenêtre avec son pourcentage et son heure de remise à zéro, le forfait, et le moment où les chiffres ont été lus. Le bouton d’actualisation les relit. Clique sur {{ui:statusBar.configure}} pour choisir les fenêtres affichées ({{ui:statusBar.windows.busiest}} ou {{ui:statusBar.windows.all}}) et leur format : {{ui:statusBar.format.bar}}, {{ui:statusBar.format.ring}} ou {{ui:statusBar.format.text}}. Voir [composer-and-status-line](composer-and-status-line.md).
 - **Le mur Activité.** Un bandeau au-dessus des sessions montre d’un coup tous les abonnements que tu peux utiliser, les connexions des CLI et tes propres comptes : voir [session-wall](session-wall.md).
-- **La page de nouvelle conversation.** Quand tu as des comptes supplémentaires, chacun montre un anneau pour sa fenêtre la plus chargée, pour que tu démarres sur le plus libre : voir [agent-accounts](agent-accounts.md). Avec la seule connexion propre du CLI, une carte unique apparaît dès que son quota est lisible. Sur téléphone, le compte choisi et ses fenêtres s’affichent au milieu de la page ; touche-les pour voir les autres comptes et en changer.
+- **La page de nouvelle conversation.** Sous le champ, chaque compte de l’agent montre ce qui est utilisé de chacune de ses fenêtres, avec un anneau pour la plus chargée, pour que tu démarres sur le plus libre : voir [agent-accounts](agent-accounts.md). Survole un compte pour lire ses heures de remise à zéro. Avec la seule connexion propre du CLI, elle s’affiche dès que son quota est lisible. Sur téléphone, le compte choisi et ses fenêtres s’affichent au milieu de la page ; touche-les pour voir les autres comptes et en changer.
 
 Ce qui est rapporté dépend du CLI et du compte. Un compte sans limite de forfait, comme une clé d’API facturée à l’usage, n’affiche pas de jauge ({{ui:draft.account.noGauge}}). Copilot ne rapporte son budget qu’après son premier tour.
 
@@ -47,8 +47,8 @@ Tu peux aussi écrire toi-même dans la session une fois la limite levée, ou pa
 La reprise automatique est désactivée par défaut : une reprise que personne n’a demandée dépense du quota dans ton dos. Quand une limite arrête une de tes sessions alors qu’elle est désactivée, l’avis dans le fil propose {{ui:usageLimit.nudge.enable}} : un clic l’active avec les réglages par défaut, pour la prochaine limite.
 
 1. Ouvre {{ui:settings.title > settings.section.usageLimits}}.
-2. Coche {{ui:usageLimits.resume.enabled}}.
-3. Règle {{ui:usageLimits.resume.maxHours}}. La valeur par défaut est de 12 heures ; elle va de 0,25 à 168. Une limite hebdomadaire levée plusieurs jours plus tard relancerait un travail que personne ne veut plus : au-delà de cette attente, la session reste arrêtée.
+2. Active {{ui:usageLimits.resume.short}}.
+3. Sous {{ui:usageLimits.resume.giveUp}}, règle l’attente au-delà de laquelle ne plus reprendre. La valeur par défaut est de 12 heures ; elle va de 0,25 à 168. Une limite hebdomadaire levée plusieurs jours plus tard relancerait un travail que personne ne veut plus : au-delà de cette attente, la session reste arrêtée.
 4. Si tu veux, écris un {{ui:usageLimits.resume.message}}. Il est envoyé à l’agent comme nouveau message quand la limite saute. Laisse-le vide pour le texte par défaut, qui demande à l’agent de reprendre exactement là où il s’est arrêté.
 5. Enregistre.
 

@@ -79,7 +79,7 @@ async function stub(context, installed, checkError = null) {
   await context.route('**/api/system/version*', (route) => route.fulfill({ json: versionInfo(installed) }))
   await context.route('**/api/system/releases', (route) => route.fulfill({ json: history(installed, checkError) }))
 }
-const row = (page, tag) => page.locator('article').filter({ has: page.getByRole('heading', { name: tag, exact: true }) })
+const row = (page, tag) => page.getByRole('article', { name: tag, exact: true }).or(page.locator('article').filter({ has: page.getByRole('heading', { name: tag, exact: true }) }))
 const toggle = (page, tag) => row(page, tag).getByRole('button')
 
 try {
@@ -113,7 +113,8 @@ try {
     assert.match(page.url(), /\/settings\/notes-de-version$/)
 
     // Behind by two versions: both are open and marked, so is the installed one; older ones fold.
-    await page.getByRole('heading', { name: 'La version 0.44.0 est disponible' }).waitFor()
+    // A card over the list on a phone, a line across the page on a computer.
+    await (phone ? page.getByRole('heading', { name: 'La version 0.44.0 est disponible' }) : page.getByText('La version 0.44.0 est disponible.', { exact: true })).waitFor()
     assert.equal(await toggle(page, 'v0.44.0').getAttribute('aria-expanded'), 'true')
     assert.equal(await toggle(page, 'v0.43.0').getAttribute('aria-expanded'), 'true')
     assert.equal(await toggle(page, 'v0.42.0').getAttribute('aria-expanded'), 'true')
@@ -123,8 +124,10 @@ try {
     assert.equal(await row(page, 'v0.41.0').getByText(/Disponible|Installée/).count(), 0)
     await row(page, 'v0.44.0').getByText('Typing @ now offers folders as well as files.', { exact: false }).waitFor()
     // A folded row shows its opening sentence, past a leading warning; a heading-first one shows nothing.
-    assert.equal((await row(page, 'v0.41.0').locator('p').innerText()).trim(), 'A command palette that works inside the current project.')
-    assert.equal(await row(page, 'v0.33.0').locator('p').count(), 0)
+    const sentence = (tag) => phone ? row(page, tag).locator('p') : toggle(page, tag).locator('b + span')
+    assert.equal((await sentence('v0.41.0').innerText()).trim(), 'A command palette that works inside the current project.')
+    if (phone) assert.equal(await sentence('v0.33.0').count(), 0)
+    else assert.equal(await sentence('v0.33.0').textContent(), '')
     await page.screenshot({ path: `/var/tmp/sillage-release-notes-${width}.png`, fullPage: true })
 
     // Rows open and fold on demand.
@@ -132,10 +135,10 @@ try {
     await row(page, 'v0.41.0').getByText('Project token.').waitFor()
     await toggle(page, 'v0.44.0').click()
     assert.equal(await toggle(page, 'v0.44.0').getAttribute('aria-expanded'), 'false')
-    assert.equal((await row(page, 'v0.44.0').locator('p').innerText()).trim(), '@ mentions now offer folders and work in every project.')
+    assert.equal((await sentence('v0.44.0').innerText()).trim(), '@ mentions now offer folders and work in every project.')
 
     // The update itself stays on About, and About leads back to the notes.
-    await page.getByRole('button', { name: 'Aller à la mise à jour' }).click()
+    await page.getByRole(phone ? 'button' : 'link', { name: 'Aller à la mise à jour' }).click()
     await page.getByRole('heading', { name: 'À propos', level: 1 }).waitFor()
     await page.getByRole('heading', { name: 'Nouveautés de la version 0.44.0' }).waitFor()
     if (!phone) {
@@ -144,7 +147,8 @@ try {
       assert.equal(await menu.getByRole('link', { name: /Notes de version/ }).getAttribute('aria-current'), null)
     }
     await page.screenshot({ path: `/var/tmp/sillage-release-notes-about-${width}.png`, fullPage: true })
-    await page.getByRole('button', { name: 'Notes de version' }).click()
+    // From its own line of About on a computer, beside the same entry of the settings.
+    await (phone ? page.getByRole('button', { name: 'Notes de version' }) : page.locator('main').getByRole('region', { name: 'Version', exact: true }).getByRole('link', { name: 'Notes de version' })).click()
     await page.getByRole('heading', { name: 'Notes de version', level: 1 }).waitFor()
 
     // Up to date: no update card, the installed version first and open.
@@ -152,7 +156,7 @@ try {
     await page.reload()
     await page.getByRole('heading', { name: 'Notes de version', level: 1 }).waitFor()
     await row(page, 'v0.44.0').getByText('Installée', { exact: true }).waitFor()
-    assert.equal(await page.getByRole('heading', { name: /est disponible/ }).count(), 0)
+    assert.equal(await page.getByText(/est disponible/).count(), 0)
     assert.equal(await toggle(page, 'v0.44.0').getAttribute('aria-expanded'), 'true')
     assert.equal(await toggle(page, 'v0.43.0').getAttribute('aria-expanded'), 'false')
 

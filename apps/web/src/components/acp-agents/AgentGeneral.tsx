@@ -1,24 +1,53 @@
-import { Braces, GitBranch, KeyRound, Lock, MessageSquarePlus, Package, Pencil, Plus, Power, RefreshCw, Terminal, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Braces, GitBranch, KeyRound, KeySquare, Lock, MessageSquarePlus, Package, Pencil, Plus, Power, RefreshCw, Terminal, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { AcpAgentDto, AcpAgentKey } from '@sillage/protocol'
-import { awaitsCheck, lastRefusal, useAcpAgents, useCheckAcpAgent, useUpdateAcpAgent } from '../../lib/acp-agents'
+import { useAcpAgents, useUpdateAcpAgent } from '../../lib/acp-agents'
 import { SIGN_IN_PARAM, isSignInOpen, offersSignIn, signInStanding, useAcpSignIn } from '../../lib/acp-sign-in'
-import { ApiRequestError } from '../../lib/api'
+import { useCarriedState } from '../../lib/carried-state'
 import { formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { FormDialog, GroupAction, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
-import { Banner, Button, Switch } from '../ui'
+import { Banner, Button, CheckBox, RowCause, Switch } from '../ui'
 import { LoadError } from '../ui/Loading'
 import { AgentStateBadge } from './AgentList'
 import { CheckResult } from './CheckResult'
 import { CommandDialog } from './CommandDialog'
+import { DeskAgentGeneral } from './DeskAgent'
 import { RemoveDialog } from './RemoveDialog'
 import { SignInDialog } from './SignInDialog'
+import { useStateCheck } from './state-check'
 import { VersionSection } from './VersionSection'
 
 /** What concerns an added agent itself: its state, what launches it, and its removal. Administrators only, like its command. */
 export function AgentGeneral({ agentKey }: { agentKey: AcpAgentKey }) {
+  return (
+    <>
+      {usePhoneLayout() ? <PhoneAgentGeneral agentKey={agentKey} /> : <DeskAgentGeneral agentKey={agentKey} />}
+      <SignInWindow agentKey={agentKey} />
+    </>
+  )
+}
+
+/**
+ * The window of the sign-in, which the address keeps open: a phone that comes back may have to load the
+ * page again. Beside both layouts rather than in one of them: a window made narrower keeps what is typed in it.
+ */
+function SignInWindow({ agentKey }: { agentKey: AcpAgentKey }) {
+  const { data } = useAcpAgents()
+  const [params, setParams] = useSearchParams()
+  const { data: attempt } = useAcpSignIn(agentKey)
+  const agent = data?.agents.find(({ key }) => key === agentKey)
+  if (!agent?.enabled || !params.has(SIGN_IN_PARAM) || attempt === undefined || (!attempt && !offersSignIn(agent))) return null
+  const close = () => setParams((params) => {
+    params.delete(SIGN_IN_PARAM)
+    return params
+  }, { replace: true })
+  return <SignInDialog agent={agent} attempt={attempt} onClose={close} />
+}
+
+function PhoneAgentGeneral({ agentKey }: { agentKey: AcpAgentKey }) {
   const { data, error, refetch } = useAcpAgents()
   const agent = data?.agents.find(({ key }) => key === agentKey)
   if (!agent) return error ? <LoadError layout="page" retry={refetch} /> : null
@@ -35,24 +64,14 @@ export function AgentGeneral({ agentKey }: { agentKey: AcpAgentKey }) {
 function StateGroup({ agent }: { agent: AcpAgentDto }) {
   const t = useTranslate()
   const { name, state, enabled, handshake, failure } = agent
-  const update = useUpdateAcpAgent(agent.key)
-  const check = useCheckAcpAgent(agent.key)
-  // The server checks an agent after each change. This joins that check, to show what it finds as
-  // soon as it ends, and makes one when a restart of the server cut it.
-  const { mutate } = check
-  const due = awaitsCheck(agent)
-  useEffect(() => { if (due) mutate() }, [due, mutate])
-
+  const { update, check, refusal, checkError } = useStateCheck(agent)
   const known = handshake?.agent
-  const refusal = lastRefusal(agent)
-  // Turned off meanwhile, which is no failure and which the switch says.
-  const stopped = check.error instanceof ApiRequestError && check.error.code === 'agent_disabled'
-  const error = (stopped ? null : check.error) ?? update.error
+  const error = checkError ?? update.error
   return (
     <SettingsGroup title={t('acp.check.title')} hint={t('acp.check.hint')}
       action={state === 'disabled' || state === 'installing' || state === 'not_installed' ? undefined : <>
         {state === 'ready' ? <GroupAction variant="ghost" icon={<MessageSquarePlus size={14} />} label={t('acp.talk')} to={`/discussions/new?agent=${agent.key}`} /> : null}
-        <GroupAction variant="secondary" icon={<RefreshCw size={14} />} label={t('acp.check.action')} busy={check.isPending} onClick={() => mutate()} />
+        <GroupAction variant="secondary" icon={<RefreshCw size={14} />} label={t('acp.check.action')} busy={check.isPending} onClick={() => check.mutate()} />
       </>}>
       <SettingsRow
         icon={<Package size={16} />}
@@ -69,33 +88,31 @@ function StateGroup({ agent }: { agent: AcpAgentDto }) {
   )
 }
 
-/** The sign-in, whose window the address keeps open: a phone that comes back may have to load the page again. */
 function SignInRow({ agent }: { agent: AcpAgentDto }) {
   const t = useTranslate()
-  const [params, setParams] = useSearchParams()
+  const [, setParams] = useSearchParams()
   const { data: attempt } = useAcpSignIn(agent.key)
   if (!attempt && !offersSignIn(agent)) return null
   const open = isSignInOpen(attempt)
-  const close = () => setParams((params) => {
-    params.delete(SIGN_IN_PARAM)
-    return params
-  }, { replace: true })
   return (
     <SettingsRow icon={<KeyRound size={16} />} title={t('acp.signIn.title')} hint={t('acp.signIn.hint')} fit
       detail={attempt ? <span className="block whitespace-normal">{t(signInStanding(agent, attempt))}</span> : null}>
       <Button size="sm" variant={open || agent.state === 'sign_in_required' ? 'primary' : 'secondary'} onClick={() => setParams({ [SIGN_IN_PARAM]: '1' }, { replace: true })}>
         {t(open ? 'acp.signIn.resume' : 'acp.signIn.action')}
       </Button>
-      {params.has(SIGN_IN_PARAM) && attempt !== undefined ? <SignInDialog agent={agent} attempt={attempt} onClose={close} /> : null}
     </SettingsRow>
   )
 }
 
+/** What is open about how an agent starts, whichever of the two pages opened it. */
+export const useLaunchWindow = (agent: AcpAgentDto) => useCarriedState<'command' | 'variables' | null>(`acp.open:${agent.key}`, null)
+
 function LaunchGroup({ agent }: { agent: AcpAgentDto }) {
   const t = useTranslate()
   const { name, source, launch, install, resolvedPath, missingSecrets, withheldEnv } = agent
+  const phone = usePhoneLayout()
   const update = useUpdateAcpAgent(agent.key)
-  const [open, setOpen] = useState<'command' | 'variables' | null>(null)
+  const [open, setOpen] = useLaunchWindow(agent)
   const variables = Object.keys(launch.env)
   const given = install?.current
   return (
@@ -129,7 +146,7 @@ function LaunchGroup({ agent }: { agent: AcpAgentDto }) {
           <Button size="sm" variant="ghost" onClick={() => setOpen('variables')}>{t('acp.withheld.choose')}</Button>
         </SettingsRow>
       ) : null}
-      <SettingsRow icon={<GitBranch size={16} />} title={t('acp.github.title')} hint={t('acp.github.hint')} fit>
+      <SettingsRow icon={phone ? <GitBranch size={16} /> : <KeySquare size={16} />} title={t('acp.github.title')} hint={t('acp.github.hint')} fit>
         <Switch label={t('acp.github.label', { agent: name })} checked={launch.githubToken} disabled={update.isPending}
           onCheckedChange={(githubToken) => update.mutate({ launch: { ...launch, githubToken } })} />
       </SettingsRow>
@@ -141,27 +158,31 @@ function LaunchGroup({ agent }: { agent: AcpAgentDto }) {
 }
 
 /** The variables of the server the agent does not get by itself, to tick those it needs. */
-function ServerVariablesDialog({ agent, onClose }: { agent: AcpAgentDto; onClose: () => void }) {
+export function ServerVariablesDialog({ agent, onClose }: { agent: AcpAgentDto; onClose: () => void }) {
   const t = useTranslate()
   const { launch, withheldEnv } = agent
+  const phone = usePhoneLayout()
   const update = useUpdateAcpAgent(agent.key)
-  const [given, setGiven] = useState(launch.passEnv)
+  const [given, setGiven] = useCarriedState(`acp.given:${agent.key}`, launch.passEnv)
   // The list as it was opened: a ticked one stays in its place. It may also be one the server no longer has.
   const [names] = useState(() => [...new Set([...withheldEnv, ...launch.passEnv])].sort())
+  const give = (name: string, on: boolean) => setGiven(on ? [...given, name] : given.filter((other) => other !== name))
   return (
-    <FormDialog open onOpenChange={onClose} title={t('acp.withheld.dialog', { agent: agent.name })} hint={t('acp.withheld.hint')}
+    <FormDialog open width={phone ? undefined : 'question'} onOpenChange={onClose} title={t('acp.withheld.dialog', { agent: agent.name })} hint={t('acp.withheld.hint')}
       submitLabel={t('common.save')} busy={update.isPending}
       onSubmit={() => update.mutate({ launch: { ...launch, passEnv: given } }, { onSuccess: onClose })}>
       <div className="flex flex-col">
-        {names.map((name) => (
+        {names.map((name) => !phone ? (
+          <CheckBox key={name} checked={given.includes(name)} onChange={(on) => give(name, on)} className="font-mono break-all">{name}</CheckBox>
+        ) : (
           <label key={name} className="flex min-h-11 items-center gap-3 font-mono text-sm break-all">
             <input type="checkbox" className="size-4 shrink-0 accent-accent" checked={given.includes(name)}
-              onChange={(event) => setGiven(event.target.checked ? [...given, name] : given.filter((other) => other !== name))} />
+              onChange={(event) => give(name, event.target.checked)} />
             {name}
           </label>
         ))}
       </div>
-      {update.error ? <Banner>{update.error.message}</Banner> : null}
+      {!update.error ? null : phone ? <Banner>{update.error.message}</Banner> : <RowCause live tone="critical">{update.error.message}</RowCause>}
     </FormDialog>
   )
 }

@@ -100,7 +100,7 @@ try {
     socket = ws
     ws.onMessage((raw) => { if (JSON.parse(String(raw)).t === 'ping') ws.send(JSON.stringify({ t: 'pong' })) })
   })
-  const pushStatus = (id, status, background = 0) => socket.send(JSON.stringify({ t: 'status', conversationId: id, status, background, warm: true, loops: 0, lastNotableSeq: 5, metrics: hero.metrics }))
+  const pushStatus = (id, status, background = 0, loops = 0) => socket.send(JSON.stringify({ t: 'status', conversationId: id, status, background, warm: true, loops, lastNotableSeq: 5, metrics: hero.metrics }))
   await page.goto(`${base}/p/${project.id}/board`)
   const rail = page.locator('[data-nav-rail]')
   const activity = rail.locator('[data-nav-space="activity"]')
@@ -122,7 +122,7 @@ try {
   await count('Non lues', 6)
   // Waiting comes before running, and every row names its project.
   assert.match(await column.locator('[data-sidebar-session]').first().innerText(), /Valider les migrations|Attendre le choix utilisateur/)
-  await section('En cours').locator('.sidebar-session-project').filter({ hasText: 'Autre projet' }).waitFor()
+  await section('En cours').locator('[data-session-project]').filter({ hasText: 'Autre projet' }).waitFor()
   // Beside the page, Activity brings its wall: the list picks what the wall shows.
   await page.waitForURL('**/wall')
   await page.screenshot({ path: join(shots, 'activity-column.png') })
@@ -136,6 +136,11 @@ try {
   // Background work counts even when the main turn is idle.
   pushStatus('activity-a', 'idle', 1)
   await count('En cours', 4)
+  // An armed loop has a dot of its own, beside the one of the state.
+  pushStatus('activity-a', 'running', 0, 1)
+  const looping = section('En cours').locator('[data-sidebar-session]').filter({ hasText: 'Compiler la nouvelle interface' })
+  await looping.getByRole('img', { name: '1 boucle', exact: true }).waitFor()
+  assert.equal(await looping.locator('.desk-side-dot').count(), 2)
   pushStatus('activity-a', 'awaiting_input')
   await count('À débloquer', 3)
   await page.waitForFunction(() => document.querySelector('[data-nav-space="activity"] .nav-rail-badge')?.textContent === '3')

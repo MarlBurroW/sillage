@@ -1183,6 +1183,8 @@ export interface FsListingDto {
   isGitRepo: boolean
   /** Holds a project marker (.git, package.json…): a project root rather than a folder of projects. */
   looksLikeProject: boolean
+  /** Nothing in it, files and hidden entries included: `entries` has folders only. */
+  empty: boolean
   /** Listing truncated: the directory contains more entries than the limit. */
   truncated: boolean
   /** Starting locations suggested in the UI. */

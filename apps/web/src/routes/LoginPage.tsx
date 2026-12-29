@@ -6,7 +6,7 @@ import { useVisualViewport } from '../lib/viewport'
 import { EntryPage } from '../components/EntryPage'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Logo } from '../components/Logo'
-import { Banner, Button, Field, PasswordField } from '../components/ui'
+import { Button, Field, PageNotice, PasswordField } from '../components/ui'
 
 // The water is decoration: its own chunk, so the form never waits for it.
 const LoginWater = lazy(() => import('../components/login/LoginWater'))
@@ -90,7 +90,7 @@ export function LoginPage() {
               enterKeyHint="go"
               required
             />
-            {message ? <Banner>{message}</Banner> : null}
+            {message ? <PageNotice box tone="critical">{message}</PageNotice> : null}
             <Button type="submit" busy={login.isPending} className="mt-2 w-full">
               {login.isPending ? t('login.submit.pending') : t('login.submit.action')}
             </Button>

@@ -20,10 +20,9 @@ Agents see the instructions as a file named SILLAGE.md, which gives them the wei
 AGENTS.md. No such file exists in your repository or anywhere on disk: the text lives in Sillage's
 database, and nothing is added to your repository.
 
-Instructions come in three kinds, each shown as a card with its own icon wherever you edit them, in
-the order agents receive them: **All projects** (a globe), **For you**
-(a person) and the project's (a folder). Each card gives the length of its text, or
-**Empty**.
+Instructions come in three kinds, which agents receive in this order: **All projects**,
+**For you** and the project's. In the settings, each has its tab (a card with its
+icon on a phone and in a conversation).
 
 ## Write your personal instructions
 
@@ -31,7 +30,7 @@ Personal instructions follow your account into every conversation you open, on e
 with every CLI: how agents should talk to you, how you like to work. Each account has its own, and
 nobody else edits yours.
 
-1. Open **Settings › Instructions**: the **For you** card is selected.
+1. Open **Settings › Instructions** and choose **For you**.
 2. Write in the editor (Markdown, up to 40,000 characters), with the preview to check the result.
 3. Click **Save**.
 
@@ -42,7 +41,7 @@ sessions of each member receive that member's own.
 
 Global instructions reach every session of every project on the instance, whoever opens it.
 
-1. Open **Settings › Instructions** and select the **All projects** card.
+1. Open **Settings › Instructions** and choose **All projects**.
 2. Write in the editor and click **Save**.
 
 Only administrators can edit them; everyone else reads them
@@ -56,9 +55,11 @@ A project's instructions come on top of the global ones, for that project only.
 1. Open **Project settings › Instructions**, or choose
    **Instructions** in the **More** menu of a conversation's header, which
    opens the same text in a dialog with the three cards: **All projects**,
-   **For you** and **This project**. In settings, the third card,
-   **Each project**, only points here.
-2. Write the instructions and click **Save**.
+   **For you** and **This project**. In the settings, the
+   **Each project** tab lists your projects, with where each keeps its text: a click on
+   one leads here.
+2. Write the instructions and click **Save**. Text you have not saved waits while you
+   look at another page, until you reload Sillage.
 
 Only the project's owner can edit them. Members read them.
 

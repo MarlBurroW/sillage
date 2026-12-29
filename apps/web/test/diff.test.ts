@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { diffPreview, excerptHunk, parseUnifiedDiff } from '../src/lib/diff'
+import { diffPreview, excerptHunk, parseCombinedDiff, parseUnifiedDiff } from '../src/lib/diff'
 import { patchFiles } from '../src/lib/edit-files'
 
 const MODIFIED = [
@@ -122,4 +122,16 @@ test('reads the files of a patch in both forms', () => {
   const [file] = patchFiles('@@ -3 +3 @@\n-a\n+b', 'src/x.ts')
   assert.equal(file?.path, 'src/x.ts')
   assert.deepEqual(file?.hunks[0]?.lines.map((line) => line.before ?? line.after), [3, 3])
+})
+
+test('a file in conflict shows both sides, numbered as it is on disk', () => {
+  const file = parseCombinedDiff(['diff --cc src/units.ts', 'index 1,2..0', '--- a/src/units.ts', '+++ b/src/units.ts', '@@@ -1,3 -1,3 +1,7 @@@',
+    '++<<<<<<< HEAD', ' +ours', '++=======', '+ theirs', '++>>>>>>> branch', '  ', '- gone from ours', ' -gone from theirs', '  same', ''].join('\n'))
+  assert.equal(file?.path, 'src/units.ts')
+  assert.deepEqual(file?.hunks[0]?.lines.map((line) => [line.kind, line.text, line.before, line.after]), [
+    ['added', '<<<<<<< HEAD', null, 1], ['added', 'ours', 1, 2], ['added', '=======', null, 3], ['added', 'theirs', null, 4], ['added', '>>>>>>> branch', null, 5],
+    ['context', '', 2, 6], ['removed', 'gone from ours', 3, null], ['removed', 'gone from theirs', null, null], ['context', 'same', 4, 7],
+  ])
+  assert.deepEqual([file?.added, file?.removed], [5, 2])
+  assert.equal(parseCombinedDiff(MODIFIED), null)
 })

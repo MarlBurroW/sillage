@@ -54,19 +54,19 @@ Un réglage à deux états (par exemple la recherche web) devient un interrupteu
 
 ## Choisir ce que montre la barre d'état
 
-La barre d'état est la bande sous le composeur. Elle ne montre que ce que le CLI rapporte : un élément que le CLI ne rapporte pas se masque seul. Survole un chiffre pour son détail, ou clique dessus pour ouvrir sa source (consommation, détails, onglet des agents du panneau). Quand la barre est trop étroite, un badge +N liste le reste ; sur écran tactile, toucher la barre ouvre la liste complète.
+La barre d'état est la bande sous le composeur. Sur ordinateur, elle commence par les serveurs MCP et les skills de la session, puis dit en une phrase ce que fait la session : au repos, l'étape en cours et depuis quand, ou qu'elle attend ta réponse, et un clic mène alors à la demande. Les éléments que tu choisis sont à l'autre bout. Elle ne montre que ce que le CLI rapporte : un élément que le CLI ne rapporte pas se masque seul. Survole un chiffre pour son détail, ou clique dessus pour ouvrir sa source (consommation, détails, onglet des agents du panneau). Quand la barre est trop étroite, un badge +N liste le reste ; sur écran tactile, toucher la barre ouvre la liste complète.
 
 1. Clique sur l'icône à curseurs au bout de la barre (**Personnaliser la barre d’état**), ou sur **Personnaliser la barre** sur téléphone.
 2. Active ou désactive les éléments, et fais-les glisser pour les réordonner.
 3. Pour le quota du compte et le contexte, choisis le format (**Barre**, **Anneau** ou **Texte**). Pour le quota, choisis d'afficher la fenêtre **La plus chargée** ou **Toutes**.
-4. Utilise le sélecteur d'agent de l'aperçu pour voir ce que chaque CLI rapporterait. Une ligne indique quels éléments choisis un agent ne rapporte pas.
+4. Sur ordinateur, c'est la barre elle-même qui change à mesure que tu choisis. Sur téléphone, le sélecteur d'agent de l'aperçu montre ce que chaque CLI rapporterait. Une note indique quels éléments choisis un agent ne rapporte pas.
 5. **Rétablir les défauts** rétablit la barre par défaut.
 
 Les changements s'appliquent aussitôt, à ton compte et à toutes tes sessions. Les éléments :
 
 | Élément | Montre |
 | --- | --- |
-| **CLI et état de la session** | Logo du CLI, session chargée ou inactive |
+| **CLI et état de la session** | Logo du CLI, session chargée ou inactive. Toujours là, au début de la barre, sur ordinateur |
 | **Quota du compte** | Fenêtres d'usage rapportées par le CLI (pas pour OpenCode) |
 | **Contexte** | Le remplissage de la fenêtre de contexte |
 | **Tokens de la session** | Entrée, sortie et cache |
@@ -80,11 +80,11 @@ Les changements s'appliquent aussitôt, à ton compte et à toutes tes sessions.
 | **Fichiers modifiés** | Par cette session |
 | **Appels d’outils** | Avec les erreurs |
 | **Aperçus actifs** | Serveurs de dev lancés par la session |
-| **Rappel des raccourcis** | Sur ordinateur seulement ; le premier à disparaître quand la place manque |
+| **Rappel des raccourcis** | Sur ordinateur seulement, éteint tant que tu ne l'allumes pas ; le premier à disparaître quand la place manque |
 
 Quand le CLI dit où il compacte de lui-même (c'est le cas de Claude Code et d'OpenCode 2 ; pour OpenCode, dès sa première réponse sur un modèle), la jauge de contexte marque ce point d'un trait et son pourcentage compte jusqu'à lui : 100 % veut dire compaction auto. Survole la jauge pour voir les tokens utilisés, le seuil et la fenêtre. L'anneau à côté du composeur, les lignes de session et les aperçus de session donnent le même pourcentage.
 
-Par défaut, la barre montre le CLI, le quota, les tokens, les agents en cours et le rappel des raccourcis. Pour les quotas et les limites, vois les [limites d'usage](usage-limits.md) et la [consommation](consumption.md).
+Par défaut, la barre montre le CLI, le quota, les tokens et les agents en cours. Pour les quotas et les limites, vois les [limites d'usage](usage-limits.md) et la [consommation](consumption.md).
 
 ## Dicter un prompt
 

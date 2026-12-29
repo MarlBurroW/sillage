@@ -40,8 +40,18 @@ export const LISTS = {
   'settings-notes-de-version': /\/api\/system\/releases$/,
 }
 
-/** The same answer with nothing in its lists. */
-const emptied = (answer) => (Array.isArray(answer) ? [] : Object.fromEntries(Object.entries(answer ?? {}).map(([key, value]) => [key, Array.isArray(value) ? [] : value])))
+/** Where the list stands, when the page opens on something else. */
+const STANDS = { 'settings-notifications': '/settings/notifications?section=devices' }
+export const listPath = (screen) => STANDS[screen.name] ?? screen.path
+
+/** Where a page says that there is nothing without the words for it: each lane of an empty board offers its first card. */
+const OFFERS = { board: '.board-empty' }
+
+/** Whoever reads the accounts has one: that list never stands empty, and is only refused and awaited. */
+const NEVER_EMPTY = new Set(['settings-comptes'])
+
+/** The same answer with nothing in its lists, whatever GitHub refused to the server meanwhile (`checkError`): that is another sentence. */
+const emptied = (answer) => (Array.isArray(answer) ? [] : Object.fromEntries(Object.entries(answer ?? {}).map(([key, value]) => [key, Array.isArray(value) ? [] : key === 'checkError' ? null : value])))
 
 /** Runs in the page: what its content says. */
 const reading = () => {
@@ -64,6 +74,7 @@ const reading = () => {
 export async function measureLists(page, screen) {
   const wanted = LISTS[screen.name]
   if (!wanted) return null
+  const path = listPath(screen)
   const misses = []
   const say = (at, expected, found) => misses.push({ at, expected, found })
   let mode = 'fail'
@@ -80,7 +91,7 @@ export async function measureLists(page, screen) {
   const at = (url) => wanted.test(url.pathname)
   await page.route(at, answer)
   try {
-    await visit(page, screen.path, { coming: false })
+    await visit(page, path, { coming: false })
     // On a busy machine a page is quiet for a moment between its code and its first question.
     let until = Date.now() + 3000
     while (!asked && Date.now() < until) await delay(50)
@@ -94,7 +105,7 @@ export async function measureLists(page, screen) {
     else if (!seen.alert.some(({ retry }) => retry)) say(`« ${seen.alert[0].said} »`, 'a button to try again', 'none')
 
     mode = 'wait'
-    await page.goto(screen.path, { waitUntil: 'commit' })
+    await page.goto(path, { waitUntil: 'commit' })
     const start = Date.now()
     for (const moment of [900, 2200]) {
       await delay(Math.max(0, moment - (Date.now() - start)))
@@ -104,11 +115,12 @@ export async function measureLists(page, screen) {
       if (now.alert.length) { say(`waiting for ${moment} ms`, 'no failure', `« ${now.alert[0].said} »`); break }
       if (!now.coming) { say(`waiting for ${moment} ms`, 'bones, in place of what comes', 'nothing'); break }
     }
+    if (NEVER_EMPTY.has(screen.name)) return misses
     await delay(Math.max(0, 3300 - (Date.now() - start)))
     await settle(page, { most: 4000 })
     const end = await page.evaluate(reading)
     if (end.alert.length) say('empty', 'no failure', `« ${end.alert[0].said} »`)
-    else if (!end.none.length) say('empty', 'the page says there is none', 'it does not')
+    else if (OFFERS[screen.name] ? !await page.locator(OFFERS[screen.name]).count() : !end.none.length) say('empty', 'the page says there is none', 'it does not')
     return misses
   } finally {
     await page.unroute(at, answer)

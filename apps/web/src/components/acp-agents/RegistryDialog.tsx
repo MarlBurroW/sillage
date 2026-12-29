@@ -1,4 +1,4 @@
-import { ChevronRight, CloudOff, RotateCw, Search } from 'lucide-react'
+import { Check, ChevronRight, CloudOff, RotateCw, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { agentInitials, cliSettingsPath } from '@sillage/protocol'
@@ -6,17 +6,22 @@ import { searchRegistry, useAcpRegistry, useRefreshAcpRegistry, type AcpRegistry
 import { formatDateTime } from '../../lib/dates'
 import { fieldAttributes } from '../../lib/field-kind'
 import { useTranslate } from '../../lib/i18n'
+import { useRovingFocus } from '../../lib/roving-focus'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentDrawing } from '../AgentIcon'
 import { FormDialog } from '../settings/SettingsKit'
-import { Badge, Banner, Button, EmptyState } from '../ui'
+import { Badge, Banner, Button, EmptyState, ListBones, LoadFailed, NoMatch, RowCause, StripSearch, buttonClass } from '../ui'
 import { useFinePointer } from '../ui/InfoHint'
 import { LoadingStatus, Skeleton } from '../ui/Loading'
+import * as Sheet from '../ui/Sheet'
 import { InstallDialog, UNAVAILABLE } from './InstallDialog'
 
 /** The agents of the official registry, to choose one and read what installing it does. Mounted per opening. */
 export function RegistryDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const fine = useFinePointer()
+  const rows = useRovingFocus<HTMLUListElement>()
   const { data, error, refetch, isFetching } = useAcpRegistry()
   const refresh = useRefreshAcpRegistry()
   const [query, setQuery] = useState('')
@@ -24,9 +29,33 @@ export function RegistryDialog({ onClose }: { onClose: () => void }) {
   /** The row to come back to, with the keyboard. */
   const [left, setLeft] = useState<string | null>(null)
 
-  if (chosen) return <InstallDialog registryId={chosen} onClose={() => { setLeft(chosen); setChosen(null) }} />
+  const back = () => { setLeft(chosen); setChosen(null) }
+  if (chosen) return <InstallDialog registryId={chosen} onBack={back} onClose={phone ? back : onClose} />
 
   const found = searchRegistry(data?.entries ?? [], query)
+  if (!phone) return (
+    <FormDialog open width="parts" dirty={false} onOpenChange={onClose} title={t('acp.registry.title')} hint={t('acp.registry.hint')}
+      footer={<Sheet.Footer><Sheet.Close asChild><Button size="sm" variant="ghost">{t('common.close')}</Button></Sheet.Close></Sheet.Footer>}>
+      <div className="desk-entries-head">
+        <StripSearch label={t('acp.registry.search')} value={query} onChange={setQuery} className="w-full" autoFocus={fine && left === null}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowDown') return
+            event.preventDefault()
+            document.querySelector<HTMLElement>('.desk-entries :is(a, button)')?.focus()
+          }} />
+        {data?.stale ? (
+          <RowCause action={<Button size="low" variant="secondary" busy={refresh.isPending} onClick={() => refresh.mutate()}>{t('agent.install.retry')}</Button>}>{t('acp.registry.stale', { date: formatDateTime(data.fetchedAt) })}</RowCause>
+        ) : null}
+      </div>
+      {/* A steady height: the search field must not move as the list shrinks. */}
+      <div className="desk-entries-room">
+        {data ? found.length > 0 ? (
+          <ul ref={rows} className="desk-entries">{found.map((entry) => <DeskEntry key={entry.id} entry={entry} focused={entry.id === left} onChoose={() => setChosen(entry.id)} />)}</ul>
+        ) : <NoMatch text={query} onClear={() => setQuery('')} />
+          : error ? <LoadFailed title={t('acp.registry.failed')} error={error} retry={refetch} /> : <ListBones rows={8} tall />}
+      </div>
+    </FormDialog>
+  )
   return (
     <FormDialog open onOpenChange={onClose} title={t('acp.registry.title')} hint={t('acp.registry.hint')} footer={null} wide>
       {/* Stays in view while the list scrolls under it. */}
@@ -63,6 +92,28 @@ export function RegistryDialog({ onClose }: { onClose: () => void }) {
       </div>
     </FormDialog>
   )
+}
+
+/** The same on larger screens: one line is one button, whose look is at its end. */
+function DeskEntry({ entry, focused, onChoose }: { entry: AcpRegistryEntry; focused: boolean; onChoose: () => void }) {
+  const t = useTranslate()
+  const { name, version, authors, description, mark, builtin, installed, unavailable } = entry
+  const here = builtin ?? installed
+  const content = (
+    <>
+      <span aria-hidden className="desk-entry-mark"><AgentDrawing label={name} mark={mark} initials={agentInitials(name)} size={16} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="desk-entry-name">{name}</span>
+        {/* That of a built-in CLI is another program's: Sillage runs its own. */}
+        <span className="desk-entry-detail" title={unavailable ? undefined : description}>{unavailable && !here ? t(UNAVAILABLE[unavailable]) : [[authors.join(', '), builtin ? null : version].filter(Boolean).join(', '), description].filter(Boolean).join(' · ')}</span>
+      </span>
+      {here ? <span className="desk-entry-end">{builtin ? null : <Check size={14} aria-hidden className="text-positive" />}{t(builtin ? 'acp.registry.builtin' : 'acp.registry.added')}</span>
+        : unavailable ? null : <span className={buttonClass({ variant: 'secondary', size: 'low' })}>{t('acp.version.install')}</span>}
+    </>
+  )
+  if (here) return <li><Link to={cliSettingsPath(here)} className="desk-entry">{content}</Link></li>
+  if (unavailable) return <li><div className="desk-entry" data-off="">{content}</div></li>
+  return <li><button type="button" autoFocus={focused} onClick={onChoose} className="desk-entry">{content}</button></li>
 }
 
 // The margin: with the keyboard, a row further up must not stop under the search.

@@ -66,9 +66,11 @@ export function frameMeasures() {
     const last = all(CONTROL, bar.querySelector('.desk-bar-keys') ?? document.createElement('i')).toSorted((a, b) => box(a).right - box(b).right).at(-1)
     if (last) {
       const { left, right, width } = box(last)
-      const [expected, found, what] = width <= 45 ? [26, page.right - (left + right) / 2, 'last key centred at 26 from the right']
-        : 'ghost' in last.dataset ? [16, page.right - wordsEnd(last), 'words of the last button end at 16 from the right']
-        : [16, page.right - right, 'last button ends at 16 from the right']
+      // A panel beside the page takes the end of its row: the bar ends where the panel begins.
+      const end = all('[data-panel="workspace"]', main()).length ? box(bar).right : page.right
+      const [expected, found, what] = width <= 45 ? [26, end - (left + right) / 2, 'last key centred at 26 from the right']
+        : 'ghost' in last.dataset ? [16, end - wordsEnd(last), 'words of the last button end at 16 from the right']
+        : [16, end - right, 'last button ends at 16 from the right']
       if (Math.abs(expected - found) > HALF) say(name(last), what, px(found))
     }
     return out
@@ -151,13 +153,19 @@ export function frameMeasures() {
 
   /*
    * What is no control of the two heights, and why: a tab, a place in a list and a line fill what holds
-   * them, a switch, a check box and a choice drawn as a tile have a drawing of their own, words that
-   * are a link belong to their sentence.
+   * them, a switch, a check box, a card of the board and a choice drawn as a tile have a drawing of
+   * their own, words that are a link belong to their sentence.
    */
   const OTHER = [
     '[role=tab]', '[role=switch]', '[role=checkbox]', '[role=radio]', '[role=option]', '[role=menuitem]', '[role=treeitem]', '[role=slider]', '[role=separator]',
     'input:is([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=hidden])', '[data-info]', '.desk-open', '.desk-bar-piece', '.desk-more', '.desk-search-clear',
-    '.desk-seg-item', '.desk-sort', '.skip-link', 'nav a',
+    '.desk-seg-item', '.desk-sort', '.skip-link', 'nav a', '[data-card-open]',
+    // In the panel: a line of its lists, one of its tabs and the cross of it.
+    '.tool-file-open', '.tool-tab-name', '.tool-tab-close',
+    // A line of the files of a skill.
+    '.skill-file > button',
+    // A path in a message: a word of its sentence, as words that are a link are.
+    '.sg-markdown .sg-file',
   ].join(', ')
   const edged = (style) => parseFloat(style.borderTopWidth) > 0 && parseFloat(style.borderLeftWidth) > 0 && style.borderTopStyle !== 'none' && style.borderTopColor !== 'rgba(0, 0, 0, 0)'
   /** A field without an edge of its own is inside the box that has one: that box is the control. */
@@ -205,14 +213,16 @@ export function frameMeasures() {
   /**
    * What still moves on a page where nothing happens. A session at work says so with the typing
    * indicator its owner chose and with the line of its tool, a wait with its spinner: those alone may
-   * turn, and not while the session waits for an answer.
+   * turn, and not while the session waits for an answer: on the wall, the one of its tile. The samples of
+   * Appearance show both without any session at work: they rest like the rest of the page.
    */
   function motion() {
     const seen = new Map()
     for (const animation of document.getAnimations()) {
       if (animation.playState !== 'running') continue
       const node = animation.effect?.target
-      if (node?.closest(WORKING) || node?.closest('.sg-tool-heading') && !document.querySelector('main [data-awaiting]')) continue
+      const works = node?.closest(WORKING) || node?.closest('.sg-tool-heading') && !node.closest('.wall-tile, main')?.querySelector('[data-awaiting]')
+      if (works && !node.closest(SAMPLES)) continue
       const at = node ? `${name(node)}${animation.effect.pseudoElement ?? ''}` : 'document'
       const what = animation.animationName || animation.transitionProperty || animation.id || 'an animation'
       const key = `${node?.className?.baseVal ?? node?.className} ${what}`
@@ -231,10 +241,14 @@ export function frameMeasures() {
       : node.closest('.nav-column, .desk-side-head, .desk-side-search, .desk-side-list') || node.matches('[role=separator]') && !node.closest('[data-page]') ? 'column'
       : bar?.contains(node) || bar && pageStrip(bar)?.contains(node) ? 'bar' : 'content'
     node.__stop ??= Math.random()
-    return { zone, at: name(node), key: node.__stop, archives: Boolean(document.querySelector('.sidebar-archives')) }
+    const strip = bar && pageStrip(bar)
+    // Typing in a search and moving through the filters, or to the switch, beside it cannot be one stop: the arrows are the caret's.
+    const sieve = Boolean(bar?.querySelector('[role=tablist]') && strip?.querySelector('.desk-search input') && strip.querySelector('.desk-strip-button, .desk-seg, .desk-switch'))
+    return { zone, at: name(node), key: node.__stop, archives: Boolean(document.querySelector('.sidebar-archives')), sieve }
   }
 
   const WORKING = '.sg-typing-indicator, [class*="animate-spin"]'
+  const SAMPLES = '.desk-look, .desk-picks'
 
   window.__frame = { lines, room, title, primary, controls, motion, stop, name, shown }
 }

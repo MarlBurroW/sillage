@@ -16,7 +16,7 @@ export function OfflineNotice({ quiet }: { quiet: boolean }) {
       className={cx('pointer-events-none absolute inset-x-0 bottom-[calc(max(0.75rem,var(--sg-safe-bottom))+var(--screen-bottom,0px))] z-40 flex justify-center px-4 transition-opacity duration-200', !shown && 'opacity-0')}>
       {shown ? (
         <span className="surface flex items-center gap-2 rounded-full border border-line px-3 py-1.5 text-xs text-ink-soft shadow-pop">
-          <WifiOff size={13} aria-hidden className="shrink-0 text-caution" />
+          <WifiOff size={13} aria-hidden className="shrink-0 text-caution roomy:size-3.5" />
           {t('signal.offline')}
         </span>
       ) : null}

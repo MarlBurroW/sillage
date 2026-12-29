@@ -13,31 +13,33 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
 ## Create a project
 
 1. Click **Add to the rail** (the plus under the project marks in the rail), then **New project**. In the palette, the command is **Add a project**.
-2. Under **Workspace origin**, choose where the folder comes from:
+2. Choose where the folder comes from:
    - **New folder** creates an empty folder.
    - **Existing directory** points at a folder already on the host.
    - **Clone a repository** fetches a remote repository, then creates the project on it.
    - **Sample project** writes a small repository with tests that fail on purpose, to try an agent without risk.
-3. Fill in the form, then click the button at its foot (**Create project** for a folder). Sillage opens a new conversation in the project; after a clone, **Open the project** takes you there.
+3. Answer the one question asked (a name, a folder or a repository), then click the button in the field (**Create project** for a folder). Sillage opens the project's first conversation. On a phone, the form is a page with its button at the foot; after a clone, **Open the project** takes you there.
 
-In the Desktop app, **Browse** opens your system’s folder picker. Select the parent for a new project or clone, or the project folder itself for an existing project. You can also type a path. Cancelling leaves the field unchanged. A browser, including one connected to Desktop remotely, browses folders on the host through Sillage.
+To use another folder than the one Sillage proposes, click the path shown, or **Browse** for an existing folder. In the Desktop app, your system’s folder picker opens. A browser, including one connected to Desktop remotely, browses the folders of the host, or takes a typed path. Cancelling changes nothing.
 
 ### New folder
 
-Give the **Name**. The **Folder name** follows it until you edit it, and goes inside the **Projects folder**, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. **Folder to create** shows the final path.
+Give the **Project name**. Below it, the final path writes itself as you type: the **Projects folder**, which Sillage remembers for the next project, then the **Folder name**, which follows the name until you edit it. The first time, Sillage proposes `projects` in your home folder; a projects folder that does not exist yet is created with the project. If a folder that is not empty already has that name, Sillage says so and offers to add it as is, or to open the project it already is.
 
 > [!WARNING]
 > If the projects folder is itself a project, or has the name of the new folder, Sillage warns that the folder would be nested inside it (**Add this folder as is** registers the folder as is).
 
 ### Existing folder
 
-Type the absolute **Main folder** or browse for it. Nothing is created or changed in the folder.
+Type the start of the **Main folder**: matching folders show below the field. <kbd>↓</kbd> goes into the list, <kbd>→</kbd> opens a folder, <kbd>←</kbd> goes up, <kbd>Enter</kbd> chooses; a double click opens a folder too. The list points out Git repositories and folders that already are a project. Nothing is created or changed in the folder.
 
 ### Clone a repository
 
-Paste the repository address, or pick one from your GitHub account when a Git access for GitHub is saved. Sillage proposes the name and folder from the address. A progress bar follows the clone. Private repositories need a saved Git access: see [secrets and Git access](secrets-and-git.md).
+Paste the repository address, or pick one from your GitHub account when a Git access for GitHub is saved. Sillage proposes the name and folder from the address. How far the clone is shows in the field, then the first conversation opens by itself. Private repositories need a saved Git access: see [secrets and Git access](secrets-and-git.md).
 
-### Options in the forms
+### Other choices
+
+They sit below the field (below the form, on a phone):
 
 - **Linked folders**: attach other folders from the start (see below).
 - **Visibility** (Server only): **Private** or **Shared**.
@@ -49,7 +51,7 @@ The rail shows the projects you keep there. **Add to the rail** lists the others
 
 ## Project settings
 
-Open **Project settings** from the project's mark in its column, or from the **Settings** view. The page has one section per topic: **General**, **Agents**, **Instructions**, **Memory**, **Skills**, **MCP**, **Browsers** and **Worktrees** (only for a Git repository). A GitHub origin adds **Pull requests** for [pull request monitoring](pull-requests.md). The address `/p/:project?section=<name>` opens one directly.
+Open **Project settings** from the project's mark in its column, or from the **Settings** view. The page has one section per topic: **General**, **Agents**, **Instructions**, **Memory**, **Skills**, **MCP** and **Browsers**. For a Git repository, [worktrees](worktrees.md) have their own page on a computer and a section here on a phone. A GitHub origin adds **Pull requests** for [pull request monitoring](pull-requests.md). The address `/p/:project?section=<name>` opens one directly.
 
 The owner sees them all and edits them. A member of a shared project sees them without changing anything, and does not see **Agents**; **General** shows the owner's name and the folder.
 
@@ -71,8 +73,8 @@ Under **Project image**, click **Choose an image** (PNG, JPEG, GIF, WebP or SVG)
 
 **Linked folders** lists extra folders, such as an experiment beside the repository.
 
-1. In **General**, click the **Linked folders** button.
-2. Click **Link a folder** and choose a folder on the host.
+1. In **General**, click the **Linked folders** field. On a phone, then tap **Link a folder**.
+2. Choose a folder on the host.
 3. To remove one, click the unlink button next to its path.
 
 Linked folders appear in the Files panel of every session in the project, on every device, and the folder switcher lists them under **Project folders**. The agent's working directory does not change. An agent working for the project's owner can also link a folder it created. Members see the list but cannot change it.

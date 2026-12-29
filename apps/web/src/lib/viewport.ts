@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
+import { modPressed } from './keys'
 import { KEYBOARD_MIN_PX, lostHeight, lowersKeyboard, stripUnderPage, type Heights } from './keyboard-geometry'
+import { PHONE_LAYOUT } from './phone-layout'
+
+export { PHONE_LAYOUT }
 
 /**
  * The on-screen keyboard and the height of the app above it, measured in one place.
@@ -92,7 +96,7 @@ export function returnSends(event: ReactKeyboardEvent): boolean {
  * alone makes a new line and sending asks for Ctrl or Cmd with it.
  */
 export function returnPublishes(event: ReactKeyboardEvent): boolean {
-  return event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing
+  return event.key === 'Enter' && modPressed(event) && !event.nativeEvent.isComposing
 }
 
 const PICKED_NOT_TYPED = new Set(['button', 'checkbox', 'color', 'date', 'datetime-local', 'file', 'hidden', 'image', 'month', 'radio', 'range', 'reset', 'submit', 'time', 'week'])
@@ -501,13 +505,33 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
-/**
- * The phone layout: a narrow screen, or a phone held sideways, which is wide enough for the desktop
- * layout but far too low for it. Its width is bounded too: above its keyboard, a tablet held
- * sideways is just as low. The `phone:` and `roomy:` variants of index.css are the same line in CSS,
- * where `max-md:` and `md:` only see the width.
- */
-export const PHONE_LAYOUT = '(max-width: 47.99rem), ((max-width: 63.99rem) and (max-height: 30rem) and (pointer: coarse))'
 export function usePhoneLayout(): boolean {
   return useMediaQuery(PHONE_LAYOUT)
+}
+
+/** Each part of the page hears of the change on its own, and a window draws what it holds one pass later still. */
+const LAYOUT_CHANGE_MS = 100
+/** Longest that anything of the page is still on its way after that. */
+export const LAYOUT_REST_MS = 1_000
+let settled: boolean | undefined
+let settling: ReturnType<typeof setTimeout> | undefined
+
+/** Whether the page is going from the phone layout to the other, or back: parts of it stand in either. */
+export function layoutChanging(): boolean {
+  const list = mediaList(PHONE_LAYOUT)
+  if (settled === undefined) {
+    settled = list.matches
+    list.addEventListener('change', () => {
+      clearTimeout(settling)
+      const mine: ReturnType<typeof setTimeout> = setTimeout(() => {
+        // On a slow machine the passes that remain take longer than that: they are done once it has nothing left to do.
+        const end = () => { if (settling === mine) { settling = undefined; settled = list.matches } }
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(end, { timeout: LAYOUT_REST_MS })
+        else setTimeout(end, LAYOUT_CHANGE_MS)
+      }, LAYOUT_CHANGE_MS)
+      settling = mine
+    })
+  }
+  // The second half for who is told before the listener above.
+  return settling !== undefined || list.matches !== settled
 }

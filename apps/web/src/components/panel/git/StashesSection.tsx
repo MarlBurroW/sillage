@@ -1,67 +1,35 @@
 import { Archive, ArchiveRestore, Ellipsis, Loader, Trash2, Undo2 } from 'lucide-react'
-import { useContext, useState } from 'react'
-import type { GitActionDto, GitRepoStatusDto, GitStashDto } from '@sillage/protocol'
+import { useState } from 'react'
+import type { GitRepoStatusDto } from '@sillage/protocol'
 import { relativeDate } from '../../../lib/dates'
 import { useNow } from '../../../lib/now'
-import { useGitAction, useGitStashes } from '../../../lib/git'
+import { useGitStashes } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
-import { Banner, Button, ConfirmDialog, IconButton, ListRow, Menu, MenuItem, MenuSeparator } from '../../ui'
-import { failureNotice, useGitPane } from './context'
-import { AloneSection, Section, useSectionOpen } from './Section'
+import { Banner, Button, IconButton, ListRow, Menu, MenuItem, MenuSeparator } from '../../ui'
+import { useGitPane } from './context'
+import { stashName, useStashActions, useStashDraft } from './use-stashes'
 
 /**
  * Stashes hold work to restore or discard. Name apply and pop separately by whether they retain or
  * remove entries, the easily forgotten terminal distinction leading to ghost stashes or lost work.
+ * A sheet of the phone; larger screens have DeskStashes.
  */
 export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
   // Ages move with time even when the panel around stays still: the clock only redraws the rows,
   // which read the time as they draw, since a commit made after its last tick is newer than it.
   useNow()
-  const { scope, notify } = useGitPane()
-  const [open, toggle] = useSectionOpen('stashes', false)
-  const alone = useContext(AloneSection)
+  const { scope } = useGitPane()
   const [creating, setCreating] = useState(false)
-  const stashes = useGitStashes(scope, open)
-  const apply = useGitAction<{ index: number }, GitActionDto>(scope, 'stash/apply')
-  const pop = useGitAction<{ index: number }, GitActionDto>(scope, 'stash/pop')
-  const drop = useGitAction<{ index: number }>(scope, 'stash/drop')
-  const [dropping, setDropping] = useState<GitStashDto | null>(null)
-  const busy = apply.isPending || pop.isPending || drop.isPending
+  const stashes = useGitStashes(scope, true)
+  const { busy, apply, pop, setDropping, dialog } = useStashActions()
   const hasChanges = repo.staged.length + repo.unstaged.length > 0
-
-  const onError = (error: unknown) => notify(failureNotice(error, t('git.action.failed')))
-  const report = (result: GitActionDto) =>
-    notify(
-      result.conflicts
-        ? { tone: 'critical', text: t('git.notice.conflicts') }
-        : { tone: 'positive', text: result.summary ?? t('git.notice.done') },
-    )
-
   const list = stashes.data?.stashes ?? []
 
   return (
-    <Section
-      title={t('git.stash.title')}
-      count={repo.stashCount}
-      open={open}
-      onToggle={toggle}
-      actions={
-        <IconButton
-          label={t('git.stash.new')}
-          size="sm"
-          disabled={!hasChanges}
-          onClick={() => {
-            if (!open) toggle()
-            setCreating(true)
-          }}
-        >
-          <Archive size={14} />
-        </IconButton>
-      }
-    >
-      {alone && !creating ? <ListRow className="px-4!" icon={<Archive className="text-accent" />} title={t('git.stash.new')} disabled={!hasChanges} onClick={() => setCreating(true)} /> : null}
-      {creating ? <StashForm onClose={() => setCreating(false)} /> : null}
+    <section aria-label={t('git.stash.title')}>
+      {creating ? <StashForm onClose={() => setCreating(false)} />
+        : <ListRow className="px-4!" icon={<Archive className="text-accent" />} title={t('git.stash.new')} disabled={!hasChanges} onClick={() => setCreating(true)} />}
 
       {stashes.isPending ? (
         <p className="flex items-center gap-1.5 px-2.5 py-2 text-xs text-ink-faint phone:px-4 phone:type-14">
@@ -81,7 +49,7 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
       ) : null}
 
       {list.map((stash) => {
-        const name = `stash@{${stash.index}}`
+        const name = stashName(stash)
         return (
           <div
             key={`${stash.index}-${stash.ts}`}
@@ -104,7 +72,7 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
                 label={t('git.stash.pop')}
                 size="sm"
                 disabled={busy}
-                onClick={() => pop.mutate({ index: stash.index }, { onSuccess: report, onError })}
+                onClick={() => pop(stash)}
               >
                 <ArchiveRestore size={14} />
               </IconButton>
@@ -115,16 +83,10 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
                   </IconButton>
                 }
               >
-                <MenuItem
-                  icon={<Undo2 size={14} />}
-                  onSelect={() => apply.mutate({ index: stash.index }, { onSuccess: report, onError })}
-                >
+                <MenuItem icon={<Undo2 size={14} />} onSelect={() => apply(stash)}>
                   {t('git.stash.apply')}
                 </MenuItem>
-                <MenuItem
-                  icon={<ArchiveRestore size={14} />}
-                  onSelect={() => pop.mutate({ index: stash.index }, { onSuccess: report, onError })}
-                >
+                <MenuItem icon={<ArchiveRestore size={14} />} onSelect={() => pop(stash)}>
                   {t('git.stash.pop')}
                 </MenuItem>
                 <MenuSeparator />
@@ -137,45 +99,14 @@ export function StashesSection({ repo }: { repo: GitRepoStatusDto }) {
         )
       })}
 
-      <ConfirmDialog
-        open={dropping !== null}
-        onOpenChange={(value) => {
-          if (!value) setDropping(null)
-        }}
-        title={t('git.stash.drop.title', { name: dropping ? `stash@{${dropping.index}}` : '' })}
-        confirmLabel={t('git.stash.drop')}
-        tone="critical"
-        busy={drop.isPending}
-        onConfirm={() =>
-          dropping &&
-          drop.mutate({ index: dropping.index }, { onError, onSettled: () => setDropping(null) })
-        }
-      >
-        <p>{dropping?.message}</p>
-        <p>{t('git.stash.drop.body')}</p>
-      </ConfirmDialog>
-    </Section>
+      {dialog}
+    </section>
   )
 }
 
 function StashForm({ onClose }: { onClose: () => void }) {
   const t = useTranslate()
-  const { scope, notify } = useGitPane()
-  const push = useGitAction<{ message?: string; includeUntracked: boolean }, GitActionDto>(scope, 'stash')
-  const [message, setMessage] = useState('')
-  const [includeUntracked, setIncludeUntracked] = useState(true)
-
-  const submit = () =>
-    push.mutate(
-      { message: message.trim() || undefined, includeUntracked },
-      {
-        onSuccess: (result) => {
-          notify({ tone: 'positive', text: result.summary ?? t('git.notice.done') })
-          onClose()
-        },
-        onError: (error) => notify(failureNotice(error, t('git.action.failed'))),
-      },
-    )
+  const { message, setMessage, includeUntracked, setIncludeUntracked, submit, pending } = useStashDraft(onClose)
 
   return (
     <form
@@ -206,8 +137,8 @@ function StashForm({ onClose }: { onClose: () => void }) {
         <Button type="button" size="sm" variant="ghost" onClick={onClose}>
           {t('dialog.cancel')}
         </Button>
-        <Button type="submit" size="sm" disabled={push.isPending}>
-          {push.isPending ? t('git.stash.pending') : t('git.stash.submit')}
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? t('git.stash.pending') : t('git.stash.submit')}
         </Button>
       </div>
     </form>

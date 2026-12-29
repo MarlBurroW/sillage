@@ -13,8 +13,8 @@ import { fieldAttributes } from '../../lib/field-kind'
 import { Button, IconButton, Select, cx } from '../ui'
 
 /**
- * Automation conditions as field/operator/value rows. Shared by creation without calls and settings
- * with results, where rows show match status and the chosen call's actual field value.
+ * Automation conditions as field/operator/value rows, on a phone: each shows whether it holds and
+ * the chosen call's actual value for its field.
  */
 export function ConditionsEditor({
   conditions,

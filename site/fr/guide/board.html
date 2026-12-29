@@ -82,21 +82,25 @@ déplacer. Ouvre-le depuis la barre des vues du projet, sous <span class="ui-pat
 <h2 id="les-colonnes" data-alternate="columns">Les colonnes<a class="anchor" href="#les-colonnes" aria-label="Lien vers cette section">#</a></h2>
 <p>Une carte est toujours dans l’une de cinq colonnes : <span class="ui-path"><span class="ui">À faire</span></span>,
 <span class="ui-path"><span class="ui">En cours</span></span>, <span class="ui-path"><span class="ui">À vérifier</span></span>, <span class="ui-path"><span class="ui">Terminé</span></span> et
-<span class="ui-path"><span class="ui">Abandonné</span></span>. Les deux dernières sont des colonnes de sortie, affichées par
-défaut ; <span class="ui-path"><span class="ui">Abandonné</span></span> n’apparaît que si elle contient des cartes. Dès qu’elles en
-contiennent, <span class="ui-path"><span class="ui">Terminées</span></span> dans l’en-tête du board les replie et les rouvre. Sur un écran
-étroit, le board montre une colonne à la fois, avec des onglets.</p>
-<p>Déplace une carte en la faisant glisser, ou en choisissant la colonne dans le menu en haut de son
-panneau. Sur un écran tactile, garde le doigt posé sur la carte, puis déplace-le : sur l’onglet d’une
-colonne, la carte y va, et la colonne s’ouvre si tu attends ; au-dessus des onglets, elle revient à sa
-place. Tenue sans bouger, une carte ouvre un menu avec <span class="ui-path"><span class="ui">Ouvrir la carte</span></span>,
-<span class="ui-path"><span class="ui">Sélectionner</span></span> et <span class="ui-path"><span class="ui">Déplacer vers</span></span>.</p>
+<span class="ui-path"><span class="ui">Abandonné</span></span>. <span class="ui-path"><span class="ui">Abandonné</span></span> n’apparaît que si elle contient des
+cartes. <span class="ui-path"><span class="ui">Replier la colonne</span></span>, en haut d’une colonne, n’en laisse qu’une bande avec son nom et son
+nombre de cartes ; clique sur la bande pour la rouvrir. Les colonnes que tu replies le restent dans ce
+projet, pour toi seulement, et <span class="ui-path"><span class="ui">Abandonné</span></span> commence repliée. Une colonne repliée
+reçoit quand même une carte que tu y déposes, et s’ouvre d’elle-même quand une recherche y trouve
+quelque chose. Sur un téléphone, le board montre une colonne à la fois, avec des onglets.</p>
+<p>Déplace une carte en la faisant glisser, ou avec <span class="ui-path"><span class="ui">Déplacer vers</span></span> dans son menu (clic droit).
+Au clavier, va sur la carte avec les flèches, prends-la avec <kbd>Espace</kbd>, porte-la avec les
+flèches et pose-la avec <kbd>Espace</kbd> ; <kbd>Échap</kbd> la remet à sa place. Sur un écran tactile,
+garde le doigt posé sur la carte, puis déplace-le. Sur un téléphone, sur l’onglet d’une colonne, la
+carte y va, et la colonne s’ouvre si tu attends ; au-dessus des onglets, elle revient à sa place. Tenue
+sans bouger, une carte ouvre son menu.</p>
 <p>Dans une colonne, <span class="ui-path"><span class="ui">Ordre des cartes</span></span> choisit
 l’ordre : <span class="ui-path"><span class="ui">Ordre manuel</span></span> (celui où tu poses les cartes), <span class="ui-path"><span class="ui">Arrivées récentes en tête</span></span> ou
 <span class="ui-path"><span class="ui">Arrivées anciennes en tête</span></span>. Ce choix n’appartient qu’à toi. Réordonner dans une colonne marche en
 ordre manuel ; glisser une carte vers une autre colonne marche dans tous les ordres. Le glisser est
-coupé tant qu’une recherche ou un filtre est actif.</p>
-<p>La recherche trouve les cartes par numéro, titre ou description ; <code>#18</code> trouve la carte 18 et, sur
+coupé tant qu’une recherche ou un filtre est actif. Les filtres s’effacent quand tu quittes le board,
+l’ordre reste.</p>
+<p>La recherche trouve les cartes par numéro, titre, description ou tag ; <code>#18</code> trouve la carte 18 et, sur
 un board relié à GitHub, l’issue 18 aussi.</p>
 <h2 id="creer-et-modifier-une-carte" data-alternate="create-and-edit-a-card">Créer et modifier une carte<a class="anchor" href="#creer-et-modifier-une-carte" aria-label="Lien vers cette section">#</a></h2>
 <ol>
@@ -107,9 +111,12 @@ colonne pour en ajouter une directement dedans.</li>
 entre une carte locale et une issue.</li>
 <li>Clique sur <span class="ui-path"><span class="ui">Créer la carte</span></span>. Les fichiers s’ajoutent une fois la carte créée.</li>
 </ol>
-<p>Clique sur une carte pour l’ouvrir dans un panneau à droite, avec trois onglets :
+<p>Clique sur une carte pour l’ouvrir dans le panneau, à côté du board, qui reste utilisable : clique sur
+une autre carte et elle prend sa place. <kbd>Entrée</kbd> fait de même au clavier, et <kbd>Échap</kbd>
+ferme le panneau. La carte a trois onglets :
 <span class="ui-path"><span class="ui">Détails</span></span> (description, tags, relations, pièces jointes),
-<span class="ui-path"><span class="ui">Activité</span></span> (notes) et <span class="ui-path"><span class="ui">Sessions</span></span>. Clique sur
+<span class="ui-path"><span class="ui">Activité</span></span> (notes) et <span class="ui-path"><span class="ui">Sessions</span></span>. <span class="ui-path"><span class="ui">Copier le lien</span></span>,
+dans son menu <span class="ui-path"><span class="ui">Plus</span></span>, donne une adresse qui ouvre le board avec cette carte. Clique sur
 <span class="ui-path"><span class="ui">Modifier la carte</span></span> pour changer le titre ou la description, puis sur <span class="ui-path"><span class="ui">Enregistrer</span></span> (ou
 <kbd>Ctrl</kbd>+<kbd>Entrée</kbd>). La description est en Markdown. Écris <code>card:12</code> pour référencer
 une autre carte : la référence devient un lien, et la carte visée la liste sous
@@ -120,7 +127,7 @@ titre. Le champ l’affiche <code>#12</code>, teinté, avec l’aperçu de la ca
 <p>Les notes de l’onglet <span class="ui-path"><span class="ui">Activité</span></span> gardent ce que la session suivante ne retrouvera pas
 seule : une décision, une contrainte, une impasse. Toi et les agents les ajoutez avec
 <span class="ui-path"><span class="ui">Ajouter une note</span></span>. Les pièces jointes vont jusqu’à 20 Mo par fichier et les agents peuvent
-les lire.</p>
+les lire : dépose les fichiers n’importe où sur la carte, ou colle-les.</p>
 <p>Supprimer une carte garde ses conversations. Le propriétaire du projet peut supprimer n’importe quelle
 carte ; les autres membres suppriment celles qu’ils ont créées.</p>
 <aside class="callout callout-note" data-label="Note">
@@ -134,7 +141,7 @@ lisent pour savoir quand l’appliquer. Une carte en porte huit au plus.</p>
 <li>Ouvre une carte et clique sur <span class="ui-path"><span class="ui">Ajouter des tags</span></span> (ou <span class="ui-path"><span class="ui">Modifier les tags</span></span>).</li>
 <li>Choisis un tag, ou tape un nouveau nom et crée-le.</li>
 </ol>
-<p>Pour filtrer le board, ouvre le menu des tags dans la barre d’outils (<span class="ui-path"><span class="ui">Tags</span></span>) et
+<p>Pour filtrer le board, ouvre <span class="ui-path"><span class="ui">Tags</span></span> à côté de la recherche et
 coche un ou plusieurs tags. <span class="ui-path"><span class="ui">Tags du board</span></span>, dans le même menu, ouvre le catalogue :
 renomme un tag, change sa couleur, fusionne-le dans un autre (<span class="ui-path"><span class="ui">Fusionner dans</span></span>) ou
 supprime-le. Le supprimer l’enlève de ses cartes ; les cartes restent.</p>
@@ -142,8 +149,8 @@ supprime-le. Le supprimer l’enlève de ses cartes ; les cartes restent.</p>
 propriétaire du projet peut désactiver <span class="ui-path"><span class="ui ui-long">Les agents peuvent créer des tags</span></span> : les agents ne réutilisent alors que
 les tags existants.</p>
 <h2 id="relier-des-cartes-entre-elles" data-alternate="relate-cards-to-each-other">Relier des cartes entre elles<a class="anchor" href="#relier-des-cartes-entre-elles" aria-label="Lien vers cette section">#</a></h2>
-<p>Les relations disent comment deux cartes dépendent l’une de l’autre. Ouvre une carte, va à la section
-<span class="ui-path"><span class="ui">Relations</span></span> de <span class="ui-path"><span class="ui">Détails</span></span>, clique sur <span class="ui-path"><span class="ui">Ajouter une relation</span></span>,
+<p>Les relations disent comment deux cartes dépendent l’une de l’autre. Ouvre une carte, va à
+<span class="ui-path"><span class="ui">Relations</span></span> dans <span class="ui-path"><span class="ui">Détails</span></span>, clique sur <span class="ui-path"><span class="ui">Ajouter une relation</span></span>,
 choisis le type, trouve l’autre carte par son numéro ou son titre, puis clique sur
 <span class="ui-path"><span class="ui">Ajouter le lien</span></span>.</p>
 <p>Les types : <span class="ui-path"><span class="ui">Bloque</span></span> et <span class="ui-path"><span class="ui">Est bloqué par</span></span>,
@@ -153,7 +160,7 @@ choisis le type, trouve l’autre carte par son numéro ou son titre, puis cliqu
 deux cartes, chacune avec le sens correspondant. Les relations sont informatives : elles restent dans
 Sillage, même pour les cartes issues de GitHub, et elles ne bloquent rien.</p>
 <h2 id="lier-des-pull-requests-github" data-alternate="link-github-pull-requests">Lier des pull requests GitHub<a class="anchor" href="#lier-des-pull-requests-github" aria-label="Lien vers cette section">#</a></h2>
-<p>Quand le dépôt du projet est sur GitHub, une carte a aussi une section <span class="ui-path"><span class="ui">Pull requests</span></span>. <span class="ui-path"><span class="ui">Lier une pull request</span></span> y rattache une pull request ouverte et montre son état. Voir <a href="review-pull-requests.html">Relire les pull requests GitHub</a>.</p>
+<p>Quand le dépôt du projet est sur GitHub, une carte a aussi une ligne <span class="ui-path"><span class="ui">Pull requests</span></span>. <span class="ui-path"><span class="ui">Lier une pull request</span></span> y rattache une pull request ouverte et montre son état. Voir <a href="review-pull-requests.html">Relire les pull requests GitHub</a>.</p>
 <h2 id="afficher-les-issues-github-d-un-depot" data-alternate="show-a-repository-s-github-issues">Afficher les issues GitHub d’un dépôt<a class="anchor" href="#afficher-les-issues-github-d-un-depot" aria-label="Lien vers cette section">#</a></h2>
 <p>Tu peux relier le board à un dépôt GitHub. Ses issues apparaissent alors comme des cartes à côté
 de tes cartes locales ; les commentaires arrivent dans le fil de chaque carte, et déplacer une carte
@@ -178,7 +185,7 @@ qui ne connaît que ouvert et fermé. <span class="ui-path"><span class="ui">Ter
 <span class="ui-path"><span class="ui">Abandonné</span></span> la ferme comme non planifiée.</p>
 <p>Une fois relié, un filtre (<span class="ui-path"><span class="ui">Origine des cartes</span></span>) montre les cartes
 <span class="ui-path"><span class="ui">Toutes</span></span>, <span class="ui-path"><span class="ui">Locales</span></span> ou <span class="ui-path"><span class="ui">GitHub</span></span>.
-Clique sur le bouton du dépôt dans l’en-tête pour rouvrir la boîte de dialogue,
+Clique sur le nom du dépôt au-dessus du board pour rouvrir la fenêtre,
 <span class="ui-path"><span class="ui">Synchroniser</span></span> ou (le propriétaire) <span class="ui-path"><span class="ui">Délier</span></span>. Délier ne change rien
 sur GitHub : les cartes GitHub sans sessions, fichiers ni notes locales quittent le board, les autres
 restent comme cartes locales, et <span class="ui-path"><span class="ui ui-long">Garder toutes les cartes GitHub, en cartes locales</span></span> les garde toutes.</p>
@@ -186,16 +193,16 @@ restent comme cartes locales, et <span class="ui-path"><span class="ui ui-long">
 GitHub et <span class="ui-path"><span class="ui">Ne plus suivre l'issue</span></span>. Une carte locale peut être envoyée avec
 <span class="ui-path"><span class="ui">Publier sur GitHub</span></span> : elle devient une issue, publique si le dépôt l’est. Une note sur une
 carte liée à une issue peut aussi être publiée en commentaire de l’issue, publique si le dépôt l’est.</p>
-<p>L’onglet <span class="ui-path"><span class="ui">Maintenance</span></span> de la même boîte de dialogue fait ouvrir des sessions par
+<p>L’onglet <span class="ui-path"><span class="ui">Maintenance</span></span> de la même fenêtre fait ouvrir des sessions par
 les nouvelles issues et les commentaires ; il est traité dans
 <a href="webhooks-and-issues.html">webhooks et issues</a>.</p>
 <h2 id="lancer-une-session-depuis-une-carte" data-alternate="start-a-session-from-a-card">Lancer une session depuis une carte<a class="anchor" href="#lancer-une-session-depuis-une-carte" aria-label="Lien vers cette section">#</a></h2>
 <ol>
-<li>Clique sur le bouton de lancement d’une carte (ou sur <span class="ui-path"><span class="ui">Lancer une session</span></span> /
-<span class="ui-path"><span class="ui">Nouvelle session</span></span> dans le panneau de la carte). Les colonnes de sortie ne le proposent
-que dans le panneau.</li>
+<li>Clique sur le bouton de lancement d’une carte, qui apparaît quand tu la survoles (ou sur
+<span class="ui-path"><span class="ui">Lancer une session</span></span> / <span class="ui-path"><span class="ui">Nouvelle session</span></span> au pied de la carte ouverte).
+<span class="ui-path"><span class="ui">Terminé</span></span> et <span class="ui-path"><span class="ui">Abandonné</span></span> ne le proposent que sur la carte ouverte.</li>
 <li>Choisis le <span class="ui-path"><span class="ui">CLI</span></span> (quand plusieurs sont installés), puis le modèle et l’effort.
-Le panneau se rouvre sur tes derniers choix.</li>
+La fenêtre se rouvre sur tes derniers choix.</li>
 <li>Dans un projet Git, choisis le <span class="ui-path"><span class="ui">Dossier de travail</span></span> : <span class="ui-path"><span class="ui">Worktree de la carte</span></span>
 (par défaut : un <a href="worktrees.html">worktree</a> par carte, pour que les sessions en parallèle ne
 partagent pas de dossier ; une carte qui en a déjà un le reprend) ou
@@ -214,8 +221,8 @@ pour les pièces jointes et les mentions. Une fois que la carte a des sessions,
 <kbd>Maj</kbd>-clic), puis <span class="ui-path"><span class="ui">Lancer</span></span>. Chaque carte a sa propre session ; un refus
 n’arrête pas les autres, et les échecs sont listés.</p>
 <p>Une carte indique quand une session y travaille, combien de sessions et de cartes liées elle a, et
-l’état des worktrees utilisés. Enregistre d’abord les modifications en attente : le bouton de lancement
-les attend.</p>
+l’état des worktrees utilisés. Pendant que tu modifies son texte, <span class="ui-path"><span class="ui">Enregistrer</span></span> prend la place
+des boutons de lancement.</p>
 <h2 id="rattacher-une-session-a-une-carte" data-alternate="attach-a-session-to-a-card">Rattacher une session à une carte<a class="anchor" href="#rattacher-une-session-a-une-carte" aria-label="Lien vers cette section">#</a></h2>
 <p>Les sessions lancées depuis une carte lui sont rattachées. Pour toute autre session du projet, ouvre
 la conversation et utilise le bouton carte de son en-tête : <span class="ui-path"><span class="ui">Lier à une carte</span></span>. Cherche par
@@ -226,10 +233,11 @@ dans le projet, modifier des cartes, laisser des notes, créer des cartes et fer
 issues liées ; le propriétaire du projet peut désactiver cette famille d’outils, voir
 <a href="agent-tools.html">outils des agents</a>.</p>
 <h2 id="voir-la-carte-a-cote-de-la-conversation" data-alternate="see-the-card-beside-the-conversation">Voir la carte à côté de la conversation<a class="anchor" href="#voir-la-carte-a-cote-de-la-conversation" aria-label="Lien vers cette section">#</a></h2>
-<p>Une session rattachée affiche le numéro et le titre de la carte dans son en-tête, et l’onglet
-<span class="ui-path"><span class="ui">Carte</span></span> du panneau latéral contient la carte entière : modifie-la, ajoute des notes,
-change sa colonne. Le bouton carte de l’en-tête l’affiche ou la masque, et <span class="ui-path"><span class="ui">Changer</span></span>
-la remplace par une autre.</p>
+<p>Une session rattachée affiche le numéro et le titre de la carte dans son en-tête, et
+<span class="ui-path"><span class="ui">Carte</span></span>, dans le panneau latéral, contient la carte entière : modifie-la, ajoute des
+notes, change sa colonne. Le bouton carte de l’en-tête l’affiche ou la masque. Pour la remplacer par une
+autre, <span class="ui-path"><span class="ui">Changer de carte</span></span> est dans le menu <span class="ui-path"><span class="ui">Plus</span></span> de la carte
+(<span class="ui-path"><span class="ui">Changer</span></span> sur un téléphone).</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Voir aussi</h2><div class="guide-related-list"><a href="topics.html"><strong>Regrouper sessions et cartes par topic</strong><span>Range les sessions et les cartes d’un projet par topic, avec un nom et une couleur, et filtre le board sur un topic.</span></a><a href="worktrees.html"><strong>Travailler en parallèle avec les worktrees</strong><span>Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.</span></a><a href="coordinate-sessions.html"><strong>Faire travailler des sessions ensemble</strong><span>Laisse une session écrire à une autre, attendre qu’elle ait fini, déléguer du travail à une nouvelle session et atteindre tes autres projets.</span></a><a href="webhooks-and-issues.html"><strong>Démarrer du travail depuis des événements extérieurs</strong><span>Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.</span></a><a href="secrets-and-git.html"><strong>Stocker des secrets et donner un accès Git aux agents</strong><span>Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.</span></a><a href="agent-tools.html"><strong>Choisir les outils que Sillage donne à tes agents</strong><span>Active ou coupe les familles d’outils de Sillage pour toute l’instance et pour chaque projet, et sache quels outils restent toujours actifs.</span></a></div></section>

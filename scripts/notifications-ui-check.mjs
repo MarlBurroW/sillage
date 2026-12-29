@@ -194,77 +194,148 @@ try {
   await bell.locator('.nav-tone-unread').waitFor()
   if (shots) await page.screenshot({ path: join(shots, 'activity-questions-wide.png'), animations: 'disabled' })
 
-  // The bell opens the space on the newest unread message, read on arrival: its text, its file, the
-  // session that sent it, and a link that opens outside Sillage.
+  // The bell opens the list, and no message by itself: opening one reads it.
   await context.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Store</title>' }))
   await bell.click()
-  await page.waitForURL(`${base}/notifications/notice`)
+  await page.waitForURL(`${base}/notifications`)
   const column = page.locator('[data-nav-notifications]')
-  const list = column.locator('[data-notification-list] > li')
-  const detail = page.locator('main [data-notification-detail]')
+  const list = page.locator('main [data-notification-list]')
+  const rows = list.locator('[data-notification]')
+  const row = (id) => list.locator(`[data-notification="${id}"]`)
+  const pane = page.locator('[data-message-pane]')
+  const detail = pane.locator('[data-notification-detail]')
+  const foot = pane.locator('[data-notification-controls]')
+  const closed = async () => {
+    await pane.waitFor({ state: 'detached' })
+    assert.equal(new URL(page.url()).pathname, '/notifications')
+  }
+  await row('notice').waitFor()
+  await page.waitForTimeout(300)
+  assert.equal(await pane.count(), 0)
+  await bellSays('4 non lues')
+  assert.equal(await row('notice').getAttribute('data-unread'), 'true')
+  await list.getByRole('heading', { name: 'Aujourd’hui', exact: true }).waitFor()
+  if (shots) await page.screenshot({ path: join(shots, 'list-wide.png'), animations: 'disabled' })
+
+  // A line opens its message beside the list, read on arrival: its text, its file, the session that
+  // sent it, and a link that opens outside Sillage.
+  await row('notice').getByRole('link').click()
+  await page.waitForURL(`${base}/notifications/notice`)
   await detail.locator('strong', { hasText: 'après deux jours' }).waitFor()
   await detail.getByRole('img', { name: 'capture.png' }).waitFor()
-  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la session', exact: true }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
-  // Who sent it heads the page, as a task heads its card: the task, in its project.
-  await page.getByRole('heading', { level: 1, name: 'Veille du store', exact: true }).waitFor()
-  await page.getByRole('heading', { level: 2, name: 'Fiche du store validée', exact: true }).waitFor()
-  // Sent thirty times while unread: one row says so, the page says since when.
-  assert.equal(await detail.locator('[data-notification-repeats]').innerText(), '30 fois, la première il y a 2 heures')
-  const noticeRow = column.locator('[data-notification-row="notice"]').filter({ hasText: 'Fiche du store validée' })
-  assert.equal(await noticeRow.locator('[data-notification-repeats]').innerText(), '×30')
-  assert.equal(await noticeRow.getAttribute('aria-current'), 'page')
-  await noticeRow.and(page.locator(':not([data-unread])')).waitFor()
+  assert.equal(await pane.getAttribute('data-message-pane'), 'beside')
+  assert.equal(await foot.getByRole('link', { name: 'Ouvrir la session', exact: true }).getAttribute('href'), `/p/${projectId}/c/${sessionId}`)
+  // Who sent it heads the message, as a task heads its card: the task, in its project.
+  await pane.getByRole('heading', { name: 'Veille du store', exact: true }).waitFor()
+  await detail.getByRole('heading', { name: 'Fiche du store validée', exact: true }).waitFor()
+  // Sent thirty times while unread: one line says so, the message says since when.
+  assert.match(await detail.locator('[data-notification-repeats]').innerText(), /^30 fois, la première aujourd’hui à \d\d:\d\d$|^30 fois, la première hier à \d\d:\d\d$/)
+  assert.equal(await row('notice').locator('[data-notification-repeats]').innerText(), '×30')
+  assert.equal(await row('notice').getAttribute('aria-current'), 'true')
+  await row('notice').and(page.locator(':not([data-unread])')).waitFor()
   await bellSays('3 non lues')
   if (shots) await page.screenshot({ path: join(shots, 'notice-wide.png'), animations: 'disabled' })
-  const [store] = await Promise.all([page.waitForEvent('popup'), detail.getByRole('button', { name: 'Voir le store', exact: true }).click()])
+  const [store] = await Promise.all([page.waitForEvent('popup'), foot.getByRole('button', { name: 'Voir le store', exact: true }).click()])
   await store.waitForURL('https://example.test/store')
   await store.close()
 
-  // The column lists messages only, a page at a time; a newer server's kind shows its own text.
-  assert.equal(await list.count(), 50, 'One page at a time')
-  assert.equal(await column.locator('[data-notification-row="decision"], [data-notification-row="cliRequest"]').count(), 0, 'Questions stay in Activity')
-  await column.getByText('Extension publiée', { exact: true }).waitFor()
-  await column.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
+  // By keyboard: Escape closes the message and gives its line back, the arrows go on from there.
+  const lineInHand = () => page.evaluate(() => document.activeElement?.closest('[data-notification]')?.getAttribute('data-notification') ?? null)
+  await page.keyboard.press('Escape')
+  await closed()
+  assert.equal(await lineInHand(), 'notice')
+  await page.keyboard.press('ArrowDown')
+  const second = await lineInHand()
+  assert.ok(second && second !== 'notice', 'the arrow goes to the next line')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await lineInHand(), 'notice')
+  await page.keyboard.press('Enter')
+  await detail.locator('strong', { hasText: 'après deux jours' }).waitFor()
+  await pane.locator('[data-message-close]').click()
+  await closed()
+
+  // The list holds messages only, a page at a time; a newer server's kind shows its own text.
+  assert.equal(await rows.count(), 50, 'One page at a time')
+  assert.equal(await list.locator('[data-notification-row="decision"], [data-notification-row="cliRequest"]').count(), 0, 'Questions stay in Activity')
+  await list.getByText('Extension publiée', { exact: true }).waitFor()
+  await list.getByText('Sillage est en ligne sur le Chrome Web Store.', { exact: true }).waitFor()
   const total = 59
-  await column.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).click()
-  await list.nth(total - 1).waitFor()
-  assert.equal(await list.count(), total)
-  await column.getByRole('button', { name: 'Afficher les plus anciennes', exact: true }).waitFor({ state: 'hidden' })
+  const older = page.getByRole('button', { name: 'Afficher les plus anciennes', exact: true })
+  // Something changes while they are on their way: the list is read again, and the press still counts.
+  let sent
+  const asked = new Promise((resolve) => { sent = resolve })
+  await page.route((url) => url.pathname === '/api/notifications' && url.searchParams.has('cursor'), async (route) => {
+    sent()
+    await delay(1_000)
+    await route.continue().catch(() => {})
+  }, { times: 1 })
+  await older.click()
+  await asked
+  const [task] = await (await context.request.get(`${base}/api/schedules`)).json()
+  for (const muted of [true, false]) assert.ok((await context.request.put(`${base}/api/notifications/mutes`, { data: { source: { type: 'schedule', id: task.id }, muted } })).ok())
+  await rows.nth(total - 1).waitFor()
+  assert.equal(await rows.count(), total)
+  await older.waitFor({ state: 'hidden' })
+
+  // Who speaks is in the column: Sillage, then the tasks and sessions of each project. One of them
+  // keeps its own messages, in the address too, and a message opened there stays among them.
+  const senderRow = (name) => column.getByRole('link', { name: new RegExp(`^${name}`) })
+  assert.equal(await senderRow('Tout ce qui arrive').getAttribute('aria-current'), 'page')
+  await senderRow('CLI release watch').click()
+  await page.waitForURL((url) => url.searchParams.has('from'))
+  await page.getByRole('heading', { level: 1, name: 'CLI release watch', exact: true }).waitFor()
+  await rows.nth(1).waitFor()
+  await rows.nth(2).waitFor({ state: 'detached' })
+  await row('check-notice').getByRole('link').click()
+  await pane.waitFor()
+  assert.ok(new URL(page.url()).searchParams.has('from'))
+  assert.equal(await rows.count(), 2)
+  await page.keyboard.press('Escape')
+  await pane.waitFor({ state: 'detached' })
+  // Sorts of messages are the tabs of the page: what is read since stays while one is there.
+  await senderRow('Tout ce qui arrive').click()
+  await page.getByRole('heading', { level: 1, name: 'Notifications', exact: true }).waitFor()
+  await page.getByRole('tab', { name: /^Non lues/ }).click()
+  await page.waitForURL((url) => url.searchParams.get('show') === 'unread')
+  await rows.nth(2).waitFor()
+  await rows.nth(3).waitFor({ state: 'detached' })
 
   // A failing task: the message leads to the task, and running it again is refused with a reason.
-  const failingRow = column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Une tâche planifiée échoue' }).filter({ hasText: 'Veille du store' })
-  assert.equal(await failingRow.getAttribute('data-unread'), 'true')
-  await failingRow.click()
-  await page.waitForURL(`${base}/notifications/failing`)
+  assert.equal(await row('failing').getAttribute('data-unread'), 'true')
+  assert.match(await row('failing').innerText(), /Une tâche planifiée échoue[^]*Veille du store/)
+  await row('failing').getByRole('link').click()
+  await page.waitForURL(`${base}/notifications/failing?show=unread`)
   await detail.getByText('The CLI ended in error.').waitFor()
-  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la tâche' }).getAttribute('href'), `/p/${projectId}/schedules/nightly`)
-  await detail.getByRole('button', { name: 'Relancer', exact: true }).click()
-  await detail.getByRole('alert').waitFor()
-  await detail.getByRole('button', { name: 'Relancer', exact: true }).waitFor()
   await bellSays('2 non lues')
+  assert.equal(await rows.count(), 3, 'the line one opened stays')
+  assert.equal(await foot.getByRole('link', { name: 'Ouvrir la tâche' }).getAttribute('href'), `/p/${projectId}/schedules/nightly`)
+  await foot.getByRole('button', { name: 'Relancer', exact: true }).click()
+  await pane.getByRole('alert').waitFor()
+  await foot.getByRole('button', { name: 'Relancer', exact: true }).waitFor()
   if (shots) await page.screenshot({ path: join(shots, 'failing-wide.png'), animations: 'disabled' })
-  // Deleted from its page: the row is gone.
+  // Deleted from its own bar: the message closes, its line is gone, and the next one has the keyboard.
   const deleted = page.waitForResponse((response) => response.url().endsWith('/api/notifications/delete'))
-  await page.locator('[data-notification-delete]').click()
+  await pane.locator('[data-notification-delete]').click()
   const deleteResponse = await deleted
   if (!deleteResponse.ok()) throw new Error(`delete answered ${deleteResponse.status()}: ${await deleteResponse.text()}`)
   // Nothing else opens, so no other message is read unasked.
-  await page.waitForFunction(() => location.pathname === '/notifications')
-  await page.getByText('Choisis une notification', { exact: true }).waitFor()
+  await closed()
   assert.equal(await page.getByText('Cette notification n’existe plus').count(), 0, 'Gone without saying so')
   await bellSays('2 non lues')
-  await failingRow.waitFor({ state: 'detached' })
-  assert.equal(await list.count(), total - 1)
+  await row('failing').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.activeElement?.closest('[data-notification]') !== null)
+  await page.getByRole('tab', { name: 'Toutes', exact: true }).click()
+  await row('paused').waitFor()
 
   // A paused automation says why in the reader's language, not in the server's.
-  await column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Tri des issues' }).click()
+  await row('paused').getByRole('link').click()
   await page.waitForURL(`${base}/notifications/paused`)
   await detail.getByText('Mise en pause après plus de 20 lancements en une heure.', { exact: false }).waitFor()
   assert.equal(await detail.getByText('An automation was paused').count(), 0, 'the server fallback stays hidden')
 
   // A producer's rich content, in full on its page: Markdown with its card reference as a link, the
   // image opening in the viewer, and the report one click away.
-  await column.locator('[data-notification-row="scheduleFailed"]').filter({ hasText: 'Rapport de publication' }).click()
+  await row('rich').getByRole('link').click()
   await page.waitForURL(`${base}/notifications/rich`)
   const content = detail.locator('[data-notification-content]')
   await content.locator('strong', { hasText: 'fiche' }).waitFor()
@@ -278,25 +349,27 @@ try {
   await viewer.waitFor()
   await page.keyboard.press('Escape')
   await viewer.waitFor({ state: 'hidden' })
+  assert.equal(await pane.count(), 1, 'Escape closed the picture, not the message under it')
   const reportHref = await content.getByRole('link', { name: /rapport\.txt/ }).getAttribute('href')
   assert.equal(await (await context.request.get(`${base}${reportHref}`)).text(), 'Publiée à 14:02.\n')
 
   // A check script's notice: no session behind it, so it leads to the task. Its owner silences the
-  // task from the message itself, and the bell in the header says so without hovering.
-  await column.locator('[data-notification-row="notice"]').filter({ hasText: 'Codex 0.175.0 est sorti' }).click()
-  await page.getByRole('heading', { level: 1, name: 'CLI release watch', exact: true }).waitFor()
+  // task from the message itself, and the bell in its bar says so without hovering.
+  await row('check-notice').getByRole('link').click()
+  await pane.getByRole('heading', { name: 'CLI release watch', exact: true }).waitFor()
   assert.equal(await detail.locator('[data-notification-lead]').count(), 0, 'A title alone: nothing repeats the sender')
-  assert.equal(await detail.getByRole('link', { name: 'Ouvrir la tâche', exact: true }).getAttribute('href'), `/p/${watch.projectId}/schedules/${watch.id}`)
-  const mute = page.getByRole('button', { name: 'Couper ses notifications', exact: true })
-  assert.equal(await mute.getAttribute('aria-pressed'), 'false')
+  assert.equal(await foot.getByRole('link', { name: 'Ouvrir la tâche', exact: true }).getAttribute('href'), `/p/${watch.projectId}/schedules/${watch.id}`)
+  const mute = pane.getByRole('button', { name: 'Couper ses notifications', exact: true })
+  assert.equal(await mute.getAttribute('data-notification-mute'), 'on')
   await mute.click()
-  const silenced = page.getByRole('button', { name: 'Rétablir ses notifications', exact: true })
+  const silenced = pane.getByRole('button', { name: 'Rétablir ses notifications', exact: true })
   await silenced.waitFor()
-  assert.equal(await silenced.getAttribute('aria-pressed'), 'true')
+  assert.equal(await silenced.getAttribute('data-notification-mute'), 'muted')
   const mutes = await (await context.request.get(`${base}/api/notifications/mutes`)).json()
   assert.deepEqual(mutes.mutes.map((entry) => entry.source), [{ type: 'schedule', id: watch.id }])
+  await senderRow('CLI release watch').getByRole('img', { name: 'Notifications coupées' }).waitFor()
   // Everything the task sent goes in one go, from the trash's menu, after a confirmation that counts it.
-  await detail.locator('[data-notification-delete]').click()
+  await pane.locator('[data-notification-delete]').click()
   if (shots) await page.screenshot({ path: join(shots, 'delete-menu-wide.png'), animations: 'disabled' })
   await page.getByRole('menuitem', { name: 'Supprimer les 2 de « CLI release watch »', exact: true }).click()
   const sourceConfirm = page.getByRole('dialog', { name: 'Supprimer ces 2 notifications ?' })
@@ -304,24 +377,23 @@ try {
   if (shots) await page.screenshot({ path: join(shots, 'delete-source-wide.png'), animations: 'disabled' })
   await sourceConfirm.getByRole('button', { name: 'Supprimer', exact: true }).click()
   await sourceConfirm.waitFor({ state: 'hidden' })
-  await column.locator('[data-notification-row="notice"]').filter({ hasText: 'Codex 0.17' }).first().waitFor({ state: 'detached' })
-  await list.nth(total - 4).waitFor()
-  assert.equal(await list.count(), total - 3)
-  assert.equal(new URL(page.url()).pathname, '/notifications')
+  await list.getByText(/Codex 0\.17/).first().waitFor({ state: 'detached' })
+  await closed()
+  await senderRow('CLI release watch').waitFor({ state: 'detached' })
 
   // Addresses from before the space had pages lead to the message they name.
   await page.goto(`${base}/notifications?focus=disk`)
   await page.waitForURL(`${base}/notifications/disk`)
-  await detail.getByText('Ouvrir le stockage').waitFor()
+  await foot.getByText('Ouvrir le stockage').waitFor()
   if (shots) await page.screenshot({ path: join(shots, 'storage-wide.png'), animations: 'disabled' })
-  await bellSays('1 non lues')
+  await bellSays('1 non lue')
 
-  // Marking everything read, from the column's head, leaves no unread row and quiets the bell.
-  const markAll = page.locator('[data-nav-column="notifications"]').getByRole('button', { name: 'Tout marquer comme lu', exact: true })
+  // Marking everything read, from the bar, leaves no unread line and quiets the bell.
+  const markAll = page.locator('main [data-notification-read-all]')
   await markAll.click()
-  await markAll.waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.querySelector('main [data-notification-read-all]')?.disabled)
   // The count and the list are two reads: the marks may leave a moment after the button.
-  await column.locator('[data-unread]').first().waitFor({ state: 'detached' })
+  await list.locator('[data-unread]').first().waitFor({ state: 'detached' })
   await bellSays('Rien de nouveau')
   await bell.locator('.nav-tone-unread').waitFor({ state: 'detached' })
 
@@ -334,7 +406,7 @@ try {
   if (shots) await page.screenshot({ path: join(shots, 'pressed-confirm-wide.png'), animations: 'disabled' })
   await confirm.getByRole('button', { name: 'Non', exact: true }).click()
   await confirm.waitFor({ state: 'hidden' })
-  await detail.getByText('Répondu : Non', { exact: true }).waitFor()
+  await foot.locator('[data-notification-result]').getByText(/^Répondu : Non/).waitFor()
   assert.equal(new URL(page.url()).searchParams.get('act'), null, 'The pressed button is consumed')
   assert.equal((await (await context.request.get(`${base}/api/decisions/d2`)).json()).answer?.option, 'Non')
 
@@ -354,10 +426,10 @@ try {
   // A fresh load: the version answer is cached for the session otherwise.
   await page.goto(`${base}/notifications/update`)
   if (shots) {
-    await detail.getByRole('button', { name: 'Mettre à jour', exact: true }).waitFor()
+    await foot.getByRole('button', { name: 'Mettre à jour', exact: true }).waitFor()
     await page.screenshot({ path: join(shots, 'update-wide.png'), animations: 'disabled' })
   }
-  await detail.getByRole('button', { name: 'Mettre à jour', exact: true }).click()
+  await foot.getByRole('button', { name: 'Mettre à jour', exact: true }).click()
   const updateConfirm = page.getByRole('dialog', { name: 'Mettre à jour vers 9.9.9 ?' })
   await updateConfirm.waitFor()
   await updateConfirm.getByText('2 sessions travaillent en ce moment.', { exact: true }).waitFor()
@@ -371,10 +443,10 @@ try {
 
   // The task's history says the run notified rather than ran, and its own bell shows the mute.
   await page.goto(`${base}/p/${watch.projectId}/schedules`)
-  const watchCard = page.locator('li, article, section').filter({ hasText: 'CLI release watch' }).filter({ has: page.getByRole('button', { name: /^Historique/ }) }).last()
-  await watchCard.getByRole('button', { name: /^Historique/ }).click()
-  await watchCard.locator('ul').getByText('Notification envoyée', { exact: true }).waitFor()
-  await watchCard.getByRole('button', { name: 'Plus', exact: true }).click()
+  const watchRow = page.locator('[data-schedule="CLI release watch"]')
+  await watchRow.locator('[data-run="notified"][aria-label^="Notification envoyée"]').first().waitFor()
+  await watchRow.getByRole('img', { name: 'Notifications coupées', exact: true }).waitFor()
+  await watchRow.getByRole('button', { name: 'Plus', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Rétablir ses notifications', exact: true }).waitFor()
   await page.keyboard.press('Escape')
   if (shots) await page.screenshot({ path: join(shots, 'schedule-muted-wide.png'), animations: 'disabled' })
@@ -389,13 +461,14 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${base}/notifications`)
   const phoneList = page.locator('main [data-notification-list] > li')
+  const phoneDetail = page.locator('main [data-notification-detail]')
   await phoneList.first().waitFor()
   assert.equal(new URL(page.url()).pathname, '/notifications', 'Nothing opens, and nothing is read, behind the drawer')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'The list fits a phone')
   if (shots) await page.screenshot({ path: join(shots, 'list-phone.png'), animations: 'disabled' })
   await phoneList.filter({ hasText: 'Fiche du store validée' }).getByRole('link').click()
   await page.waitForURL(`${base}/notifications/notice`)
-  await detail.locator('strong', { hasText: 'après deux jours' }).waitFor()
+  await phoneDetail.locator('strong', { hasText: 'après deux jours' }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'A message fits a phone')
   if (shots) await page.screenshot({ path: join(shots, 'notice-phone.png'), animations: 'disabled' })
   // The chevron goes back to the list as it was, a step back rather than one more page.
@@ -438,7 +511,11 @@ try {
 
   assert.deepEqual(errors, [])
   await context.close()
-  console.log('OK notifications: Activity keeps questions, bell count and unread dot, column of messages only (pages, unknown kind), newest unread opened and read on arrival, message pages (Markdown, card link, image viewer, file, session and task links, outside link), refused run, repeats counted, deletion (one, by source, read ones), mute from a message, legacy addresses, mark all read, push button confirmed, update button, notified run, decisions link, 1440px and 390px (list page, message and its chevron, tab, read ones deleted).')
+  console.log('OK notifications: Activity keeps questions, bell count and unread dot, list of messages only (pages, unknown kind), senders in the column, tabs, nothing read before it is opened, messages beside the list (keyboard, Markdown, card link, image viewer, file, session and task links, outside link), refused run, repeats counted, deletion (one, by source, read ones), mute from a message, legacy addresses, mark all read, push button confirmed, update button, notified run, decisions link, 1440px and 390px (list page, message and its chevron, tab, read ones deleted).')
+} catch (error) {
+  // What the screen showed when a step failed says more than the assertion.
+  if (shots) for (const page of browser?.contexts().flatMap((one) => one.pages()) ?? []) await page.screenshot({ path: join(shots, 'failure.png') }).catch(() => {})
+  throw error
 } finally {
   await browser?.close()
   await Promise.all(children.map(async (child) => {

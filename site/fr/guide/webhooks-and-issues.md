@@ -29,8 +29,8 @@ décisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHu
 2. Sous **Démarre**, choisis **Par un webhook**.
 3. Choisis un **Modèle** : **Webhook générique**, ou un
    préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une
-   nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un **Nom** et un
-   **Prompt**, puis clique sur **Créer et configurer**.
+   nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un **Nom**, puis clique
+   sur **Créer et configurer**.
 4. Sur la page de l’automatisation, sous **Configuration**, ouvre
    **Connexion**. Donne au service l’**URL** et le
    **Secret** (**Afficher le secret**). Pour GitHub : Settings du
@@ -42,7 +42,7 @@ décisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHu
    contrôle, quiconque obtient l’adresse peut démarrer des sessions sur le projet : réserve cela
    aux tests.
 
-**Nouvelle adresse et nouveau secret** remplace l’adresse et le secret ; l’ancienne adresse cesse de
+Tu peux remplacer l’adresse et le secret à tout moment au même endroit ; l’ancienne adresse cesse de
 fonctionner aussitôt, pense à mettre à jour le service appelant.
 
 ## Décider quels appels démarrent une session
@@ -60,10 +60,8 @@ Sous **Configuration**, la page de l’automatisation a cinq sections :
 - **Prompt.** Ce que chaque session reçoit. Cite l’appel avec `{{payload.…}}` et les valeurs du
   script avec `{{vars.nom}}`. Clique sur un champ dans le banc d’essai pour l’insérer.
 - **Agent.** Le CLI, le modèle, l’effort et les permissions de la session que chaque appel ouvre.
-- **Garde-fous.** La **Durée maximale (min)** de la session, ce qui se passe
-  **Si le tir précédent tourne encore** (**sauter** abandonne l’appel,
-  **attendre** le met en file, en fusionnant les appels en attente sur le même
-  sujet), si l’agent peut te demander une décision (voir plus bas), le champ
+- **Garde-fous.** Combien de temps une session peut durer, ce qui se passe quand une autre tourne encore
+  (l’appel est ignoré, ou attend son tour, et les appels en attente sur le même sujet sont fusionnés), si l’agent peut te demander une décision (voir plus bas), le champ
   **Sujet**, l’en-tête **En-tête d’identifiant de livraison** (pour ignorer un
   appel qu’un service envoie deux fois), et **Lancements par heure avant la pause** (10 par défaut). Au-delà, l’automatisation se met en pause et te
   prévient dans Notifications, comme une tâche en échec (l’interrupteur
@@ -74,18 +72,21 @@ Sous **Configuration**, la page de l’automatisation a cinq sections :
 
 ## Tester avant de t’y fier
 
-Ouvre la vue ****Tester**** de l’automatisation. Le
-**Banc d’essai** prend un appel d’exemple ou un appel reçu, et montre en direct ce que
+Le **Banc d’essai** est à côté des réglages sur un écran large, et sous l’onglet
+****Tester**** partout. Il prend un appel d’exemple ou un appel reçu, et montre en direct ce que
 tes réglages en feraient : le verdict, le premier message que la session recevrait, et le résultat
 du script. Rien n’est lancé. **Copier en curl** donne la commande qui envoie l’appel pour
 de vrai, signature comprise, ce qui peut démarrer une session.
 
-La vue ****Historique**** est le **Journal** : les 100
-derniers appels reçus, chacun avec son verdict (**Lancé**,
+L’onglet ****Passages**** (**Historique** sur un téléphone) garde les
+100 derniers appels reçus, chacun avec son verdict (**Lancé**,
 **Filtré**, **Doublon**,
 **Refusé**, **Disjoncteur** et d’autres) et un
 lien vers la session qu’il a ouverte. **Relancer cet appel pour de vrai** renvoie un appel reçu, et
-**Essayer** le charge dans le banc d’essai.
+**Essayer sur le banc** le charge dans le banc d’essai.
+
+Les modifications s’enregistrent ensemble, avec **Enregistrer** en haut de la page ou
+<kbd>Ctrl</kbd>+<kbd>S</kbd>.
 
 ## Entretenir les issues d’un dépôt GitHub
 
@@ -122,11 +123,12 @@ personne regarde. Si tu l’autorises, l’agent peut demander une décision : i
 bloquer, puis reprend dans sa session dès que tu réponds. Cela n’a rien à voir avec les demandes de
 permission d’un CLI.
 
-1. Active **L'agent peut te demander de trancher** : dans la section **Garde-fous**
-   d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet
-   **Maintenance** du board. Les automatisations personnelles ne le proposent
-   pas : les questions attendent dans l’Activité d’un projet.
-2. Règle **Attente maximale d’une réponse (heures)** (de 1 à 168). Passé ce délai, le choix par défaut de la
+1. Active-le : **Peut te demander une décision** (**L'agent peut te demander de trancher** sur un téléphone), dans
+   la section **Garde-fous** d’une tâche planifiée ou d’une automatisation par
+   webhook, ou **L'agent peut te demander de trancher** dans l’onglet **Maintenance** du
+   board. Les automatisations personnelles ne le proposent pas : les questions attendent dans
+   l’Activité d’un projet.
+2. Règle combien de temps une réponse est attendue (de 1 à 168 heures). Passé ce délai, le choix par défaut de la
    question s’applique, ou l’agent apprend que personne n’a répondu.
 
 La question parvient au compte qui possède la tâche ou le lien du board, sous forme de toast

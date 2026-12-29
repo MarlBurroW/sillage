@@ -249,8 +249,10 @@ export interface ScheduledTaskDto {
   nextRunAt: number | null
   createdAt: number
   updatedAt: number
-  /** Latest runs, newest first. */
+  /** Latest runs, newest first: the last twenty. `GET /api/schedules/:id/runs` gives the ones before. */
   runs: ScheduledRunDto[]
+  /** How many there have been in all. */
+  runCount: number
   /** Webhook settings for a call-triggered task; otherwise null. */
   webhook: WebhookAutomationDto | null
   /** Script run before each turn; null without a check. */

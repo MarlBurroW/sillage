@@ -56,7 +56,7 @@ Sur haut-parleur, si l'agent se coupe lui-même la parole, désactive **Couper e
 
 **Écouter avec ces réglages** lit une phrase avec tes réglages actuels. Tu peux aussi essayer les voix dans **Réglages › Voix** dès qu’un service de synthèse vocale est connecté, même si tu n’as pas encore configuré la transcription.
 
-**Tous les réglages de la voix** mène à **Réglages › Voix**, qui ajoute les **Signaux sonores**, le modèle de transcription et les fournisseurs. Tes choix suivent ton compte sur tous tes appareils.
+**Tous les réglages de la voix** mène à **Réglages › Voix**, onglet **Mode vocal**. Cette page ajoute les **Signaux sonores**, le modèle de transcription et les fournisseurs. Tes choix suivent ton compte sur tous tes appareils.
 
 ## Parler une autre langue que celle de l'interface
 
@@ -82,7 +82,7 @@ La mention **En direct** indique que le texte s’écrit pendant que tu parles. 
 
 **Correction** fait corriger par un modèle de chat les termes techniques et la ponctuation d'un texte dicté, une fois que tu as fini. Elle s'affiche quand Mistral ou Google est connecté, ou quand le serveur qui écoute a un modèle de chat.
 
-**Connexions** sert à changer une clé, modifier une adresse ou déconnecter un fournisseur. Ce que faisait un fournisseur déconnecté passe à un autre, s'il y en a un de connecté.
+**Connexions** sert à connecter un fournisseur, à changer sa clé ou à le déconnecter : sur un ordinateur, par le menu au bout de sa ligne. Ce que faisait un fournisseur déconnecté passe à un autre, s'il y en a un de connecté.
 
 ### Choisir le modèle de voix
 
@@ -108,7 +108,7 @@ Si ta machine est trop petite, **Groq** écoute avec un [quota gratuit](https://
 
 ### Utiliser un autre serveur
 
-Dans **Qui fait quoi**, choisis **Autre serveur** pour confier une tâche à tout serveur qui parle le format audio d'OpenAI. Donne l'**Adresse de l'API**, le modèle et, pour la voix, son nom. Un tel serveur n'écrit tes mots qu'une fois que tu as fini, chaque phrase en mode vocal et tout le texte en dictée, et ses voix ne se règlent pas.
+Tout serveur qui parle le format audio d'OpenAI peut prendre une tâche. Ajoute-le avec **Ajouter**, sous **Autres serveurs** (sur un téléphone, choisis **Autre serveur** dans **Qui fait quoi**). Donne l'**Adresse de l'API**, le modèle et, pour la voix, son nom. Un tel serveur n'écrit tes mots qu'une fois que tu as fini, chaque phrase en mode vocal et tout le texte en dictée, et ses voix ne se règlent pas.
 
 ## Ce qui sort de ton serveur
 

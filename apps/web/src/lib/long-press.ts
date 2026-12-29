@@ -79,12 +79,25 @@ function hostOf(target: Element, selector: string): Element | null {
   return host && native && host.contains(native) ? null : host
 }
 
-/** Words a sighted reader sees in it; those written for a screen reader do not count. */
+/** Words a sighted reader sees in it. Those kept for a screen reader do not count, nor the label a narrow bar leaves out. */
 function saysWords(host: Element): boolean {
-  let text = host.textContent ?? ''
-  for (const hidden of host.querySelectorAll('.sr-only')) text = text.replace(hidden.textContent ?? '', '')
-  // A figure beside an icon does not name it.
-  return /\p{L}/u.test(text)
+  const texts = document.createTreeWalker(host, NodeFilter.SHOW_TEXT)
+  while (texts.nextNode()) {
+    const { data, parentElement } = texts.currentNode as Text
+    // A figure beside an icon does not name it.
+    if (/\p{L}/u.test(data) && parentElement && isDrawn(parentElement, host)) return true
+  }
+  return false
+}
+
+function isDrawn(words: Element, host: Element): boolean {
+  if (!words.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false
+  // Cut down to a pixel by whatever holds it, it is there for a screen reader alone.
+  for (let box: Element | null = words; box && box !== host; box = box.parentElement) {
+    const { width, height } = box.getBoundingClientRect()
+    if ((width <= 1 || height <= 1) && getComputedStyle(box).display !== 'contents') return false
+  }
+  return true
 }
 
 /**

@@ -67,7 +67,7 @@ export const MarkdownTable = memo(function MarkdownTable({ html, rows, onClick }
           label={t('markdown.table.downloadCsv')}
           onClick={() => downloadText(t('markdown.table.csvFilename'), toCsv(rows), 'text/csv')}
         >
-          <Sheet size={13} />
+          <Sheet size={13} className="roomy:size-3.5" />
         </ToolbarButton>
       </div>
 

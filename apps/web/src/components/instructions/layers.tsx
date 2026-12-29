@@ -55,7 +55,7 @@ export function LayerCard({ icon: Icon, label, status, selected = false, onSelec
     <span className="flex min-w-0 flex-col gap-0.5">
       <span className={cx('flex items-center gap-1 text-sm font-medium', selected ? 'text-ink' : 'text-ink-soft')}>
         <span className="min-w-0">{label}</span>
-        {locked ? <Lock size={11} aria-label={locked} className="shrink-0 text-ink-faint" /> : null}
+        {locked ? <Lock size={11} aria-label={locked} className="shrink-0 text-ink-faint roomy:size-3" /> : null}
       </span>
       <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-faint">{status}</span>
     </span>

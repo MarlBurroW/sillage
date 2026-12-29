@@ -17,16 +17,17 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 
 | Entry | What it opens |
 | --- | --- |
+| The logo | {{ui:start.home}}: a new conversation, in the project you pick or outside any. |
 | {{ui:shell.search}} | The command palette (see below). |
 | {{ui:shell.overview.heading}} | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Messages from Sillage and from your automations, read or not. |
 | {{ui:discussions.title}} | Conversations held outside any project. |
 | {{ui:pulls.title}} | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
-| Your projects | One mark per project. Right-click a mark for {{ui:shell.project.settings}} and {{ui:shell.rail.remove}}. Drag marks to reorder them. |
+| Your projects | One mark per project. Right-click a mark for {{ui:shell.project.settings}} and {{ui:shell.rail.remove}}. Drag marks to reorder them, or use {{ui:shell.topics.up}} and {{ui:shell.topics.down}} in the same menu. |
 | {{ui:shell.rail.add}} | Choose which projects the rail keeps, or create one ({{ui:projects.create.title}}). A project opened this way and not kept stays in the rail until you pick another space. |
 | {{ui:toolbar.more}} | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
-| {{ui:shell.settings.label}} | All settings (see below). A dot shows an available update. |
-| Your initial | On Server, the account menu with {{ui:shell.logout}}. Desktop has no account to sign out of. |
+| {{ui:settings.title}} | All settings (see below). A dot shows an available update. |
+| Your initial | On Server, the account menu: {{ui:settings.section.account}}, {{ui:shortcuts.title}} and {{ui:shell.logout}}. Desktop has no account to sign out of. |
 
 By default, {{ui:toolbar.more}} holds these entries:
 
@@ -44,11 +45,11 @@ On a wide screen, pressing the space you are already in folds its column; press 
 
 ## The column
 
-The column lists what the selected space holds. {{ui:supervision.title}} and {{ui:shell.settings.label}} have none: they use the full width.
+The column lists what the selected space holds. {{ui:supervision.title}}, {{ui:benchmark.title}} and {{ui:settings.title}} have none: they use the full width.
 
 - **{{ui:shell.overview.heading}}**: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
-- **{{ui:notifications.page.title}}**: the messages, with buttons to mark all read, delete read ones and open the notification settings.
-- **{{ui:discussions.title}}**: personal conversations, plus {{ui:discussions.memory}} and {{ui:discussions.files}}.
+- **{{ui:notifications.page.title}}**: who sends you messages, Sillage then your tasks, sessions and browser profiles. The page lists their messages, with buttons to mark all read, delete read ones and open the notification settings.
+- **{{ui:discussions.title}}**: personal conversations, under two pages: {{ui:project.section.memory}} and {{ui:discussions.files.short}}.
 - **{{ui:pulls.title}}**: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - **{{ui:benchmark.title}}**: your model comparisons ([benchmarks](benchmarks.md)).
 - **{{ui:schedule.title}}**: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
@@ -87,7 +88,7 @@ A conversation has three parts.
 
 **The thread** shows messages, tool calls and what the agent changed. Earlier turns load by themselves as you go up. {{ui:conversation.scroll.bottom}} returns to the end, with a dot when something new arrived meanwhile; on a wide enough conversation, the arrows above it go from one of your messages to the next.
 
-**The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under {{ui:draft.cli.legend}}.
+**The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, it is in the middle of the page, with the agents above and the accounts below; it goes to its place with the first message.
 
 ## Choose what stays in view
 
@@ -97,7 +98,7 @@ The rail and the conversation's toolbar each have a {{ui:toolbar.more}} menu, an
 - Right-click a button in view for {{ui:toolbar.unpin}} or {{ui:toolbar.customize}}. Touch screens have no right-click: use the pin or {{ui:toolbar.customize}}.
 - {{ui:toolbar.customize}}, at the end of {{ui:toolbar.more}}, opens {{ui:toolbar.settings.title.conversation}} or {{ui:toolbar.settings.title.rail}}: one switch per button keeps it in view or not; drag the handles to reorder them. {{ui:statusBar.settings.reset}} brings back the defaults. Changes apply at once.
 
-Some buttons never move: in the rail, {{ui:shell.search}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, your projects, {{ui:shell.settings.label}} and, on Server, your account; in a conversation, the panel button. A button the conversation does not offer stays hidden wherever you put it, such as the card in a personal discussion.
+Some buttons never move: in the rail, {{ui:shell.search}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, your projects, {{ui:settings.title}} and, on Server, your account; in a conversation, the panel button. A button the conversation does not offer stays hidden wherever you put it, such as the card in a personal discussion.
 
 A button with a state keeps showing it from inside the menu: {{ui:actions.launcher.label}} with an action running or awaiting review puts a dot on {{ui:toolbar.more}}. On a narrow conversation, as on a phone, the buttons in view that do not fit go to the top of {{ui:toolbar.more}} instead of scrolling. The command palette lists the conversation's actions wherever their button is.
 
@@ -128,7 +129,7 @@ Press <kbd>?</kbd> outside a text field for the list of keyboard shortcuts ({{ui
 
 ## Settings
 
-{{ui:shell.settings.label}} is a page of its own with a list of sections on the left (a list you drill into on a phone), grouped under {{ui:settings.group.personal}}, {{ui:settings.group.agents}}, {{ui:settings.group.workspace}} and {{ui:settings.group.administration}}, plus a search field. Administrators see more sections than other accounts, and some depend on the edition: Desktop has no {{ui:settings.section.account}}, {{ui:settings.section.notifications}} or {{ui:settings.section.accounts}} section, and only Desktop has {{ui:settings.section.remoteAccess}}. Each section's address is `/settings/<section>`.
+{{ui:settings.title}} is a page of its own with a list of sections on the left (a list you drill into on a phone), grouped under {{ui:settings.group.personal}}, {{ui:settings.group.agents}}, {{ui:settings.group.workspace}} and {{ui:settings.group.administration}}, plus a search field. Administrators see more sections than other accounts, and some depend on the edition: Desktop has no {{ui:settings.section.account}}, {{ui:settings.section.notifications}} or {{ui:settings.section.accounts}} section, and only Desktop has {{ui:settings.section.remoteAccess}}. Each section's address is `/settings/<section>`.
 
 {{ui:settings.group.agents}} starts with one page per CLI, listed by its name. Each has three tabs: {{ui:cliSettings.tab.general}} for its version, {{ui:cliSettings.tab.defaults}} for what your new conversations with it start with, and {{ui:cliSettings.tab.accounts}} for its sign-ins (on OpenCode, {{ui:cliSettings.tab.providers}}, with two more tabs for administrators). The other tabs add `?section=` to the address, such as `/settings/claude?section=accounts`. See [connect-agents](connect-agents.md#find-a-cli-s-settings).
 

@@ -3,8 +3,15 @@ import { useState, type FormEvent } from 'react'
 import type { GitAccessItem } from '../../lib/chat-fold'
 import { tokenCreationUrl, tokenUsername, useResolveGitAccess } from '../../lib/git-credentials'
 import { useTranslate } from '../../lib/i18n'
+import { keptUnder, useKeeping } from '../../lib/kept-text'
 import { Button, Field, PasswordField } from '../ui'
 import { RequestActions, RequestCard, useRequestAnswer } from './RequestCard'
+
+/** What is typed in the card, not sent yet. */
+interface Written {
+  username: string
+  token: string
+}
 
 /**
  * A git command of the agent failed for want of credentials (`request_git_access`): the person
@@ -18,9 +25,11 @@ export function GitAccessCard({ conversationId, item, canDecide }: { conversatio
   const resolve = useResolveGitAccess(conversationId)
   const { answer, button, error } = useRequestAnswer<'added' | 'dismissed'>()
   const known = tokenUsername(item.host)
-  const [username, setUsername] = useState(known ?? '')
-  const [token, setToken] = useState('')
+  const written = `gitAccess:${conversationId}:${item.id}`
+  const [username, setUsername] = useState(() => keptUnder<Written>(written)?.username ?? known ?? '')
+  const [token, setToken] = useState(() => keptUnder<Written>(written)?.token ?? '')
   const pending = item.status === 'pending'
+  useKeeping(written, pending && (token || username !== (known ?? '')) ? { username, token } satisfies Written : undefined)
   const createUrl = tokenCreationUrl(item.host)
 
   const submit = (event: FormEvent) => {

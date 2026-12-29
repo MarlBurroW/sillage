@@ -1,5 +1,5 @@
-import { Download, Globe, LoaderCircle, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
-import { useState, type ChangeEvent } from 'react'
+import { Download, FileUp, Globe, LoaderCircle, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { useId, useRef, useState, type ChangeEvent } from 'react'
 import { BROWSER_COOKIE_IMPORT_MAX, BROWSER_SITE_INTERVALS, type BrowserCookieImportResultDto, type BrowserProfileDto, type BrowserProfileSiteDto, type BrowserSiteStatus } from '@sillage/protocol'
 import { relativeDate } from '../../lib/dates'
 import { type MessageKey, useTranslate } from '../../lib/i18n'
@@ -15,7 +15,9 @@ import {
   useUpdateBrowserProfileSite,
 } from '../../lib/browsers'
 import { fieldAttributes } from '../../lib/field-kind'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton, InfoHint, Select, cx } from '../ui'
+import { upperFirst } from '../../lib/format'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Badge, Banner, Button, CheckBox, ConfirmDialog, EmptyState, Field, FieldError, FieldLabel, IconButton, InfoHint, PageNotice, RowCause, Select, TextArea, cx } from '../ui'
 import { FormDialog, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
 import { BrowserFailure } from './BrowserErrorBanner'
 import { SiteIcon } from './SiteIcon'
@@ -66,6 +68,13 @@ export function siteDetail(t: Translate, site: BrowserProfileSiteDto, checking: 
   ].filter(Boolean).join(' · ')
 }
 
+/** The same on larger screens, where the check of a site says how often it comes back. */
+export function deskSiteDetail(t: Translate, site: BrowserProfileSiteDto, checking: boolean): string {
+  if (checking) return t('browserSites.checking')
+  const often = t(site.intervalHours === 0 ? 'browserSites.desk.onDemand' : 'browserSites.desk.visits', { often: t(INTERVAL_LABELS[site.intervalHours] ?? 'browserSites.interval.24') })
+  return [siteDetail(t, site, false, false).replaceAll(' · ', ', '), often].join(', ')
+}
+
 /** The site's host for its icon: where its page is visited, `www.` included. */
 export function siteHost(site: Pick<BrowserProfileSiteDto, 'url' | 'domain'>): string {
   try {
@@ -76,7 +85,7 @@ export function siteHost(site: Pick<BrowserProfileSiteDto, 'url' | 'domain'>): s
 }
 
 /** Codes of the server's refusals, worded here. */
-function failureLabel(error: unknown): MessageKey | null {
+export function siteFailureLabel(error: unknown): MessageKey | null {
   const code = siteSaveFailure(error)
   if (!code) return null
   return code === 'browser_site_taken' ? 'browserSites.error.taken' : code === 'browser_site_other_host' ? 'browserSites.error.otherHost' : code === 'browser_site_invalid' ? 'browserSites.error.invalid' : 'browserSites.error.failed'
@@ -162,7 +171,7 @@ function SiteRow({ profile, site }: { profile: BrowserProfileDto; site: BrowserP
         detail={siteDetail(t, site, checking)}
       >
         <IconButton size="sm" label={t('browserSites.test')} disabled={checking} onClick={() => refresh.mutate(site.id)} data-browser-site-test>
-          <RefreshCw size={15} className={cx(checking && 'animate-spin')} />
+          <RefreshCw size={15} className={cx(checking && 'motion-safe:animate-spin')} />
         </IconButton>
         {profile.canEdit ? <>
           <IconButton size="sm" label={t('browserSites.edit')} onClick={() => setEditing(true)} data-browser-site-edit><Pencil size={15} /></IconButton>
@@ -184,6 +193,7 @@ export function RemoveSiteDialog({ profileId, site, onClose }: { profileId: stri
   const t = useTranslate()
   const remove = useDeleteBrowserProfileSite(profileId)
   const [signOut, setSignOut] = useState(true)
+  const phone = usePhoneLayout()
   return (
     <ConfirmDialog
       open
@@ -195,14 +205,16 @@ export function RemoveSiteDialog({ profileId, site, onClose }: { profileId: stri
       onConfirm={() => remove.mutate({ id: site.id, signOut }, { onSuccess: onClose })}
     >
       <p>{t(signOut ? 'browserSites.removeBody.signOut' : 'browserSites.removeBody')}</p>
-      <label className="flex items-center gap-2 text-ink">
+      {phone ? <label className="flex items-center gap-2 text-ink">
         <input type="checkbox" checked={signOut} onChange={(event) => setSignOut(event.target.checked)} className="size-4 accent-[var(--color-accent)]" data-browser-site-sign-out />
         {t('browserSites.remove.signOutToggle')}
-      </label>
-      {remove.error ? <BrowserFailure error={remove.error}><Banner tone="critical">{t('browserSites.remove.failed')}</Banner></BrowserFailure> : null}
+      </label> : <CheckBox checked={signOut} onChange={setSignOut} data-browser-site-sign-out="">{t('browserSites.remove.signOutToggle')}</CheckBox>}
+      {remove.error ? <BrowserFailure error={remove.error}><PageNotice box tone="critical">{t('browserSites.remove.failed')}</PageNotice></BrowserFailure> : null}
     </ConfirmDialog>
   )
 }
+
+const COOKIES_SAMPLE = '[{ "name": "…", "value": "…", "domain": ".example.com" }]'
 
 /** The cookies of a file, in either format people have: a list (Cookie-Editor), or Playwright's state. */
 function cookiesOf(text: string): unknown[] | null {
@@ -216,16 +228,23 @@ function cookiesOf(text: string): unknown[] | null {
 }
 
 /** Cookies from a file into the profile: a session moved from another browser or tool. */
-function ImportCookiesDialog({ profileId, onClose }: { profileId: string; onClose: () => void }) {
+export function ImportCookiesDialog({ profileId, onClose }: { profileId: string; onClose: () => void }) {
   const t = useTranslate()
   const importer = useImportBrowserCookies(profileId)
   const [text, setText] = useState('')
   const [result, setResult] = useState<BrowserCookieImportResultDto | null>(null)
+  // The name of the file read, beside its button: the field under it shows what is in it.
+  const [file, setFile] = useState('')
+  const picker = useRef<HTMLInputElement>(null)
+  const phone = usePhoneLayout()
+  const id = useId()
   const cookies = text.trim() ? cookiesOf(text) : null
   const tooMany = (cookies?.length ?? 0) > BROWSER_COOKIE_IMPORT_MAX
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (file) void file.text().then(setText)
+    const chosen = event.target.files?.[0]
+    if (chosen) void chosen.text().then((content) => { setText(content); setFile(chosen.name) })
+    // The same file again, once changed; on a phone the field itself shows its name.
+    if (!phone) event.target.value = ''
   }
 
   if (result) {
@@ -236,6 +255,7 @@ function ImportCookiesDialog({ profileId, onClose }: { profileId: string; onClos
       </ConfirmDialog>
     )
   }
+  const refused = text.trim() && !cookies ? t('browserCookies.import.unreadable') : tooMany ? t('browserCookies.import.tooMany', { max: BROWSER_COOKIE_IMPORT_MAX }) : null
   return (
     <FormDialog
       open
@@ -245,36 +265,54 @@ function ImportCookiesDialog({ profileId, onClose }: { profileId: string; onClos
       submitLabel={cookies ? t('browserCookies.import.submit', { count: cookies.length }) : t('browserCookies.import')}
       busy={importer.isPending}
       submitDisabled={!cookies || tooMany}
+      missing={!text.trim() && { text: t('browserCookies.desk.missing'), field: `${id}-text` }}
       onSubmit={() => { if (cookies) importer.mutate(cookies, { onSuccess: setResult }) }}
     >
-      <label className="flex flex-col gap-1.5 text-sm">
-        <span className="font-medium">{t('browserCookies.import.file')}</span>
-        <input type="file" accept=".json,application/json" onChange={pick} className="text-sm text-ink-soft file:mr-3 file:rounded-md file:border file:border-line file:bg-sunken file:px-2.5 file:py-1 file:text-ink" data-browser-cookies-file />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm">
-        <span className="font-medium">{t('browserCookies.import.paste')}</span>
-        <textarea
-          {...fieldAttributes('code')}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          rows={5}
-          placeholder='[{ "name": "…", "value": "…", "domain": ".example.com" }]'
-          className="min-h-24 rounded-md border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
-          data-browser-cookies-text
-        />
-      </label>
-      {text.trim() && !cookies ? <Banner tone="caution">{t('browserCookies.import.unreadable')}</Banner> : null}
-      {tooMany ? <Banner tone="caution">{t('browserCookies.import.tooMany', { max: BROWSER_COOKIE_IMPORT_MAX })}</Banner> : null}
-      {importer.error ? <BrowserFailure error={importer.error}><Banner tone="critical">{t('browserCookies.import.failed')}</Banner></BrowserFailure> : null}
+      {phone ? <>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">{t('browserCookies.import.file')}</span>
+          <input type="file" accept=".json,application/json" onChange={pick} className="text-sm text-ink-soft file:mr-3 file:rounded-md file:border file:border-line file:bg-sunken file:px-2.5 file:py-1 file:text-ink" data-browser-cookies-file />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-medium">{t('browserCookies.import.paste')}</span>
+          <textarea
+            {...fieldAttributes('code')}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            rows={5}
+            placeholder={COOKIES_SAMPLE}
+            className="min-h-24 rounded-md border border-line bg-sunken px-2.5 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+            data-browser-cookies-text
+          />
+        </label>
+        {refused ? <Banner tone="caution">{refused}</Banner> : null}
+      </> : <>
+        <div>
+          <FieldLabel htmlFor={`${id}-file`}>{t('browserCookies.import.file')}</FieldLabel>
+          <input ref={picker} type="file" accept=".json,application/json" hidden onChange={pick} data-browser-cookies-file="" />
+          <span className="flex min-w-0 items-center gap-3">
+            <Button id={`${id}-file`} size="sm" variant="secondary" type="button" icon={<FileUp size={16} />} onClick={() => picker.current?.click()}>{t('browserCookies.desk.choose')}</Button>
+            <span role="status" className="min-w-0 truncate text-13 text-ink-soft">{file}</span>
+          </span>
+        </div>
+        <div>
+          <FieldLabel htmlFor={`${id}-text`}>{t('browserCookies.import.paste')}</FieldLabel>
+          <TextArea code id={`${id}-text`} value={text} rows={6} invalid={refused !== null} aria-describedby={refused ? `${id}-refused` : undefined}
+            onChange={(event) => { setText(event.target.value); setFile('') }} placeholder={COOKIES_SAMPLE} data-browser-cookies-text="" />
+          {refused ? <FieldError id={`${id}-refused`}>{refused}</FieldError> : null}
+        </div>
+      </>}
+      {importer.error ? <BrowserFailure error={importer.error}><PageNotice box tone="critical">{t('browserCookies.import.failed')}</PageNotice></BrowserFailure> : null}
     </FormDialog>
   )
 }
 
-function AddSiteDialog({ profileId, suggestions, onClose }: { profileId: string; suggestions: Array<{ domain: string; url: string }>; onClose: () => void }) {
+export function AddSiteDialog({ profileId, suggestions, onClose }: { profileId: string; suggestions: Array<{ domain: string; url: string }>; onClose: () => void }) {
   const t = useTranslate()
   const add = useAddBrowserProfileSite(profileId)
   const [url, setUrl] = useState('')
-  const failure = failureLabel(add.error)
+  const phone = usePhoneLayout()
+  const failure = siteFailureLabel(add.error)
   const submit = (value = url) => {
     if (value.trim()) add.mutate(value.trim(), { onSuccess: onClose })
   }
@@ -288,11 +326,13 @@ function AddSiteDialog({ profileId, suggestions, onClose }: { profileId: string;
       submitLabel={t('browserSites.add')}
       busy={add.isPending}
       submitDisabled={!url.trim()}
+      missing={!url.trim() && { text: t('browserSites.desk.missing'), field: 'browser-site' }}
       initialFocus="field"
       onSubmit={() => submit()}
     >
       <Field
         label={t('browserSites.url')}
+        name="browser-site"
         kind="url"
         value={url}
         onChange={(event) => setUrl(event.target.value)}
@@ -302,7 +342,16 @@ function AddSiteDialog({ profileId, suggestions, onClose }: { profileId: string;
         required
         data-browser-site-url
       />
-      {suggestions.length > 0 ? (
+      {suggestions.length === 0 ? null : !phone ? (
+        <div>
+          <FieldLabel>{t('browserSites.suggestions')}</FieldLabel>
+          <div className="flex flex-wrap gap-2">
+            {suggestions.map((host) => (
+              <Button key={host.domain} type="button" size="low" variant="secondary" icon={<SiteIcon host={siteHost(host)} size={14} />} disabled={add.isPending} onClick={() => setUrl(host.url)}>{host.domain}</Button>
+            ))}
+          </div>
+        </div>
+      ) : (
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-ink-faint">{t('browserSites.suggestions')}</span>
           <div className="flex flex-wrap gap-1.5">
@@ -315,21 +364,22 @@ function AddSiteDialog({ profileId, suggestions, onClose }: { profileId: string;
             ))}
           </div>
         </div>
-      ) : null}
+      )}
     </FormDialog>
   )
 }
 
 const AUTO = '__auto__'
 
-function EditSiteDialog({ profileId, site, onClose }: { profileId: string; site: BrowserProfileSiteDto; onClose: () => void }) {
+export function EditSiteDialog({ profileId, site, onClose }: { profileId: string; site: BrowserProfileSiteDto; onClose: () => void }) {
   const t = useTranslate()
   const update = useUpdateBrowserProfileSite(profileId)
   const cookies = useBrowserSiteCookies(profileId, site.id, true)
   const [url, setUrl] = useState(site.url)
   const [cookie, setCookie] = useState(site.sessionCookieChosen && site.sessionCookie ? site.sessionCookie : AUTO)
   const [frequency, setFrequency] = useState(String(site.intervalHours))
-  const failure = failureLabel(update.error)
+  const failure = siteFailureLabel(update.error)
+  const phone = usePhoneLayout()
   // The chosen cookie stays offered even when the profile no longer holds it (signed out).
   const names = [...new Set([...(cookies.data ?? []).map((entry) => entry.name), ...(site.sessionCookie ? [site.sessionCookie] : [])])].sort()
 
@@ -337,12 +387,12 @@ function EditSiteDialog({ profileId, site, onClose }: { profileId: string; site:
     <FormDialog
       open
       onOpenChange={(open) => { if (!open) onClose() }}
-      title={t('browserSites.editTitle', { domain: site.domain })}
+      title={t(phone ? 'browserSites.editTitle' : 'browserSites.desk.editTitle', { domain: site.domain })}
       submitLabel={t('browserSites.save')}
       busy={update.isPending}
       onSubmit={() => update.mutate({ id: site.id, url, sessionCookie: cookie === AUTO ? null : cookie, intervalHours: Number(frequency) }, { onSuccess: onClose })}
     >
-      <Field label={t('browserSites.page')} kind="url" value={url} onChange={(event) => setUrl(event.target.value)} error={failure ? t(failure) : undefined} />
+      <Field label={t('browserSites.page')} explain={phone ? undefined : t('browserSites.desk.page.hint')} kind="url" value={url} onChange={(event) => setUrl(event.target.value)} error={failure ? t(failure) : undefined} />
       <Select<string>
         label={t('browserSites.cookie')}
         value={cookie}
@@ -356,13 +406,16 @@ function EditSiteDialog({ profileId, site, onClose }: { profileId: string; site:
           }),
         ]}
       />
-      {cookies.isLoading ? <p className="text-xs text-ink-faint">{t('browserSites.cookie.loading')}</p> : null}
-      {cookies.error ? <BrowserFailure error={cookies.error}><Banner tone="caution">{t('browserSites.cookie.failed')}</Banner></BrowserFailure> : null}
+      {cookies.isLoading ? <p className="text-xs roomy:-mt-2 text-ink-faint">{t('browserSites.cookie.loading')}</p> : null}
+      {cookies.error ? <BrowserFailure error={cookies.error}>{phone ? <Banner tone="caution">{t('browserSites.cookie.failed')}</Banner> : <div className="-mt-2"><RowCause>{t('browserSites.cookie.failed')}</RowCause></div>}</BrowserFailure> : null}
       <Select<string>
         label={t('browserSites.frequency')}
         value={frequency}
         onChange={setFrequency}
-        options={BROWSER_SITE_INTERVALS.map((hours) => ({ value: String(hours), label: t(INTERVAL_LABELS[hours] ?? 'browserSites.interval.24') }))}
+        options={BROWSER_SITE_INTERVALS.map((hours) => {
+          const often = t(!phone && hours === 0 ? 'browserSites.desk.onDemandShort' : INTERVAL_LABELS[hours] ?? 'browserSites.interval.24')
+          return { value: String(hours), label: phone ? often : upperFirst(often) }
+        })}
       />
     </FormDialog>
   )

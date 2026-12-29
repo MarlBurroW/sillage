@@ -229,7 +229,7 @@ export function registerProjectRoutes(
         'Expected a repository URL such as https://github.com/owner/repo.git.',
       )
     }
-    const destination = await assertFreeDestination(body.parentDir, body.directory)
+    const destination = await assertFreeDestination(body.parentDir, body.directory, { createParent: true })
     const folderPaths = await resolveProjectFolderPaths(destination, body.folderPaths)
     // Remember the parent directory just as for projects created from scratch.
     rememberProjectsDir(ctx.db, user.id, body.parentDir)

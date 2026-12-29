@@ -82,7 +82,7 @@
 <ol>
 <li>Installe <a href="https://tailscale.com/download">Tailscale</a> sur cet ordinateur et sur tes appareils, et connecte-les au même tailnet.</li>
 <li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accès distant</span></span> et active <span class="ui-path"><span class="ui ui-long">Joignable depuis mes autres appareils</span></span>. L’interrupteur reste éteint tant que Tailscale est absent, non connecté, ou que les certificats HTTPS sont désactivés pour le tailnet ; la page dit lequel.</li>
-<li>Ouvre sur ton téléphone l’adresse affichée sous <span class="ui-path"><span class="ui">Ouvrir sur ton téléphone</span></span>, ou scanne son QR code. <span class="ui-path"><span class="ui">Copier l’adresse</span></span> copie l’adresse.</li>
+<li>Ouvre sur ton téléphone l’adresse affichée sous <span class="ui-path"><span class="ui">Ouvrir sur ton téléphone</span></span>, ou scanne son QR code. L’icône à côté de l’adresse la copie.</li>
 </ol>
 <p>Sillage n’accepte que le compte Tailscale propriétaire de la machine. Un appareil connecté à ce compte est connecté à Sillage tout de suite, sans mot de passe. Les autres membres du tailnet, et les visiteurs passant par Funnel, sont refusés ; si la page avertit que Funnel est actif, désactive-le.</p>
 <p>Si Tailscale ne laisse pas Sillage configurer Serve lui-même (sous Linux, il faut <code>sudo</code> à moins que ton compte soit l’opérateur de Tailscale), la page affiche la commande à lancer une fois. Tant que l’accès à distance est actif, l’app empêche l’ordinateur de s’endormir, même si l’écran peut s’éteindre ; quitter Sillage met fin à l’accès. Desktop n’a ni notifications push ni app installable : le téléphone utilise la page dans un navigateur.</p>
@@ -134,7 +134,7 @@ tailscale serve status
 <ol>
 <li>Sur l’appareil, ouvre l’app installée (sur iPhone, depuis l’icône de l’écran d’accueil).</li>
 <li>Va dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span>, onglet <span class="ui-path"><span class="ui">Appareils</span></span>.</li>
-<li>Clique sur <span class="ui-path"><span class="ui">Activer sur cet appareil</span></span>.</li>
+<li>Clique sur <span class="ui-path"><span class="ui">Activer sur cet appareil</span></span> (<span class="ui-path"><span class="ui">Activer</span></span> sur un ordinateur).</li>
 <li>Vérifie avec <span class="ui-path"><span class="ui">Tester les notifications</span></span> : choisis un délai, clique sur <span class="ui-path"><span class="ui ui-long">Envoyer une notification de test</span></span>, et ferme Sillage pour voir la notification arriver.</li>
 <li>Dans l’onglet <span class="ui-path"><span class="ui">Alertes</span></span>, la colonne <span class="ui-path"><span class="ui">Appareils</span></span> choisit ce qui arrive sur tes appareils : décisions, demandes d’agents, tours terminés, limites d’usage, tâches planifiées en échec et plus. Ces choix valent pour tous tes appareils.</li>
 </ol>

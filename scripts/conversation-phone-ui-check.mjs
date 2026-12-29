@@ -61,12 +61,14 @@ try {
     }
   }
 
-  // Every button waits in « More » on the large screen: its trigger then names all that exist here.
+  // Every button waits in « More » on the large screen: its menu then names all that exist here.
   const pinned = (keys) => stack.context.request.patch('/api/me/settings', { data: { conversationToolbar: keys.map((key) => ({ key, on: true })) } })
   await pinned([])
   const wide = await open({ width: 1440, height: 900 }, { touch: false })
   assert.equal(await wide.page.locator('[data-session-line], [data-thread-dock]').count(), 0, 'A large screen keeps its own bars')
-  const offered = (await wide.page.locator('[data-conversation-toolbar] [data-toolbar-more]').getAttribute('data-more-holds')).split(' ')
+  await wide.page.locator('[data-conversation-toolbar] [data-toolbar-more]').click()
+  await wide.page.getByRole('menu').locator('[data-more-entry]').first().waitFor()
+  const offered = await wide.page.getByRole('menu').locator('[data-more-entry]').evaluateAll((rows) => rows.map((row) => row.dataset.moreEntry))
   assert.ok(offered.length >= 10, `The large screen offers ${offered}`)
   await wide.context.close()
   await pinned(['find', 'side-question'])

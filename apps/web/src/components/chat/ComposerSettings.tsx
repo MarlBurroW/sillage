@@ -1,16 +1,16 @@
 import { EffortSlider } from './EffortSlider'
 import { TooltipButton } from '../ui/Tooltip'
-import * as Popover from '@radix-ui/react-popover'
 import { ChevronDown, SlidersHorizontal } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { cloneElement, createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
-import { useOverlayHistory } from '../../lib/overlay-history'
+import { rootScale } from '../../lib/root-scale'
 import { keyboardIsOpen, useMediaQuery, usePhoneLayout } from '../../lib/viewport'
-import { cx } from '../ui'
+import { cx, KeyTip, Popover } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { toolButtonClass } from './composer-buttons'
-import { RefreshButton, SettingOptions, SettingsHeading, SettingsPanel } from './SettingsPanel'
+import type { McpControlProps } from './McpControl'
+import { RefreshButton, SettingNotice, SettingOptions, SettingsBody, SettingsHeading, SettingsPanel } from './SettingsPanel'
 
 /**
  * Mark values removing a safeguard. Absent otherwise: an explicit neutral tone would merely name
@@ -122,7 +122,6 @@ export interface SummarySegment {
 export const MODEL_EFFORT_KEYS: readonly string[] = ['model', 'effort']
 
 interface ComposerSettingsProps {
-  concentration?: boolean
   groups: SettingGroup[]
   summary: SummarySegment[]
   /**
@@ -131,9 +130,13 @@ interface ComposerSettingsProps {
    */
   pinned: string[]
   onPinnedChange?: (next: string[]) => void
-  /** Narrow phone composer: one chip opens the full panel without pins or a separate settings button. */
+  /** A phone's composer: one chip opens the full panel, without pins nor a separate settings button. */
   narrow: boolean
-  mcp?: ReactNode
+  /** No room for the pinned settings: what they said goes on the button of all the settings. */
+  crowded?: boolean
+  /** Concentration: the button of all the settings stands for the model and the rest, none of which shows. */
+  alone?: boolean
+  mcp?: ReactElement<McpControlProps> | null
   feedback?: ReactNode
   /** Full panel footer: saves the shown settings as the CLI's defaults. */
   defaults?: ReactNode
@@ -156,9 +159,9 @@ function ownChips(groups: SettingGroup[], pinned: string[], narrow: boolean): Se
 }
 
 /** Signals for the all-settings button: Plan mode and removed safeguards not already visible in chips. */
-function useStatus({ groups, summary, pinned, narrow, concentration }: Pick<ComposerSettingsProps, 'groups' | 'summary' | 'pinned' | 'narrow' | 'concentration'>) {
+function useStatus({ groups, summary, pinned, narrow, crowded = false, alone = false }: Pick<ComposerSettingsProps, 'groups' | 'summary' | 'pinned' | 'narrow' | 'crowded' | 'alone'>) {
   const t = useTranslate()
-  const visible = new Set(concentration ? [] : [...MODEL_EFFORT_KEYS, ...ownChips(groups, pinned, narrow).map((group) => group.key)])
+  const visible = new Set(alone ? [] : [...MODEL_EFFORT_KEYS, ...ownChips(groups, pinned, narrow || crowded).map((group) => group.key)])
   const warnings = summary.filter((segment) => segment.tone === 'caution' && !visible.has(segment.key))
   const plan = groups.find((group) => (group.key === 'mode' || group.key === 'permission') && group.value === 'plan' && !visible.has(group.key))
   const statusLabels = [
@@ -184,8 +187,9 @@ function FullPanel({ groups, pinned, onPinnedChange, narrow, mcp, feedback, defa
 }
 
 /**
- * Model/effort chip and desktop pins beside it. These settings are usually chosen together and
- * effort depends on model; combining saves room for additional settings.
+ * The model with its effort, usually chosen together and the second depending on the first. On a phone
+ * one chip opens every setting; elsewhere the others have a button of their own, and those pinned
+ * beside it a chip each (`PinnedSettings`).
  */
 export function ComposerQuickSettings(props: ComposerSettingsProps) {
   const { groups, pinned, narrow, disabled = false, inputRef } = props
@@ -194,93 +198,98 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
   const effort = groups.find((group) => group.key === 'effort')
   const { statusLabels, caution } = useStatus(props)
   const phone = usePhoneLayout()
-  const chips = ownChips(groups, pinned, narrow).map((group) => group.active !== undefined
-    ? <ToggleIcon key={group.key} group={group} disabled={disabled} />
-    : <ExtraChip key={group.key} group={group} narrow={narrow} disabled={disabled} inputRef={inputRef} />)
+  const chips = ownChips(groups, phone ? pinned : [], narrow).map((group) => <SettingChip key={group.key} group={group} disabled={disabled} inputRef={inputRef} />)
   // An added agent may offer no model: on a phone, the full panel then opens from its own button.
   if (!model) return <>{narrow ? <ComposerSettingsButton {...props} /> : null}{chips}</>
 
   const modelValue = valueLabel(model, t)
   const effortValue = effort ? valueLabel(effort, t) : null
-  const label = t('composer.settings.quick', {
-    setting: effort ? t('composer.settings.modelEffort') : model.label,
-    value: [modelValue, effortValue].filter(Boolean).join(' · '),
-  })
+  const name = effort ? t('composer.settings.modelEffort') : model.label
+  const label = t('composer.settings.quick', { setting: name, value: [modelValue, effortValue].filter(Boolean).join(' · ') })
 
-  const chip = (
-    <TooltipButton type="button" disabled={disabled}
-      aria-label={narrow && statusLabels.length > 0 ? [label, ...statusLabels].join(' · ') : label}
-      title={narrow ? [label, ...statusLabels].join(' · ') : label}
-      className={phone ? 'composer-chip' : cx(chipClass(narrow), 'min-w-0 font-medium text-ink', narrow ? 'flex-initial' : 'shrink-0 max-w-80')}
-    >
-      {narrow ? null : <span className="shrink-0 text-accent">{model.icon}</span>}
-      <span className="min-w-0 truncate text-left">
-        {chipValue(model, t)}{effort ? <span className="font-normal text-ink-soft"> · {chipValue(effort, t)}</span> : null}
-      </span>
-      {/* Phones lack separate settings buttons, so the chip carries their signal. */}
-      {narrow && statusLabels.length > 0 ? <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', caution ? 'bg-caution' : 'bg-accent')} /> : null}
-      <ChevronDown size={12} className="shrink-0 text-ink-faint" />
-    </TooltipButton>
+  if (!phone) return (
+    <>
+      <SettingsSurface label={name} inputRef={inputRef} disabled={disabled} quick trigger={
+        <TooltipButton type="button" disabled={disabled} aria-label={label} title={<KeyTip label={name} detail={model.notice} />} data-model-key="" className="composer-model">
+          <span className="shrink-0 text-accent roomy:[&>svg]:size-4">{model.icon}</span>
+          <span className="truncate">{chipValue(model, t)}</span>
+          {effort ? <span className="composer-effort truncate">{chipValue(effort, t)}</span> : null}
+          <ChevronDown size={12} className="shrink-0 text-ink-faint" />
+        </TooltipButton>
+      }>
+        {(close) => (
+          <>
+            <SettingsHeading title={name} onClose={() => close()} action={model.refresh ? <RefreshButton group={model} refresh={model.refresh} /> : null} />
+            <SettingNotice group={model} />
+            <SettingOptions group={model} disabled={disabled} dense onPick={model.onChange} />
+            {effort ? (
+              <section aria-label={effort.label} className="set-effort">
+                <EffortSlider group={effort} model={model} disabled={disabled} />
+              </section>
+            ) : null}
+          </>
+        )}
+      </SettingsSurface>
+      {chips}
+    </>
   )
 
   return (
     <>
-      {narrow ? (
-        <SettingsSurface label={t('composer.settings.title')} inputRef={inputRef} disabled={disabled} trigger={chip}>
-          {(close) => <FullPanel {...props} close={close} />}
-        </SettingsSurface>
-      ) : (
-        <SettingsSurface label={t('composer.settings.modelEffort')} inputRef={inputRef} disabled={disabled} quick trigger={chip}>
-          {(close) => (
-            <>
-              <SettingsHeading title={effort ? t('composer.settings.modelEffort') : model.label} onClose={() => close()}
-                action={model.refresh ? <RefreshButton group={model} refresh={model.refresh} /> : null} />
-              {/* Scroll models alone with effort fixed below; long catalogs otherwise push effort out of view. */}
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-                {model.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{model.notice}</p> : null}
-                {/* Model selection keeps menus open because effort levels just changed and are usually next. */}
-                <SettingOptions group={model} disabled={disabled} dense onPick={model.onChange} />
-              </div>
-              {effort ? (
-                <section aria-label={effort.label} className="shrink-0 border-t border-line p-3 pb-[max(0.75rem,var(--sg-safe-bottom))]">
-                  <EffortSlider group={effort} model={model} disabled={disabled} />
-                </section>
-              ) : <div aria-hidden className="shrink-0 pb-[var(--sg-safe-bottom)]" />}
-            </>
-          )}
-        </SettingsSurface>
-      )}
+      <SettingsSurface label={t('composer.settings.title')} inputRef={inputRef} disabled={disabled} trigger={
+        <TooltipButton type="button" disabled={disabled}
+          aria-label={statusLabels.length > 0 ? [label, ...statusLabels].join(' · ') : label}
+          title={[label, ...statusLabels].join(' · ')} className="composer-chip">
+          <span className="min-w-0 truncate text-left">
+            {chipValue(model, t)}{effort ? <span className="font-normal text-ink-soft"> · {chipValue(effort, t)}</span> : null}
+          </span>
+          {/* Phones lack separate settings buttons, so the chip carries their signal. */}
+          {statusLabels.length > 0 ? <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', caution ? 'bg-caution' : 'bg-accent')} /> : null}
+          <ChevronDown size={12} className="shrink-0 text-ink-faint" />
+        </TooltipButton>
+      }>
+        {(close) => <FullPanel {...props} close={close} />}
+      </SettingsSurface>
       {chips}
     </>
   )
 }
 
-/** What a composer that shows no setting still says: the categories nobody should have to look for. */
-export function FixedSettings({ groups, narrow, disabled = false, inputRef }: Pick<ComposerSettingsProps, 'groups' | 'narrow' | 'disabled' | 'inputRef'>) {
-  return groups.filter((group) => group.fixed).map((group) => <ExtraChip key={group.key} group={group} narrow={narrow} disabled={disabled} inputRef={inputRef} />)
+/** The settings the account pinned beside the model, each with its values behind it. */
+export function PinnedSettings({ groups, pinned, disabled = false, inputRef }: Pick<ComposerSettingsProps, 'groups' | 'pinned' | 'disabled' | 'inputRef'>) {
+  return pinnedExtras(groups, pinned).map((group) => <SettingChip key={group.key} group={group} disabled={disabled} inputRef={inputRef} />)
 }
 
-/** Full-panel button: on desktop, in focus mode, and on phones when there is no model chip to open it. */
+/** What a composer that shows no setting still says: the categories nobody should have to look for. */
+export function FixedSettings({ groups, disabled = false, inputRef }: Pick<ComposerSettingsProps, 'groups' | 'disabled' | 'inputRef'>) {
+  return groups.filter((group) => group.fixed).map((group) => <SettingChip key={group.key} group={group} disabled={disabled} inputRef={inputRef} />)
+}
+
+/** Every setting behind one button: on a computer, and on phones when there is no model chip to open it. */
 export function ComposerSettingsButton(props: ComposerSettingsProps) {
   const { disabled = false, inputRef } = props
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { statusLabels, summaryLabel, caution } = useStatus(props)
-  const stated = props.concentration && props.groups.find((group) => group.fixed || ((group.key === 'mode' || group.key === 'permission') && group.value === 'plan'))
+  // Nothing around the button says these in its place, and nobody should have to look for them.
+  const stated = props.alone && props.groups.find((group) => group.fixed || ((group.key === 'mode' || group.key === 'permission') && group.value === 'plan'))
   if (props.groups.length === 0 && !props.mcp) return null
   return (
     <SettingsSurface
       label={t('composer.settings.title')}
       inputRef={inputRef}
       disabled={disabled}
+      size="settings"
       trigger={
-        <TooltipButton type="button" disabled={disabled}
+        <TooltipButton type="button" disabled={disabled} data-settings-key=""
           aria-label={t('composer.settings.label', { summary: summaryLabel })}
-          title={[t('composer.settings.all'), ...statusLabels].join(' · ')}
-          className={cx(toolButtonClass(false), 'relative text-ink-soft data-[state=open]:bg-accent-wash', stated && 'min-w-max gap-1 px-2')}
+          title={phone ? [t('composer.settings.all'), ...statusLabels].join(' · ') : <KeyTip label={t('composer.settings.all')} detail={statusLabels.join(', ') || undefined} />}
+          data-stated={stated ? '' : undefined}
+          className={phone ? cx(toolButtonClass(false), 'relative text-ink-soft data-[state=open]:bg-accent-wash') : 'composer-key'}
         >
           <SlidersHorizontal size={16} />
-          {stated ? <span className="ml-1 text-xs">{chipValue(stated, t)}</span> : null}
-          {statusLabels.length > 0 ? <span aria-hidden className={cx('absolute right-1 top-1 size-1.5 rounded-full', caution ? 'bg-caution' : 'bg-accent')} /> : null}
+          {stated ? <span>{chipValue(stated, t)}</span> : null}
+          {statusLabels.some((label) => !stated || label !== valueLabel(stated, t)) ? <span aria-hidden className={cx(phone ? 'absolute right-1 top-1 size-1.5 rounded-full' : 'composer-dot', caution ? 'bg-caution' : 'bg-accent')} /> : null}
         </TooltipButton>
       }
     >
@@ -298,80 +307,91 @@ export function chipValue(group: SettingGroup, t: ReturnType<typeof useTranslate
   return group.options.find((option) => option.value === group.value)?.short ?? valueLabel(group, t)
 }
 
-function chipClass(narrow: boolean): string {
-  return cx(
-    'flex items-center gap-1.5 rounded-md px-2 text-xs',
-    'hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
-    'data-[state=open]:bg-surface-high disabled:pointer-events-none disabled:opacity-45',
-    narrow ? 'relative h-9 text-[0.8125rem] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[""]' : 'min-h-11 md:min-h-8 pointer-coarse:min-h-11',
-  )
-}
-
-/** Pinned multi-value category showing its value and menu. */
-function ExtraChip({ group, narrow, disabled, inputRef }: { group: SettingGroup; narrow: boolean; disabled: boolean; inputRef: RefObject<HTMLTextAreaElement | null> }) {
+/** One setting with its value and what else it could be. Two states: a press goes from one to the other. */
+function SettingChip({ group, disabled, inputRef }: { group: SettingGroup; disabled: boolean; inputRef: RefObject<HTMLTextAreaElement | null> }) {
   const t = useTranslate()
   const phone = usePhoneLayout()
   const current = group.options.find((option) => option.value === group.value)
   const value = valueLabel(group, t)
   const label = t('composer.settings.quick', { setting: group.label, value })
   const caution = current?.tone === 'caution'
+  const shared = {
+    type: 'button' as const, 'aria-label': label,
+    title: phone ? [label, group.notice].filter(Boolean).join(' · ') : <KeyTip label={group.label} detail={[value, group.notice].filter(Boolean).join(', ')} />,
+  }
+  if (group.active !== undefined) {
+    const checked = group.value === group.active
+    const other = group.options.find((option) => option.value !== group.value && !option.disabled)
+    return (
+      <TooltipButton {...shared} role="switch" aria-checked={checked} disabled={disabled || !other} onClick={() => { if (other) group.onChange(other.value) }}
+        data-tone={checked && caution ? 'caution' : undefined}
+        className={phone ? cx(toolButtonClass(false), checked && (caution ? 'bg-caution/14 text-caution hover:bg-caution/20 hover:text-caution' : 'bg-accent-wash text-accent hover:bg-accent-wash hover:text-accent')) : 'composer-pin'}
+      >
+        {group.icon}
+        {phone ? null : <span className="truncate">{chipValue(group, t)}</span>}
+      </TooltipButton>
+    )
+  }
   return (
     <SettingsSurface label={group.label} inputRef={inputRef} disabled={disabled} quick
       trigger={
-        <TooltipButton type="button" disabled={disabled} aria-label={label} title={[label, group.notice].filter(Boolean).join(' · ')}
-          className={cx(phone ? 'composer-chip' : cx(chipClass(narrow), 'shrink-0', narrow ? 'max-w-40' : 'max-w-60'), caution ? 'text-caution' : 'text-ink-soft')}
-        >
-          <span className={cx('shrink-0', caution ? 'text-caution' : 'text-accent')}>{group.icon}</span>
+        <TooltipButton {...shared} disabled={disabled} data-tone={caution ? 'caution' : undefined} className={phone ? cx('composer-chip', caution ? 'text-caution' : 'text-ink-soft') : 'composer-pin'}>
+          {phone ? <span className={cx('shrink-0', caution ? 'text-caution' : 'text-accent')}>{group.icon}</span> : group.icon}
           <span className="min-w-0 truncate text-left">{chipValue(group, t)}</span>
-          <ChevronDown size={12} className="shrink-0 text-ink-faint" />
+          {phone ? <ChevronDown size={12} className="shrink-0 text-ink-faint" /> : null}
         </TooltipButton>
       }
     >
       {(close) => (
         <>
           <SettingsHeading title={group.label} onClose={() => close()} />
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,var(--sg-safe-bottom))]">
-            {group.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{group.notice}</p> : null}
-            <SettingOptions group={group} disabled={disabled} onPick={(value) => { group.onChange(value); close(true) }} />
-          </div>
+          <SettingsBody last>
+            <SettingNotice group={group} />
+            <SettingOptions group={group} disabled={disabled} onPick={(value) => { group.onChange(value); if (phone) close(true) }} />
+          </SettingsBody>
         </>
       )}
     </SettingsSurface>
   )
 }
 
+/** How a level inside a panel takes the Escape key before the panel does: back to the list it came from. */
+const SurfaceEscape = createContext<{ current: (() => void) | null }>({ current: null })
+
+export function useSurfaceEscape(back: (() => void) | null): void {
+  const escape = useContext(SurfaceEscape)
+  useEffect(() => {
+    escape.current = back
+    return () => { escape.current = null }
+  }, [escape, back])
+}
+
+/** How wide it stands beside its key: a list to choose in, settings with their values, a form. */
+const SURFACES = {
+  list: { width: 'w-85', rem: 21.25 },
+  settings: { width: 'w-93', rem: 23.25 },
+  form: { width: 'w-[28rem]', rem: 28 },
+}
+
 /**
- * Pinned two-state category as an icon colored when enabled. Click toggles; tooltip supplies name
- * and state.
+ * Over the composer a surface starts where its key does, and stands over the field. With no room at the
+ * right it ends where its key ends rather than be pushed back from the edge of the window, on no line.
  */
-function ToggleIcon({ group, disabled }: { group: SettingGroup; disabled: boolean }) {
-  const t = useTranslate()
-  const checked = group.value === group.active
-  const other = group.options.find((option) => option.value !== group.value && !option.disabled)
-  const current = group.options.find((option) => option.value === group.value)
-  const label = t('composer.settings.quick', { setting: group.label, value: valueLabel(group, t) })
-  const caution = checked && current?.tone === 'caution'
-  return (
-    <TooltipButton type="button" role="switch" aria-checked={checked} disabled={disabled || !other}
-      aria-label={label} title={[label, group.notice].filter(Boolean).join(' · ')}
-      onClick={() => { if (other) group.onChange(other.value) }}
-      className={cx(toolButtonClass(false), checked && (caution ? 'bg-caution/14 text-caution hover:bg-caution/20 hover:text-caution' : 'bg-accent-wash text-accent hover:bg-accent-wash hover:text-accent'))}
-    >
-      {group.icon}
-    </TooltipButton>
-  )
+function sideOf(key: HTMLElement, size: keyof typeof SURFACES): 'start' | 'end' {
+  return key.getBoundingClientRect().left + SURFACES[size].rem * 16 * rootScale() > window.innerWidth - 12 ? 'end' : 'start'
 }
 
 /** Same contents anchored on desktop or shown in a touch sheet. */
-export function SettingsSurface({ label, trigger, children, inputRef, disabled, quick = false, spacious = false, side = 'top', initialFocus }: {
+export function SettingsSurface({ label, trigger, children, inputRef, disabled, quick = false, size = quick ? 'list' : 'form', side = 'top', initialFocus }: {
   label: string
-  trigger: ReactNode
+  trigger: ReactElement
   /** `then` runs once the surface is gone, within the same press: the only time a phone raises its keyboard. */
   children: (close: (resumeTyping?: boolean, then?: () => void) => void) => ReactNode
   inputRef: RefObject<HTMLTextAreaElement | null>
   disabled: boolean
+  /** Opens on the current choice, or on the search over it. */
   quick?: boolean
-  spacious?: boolean
+  size?: keyof typeof SURFACES
   /** Desktop popover side: above the composer by default, below a field higher up a page. */
   side?: 'top' | 'bottom'
   /**
@@ -381,15 +401,17 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
   initialFocus?: (content: HTMLElement, sheet: boolean) => HTMLElement | null
 }) {
   const [open, setOpen] = useState(false)
+  // A form under a button high in a page keeps to the right edge, where such a button stands.
+  const [align, setAlign] = useState<'start' | 'end'>(quick || side === 'top' ? 'start' : 'end')
   // A tablet has room for the anchored panel: only a phone gets the sheet.
   const sheet = usePhoneLayout()
   const touch = useMediaQuery('(pointer: coarse)') || sheet
-  const content = useRef<HTMLDivElement>(null)
   const wasTyping = useRef(false)
   const keyboardWasUp = useRef(false)
   const resumeTyping = useRef(false)
   /** Focus already went where it belongs: Radix must not take it to the trigger afterwards. */
   const settled = useRef(false)
+  const escape = useRef<(() => void) | null>(null)
 
   useEffect(() => { if (disabled) setOpen(false) }, [disabled])
 
@@ -411,22 +433,25 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
     resumeTyping.current = false
     setOpen(true)
   }
-  useOverlayHistory(open && !sheet && !spacious, () => setOpen(false), { mark: false })
   const triggerEvents = {
     onPointerDown: () => {
       wasTyping.current = document.activeElement === inputRef.current
       keyboardWasUp.current = keyboardIsOpen()
     },
     onKeyDown: () => { wasTyping.current = false },
+    onClickCapture: (event: MouseEvent<HTMLElement>) => { if (quick || side === 'top') setAlign(sideOf(event.currentTarget, size)) },
   }
   const onOpenAutoFocus = (event: Event) => {
     event.preventDefault()
-    // Do not focus phone search or it would open the keyboard.
+    const box = event.currentTarget as HTMLElement
     const target = quick
-      ? content.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]:not(:disabled), [role="radio"][tabindex="0"]')
+      ? box.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]:not(:disabled), [role="radio"][tabindex="0"]')
       : null
-    const chosen = content.current && initialFocus ? initialFocus(content.current, touch) : null
-    const focus = chosen ?? target ?? content.current?.querySelector<HTMLElement>('[data-settings-heading]')
+    // Do not focus phone search or it would open the keyboard.
+    const search = quick && !touch ? box.querySelector<HTMLElement>('input[type="search"]') : null
+    const chosen = initialFocus ? initialFocus(box, touch) : null
+    const line = touch ? null : box.querySelector<HTMLElement>('.set-opt:not(:disabled)')
+    const focus = chosen ?? search ?? target ?? line ?? box.querySelector<HTMLElement>('[data-settings-heading]')
     focus?.focus({ preventScroll: true })
     // Reveal the current choice in long lists, scrolling only that list rather than the page.
     if (target) target.scrollIntoView({ block: 'nearest' })
@@ -440,29 +465,28 @@ export function SettingsSurface({ label, trigger, children, inputRef, disabled, 
     }
   }
 
-  return sheet || spacious ? (
+  return sheet ? (
     <Sheet.Root open={open} onOpenChange={changeOpen}>
       <Sheet.Trigger asChild {...triggerEvents}>{trigger}</Sheet.Trigger>
-      <Sheet.Content ref={content} aria-describedby={undefined} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
+      <Sheet.Content aria-describedby={undefined} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
         // Each choice applies at once: nothing is lost by closing.
-        dirty={false} size={spacious ? 'tall' : 'auto'} width={spacious ? '53.75rem' : '28rem'} className={spacious ? 'h-[min(78dvh,680px)]' : undefined}
+        dirty={false} size="auto" width="28rem"
       >
         <Sheet.Title className="sr-only">{label}</Sheet.Title>
         {children(close)}
       </Sheet.Content>
     </Sheet.Root>
   ) : (
-    <Popover.Root open={open} onOpenChange={changeOpen}>
-      <Popover.Trigger asChild {...triggerEvents}>{trigger}</Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content ref={content} side={side} align={quick ? 'start' : 'end'} sideOffset={8} collisionPadding={12}
-          aria-label={label} onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
-          className={cx('sg-pop surface z-50 flex flex-col overflow-hidden rounded-xl border border-line shadow-pop outline-none', quick ? 'w-[min(23rem,var(--radix-popover-content-available-width))]' : 'w-[min(28rem,var(--radix-popover-content-available-width))]')}
-          style={{ maxHeight: 'var(--radix-popover-content-available-height)' }}
-        >
-          {children(close)}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <Popover open={open} onOpenChange={changeOpen} label={label} side={side} align={align} trigger={cloneElement(trigger, triggerEvents)}
+      onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
+      onEscapeKeyDown={(event) => {
+        if (!escape.current) return
+        event.preventDefault()
+        escape.current()
+      }}
+      className={cx('set-pop max-w-(--radix-popover-content-available-width)', SURFACES[size].width)}
+    >
+      <SurfaceEscape value={escape}>{children(close)}</SurfaceEscape>
+    </Popover>
   )
 }

@@ -15,7 +15,7 @@ Both settings pages apply to the whole instance, so only administrators see them
 
 Open **Settings › Storage**.
 
-- **Database** shows the size of the database file, and the disk it lives on shows how much space is free. The figure turns red when free space falls below the margin Sillage keeps.
+- **Database** shows the size of the database file, beside the free space of the disk it lives on and what the **Archives** weigh once measured. A warning sign joins the free space when it falls below the margin Sillage keeps.
 - Click **Measure the content** to see what fills the database: **Images**, **CLI raw data**, **Tool results** and **Messages**. Hover a label for what it holds. Measuring can take a moment on a large database.
 - **Heaviest sessions** lists the five heaviest sessions, each a link to the conversation.
 
@@ -24,11 +24,11 @@ Open **Settings › Storage**.
 The page holds one line per action, each with the space it would give back.
 
 - ****Images out of the database**.** Automatic. Each image becomes a file, kept once even if several sessions show it, and threads look the same. It waits when the disk is short of space and starts again once enough is free.
-- ****Lighten archives**.** Choose a delay: **Never**, **When archived**, or after 30 or 90 days. Archived sessions keep their messages and the beginning of each tool result; the full results and the CLI's raw data are removed. Exact diffs and forks of those sessions are lost. Click **Apply now** to apply the rule to what is already archived. Off by default.
-- ****Delete archives**.** Choose **Never**, or after 90 days, 180 days or a year. Archived sessions are erased for good. Cards, worktrees and project files are kept. Off by default.
+- ****Lighten archives**.** Choose a delay: **Never**, **When archived**, or after 30 or 90 days. Archived sessions keep their messages and the beginning of each tool result; the full results and the CLI's raw data are removed. Exact diffs and forks of those sessions are lost. The row says how many sessions the next nightly pass touches; **Apply now** does it at once, after asking you. Off by default.
+- ****Delete archives**.** Choose **Never**, or after 90 days, 180 days or a year. Archived sessions are erased for good. When some are already that old, Sillage tells you how many and asks before it turns the rule on. Cards, worktrees and project files are kept. Off by default.
 - ****Compact the database**.** SQLite keeps freed space inside its file. Compacting once shrinks the file and switches it to automatic mode: from then on, freed space goes back to the disk every night (new installations start in this mode). In the dialog, choose where Sillage writes a temporary copy of the database, which needs room for the copy, and when to run it: **When calm** or **Now**. Sillage restarts, copies the database and replaces the original only once the copy checks out. Where Sillage cannot restart itself, as on Desktop, the compaction runs at the next launch instead. Keep a backup anyway if you pick a location marked **memory**: a machine stop during the copy would need it.
 
-Under **Alert: database size** and **Alert: disk almost full**, choose when administrators are notified, at most once a day: when the database passes a size, and when the disk nears full.
+Under **Alerts**, choose when administrators are notified, at most once a day: when the database passes a size, and when the disk nears full.
 
 ## Archive conversations
 
@@ -36,9 +36,9 @@ Archived conversations leave the main lists and keep their links. Anyone can arc
 
 Sillage can also archive idle conversations for the whole instance. Open **Settings › Archiving**:
 
-1. Set **Days of inactivity before filing**. The default is 14 days; 0 turns automatic archiving off (archiving by hand still works).
-2. Choose **When the pass runs**: a preset (**Every hour**, **Early morning**, **Midday**, **Monday morning**) or a cron expression. The default is every day at 04:45. The next runs show beneath, on your device's clock.
-3. Click **Run now** to run a pass immediately.
+1. **Archive inactive conversations** turns automatic archiving on or off (archiving by hand works either way). **After** sets how many days of inactivity it waits for: 14 by default.
+2. Choose **When the pass runs**: a preset (**Every hour**, **Early morning**, **Midday**, **Monday morning**) or a cron expression. The default is every day at 04:45. The next pass shows beneath, on your device's clock. Save your changes.
+3. **Archive now** runs a pass immediately, by the same rules.
 
 A conversation is only filed once its owner has read it through, and never while it is running, waiting on an answer, or still carrying background work. Favorites are archived like any other conversation and stay listed under the favorites in **Activity**.
 

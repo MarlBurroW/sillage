@@ -1,5 +1,5 @@
 ---
-source: b33cd73d7cd1
+source: 255c19b17909
 title: Lancer des tâches d’agent à heure fixe
 nav: Tâches planifiées
 summary: Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
@@ -20,34 +20,31 @@ de vérification peut décider avant tout si l’exécution est nécessaire.
 L’hôte doit être éveillé et Sillage lancé au moment où une tâche est due. Sur Desktop, quitter
 l’app ou mettre l’ordinateur en veille supprime les exécutions.
 
-![La vue des automatisations d’un projet, avec une tâche hebdomadaire et son historique](screenshot:schedule)
+![La vue des automatisations d’un projet, avec le moment de chaque tâche, ses dernières exécutions et la prochaine](screenshot:schedule)
 
 ## Trouver une automatisation
 
 Ouvre le projet et choisis {{ui:schedule.sidebar.heading}} dans sa barre de vues. La page liste
-les tâches du projet, avec le moment de chaque exécution, la prochaine et la dernière, et leurs
-limites. Les sessions ouvertes par les exécutions restent hors de la liste des sessions du
+les tâches du projet, avec le moment de chaque exécution, les cinq dernières, la dernière et la
+prochaine. Les sessions ouvertes par les exécutions restent hors de la liste des sessions du
 projet : elles sont regroupées sous leur tâche, dans son historique.
 
 Pour voir d’un coup toutes tes automatisations, ouvre {{ui:schedule.title}} dans le rail :
 l’entrée attend dans {{ui:toolbar.more}} jusqu’à ce que tu l’épingles
 ([interface-tour](interface-tour.md#choisir-ce-qui-reste-visible)), et {{ui:schedule.all}}, sur la
-page d’un projet, y mène aussi. Sa colonne liste tes
+page d’un projet, y mène aussi. La page liste tes
 [automatisations personnelles](#automatisations-personnelles) sous {{ui:schedule.personal}}, puis
-les tâches de chaque projet sous leur projet, avec une pastille pour leur état et le moment de leur
-prochaine exécution ; la page à côté montre leurs cartes, groupées de la même façon. Le nom d’un
-groupe, dans la colonne ou sur la page, ne montre que ses tâches, et le filtre
-{{ui:schedule.filter.all}} ramène les autres.
+les tâches de chaque projet sous leur projet. Cherches-en une par son nom, garde celles d’un projet,
+ou seulement celles qui échouent ou sont en pause.
 
-Chaque tâche a sa propre page, avec son historique ouvert : choisis-la dans la colonne, ou cherche
-son nom dans la palette de commandes. Les notifications d’une tâche y mènent aussi.
+Chaque tâche a sa propre page, avec ses réglages, son prompt et ses exécutions : clique sur sa ligne,
+ou cherche son nom dans la palette de commandes. Les notifications d’une tâche y mènent aussi.
 
 ## Créer une tâche
 
 1. Dans {{ui:schedule.sidebar.heading}}, clique sur {{ui:schedule.new}}. Depuis la page de toutes
-   tes automatisations, ou le `+` de sa colonne, choisis d’abord où elle va : un projet, ou
-   {{ui:schedule.new.personal}} pour une tâche hors de tout projet. Le formulaire rappelle ce choix
-   sous son titre.
+   tes automatisations, choisis d’abord où elle va : un projet, ou
+   {{ui:schedule.new.personal}} pour une tâche hors de tout projet. Le formulaire rappelle ce choix.
 2. Sous {{ui:automation.form.trigger}}, choisis {{ui:automation.form.trigger.schedule}}. L’autre
    choix, un webhook, est traité dans [webhooks et issues](webhooks-and-issues.md).
 3. Dans la section {{ui:schedule.form.section.request}}, donne-lui un {{ui:schedule.form.name}} et
@@ -62,20 +59,20 @@ son nom dans la palette de commandes. Les notifications d’une tâche y mènent
      {{ui:schedule.form.preset.weekdays}}. Elle est lue sur l’horloge du serveur.
    - {{ui:schedule.form.kind.once}} : une seule date et heure, forcément dans le futur.
 
-   Une ligne affiche la prochaine exécution, pour que tu la vérifies.
+   Les prochaines exécutions s’affichent dessous, pour que tu les vérifies.
 5. Dans {{ui:schedule.form.section.agent}}, choisis le CLI, le modèle, l’effort et le mode de
    permission de la session.
-6. Dans {{ui:schedule.form.section.safeguards}}, règle la {{ui:schedule.form.maxDuration}} (30
-   minutes par défaut, 24 heures au plus) et ce qui se passe
-   {{ui:schedule.form.overlap}} : {{ui:schedule.form.overlap.skip}} abandonne l’exécution, et
-   {{ui:schedule.form.overlap.wait}} la démarre quand la précédente est finie.
-7. Clique sur {{ui:schedule.form.create}}.
+6. Dans {{ui:schedule.form.section.safeguards}}, règle combien de temps une exécution peut
+   durer (30 minutes par défaut, 24 heures au plus) et ce qui se passe quand la précédente tourne
+   encore : celle-ci est sautée, ou démarre quand la précédente est finie.
+7. Clique sur {{ui:automations.form.create}} ({{ui:schedule.form.create}} sur un téléphone). Tant qu’il
+   manque quelque chose, le pied du formulaire dit quoi, et y mène.
 
 > [!WARNING]
 > Personne n’est là pour répondre à une demande de permission : une exécution qui en demande une
 > attend jusqu’à sa durée maximale. Choisis un mode de permission adapté à ce que la tâche doit
 > faire seule. Une tâche sans surveillance peut aussi te laisser une question à trancher plus
-> tard, si tu actives {{ui:decision.settings.enable}} dans {{ui:schedule.form.section.safeguards}} :
+> tard, si tu l’y autorises dans {{ui:schedule.form.section.safeguards}} :
 > voir [webhooks et issues](webhooks-and-issues.md#laisser-un-agent-sans-surveillance-te-poser-une-question).
 
 Sillage ajoute à chaque exécution la date, ainsi que la date, le lien et la dernière réponse de
@@ -94,8 +91,8 @@ cadence en cliquant sur le nom de la tâche.
 ## Automatisations personnelles
 
 Certaines tâches n’appartiennent à aucun projet : un résumé de tes notes chaque matin, la veille
-d’un site, un rappel. Crée-les depuis {{ui:schedule.title}} dans le rail, avec {{ui:schedule.new}}
-ou le `+` de sa colonne, puis {{ui:schedule.new.personal}}. Une tâche personnelle fonctionne comme
+d’un site, un rappel. Crée-les depuis {{ui:schedule.title}} dans le rail, avec {{ui:schedule.new}},
+puis {{ui:schedule.new.personal}}. Une tâche personnelle fonctionne comme
 les autres, à ces différences près :
 
 - Elle n’est qu’à toi. Personne d’autre ne la voit, administrateurs compris, alors que les tâches
@@ -159,30 +156,29 @@ session que s’il y a quelque chose à faire : une nouvelle version, un fichier
    | 11 | Te notifie avec ce que le script affiche (une ligne de titre, ou du JSON), sans session |
    | Tout autre code | Une erreur : rien ne tourne |
 
-4. Règle la {{ui:schedule.check.timeout}} (de 5 à 1800 secondes, 120 par défaut).
+4. Règle son délai (de 5 à 1800 secondes, 120 par défaut).
 5. Clique sur {{ui:schedule.check.test}}. Le script tourne sur le serveur, tel qu’il est écrit,
    sans rien lancer, sur une copie de l’état enregistré. Le verdict est
    {{ui:schedule.check.verdict.launch}}, {{ui:schedule.check.verdict.skip}},
    {{ui:schedule.check.verdict.notify}} ou {{ui:schedule.check.verdict.error}}, avec la sortie et
    les erreurs.
 
-L’historique d’une tâche affiche {{ui:schedule.run.byCheck}} pour une exécution que la
-vérification a écartée, et {{ui:schedule.action.runWithoutCheck}} en lance une à la main quel que
+L’historique d’une tâche dit pourquoi la vérification a écarté une exécution, et
+{{ui:schedule.action.runWithoutCheck}} en lance une à la main quel que
 soit le script.
 
 > [!NOTE]
-> Un script proposé par un agent ne tourne pas tant que tu ne l’as pas approuvé. La tâche affiche
-> {{ui:schedule.state.approval}} : clique sur {{ui:schedule.check.review}}, lis le script, teste-le,
+> Un script proposé par un agent ne tourne pas tant que tu ne l’as pas approuvé. La tâche le dit
+> dans la liste et sur sa page : clique sur {{ui:schedule.check.review}}, lis le script, teste-le,
 > puis clique sur {{ui:schedule.check.approve}}. D’ici là, les exécutions sont ignorées, et si
 > l’agent modifie ensuite le script, il faut l’approuver de nouveau. Le script tourne sur le
 > serveur avec les droits de ton compte, hors de toute session.
 
 ## Suivre une tâche et ses exécutions
 
-Clique sur le nom d’une tâche pour voir sa cadence, ses limites et sa consigne. Les segments
-représentent les 12 dernières exécutions, la plus récente à droite. Survole un segment,
-sélectionne-le au clavier ou touche-le pour voir le résultat et la date de cette exécution.
-Clique sur le résultat pour ouvrir l’historique.
+Dans la liste, les barres montrent les dernières exécutions d’une tâche, la plus récente à droite.
+Survole une barre pour voir son résultat et sa date ; un échec est aussi écrit en toutes lettres, avec
+sa date. Clique sur la tâche pour ouvrir sa page : ses réglages, son prompt et toutes ses exécutions.
 
 Le bouton de lecture ({{ui:schedule.action.runNow}}) lance la tâche à la main si aucune exécution
 n’est en cours. L’interrupteur permet de la mettre en pause ou de la reprendre. Le menu
@@ -195,15 +191,14 @@ n’est en cours. L’interrupteur permet de la mettre en pause ou de la reprend
 - Pour le créateur de la tâche, {{ui:notifications.mute.silence}}, qui laisse ses exécutions
   continuer mais coupe ce qu’elles t’envoient (voir [activité et notifications](activity-and-notifications.md)).
 
-Ouvre l’historique des exécutions sur la carte d’une tâche pour voir chaque exécution avec sa
-date, son état ({{ui:schedule.run.running}}, {{ui:schedule.run.succeeded}},
-{{ui:schedule.run.failed}}, {{ui:schedule.run.timedOut}}, {{ui:schedule.run.skipped}}) et un lien
-vers la session qu’elle a ouverte, où se trouve le résultat. Les exécutions lancées à la main sont
-marquées {{ui:schedule.run.manual}}.
+Chaque exécution de l’historique donne sa date, son issue, et la raison quand elle a été sautée,
+coupée ou a échoué. Clique dessus pour ouvrir sa session, où se trouve le résultat. Les exécutions
+lancées à la main sont marquées. Les vingt dernières s’affichent d’abord ;
+{{ui:automations.task.runs.more}} amène les autres.
 
 Si un alias de modèle, comme celui par défaut d’un CLI, passe à un modèle plus récent entre deux
-exécutions, l’historique le signale, car la taille du contexte, les niveaux d’effort et les prix
-peuvent différer. Modifie la tâche pour garder l’ancien modèle.
+exécutions, la tâche le signale, car la taille du contexte, les niveaux d’effort et les prix
+peuvent différer, et propose de garder l’ancien modèle.
 
 > [!NOTE]
 > Quand une limite d’abonnement interrompt une exécution, les exécutions planifiées sont signalées

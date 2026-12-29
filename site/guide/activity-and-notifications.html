@@ -113,7 +113,8 @@ projects:</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Needs input</span></span>: sessions blocked on a request, decisions to make, benchmark
 runs blocked on a request, and sessions a restart cut that you can resume. Answer from the conversation; the row leaves the list once handled.</li>
-<li><span class="ui-path"><span class="ui">Running</span></span>: sessions that are working.</li>
+<li><span class="ui-path"><span class="ui">Running</span></span>: sessions that are working. On a computer, the benchmarks at work have
+their own heading right under it.</li>
 <li><span class="ui-path"><span class="ui">Unread</span></span>: conversations that changed while you were elsewhere.</li>
 <li><span class="ui-path"><span class="ui">Favorites</span></span> and your saved <span class="ui-path"><span class="ui">Views</span></span>.</li>
 </ul>
@@ -126,13 +127,20 @@ waiting, the column says so (<span class="ui-path"><span class="ui ui-long">Noth
 unattended. The question shows as a toast (<span class="ui-path"><span class="ui">Decision to make</span></span>) and as a row under
 <span class="ui-path"><span class="ui">To decide</span></span> in Activity. Click <span class="ui-path"><span class="ui">Answer</span></span>, pick a suggested
 answer or write your own, then <span class="ui-path"><span class="ui">Send</span></span>. <span class="ui-path"><span class="ui">Later</span></span> leaves it
-pending. The history icon of the Activity column (<span class="ui-path"><span class="ui">All decisions</span></span>) opens the
+pending. Clicking an answer directly opens the same window with that answer already chosen: nothing
+leaves before <span class="ui-path"><span class="ui">Send</span></span>. The history icon of the Activity column (<span class="ui-path"><span class="ui">All decisions</span></span>) opens the
 <span class="ui-path"><span class="ui">Decisions</span></span> page, with <span class="ui-path"><span class="ui">Pending</span></span> and <span class="ui-path"><span class="ui">All</span></span>
 (answered, expired, withdrawn). Setting them up is in <a href="webhooks-and-issues.html#let-an-unattended-agent-ask-you">webhooks and issues</a>.</p>
 <h2 id="read-your-notifications" data-alternate="lire-tes-notifications">Read your notifications<a class="anchor" href="#read-your-notifications" aria-label="Link to this section">#</a></h2>
 <p>Choose <span class="ui-path"><span class="ui">Notifications</span></span> in the rail. A notification is a message that needs no
-answer. Open one to read it, with its details, files the task attached and links to the session
-or the task (<span class="ui-path"><span class="ui">Open the session</span></span>, <span class="ui-path"><span class="ui">Open the task</span></span>). Some carry an
+answer. The page lists them day by day. On a computer, its tabs sort them
+(<span class="ui-path"><span class="ui">All</span></span>, <span class="ui-path"><span class="ui">Unread</span></span>,
+<span class="ui-path"><span class="ui">Messages</span></span>, <span class="ui-path"><span class="ui">Alerts</span></span>) and the column says who speaks:
+<span class="ui-path"><span class="ui">Everything that comes in</span></span>, Sillage, then each task, session or browser profile. Choose one to keep
+its messages only.</p>
+<p>Nothing opens by itself. Open a notification to read it, with its details, files the task attached and
+links to the session or the task (<span class="ui-path"><span class="ui">Open the session</span></span>,
+<span class="ui-path"><span class="ui">Open the task</span></span>); it shows beside the list, and <kbd>Escape</kbd> closes it. Some carry an
 action button, such as <span class="ui-path"><span class="ui">Update</span></span> or <span class="ui-path"><span class="ui">Run again</span></span>.</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Mark all as read</span></span> clears the unread count.</li>
@@ -170,8 +178,8 @@ no push: it keeps toasts and the sounds above.</p>
 <li>Open Sillage over HTTPS. On iPhone and iPad, add it to the Home Screen first, then open it
 from its icon.</li>
 <li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span>, tab
-<span class="ui-path"><span class="ui">Devices</span></span>, click <span class="ui-path"><span class="ui">Turn on on this device</span></span>, then accept the browser's
-permission request.</li>
+<span class="ui-path"><span class="ui">Devices</span></span>, click <span class="ui-path"><span class="ui">Turn on on this device</span></span> (<span class="ui-path"><span class="ui">Turn on</span></span> on a computer), then
+accept the browser's permission request.</li>
 <li>On the <span class="ui-path"><span class="ui">Alerts</span></span> tab, each kind has two switches, for all your
 devices: <span class="ui-path"><span class="ui">In Sillage</span></span> for a toast while Sillage is open in front of you, and
 <span class="ui-path"><span class="ui">Devices</span></span> for a notification on your subscribed devices. For example

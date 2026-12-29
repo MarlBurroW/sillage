@@ -4,6 +4,7 @@ import type { ElicitationField, ElicitationValue } from '@sillage/protocol'
 import type { ElicitationItem } from '../../lib/chat-fold'
 import { answerElicitation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
+import { keptUnder, useKeeping } from '../../lib/kept-text'
 import { Button, buttonClass, cx, Field, inputClass } from '../ui'
 import { RequestActions, RequestCard, useRequestAnswer } from './RequestCard'
 
@@ -57,12 +58,13 @@ export function ElicitationPrompt({
   item: ElicitationItem
   canDecide: boolean
 }) {
-  const [values, setValues] = useState<Record<string, ElicitationValue>>(() =>
-    initialContent(item.fields),
-  )
+  const written = `elicitation:${conversationId}:${item.id}`
+  const [initial] = useState(() => initialContent(item.fields))
+  const [values, setValues] = useState(() => keptUnder<typeof initial>(written) ?? initial)
   const t = useTranslate()
   const { answer, busy, button, error, setError } = useRequestAnswer<'accept' | 'decline'>()
   const pending = item.status === 'pending'
+  useKeeping(written, pending && values !== initial ? values : undefined)
 
   const STATUS_LABEL: Record<Exclude<ElicitationItem['status'], 'pending'>, string> = {
     accept: t('elicitation.status.accept'),
@@ -99,6 +101,7 @@ export function ElicitationPrompt({
       pending={pending}
       canAnswer={canDecide}
       outcome={item.status === 'pending' ? null : { label: STATUS_LABEL[item.status], positive: item.status === 'accept' }}
+      answered={sent.map((field) => answerText(field, item.content[field.name]!, t('elicitation.yes'), t('elicitation.no'))).join(' · ') || null}
       error={pending ? error : null}
     >
       <form onSubmit={submit}>

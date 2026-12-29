@@ -326,10 +326,10 @@ Environment variables are in [SPEC.md §15](SPEC.md#15-deployment).
 On every screen but a phone's, sizes, colours and times come from `apps/web/src/styles/tokens.css`,
 and a page is made of the parts of `components/ui`: `PageBar`, `PageStrip`, `PageBody`, `PageState`,
 `Sheet`. `apps/web/scales/` keeps both that way. One table (`scale.js`) says what is on the scales and
-what to write instead; two ESLint rules built on it warn in the editor and in `pnpm lint`
-(`pnpm build` only prints errors), and `apps/web/test/scales.test.ts` counts the same hits per file.
+what to write instead; two ESLint rules built on it are errors in the editor and in `pnpm lint`, and
+`apps/web/test/scales.test.ts` counts the same hits per file, stylesheets included.
 
-| Rule | Warns about |
+| Rule | Refuses |
 |---|---|
 | `scales/scale` | A text size, a line height set apart from it, a weight, letter spacing, a radius, a glyph, a shadow, a tint, a duration or a curve off the scales; a control neither 28 nor 36 high; words in an ink that is not the theme's. The test reads the stylesheets too |
 | `scales/frame` | A header, a row of tabs, an empty state, a window, a foot or a width of page drawn by hand, where a part exists |
@@ -338,11 +338,12 @@ A value counts however it is written: a class, one in brackets (`[font-size:15px
 `size` of an icon, a constant that gives it. Words that only look like a class, in a sentence or an
 identifier, do not.
 
-What was there before the scales stays until someone passes by: `apps/web/scales/baseline.json` holds
-what each file still has, one line a file and one figure a kind. **A figure only goes down, and a file
-the baseline does not name starts at zero.** The test fails on a figure that rises and on nothing
-else, so a neighbour at work in the same tree breaks nobody's run; its message gives each place and
-what to use there.
+What a file keeps beside the scales is written twice: how many of each kind in
+`apps/web/scales/baseline.json`, and why in `apps/web/scales/kept.js`, file by file (only a phone draws
+it, a word in a line whose height it keeps, a movement set by eye…). **A figure only goes down, and a
+file neither names starts at zero.** The lint and the test fail on a figure that rises, whatever the
+file, and then show every place of that kind and what to use there; the test also fails when a reason
+is missing, or left behind by a file that has nothing more to keep.
 
 ```sh
 pnpm scales routes/BoardPage.tsx 'components/board/**'   # what those files still hold, line by line
@@ -367,6 +368,18 @@ and the rule then lets go of the first.
 What a page does with these parts is measured in a browser by `pnpm test:desk-frame`: where the bar
 and the title stand at five sizes, what goes out of its box, Tab stops, windows, failures. Its table
 `HONOURED` says what each screen keeps; whoever rebuilds a page adds to its line and never takes from it.
+`pnpm test:desk-navigation-ui` looks at the rail and its column on the way: folding, answers that come late,
+a name being typed, a finger held on an icon.
+
+### From one layout to the other
+
+A window made narrow, or a tablet splitting its screen, passes from the larger screens' layout to the
+phone's with its page open. React starts afresh what the two do not draw at the same place: an open
+window would close with what was typed in it. A page that frames the same content in two ways holds it
+with `useKeptContent` (`components/ui/KeptContent.tsx`), rendered at the same place in both; one whose
+layouts are components of their own gives what is open and what is typed to `useCarriedState`
+(`lib/carried-state.ts`), under the same key in both. `pnpm test:desk-narrow-ui` crosses the limit with
+windows open: add a line there for a new one.
 
 ### The keyboard in the interface
 

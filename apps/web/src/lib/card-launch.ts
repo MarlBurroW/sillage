@@ -11,12 +11,11 @@ import {
   type UserSettingsDto,
   type WorktreeDto,
 } from '@sillage/protocol'
-import { ApiRequestError } from './api'
 import { useCreateConversation } from './conversations'
 import { useTranslate } from './i18n'
+import { useNamedTree } from './named-tree'
 import { useCurrentUser } from './session'
 import { uuidv4 } from './uuid'
-import { useBranches, useCreateWorktree, useWorktrees } from './worktrees'
 
 /**
  * Starting configuration of a new session: the project preset first, then account defaults.
@@ -130,31 +129,14 @@ interface LaunchOutcome {
 export function useCardLaunch(projectId: string, isRepository: boolean) {
   const t = useTranslate()
   const createConversation = useCreateConversation(projectId)
-  const createWorktree = useCreateWorktree(projectId)
-  const { data: worktrees, refetch: refetchWorktrees } = useWorktrees(isRepository ? projectId : undefined)
-  const { data: branchInfo } = useBranches(isRepository ? projectId : undefined)
+  const { worktrees, treeNamed } = useNamedTree(isRepository ? projectId : null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
 
   /** The card's tree, a live tree already carrying its branch name, or a new one. */
   const treeFor = async (card: CardDto): Promise<string> => {
     const existing = cardWorktree(card, worktrees)
     if (existing) return existing.id
-    const name = cardBranchName(card.number, card.title)
-    const named = worktrees?.find((worktree) => worktree.name === name)
-    if (named) return named.id
-    try {
-      // Same base as the draft's worktree form: the branch checked out in the project directory.
-      const created = await createWorktree.mutateAsync({ name, baseRef: branchInfo?.current ?? 'HEAD' })
-      return created.id
-    } catch (error) {
-      // Created meanwhile from another tab or by an agent: the list here was simply stale.
-      if (error instanceof ApiRequestError && error.code === 'worktree_exists') {
-        const { data: fresh } = await refetchWorktrees()
-        const found = fresh?.find((worktree) => worktree.name === name)
-        if (found) return found.id
-      }
-      throw error
-    }
+    return treeNamed(cardBranchName(card.number, card.title))
   }
 
   const launch = async (input: {

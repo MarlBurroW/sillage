@@ -102,8 +102,11 @@ try {
   // Create account: initially signed out with both sign-in methods.
   await page.getByText('Aucun compte supplémentaire').waitFor()
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
-  await page.getByLabel('Nom').fill('Perso')
-  await page.getByRole('button', { name: 'Créer le compte' }).click()
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Perso')
+  // Its sign-in opens at once, and asks Grok for a code by itself.
+  await page.getByRole('button', { name: 'Créer et connecter' }).click()
+  const signIn = page.getByRole('dialog', { name: 'Connecter Perso', exact: true })
+  await signIn.waitFor()
   await page.getByText('Non connecté').waitFor()
   const listed = await (await context.request.get(`${base}/api/grok-accounts`)).json()
   assert.equal(listed.accounts[0].status, 'pending')
@@ -111,11 +114,14 @@ try {
   const accountHome = join(data, 'data', 'grok-accounts', id)
 
   // API key: Grok writes it in account home; never returned to browser.
-  await page.getByRole('button', { name: 'Utiliser une clé API' }).click()
-  await page.getByLabel('Clé API xAI').fill('xai-test-bogus-key')
-  await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-  await page.getByText('Connecté', { exact: true }).waitFor({ timeout: 30000 })
-  await page.getByText('Clé API xAI', { exact: true }).waitFor()
+  await signIn.getByRole('button', { name: 'Utiliser plutôt une clé API' }).click()
+  await signIn.locator('input[type=password]').fill('xai-test-bogus-key')
+  await signIn.getByRole('button', { name: 'Se connecter', exact: true }).click()
+  // The window closes by itself; the account's own row says the rest, the host's stands above it.
+  await signIn.waitFor({ state: 'detached', timeout: 30000 })
+  const saved = page.getByRole('region', { name: 'Comptes enregistrés' })
+  await saved.getByText('Connecté', { exact: true }).waitFor()
+  await saved.getByText('Clé API xAI', { exact: true }).waitFor()
   assert.ok(!(await page.content()).includes('xai-test-bogus-key'), 'La clé ne revient jamais au navigateur')
   assert.ok((await readFile(join(accountHome, 'auth.json'), 'utf8')).length > 0, 'auth.json est dans le home du compte')
   assert.ok((await lstat(join(accountHome, 'sessions'))).isSymbolicLink(), 'les sessions sont celles du home de l’utilisateur')
@@ -138,23 +144,24 @@ try {
 
   // Sign-out returns account to pending and removes its sign-in.
   await page.goto(`${base}/settings/grok?section=accounts`)
-  await page.getByRole('button', { name: 'Déconnecter ce compte' }).click()
+  await page.getByRole('button', { name: 'Actions de Perso', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Déconnecter ce compte', exact: true }).click()
   await page.getByText('Non connecté').waitFor({ timeout: 30000 })
   assert.equal((await (await context.request.get(`${base}/api/grok-accounts`)).json()).accounts[0].status, 'pending')
   assert.equal(await readFile(join(accountHome, 'auth.json'), 'utf8').catch(() => null), null, 'auth.json retiré')
 
   // Device code: screen shows URL/code printed by `grok login`, then cancel.
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
-  await page.getByRole('button', { name: "Se connecter par code d'appareil" }).click()
-  await page.getByText('Ouvrir la page de connexion').waitFor({ timeout: 30000 })
+  await signIn.getByText('Ouvrir la page de connexion').waitFor({ timeout: 30000 })
   assert.equal(await page.locator('code').first().textContent(), 'W68V-VRXD')
   const status = await (await context.request.get(`${base}/api/grok-accounts/${id}/login`)).json()
   assert.equal(status.state, 'pending')
   assert.equal(status.verificationUrl, 'https://accounts.x.ai/oauth2/device?user_code=W68V-VRXD')
   await page.screenshot({ path: '/var/tmp/sillage-grok-accounts-device.png' })
-  await page.getByRole('button', { name: 'Annuler' }).click()
-  await page.getByRole('button', { name: "Se connecter par code d'appareil" }).waitFor()
-  assert.equal((await (await context.request.get(`${base}/api/grok-accounts/${id}/login`)).json()).state, 'idle')
+  await signIn.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await signIn.waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Se connecter', exact: true }).waitFor()
+  assert.equal((await (await context.request.get(`${base}/api/grok-accounts/${id}/login`)).json()).state, 'idle', 'closing the window stops the CLI')
 
   // Phone: screen fits width.
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block' })

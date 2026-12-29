@@ -34,19 +34,23 @@ async function mount(page, component = 'settings') {
     const hookSource = await (await fetch('/src/lib/skill-library.ts')).text()
     const { QueryClient, QueryClientProvider } = await import(hookSource.match(/from ["']([^"']*tanstack[^"']+)["']/)[1])
     const source = await (await fetch('/src/components/chat/SkillsControl.tsx')).text()
-    const { MemoryRouter } = await import(source.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
+    const { MemoryRouter, Route, Routes } = await import(source.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
+    const { SettingsLayout } = await import('/src/routes/SettingsPage.tsx')
     const { SkillLibrarySettingsPage } = await import('/src/routes/SkillLibrarySettingsPage.tsx')
     const { ProjectSkills } = await import('/src/components/skills/ProjectSkills.tsx')
     const { CatalogDialog } = await import('/src/components/skills/CatalogDialog.tsx')
-    const { SkillFiles } = await import('/src/components/skills/SkillFiles.tsx')
-    const child = component === 'files' ? React.createElement(SkillFiles, { skill: { id: 'file-test', files: ['SKILL.md', 'broken.txt'] }, canWrite: true })
+    const { SkillEditorPage } = await import('/src/routes/SkillEditorPage.tsx')
+    const child = component === 'files'
+      ? React.createElement(Routes, null, React.createElement(Route, { path: '/skills/:skillId', element: React.createElement(SkillEditorPage) }))
       : component === 'project' ? React.createElement(ProjectSkills, { projectId: 'project-a', isOwner: true })
       : component === 'missing' ? React.createElement(CatalogDialog, { open: true, sourceId: 'gone', scope: 'global', projectId: null, onClose: () => {} })
-      : React.createElement(SkillLibrarySettingsPage)
+      // The section in the settings page: its search is in the strip under the bar, on a desk.
+      : React.createElement(Routes, null, React.createElement(Route, { path: '/settings', element: React.createElement(SettingsLayout) },
+        React.createElement(Route, { path: 'skills', element: React.createElement(SkillLibrarySettingsPage) })))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client },
-      React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, child))))
+      React.createElement(MemoryRouter, { initialEntries: [component === 'files' ? '/skills/file-test' : '/settings/skills'] }, React.createElement(TooltipProvider, null, child))))
   }, component)
 }
 
@@ -69,10 +73,21 @@ try {
     page.setDefaultTimeout(15000)
     const errors = []
     const unexpected = []
+    const phone = viewport.width < 700
+    // A tab says how many it holds; a wait is an outline that carries its name on a desk, a line of text on a phone.
+    const tab = (name, options) => page.getByRole('tab', { name: new RegExp(`^${name}(\\s*\\d+)?$`), ...options })
+    const waiting = (text) => phone ? page.getByRole('status').filter({ hasText: text }) : page.getByRole('status', { name: text, exact: true })
+    const reading = phone ? page.getByRole('status').filter({ hasText: /^(Chargement|Recherche)…$/ }) : page.getByRole('status', { name: 'Chargement…', exact: true })
+    // The strip of a page is a search field, the line of a group a text field.
+    const query = page.getByRole('textbox', { name: 'Rechercher un skill', exact: true }).or(page.getByRole('searchbox', { name: 'Rechercher un skill', exact: true }))
+    const install = page.getByRole('button', { name: phone ? 'Installer…' : 'Installer', exact: true })
     const requests = []
     let admin = true
     let directoryAvailable = true
     let localFails = false
+    let refuseSkill = true
+    const edited = { name: 'file-test', description: 'Un skill déjà installé.', body: '# Texte', notes: 'Une note' }
+    const writes = []
     const failRefresh = new Set(['team/wanted', 'team/manual'])
     const sources = [makeSource('unrelated', 'team/unrelated'), makeSource('disabled', 'team/disabled')]
     sources[1].enabled = false
@@ -103,6 +118,19 @@ try {
         await delay(600)
         return localFails ? send({ error: { code: 'test_failure', message: 'Lecture locale impossible' } }, 500)
           : send({ skills: [{ ...makeSkill('native-skill'), origin: 'claude-repo' }] })
+      }
+      if (url.pathname === '/api/skill-library/file-test') {
+        if (method === 'PATCH') {
+          await delay(200)
+          if (refuseSkill) { refuseSkill = false; return send({ error: { code: 'test_failure', message: 'Écriture impossible' } }, 500) }
+          Object.assign(edited, req.postDataJSON())
+          writes.push('SKILL.md')
+        }
+        return send({ ...installed[0], id: 'file-test', name: edited.name, description: edited.description, body: edited.body, frontmatter: { name: edited.name }, files: ['SKILL.md', 'broken.txt', 'notes.txt'], createdAt: 1, updatedAt: 1 })
+      }
+      if (url.pathname === '/api/skill-library/file-test/files/notes.txt') {
+        if (method === 'PUT') { edited.notes = req.postDataJSON().content; writes.push('notes.txt'); return route.fulfill({ status: 204 }) }
+        return send({ path: 'notes.txt', content: edited.notes, size: edited.notes.length })
       }
       if (url.pathname === '/api/skill-library/file-test/files/broken.txt') {
         await delay(600)
@@ -150,33 +178,39 @@ try {
     await mount(page)
     await page.getByText('installed-34', { exact: true }).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Ajouter une source', exact: true }).count(), 0)
-    assert.equal(await page.getByRole('textbox', { name: 'Rechercher un skill', exact: true }).count(), 0)
-    await page.getByRole('tab', { name: 'Installés', exact: true }).focus()
+    assert.equal(await query.count(), 0)
+    await tab('Installés').focus()
     await page.keyboard.press('ArrowRight')
-    await page.getByRole('tab', { name: 'Découvrir', exact: true, selected: true }).waitFor()
+    await tab('Découvrir', { selected: true }).waitFor()
     assert.equal(await page.getByText('installed-34', { exact: true }).count(), 0)
-    const query = page.getByRole('textbox', { name: 'Rechercher un skill', exact: true })
     await query.fill('w')
     await delay(350)
     assert.equal(await page.getByText('Recherche de skills en cours…', { exact: true }).count(), 0)
     await query.fill('wanted')
-    await page.getByRole('status').filter({ hasText: 'Recherche de skills en cours…' }).waitFor()
+    await waiting('Recherche de skills en cours…').waitFor()
     assert.equal(await page.getByText('Aucun skill trouvé.', { exact: true }).count(), 0)
     await page.screenshot({ path: `/var/tmp/skills-loading-search-${profile}-${viewport.width}.png` })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    assert.equal(await page.getByRole('status').filter({ hasText: 'Recherche de skills en cours…' }).locator('svg').evaluate((el) => getComputedStyle(el).animationName), 'none')
+    assert.equal(await waiting('Recherche de skills en cours…').locator(phone ? 'svg' : '.desk-bone').first().evaluate((el) => getComputedStyle(el).animationName), 'none')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.getByText('wanted', { exact: true }).waitFor()
-    await page.getByText('42 installations sur skills.sh', { exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Lire toute la description', exact: true }).click()
-    await page.getByRole('button', { name: 'Réduire', exact: true }).waitFor()
+    if (phone) {
+      await page.getByText('42 installations sur skills.sh', { exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Lire toute la description', exact: true }).click()
+      await page.getByRole('button', { name: 'Réduire', exact: true }).waitFor()
+    } else {
+      await page.getByText('42', { exact: true }).hover()
+      await page.getByRole('tooltip').filter({ hasText: '42 installations sur skills.sh' }).waitFor()
+    }
     assert.equal(await page.getByRole('link', { name: 'Fiche complète sur skills.sh' }).getAttribute('href'), 'https://skills.sh/team/wanted/wanted')
     assert.equal(await page.getByRole('link', { name: 'Dépôt GitHub' }).getAttribute('href'), 'https://github.com/team/wanted')
-    await page.getByRole('button', { name: 'Réduire', exact: true }).click()
+    if (phone) await page.getByRole('button', { name: 'Réduire', exact: true }).click()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.screenshot({ path: `/var/tmp/sillage-skills-discover-${profile}-${viewport.width}.png` })
-    await page.getByRole('button', { name: 'Installer…', exact: true }).click()
+    await install.click()
     let dialog = page.getByRole('dialog', { name: 'Installer wanted', exact: true })
+    // Cut on its row, the description is whole in the window on a desk.
+    if (!phone) await dialog.getByText(/^Generate videos.*(Full description with capabilities and prerequisites\. ?){12}$/).waitFor()
     await dialog.getByRole('button', { name: 'Installer le skill', exact: true }).click()
     await dialog.locator('button[aria-busy="true"]').waitFor()
     assert.ok(await dialog.getByRole('button', { name: 'Annuler', exact: true }).isDisabled())
@@ -194,14 +228,14 @@ try {
     await page.screenshot({ path: `/var/tmp/sillage-skills-installed-${profile}-${viewport.width}.png` })
     await dialog.getByRole('button', { name: 'Terminer', exact: true }).click()
     // Retrying an already completed installation is idempotent, including after a lost response.
-    await page.getByRole('button', { name: 'Installer…', exact: true }).click()
+    await install.click()
     await dialog.getByRole('button', { name: 'Installer le skill', exact: true }).click()
     await dialog.getByRole('button', { name: 'Terminer', exact: true }).click()
     assert.equal(installed.length, 36)
     for (const name of ['missing', 'ambiguous', 'disabled']) {
       await query.fill(name)
       await page.getByText(name, { exact: true }).waitFor()
-      await page.getByRole('button', { name: 'Installer…', exact: true }).click()
+      await install.click()
       dialog = page.getByRole('dialog', { name: `Installer ${name}`, exact: true })
       await dialog.getByRole('button', { name: 'Installer le skill', exact: true }).click()
       await dialog.getByRole('alert').waitFor()
@@ -213,8 +247,10 @@ try {
     await query.fill('offline')
     await page.getByText(/L’annuaire skills.sh est indisponible/).waitFor()
     assert.ok(await query.isVisible())
-    await page.getByRole('combobox', { name: 'Rechercher dans', exact: true }).click()
-    await page.getByRole('option', { name: 'Mes sources', exact: true }).click()
+    if (phone) {
+      await page.getByRole('combobox', { name: 'Rechercher dans', exact: true }).click()
+      await page.getByRole('option', { name: 'Mes sources', exact: true }).click()
+    } else await page.getByRole('radiogroup', { name: 'Rechercher dans', exact: true }).getByRole('radio', { name: 'Mes sources', exact: true }).click()
     await query.fill('local')
     await page.getByText('local-one', { exact: true }).waitFor()
     await page.getByText('local-two', { exact: true }).waitFor()
@@ -222,16 +258,17 @@ try {
     await query.fill('local-one')
     await delay(400)
     assert.equal(requests.filter((r) => r.includes('/search')).length, searchCount)
-    await page.getByRole('button', { name: 'Installer…', exact: true }).click()
+    await install.click()
     dialog = page.getByRole('dialog', { name: 'Installer local-one', exact: true })
-    await dialog.getByRole('button', { name: 'Destination', exact: true }).click()
+    // Beside its label on a desk, the explanation of the field is a button of the same name.
+    await dialog.getByRole('button', { name: 'Destination', exact: true }).and(dialog.locator('[data-select]')).click()
     await page.getByRole('dialog', { name: 'Destination', exact: true }).getByRole('radio', { name: /Projet test/ }).click()
     await dialog.getByText('Lire les instructions du skill', { exact: true }).click()
     await dialog.getByText('# Instructions du skill', { exact: true }).waitFor()
     await dialog.getByRole('button', { name: 'Installer le skill', exact: true }).click()
     await dialog.getByRole('button', { name: 'Terminer', exact: true }).click()
     assert.equal(installed.at(-1).projectId, 'project-a')
-    await page.getByRole('tab', { name: 'Sources', exact: true }).click()
+    await tab('Sources').click()
     await page.getByRole('button', { name: 'Ajouter une source', exact: true }).click()
     dialog = page.getByRole('dialog', { name: 'Ajouter une source', exact: true })
     await dialog.getByRole('textbox', { name: 'Dépôt', exact: true }).fill('team/manual')
@@ -244,40 +281,75 @@ try {
     await catalog.getByRole('checkbox', { name: 'Sélectionner manual-skill', exact: true }).waitFor()
     assert.equal(requests.filter((r) => r === 'POST /api/skill-sources').length, createCount)
     await page.keyboard.press('Escape')
-    await page.getByRole('tab', { name: 'Mises à jour', exact: true }).click()
+    await tab('Mises à jour').click()
     await page.getByText(/Aucun skill installé depuis une source/).waitFor()
     assert.equal(await page.getByRole('button', { name: 'Ajouter une source', exact: true }).count(), 0)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     // A requested but unavailable source must never fall back to the first available catalog.
     await mount(page, 'missing')
-    await page.getByRole('alert').filter({ hasText: /Cette source est introuvable/ }).waitFor()
+    await page.getByRole('alert').filter({ hasText: phone ? /Cette source est introuvable/ : /Cette source n’est plus là/ }).waitFor()
     assert.equal(await page.getByRole('checkbox').count(), 0)
     // Owners without admin rights can discover/install saved skills in their project only.
     admin = false
     await mount(page, 'project')
     assert.equal(await page.getByText('native-skill', { exact: true }).count(), 0)
-    await page.getByRole('tab', { name: 'Dépôt', exact: true }).click()
+    await tab('Dépôt').click()
     await page.getByText('native-skill', { exact: true }).waitFor()
-    await page.getByRole('tab', { name: 'Découvrir', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Rechercher un skill', exact: true }).fill('local-two')
-    await page.getByRole('button', { name: 'Installer…', exact: true }).click()
+    await tab('Découvrir').click()
+    await query.fill('local-two')
+    await install.click()
     dialog = page.getByRole('dialog', { name: 'Installer local-two', exact: true })
     await dialog.getByRole('button', { name: 'Installer le skill', exact: true }).click()
     await dialog.getByRole('button', { name: 'Terminer', exact: true }).click()
     assert.equal(installed.at(-1).scope, 'project')
     assert.equal(installed.at(-1).projectId, 'project-a')
+    admin = true
     await mount(page, 'files')
     await page.getByRole('button', { name: 'broken.txt', exact: true }).click()
-    await page.getByRole('status').waitFor()
+    await reading.waitFor()
     await page.getByRole('alert').filter({ hasText: 'Lecture du fichier impossible' }).waitFor()
-    assert.equal(await page.getByRole('status').count(), 0, 'Read errors must stop loading')
+    assert.equal(await reading.count(), 0, 'Read errors must stop loading')
+    if (!phone) {
+      // One Save for the whole skill: what was typed in each of its files, kept while one goes from one to the other.
+      const files = page.getByRole('navigation', { name: 'Fichiers du skill', exact: true })
+      const open = (name) => files.getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')}( Modifié)?$`) }).click()
+      const touched = files.getByRole('img', { name: 'Modifié', exact: true })
+      const save = page.getByRole('button', { name: 'Enregistrer', exact: true })
+      const text = page.locator('.cm-content')
+      await open('SKILL.md')
+      await page.locator('[name="skill-description"]').fill('Une description revue.')
+      await open('notes.txt')
+      await text.filter({ hasText: 'Une note' }).click()
+      await page.keyboard.press('Control+End')
+      await page.keyboard.type(' de plus')
+      assert.equal(await touched.count(), 2)
+      await open('SKILL.md')
+      assert.equal(await page.locator('[name="skill-description"]').inputValue(), 'Une description revue.')
+      await page.keyboard.press('Control+s')
+      await page.getByText('L’enregistrement a échoué : Écriture impossible', { exact: true }).waitFor()
+      assert.deepEqual(writes, [], 'nothing is half written')
+      assert.equal(await touched.count(), 2, 'a refused save keeps what was typed')
+      await save.click()
+      await touched.first().waitFor({ state: 'detached' })
+      await page.waitForFunction(() => document.querySelectorAll('.skill-file-dot').length === 0)
+      assert.deepEqual(writes, ['SKILL.md', 'notes.txt'])
+      assert.equal(edited.description, 'Une description revue.')
+      assert.equal(edited.notes, 'Une note de plus')
+      assert.equal(edited.body, '# Texte')
+      // Given up, a draft leaves what is stored.
+      await page.locator('[name="skill-description"]').fill('Un essai')
+      await page.getByRole('button', { name: 'Annuler les modifications', exact: true }).click()
+      assert.equal(await page.locator('[name="skill-description"]').inputValue(), 'Une description revue.')
+      assert.equal(writes.length, 2)
+    }
+    admin = false
     localFails = true
     await mount(page, 'project')
-    await page.getByRole('tab', { name: 'Dépôt', exact: true }).click()
-    await page.getByRole('status').waitFor()
+    await tab('Dépôt').click()
+    await reading.waitFor()
     await page.getByRole('alert').filter({ hasText: 'Lecture locale impossible' }).waitFor()
-    assert.equal(await page.getByRole('status').count(), 0)
-        assert.deepEqual(errors, [])
+    assert.equal(await reading.count(), 0)
+    assert.deepEqual(errors, [])
     assert.deepEqual(unexpected, [])
     await context.close()
     console.log(`OK skills navigation ${profile} ${viewport.width}: tabs, search scope, direct install, retries, missing/ambiguous/disabled sources, permissions.`)

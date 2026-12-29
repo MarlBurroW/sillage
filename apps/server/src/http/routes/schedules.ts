@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { and, asc, desc, eq, isNotNull, isNull, or } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { publicUrlOf } from '../../settings/app-settings.js'
 import { automationWebhooks, projects, scheduledRuns, scheduledTasks, type ProjectRow, type ScheduledTaskRow } from '@sillage/db'
 import {
@@ -14,6 +15,7 @@ import {
   testScheduleCheckBodySchema,
   updateScheduledTaskBodySchema,
   type ScheduleCheckResultDto,
+  type ScheduledRunDto,
   type ScheduledTaskDto,
 } from '@sillage/protocol'
 import { createWebhook } from '../../automations/webhooks.js'
@@ -23,13 +25,15 @@ import {
   approveScheduleCheck,
   createScheduledTask,
   deleteScheduledTask,
+  listTaskRuns,
+  readableTask,
   readCadence,
   runToDto,
   taskDirectory,
+  type TaskOwner,
   taskToDto,
   updateScheduledTask,
   writableTask,
-  type TaskOwner,
 } from '../../scheduler/tasks.js'
 import { readableProjectsFilter, requireReadableProject } from '../../projects/access.js'
 import type { Services } from '../../composition.js'
@@ -133,6 +137,14 @@ export function registerScheduleRoutes(
     // State retained by its check between runs is no longer needed.
     await rm(checkStateDir(ctx.config.paths.data, id), { recursive: true, force: true })
     return reply.status(204).send()
+  })
+
+  /** The runs before the ones a task comes with, a page at a time. */
+  app.get('/api/schedules/:id/runs', async (request): Promise<ScheduledRunDto[]> => {
+    const user = requireUser(request)
+    const { id } = request.params as { id: string }
+    const { before } = z.object({ before: z.coerce.number().int().positive().optional() }).parse(request.query)
+    return listTaskRuns(ctx.db, readableTask(ctx.db, id, user.id).task.id, before)
   })
 
   /** 'Run now': an out-of-cycle run that leaves the next scheduled run unchanged. */

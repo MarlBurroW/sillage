@@ -1,5 +1,5 @@
 ---
-source: 437221e7ba60
+source: 9fd2e7c21af8
 title: Donner aux agents des consignes partagées et une mémoire de projet
 nav: Consignes et mémoire
 summary: Écris les règles que suivent tous les agents, pour toi, pour tout le monde et par projet, et relis ce que les agents ont appris sur un projet.
@@ -21,10 +21,9 @@ Les agents voient les consignes comme un fichier nommé SILLAGE.md, ce qui leur 
 CLAUDE.md ou d’un AGENTS.md. Ce fichier n’existe ni dans ton dépôt ni ailleurs sur le disque : le texte
 vit dans la base de données de Sillage, et rien n’est ajouté à ton dépôt.
 
-Il existe trois sortes de consignes, chacune présentée par une carte avec son icône partout où tu les
-modifies, dans l’ordre où les agents les reçoivent : {{ui:instructions.tab.global}} (un globe),
-{{ui:instructions.tab.personal}} (une silhouette) et celles du projet (un dossier). Chaque carte donne
-la longueur de son texte, ou {{ui:instructions.layer.empty}}.
+Il existe trois sortes de consignes, que les agents reçoivent dans cet ordre :
+{{ui:instructions.tab.global}}, {{ui:instructions.tab.personal}} et celles du projet. Dans les réglages,
+chacune a son onglet (une carte avec son icône sur un téléphone et dans une conversation).
 
 ## Écrire tes consignes personnelles
 
@@ -32,7 +31,7 @@ Tes consignes personnelles suivent ton compte dans toutes les conversations que 
 les projets et avec tous les CLI : comment les agents doivent te parler, comment tu aimes travailler.
 Chaque compte a les siennes, et personne d’autre ne modifie les tiennes.
 
-1. Ouvre {{ui:settings.title > settings.section.instructions}} : la carte {{ui:instructions.tab.personal}} est sélectionnée.
+1. Ouvre {{ui:settings.title > settings.section.instructions}} et choisis {{ui:instructions.tab.personal}}.
 2. Écris dans l’éditeur (Markdown, jusqu’à 40 000 caractères), avec l’aperçu pour vérifier le résultat.
 3. Clique sur {{ui:instructions.save}}.
 
@@ -44,7 +43,7 @@ partagé, les sessions de chaque membre reçoivent les siennes.
 Les consignes globales atteignent toutes les sessions de tous les projets de l’instance, quel que soit
 le compte qui les ouvre.
 
-1. Ouvre {{ui:settings.title > settings.section.instructions}} et choisis la carte {{ui:instructions.tab.global}}.
+1. Ouvre {{ui:settings.title > settings.section.instructions}} et choisis {{ui:instructions.tab.global}}.
 2. Écris dans l’éditeur et clique sur {{ui:instructions.save}}.
 
 Seuls les administrateurs peuvent les modifier ; tous les autres les lisent
@@ -59,8 +58,10 @@ Les consignes d’un projet s’ajoutent aux globales, pour ce projet seulement.
    {{ui:conversation.instructions}} dans le menu {{ui:toolbar.more}} de l’en-tête d’une conversation,
    qui ouvre le même texte dans une boîte de dialogue avec les trois cartes :
    {{ui:instructions.tab.global}}, {{ui:instructions.tab.personal}} et {{ui:instructions.tab.project}}.
-   Dans les réglages, la troisième carte, {{ui:instructions.tab.projects}}, ne fait que renvoyer ici.
-2. Écris les consignes et clique sur {{ui:instructions.save}}.
+   Dans les réglages, l’onglet {{ui:instructions.tab.projects}} liste tes projets, avec l’endroit où
+   chacun garde son texte : un clic sur l’un d’eux mène ici.
+2. Écris les consignes et clique sur {{ui:instructions.save}}. Un texte pas encore enregistré t’attend
+   pendant que tu regardes une autre page, tant que tu ne recharges pas Sillage.
 
 Seul le propriétaire du projet peut les modifier. Les membres les lisent.
 

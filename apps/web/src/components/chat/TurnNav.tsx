@@ -1,7 +1,8 @@
 import { TooltipButton } from '../ui/Tooltip'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useTranslate } from '../../lib/i18n'
-import { cx } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { cx, IconButton } from '../ui'
 
 const ARROW = 'flex size-9 items-center justify-center text-ink-faint transition-colors enabled:hover:bg-surface-high enabled:hover:text-ink disabled:opacity-40 pointer-coarse:size-11'
 
@@ -19,8 +20,18 @@ export function TurnNav({ count, earlier, atStart, onStep }: {
   onStep: (direction: -1 | 1) => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   // A lone turn needs no navigation.
   if (count < 2 && !earlier) return null
+
+  if (!phone) {
+    return (
+      <span role="group" aria-label={t('minimap.nav.label')} className="thread-turns">
+        <IconButton size="sm" label={t('turn.nav.previous')} disabled={atStart} onClick={() => onStep(-1)}><ChevronUp size={16} /></IconButton>
+        <IconButton size="sm" label={t('turn.nav.next')} onClick={() => onStep(1)}><ChevronDown size={16} /></IconButton>
+      </span>
+    )
+  }
 
   return (
     <div

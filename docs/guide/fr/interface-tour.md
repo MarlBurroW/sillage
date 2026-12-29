@@ -1,5 +1,5 @@
 ---
-source: 3efae8ebea19
+source: 7eff50c82780
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -18,16 +18,17 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 
 | Entrée | Ce qu’elle ouvre |
 | --- | --- |
+| Le logo | {{ui:start.home}} : une nouvelle conversation, dans le projet que tu choisis ou sans projet. |
 | {{ui:shell.search}} | La palette de commandes (voir plus bas). |
 | {{ui:shell.overview.heading}} | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | {{ui:notifications.page.title}} | Les messages de Sillage et de tes automatisations, lus ou non. |
 | {{ui:discussions.title}} | Les conversations tenues hors de tout projet. |
 | {{ui:pulls.title}} | Les pull requests GitHub qui attendent ta revue, dans tous les dépôts : [review-pull-requests](review-pull-requests.md). Une pastille chiffrée les compte. |
-| Tes projets | Une pastille par projet. Clic droit sur une pastille pour {{ui:shell.project.settings}} et {{ui:shell.rail.remove}}. Glisse les pastilles pour les réordonner. |
+| Tes projets | Une pastille par projet. Clic droit sur une pastille pour {{ui:shell.project.settings}} et {{ui:shell.rail.remove}}. Glisse les pastilles pour les réordonner, ou choisis {{ui:shell.topics.up}} et {{ui:shell.topics.down}} dans le même menu. |
 | {{ui:shell.rail.add}} | Choisir les projets que garde le rail, ou en créer un ({{ui:projects.create.title}}). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | {{ui:toolbar.more}} | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
-| {{ui:shell.settings.label}} | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
-| Ton initiale | Sur Server, le menu du compte avec {{ui:shell.logout}}. Desktop n’a pas de compte dont se déconnecter. |
+| {{ui:settings.title}} | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
+| Ton initiale | Sur Server, le menu du compte : {{ui:settings.section.account}}, {{ui:shortcuts.title}} et {{ui:shell.logout}}. Desktop n’a pas de compte dont se déconnecter. |
 
 Par défaut, {{ui:toolbar.more}} contient ces entrées :
 
@@ -45,11 +46,11 @@ Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ;
 
 ## La colonne
 
-La colonne liste ce que contient l’espace choisi. {{ui:supervision.title}} et {{ui:shell.settings.label}} n’en ont pas : ils prennent toute la largeur.
+La colonne liste ce que contient l’espace choisi. {{ui:supervision.title}}, {{ui:benchmark.title}} et {{ui:settings.title}} n’en ont pas : ils prennent toute la largeur.
 
 - **{{ui:shell.overview.heading}}** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
-- **{{ui:notifications.page.title}}** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
-- **{{ui:discussions.title}}** : les conversations personnelles, plus {{ui:discussions.memory}} et {{ui:discussions.files}}.
+- **{{ui:notifications.page.title}}** : qui t’envoie des messages, Sillage puis tes tâches, sessions et profils de navigateur. La page liste leurs messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
+- **{{ui:discussions.title}}** : les conversations personnelles, sous deux pages : {{ui:project.section.memory}} et {{ui:discussions.files.short}}.
 - **{{ui:pulls.title}}** : celles à relire, les tiennes et toutes celles ouvertes, groupées par projet ([review-pull-requests](review-pull-requests.md)).
 - **{{ui:benchmark.title}}** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
 - **{{ui:schedule.title}}** : tes automatisations personnelles, puis celles de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
@@ -88,7 +89,7 @@ Une conversation a trois parties.
 
 **Le fil** montre les messages, les appels d’outils et ce que l’agent a modifié. Les tours plus anciens se chargent tout seuls quand tu remontes. {{ui:conversation.scroll.bottom}} ramène à la fin, avec un point quand du nouveau est arrivé entre-temps ; dans une conversation assez large, les flèches au-dessus vont d’un de tes messages à l’autre.
 
-**Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, tu choisis d’abord l’agent, sous {{ui:draft.cli.legend}}.
+**Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, il est au milieu de la page, avec les agents au-dessus et les comptes dessous ; il rejoint sa place au premier message.
 
 ## Choisir ce qui reste visible
 
@@ -98,7 +99,7 @@ Le rail et la barre d’outils de la conversation ont chacun un menu {{ui:toolba
 - Fais un clic droit sur un bouton visible pour {{ui:toolbar.unpin}} ou {{ui:toolbar.customize}}. Les écrans tactiles n’ont pas de clic droit : passe par l’épingle ou par {{ui:toolbar.customize}}.
 - {{ui:toolbar.customize}}, à la fin de {{ui:toolbar.more}}, ouvre {{ui:toolbar.settings.title.conversation}} ou {{ui:toolbar.settings.title.rail}} : un interrupteur par bouton le garde visible ou non ; fais glisser les poignées pour changer l’ordre. {{ui:statusBar.settings.reset}} ramène les choix par défaut. Les changements s’appliquent tout de suite.
 
-Certains boutons ne bougent jamais : dans le rail, {{ui:shell.search}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, tes projets, {{ui:shell.settings.label}} et, sur Server, ton compte ; dans une conversation, le bouton du panneau. Un bouton que la conversation ne propose pas reste caché où que tu le ranges, comme la carte dans une discussion personnelle.
+Certains boutons ne bougent jamais : dans le rail, {{ui:shell.search}}, {{ui:shell.overview.heading}}, {{ui:notifications.page.title}}, tes projets, {{ui:settings.title}} et, sur Server, ton compte ; dans une conversation, le bouton du panneau. Un bouton que la conversation ne propose pas reste caché où que tu le ranges, comme la carte dans une discussion personnelle.
 
 Un bouton qui a un état continue de le montrer depuis le menu : {{ui:actions.launcher.label}} avec une action en cours ou en attente de relecture met un point sur {{ui:toolbar.more}}. Dans une conversation étroite, comme sur un téléphone, les boutons visibles qui ne tiennent pas passent en tête de {{ui:toolbar.more}} au lieu de défiler. La palette de commandes liste les actions de la conversation, où que soit leur bouton.
 
@@ -129,7 +130,7 @@ Appuie sur <kbd>?</kbd> hors d’un champ de texte pour la liste des raccourcis 
 
 ## Les réglages
 
-{{ui:shell.settings.label}} est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous {{ui:settings.group.personal}}, {{ui:settings.group.agents}}, {{ui:settings.group.workspace}} et {{ui:settings.group.administration}}, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section {{ui:settings.section.account}}, {{ui:settings.section.notifications}} ni {{ui:settings.section.accounts}}, et seul Desktop a {{ui:settings.section.remoteAccess}}. L’adresse de chaque section est `/settings/<section>`.
+{{ui:settings.title}} est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous {{ui:settings.group.personal}}, {{ui:settings.group.agents}}, {{ui:settings.group.workspace}} et {{ui:settings.group.administration}}, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section {{ui:settings.section.account}}, {{ui:settings.section.notifications}} ni {{ui:settings.section.accounts}}, et seul Desktop a {{ui:settings.section.remoteAccess}}. L’adresse de chaque section est `/settings/<section>`.
 
 {{ui:settings.group.agents}} commence par une page par CLI, listée sous son nom. Chacune a trois onglets : {{ui:cliSettings.tab.general}} pour sa version, {{ui:cliSettings.tab.defaults}} pour ce avec quoi démarrent tes nouvelles conversations avec lui, et {{ui:cliSettings.tab.accounts}} pour ses connexions (pour OpenCode, {{ui:cliSettings.tab.providers}}, avec deux onglets de plus pour les administrateurs). Les autres onglets ajoutent `?section=` à l’adresse, comme `/settings/claude?section=accounts`. Voir [connect-agents](connect-agents.md#trouver-les-reglages-d-un-cli).
 

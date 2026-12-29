@@ -115,7 +115,7 @@ d’outils navigateur dont elles n’ont pas besoin.</p>
 <span class="ui-path"><span class="ui">Ton navigateur</span></span>.</li>
 <li>Sillage installe tout seul Playwright MCP (quelques Mo) et réutilise un Chrome, un Chromium ou
 un Edge trouvé sur la machine. S’il n’y en a aucun, un administrateur télécharge un Chromium
-(environ 170 Mo) : en bas de la même page, sous <span class="ui-path"><span class="ui">Outils de navigation</span></span>, il clique sur
+(environ 170 Mo) : en bas de la même page, sous <span class="ui-path"><span class="ui">Navigateur des agents</span></span>, il clique sur
 <span class="ui-path"><span class="ui">Installer</span></span>, ou sur <span class="ui-path"><span class="ui ui-long">Installer Chromium (environ 170 Mo)</span></span> dans l’onglet
 <span class="ui-path"><span class="ui">Navigateur</span></span> d’une conversation. <span class="ui-path"><span class="ui">Prêt</span></span> s’affiche quand
 les deux éléments sont là. Dans un conteneur Docker, le navigateur demande aussi
@@ -142,7 +142,8 @@ panneau. L’onglet où travaille l’agent porte sa marque.</p>
 <li>Ouvre <span class="ui-path"><span class="ui">Le panneau</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Navigateur</span></span>. Tant qu’aucun navigateur n’est ouvert,
 clique sur <span class="ui-path"><span class="ui">Ouvrir le navigateur</span></span>. L’agent l’ouvre lui-même à sa première navigation.</li>
 <li>Suis l’agent. Un appel d’outil dans le fil propose <span class="ui-path"><span class="ui">Voir le navigateur</span></span>. Pendant que
-l’agent agit, une ligne au-dessus de la page l’indique, et la page ignore tes clics.</li>
+l’agent agit, une ligne sous la page (au-dessus, sur téléphone) l’indique, et la page ignore
+tes clics.</li>
 <li>Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose, agis sur la page, ou
 clique sur <span class="ui-path"><span class="ui">Prendre la main</span></span> si l’agent est en train d’agir. Tu as la main : les actions de
 l’agent attendent, et il sait pourquoi. Il peut toujours lire la page.</li>
@@ -270,7 +271,7 @@ régler ces cas :</p>
 <ul>
 <li><strong>Le profil a été ouvert avec un navigateur plus récent.</strong> Un plus ancien pourrait effacer ses
 connexions, donc Sillage ne l’ouvre pas. Mets le navigateur à jour dans
-<span class="ui-path"><span class="ui">Outils de navigation</span></span>, sous <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span>.</li>
+<span class="ui-path"><span class="ui">Navigateur des agents</span></span>, sous <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Outils des agents</span></span>.</li>
 <li><strong>Un autre processus utilise les données du navigateur.</strong> Un navigateur a été lancé dessus en dehors
 de Sillage : arrête ce processus sur le serveur.</li>
 <li><strong>Le serveur ne peut pas écrire les données du navigateur.</strong> Son disque, ou son dossier temporaire,

@@ -107,7 +107,8 @@ les projets :</p>
 les exécutions de benchmark bloquées sur une demande et les sessions coupées par un redémarrage que
 tu peux reprendre. Réponds depuis la conversation ; la ligne
 quitte la liste une fois traitée.</li>
-<li><span class="ui-path"><span class="ui">En cours</span></span> : les sessions qui travaillent.</li>
+<li><span class="ui-path"><span class="ui">En cours</span></span> : les sessions qui travaillent. Sur un ordinateur, les benchmarks en
+cours ont leur propre titre juste en dessous.</li>
 <li><span class="ui-path"><span class="ui">Non lues</span></span> : les conversations qui ont changé pendant que tu étais ailleurs.</li>
 <li><span class="ui-path"><span class="ui">Favoris</span></span> et tes <span class="ui-path"><span class="ui">Vues</span></span> enregistrées.</li>
 </ul>
@@ -122,15 +123,21 @@ que des messages ne sont pas lus.</p>
 trancher sans surveillance. La question apparaît en toast (<span class="ui-path"><span class="ui">Décision à prendre</span></span>) et en ligne
 sous <span class="ui-path"><span class="ui">À décider</span></span> dans l’Activité. Clique sur <span class="ui-path"><span class="ui">Répondre</span></span>,
 choisis une réponse suggérée ou écris la tienne, puis <span class="ui-path"><span class="ui">Envoyer</span></span>.
-<span class="ui-path"><span class="ui">Plus tard</span></span> la laisse en attente. L’icône d’historique de la colonne Activité
+<span class="ui-path"><span class="ui">Plus tard</span></span> la laisse en attente. Cliquer directement sur une réponse ouvre la même
+fenêtre avec cette réponse déjà choisie : rien ne part avant <span class="ui-path"><span class="ui">Envoyer</span></span>. L’icône d’historique de la colonne Activité
 (<span class="ui-path"><span class="ui">Toutes les décisions</span></span>) ouvre la page <span class="ui-path"><span class="ui">Décisions</span></span>, avec
 <span class="ui-path"><span class="ui">En attente</span></span> et <span class="ui-path"><span class="ui">Toutes</span></span> (répondues, expirées, retirées). Leur mise
 en place est décrite dans <a href="webhooks-and-issues.html#laisser-un-agent-sans-surveillance-te-poser-une-question">webhooks et issues</a>.</p>
 <h2 id="lire-tes-notifications" data-alternate="read-your-notifications">Lire tes notifications<a class="anchor" href="#lire-tes-notifications" aria-label="Lien vers cette section">#</a></h2>
 <p>Choisis <span class="ui-path"><span class="ui">Notifications</span></span> dans le rail. Une notification est un message qui n’appelle
-pas de réponse. Ouvre-en une pour la lire, avec ses détails, les fichiers que la tâche a joints et
-les liens vers la session ou la tâche (<span class="ui-path"><span class="ui">Ouvrir la session</span></span>,
-<span class="ui-path"><span class="ui">Ouvrir la tâche</span></span>). Certaines portent un bouton d’action, comme
+pas de réponse. La page les liste jour par jour. Sur un ordinateur, ses onglets les trient
+(<span class="ui-path"><span class="ui">Toutes</span></span>, <span class="ui-path"><span class="ui">Non lues</span></span>,
+<span class="ui-path"><span class="ui">Messages</span></span>, <span class="ui-path"><span class="ui">Alertes</span></span>) et la colonne dit qui parle :
+<span class="ui-path"><span class="ui">Tout ce qui arrive</span></span>, Sillage, puis chaque tâche, session ou profil de navigateur.
+Choisis-en un pour ne garder que ses messages.</p>
+<p>Rien ne s’ouvre tout seul. Ouvre une notification pour la lire, avec ses détails, les fichiers que la
+tâche a joints et les liens vers la session ou la tâche (<span class="ui-path"><span class="ui">Ouvrir la session</span></span>,
+<span class="ui-path"><span class="ui">Ouvrir la tâche</span></span>) ; elle s’affiche à côté de la liste, et <kbd>Échap</kbd> la ferme. Certaines portent un bouton d’action, comme
 <span class="ui-path"><span class="ui">Mettre à jour</span></span> ou <span class="ui-path"><span class="ui">Relancer</span></span>.</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Tout marquer comme lu</span></span> remet le compteur de non-lus à zéro.</li>
@@ -172,8 +179,8 @@ Desktop n’a pas de push : il garde les toasts et les sons ci-dessus.</p>
 <li>Ouvre Sillage en HTTPS. Sur iPhone et iPad, ajoute-le d’abord à l’écran d’accueil, puis ouvre-le
 depuis son icône.</li>
 <li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span>, onglet
-<span class="ui-path"><span class="ui">Appareils</span></span>, clique sur <span class="ui-path"><span class="ui">Activer sur cet appareil</span></span>, puis accepte la demande
-d’autorisation du navigateur.</li>
+<span class="ui-path"><span class="ui">Appareils</span></span>, clique sur <span class="ui-path"><span class="ui">Activer sur cet appareil</span></span> (<span class="ui-path"><span class="ui">Activer</span></span> sur un
+ordinateur), puis accepte la demande d’autorisation du navigateur.</li>
 <li>Dans l’onglet <span class="ui-path"><span class="ui">Alertes</span></span>, chaque type a deux interrupteurs, valables
 pour tous tes appareils : <span class="ui-path"><span class="ui">Dans Sillage</span></span> pour un toast quand Sillage est ouvert
 devant toi, et <span class="ui-path"><span class="ui">Appareils</span></span> pour une notification sur tes appareils abonnés.

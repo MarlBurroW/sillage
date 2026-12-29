@@ -86,15 +86,15 @@
 <figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The search palette finding a card, a conversation and message excerpts"><picture><source srcset="../screenshots/search-dark.webp 1600w, ../screenshots/search-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/search-light.webp" srcset="../screenshots/search-light.webp 1600w, ../screenshots/search-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="The search palette finding a card, a conversation and message excerpts" loading="lazy" decoding="async"></picture></button><figcaption>The search palette finding a card, a conversation and message excerpts</figcaption></figure>
 <h2 id="open-the-palette" data-alternate="ouvrir-la-palette">Open the palette<a class="anchor" href="#open-the-palette" aria-label="Link to this section">#</a></h2>
 <p>Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> on a Mac), or click <span class="ui-path"><span class="ui">Search</span></span> at the top of the rail. <span class="ui-path"><span class="ui ui-long">Type to search projects, conversations, files, cards, skills and settings.</span></span></p>
-<p>Before you type, the palette puts first what waits on you (<span class="ui-path"><span class="ui">Waiting on you</span></span>): sessions asking for input, sessions that failed and you have not seen, and open decisions. Then your recent conversations and shortcuts.</p>
-<p>Type to filter. Results are ranked by kind: named things (projects, conversations, cards, automations, skills, MCP servers, settings, actions, commands) first, then files, then excerpts of messages.</p>
+<p>Before you type, the palette puts first what waits on you (<span class="ui-path"><span class="ui">Waiting on you</span></span>): sessions asking for input, sessions that failed and you have not seen, and open decisions. Then your recent conversations, the commands of the open conversation, the project's actions and pages, and your other projects. On a computer, each group shows a few lines; click &quot;Show … more&quot;, or press <kbd>→</kbd> on its last line, for the rest.</p>
+<p>Type to filter; Sillage's pages also answer to everyday words, such as &quot;options&quot; or &quot;tasks&quot;. Results are ranked by kind: named things (projects, conversations, cards, automations, skills, MCP servers, settings, actions, commands) first, then files, then excerpts of messages.</p>
 <ul>
 <li><strong>Messages</strong>: from three characters, the palette searches the text of your conversations, with the last word matched as a prefix. Excerpts show the match; open one to jump into the thread. Search covers what you and the agents wrote, not conversation titles (those are filtered as you type), and leaves out archived conversations.</li>
 <li><strong>Scope</strong>: inside a project, the palette searches that project first and shows a token with its name. Press <kbd>Tab</kbd> when the typed text names a project to scope to it; otherwise <kbd>Tab</kbd> jumps from one group of results to the next. Press <kbd>Backspace</kbd> at the start of the field, or <kbd>Ctrl</kbd> <kbd>K</kbd> again, to search everywhere; <span class="ui-path"><span class="ui">Search everywhere</span></span> lists results from the other projects when nothing matches here.</li>
-<li><strong>Prefixes</strong>: start with <code>&gt;</code> for commands, <code>#</code> for cards and <code>/</code> for files.</li>
+<li><strong>Prefixes</strong>: start with <code>&gt;</code> for commands, <code>#</code> for cards and <code>/</code> for files, or click these buttons at the foot of the palette. The foot also says what the keys do with the chosen line.</li>
 <li><strong>Open aside</strong>: <kbd>Ctrl</kbd> <kbd>Enter</kbd> opens the result in a new tab (a new window on Desktop).</li>
-<li><strong>Create</strong>: inside a project, typed text of three characters or more offers <span class="ui-path"><span class="ui">New session</span></span> and <span class="ui-path"><span class="ui">New card</span></span> from it.</li>
-<li><strong>Actions on the open conversation</strong>: with a conversation open, the palette lists its actions: rename it, archive it, link it to a card, move it to a topic, export it, open a panel tab, and more. It also runs project actions and applies a theme.</li>
+<li><strong>Create</strong>: inside a project, typed text of three characters or more offers <span class="ui-path"><span class="ui">New session</span></span> and <span class="ui-path"><span class="ui">New card</span></span> from it. When nothing is found, no line is chosen: <kbd>Enter</kbd> creates nothing by surprise.</li>
+<li><strong>Actions on the open conversation</strong>: with a conversation open, the palette lists its actions: rename it, archive it, link it to a card, move it to a topic, export it, open a panel tab, and more. It also runs project actions and applies a theme. <kbd>Escape</kbd> goes back one thing at a time: the step under way, then the text, then the palette.</li>
 </ul>
 <p>Message search sees only what you may open: your personal discussions, and the conversations of your own projects and of shared projects.</p>
 <h2 id="search-inside-one-conversation" data-alternate="chercher-dans-une-conversation">Search inside one conversation<a class="anchor" href="#search-inside-one-conversation" aria-label="Link to this section">#</a></h2>
@@ -154,6 +154,10 @@
 <td><span class="ui-path"><span class="ui">Write a message</span></span></td>
 </tr>
 <tr>
+<th scope="row"><kbd>Ctrl</kbd> <kbd>Enter</kbd></th>
+<td><span class="ui-path"><span class="ui">Open in a new tab</span></span> (on a line of a list)</td>
+</tr>
+<tr>
 <th scope="row"><kbd>?</kbd></th>
 <td><span class="ui-path"><span class="ui">Show shortcuts</span></span></td>
 </tr>
@@ -168,7 +172,7 @@
 <p>Selecting a project in the rail lists its sessions in the column. Activity gathers, across projects, the sessions that need an answer (<span class="ui-path"><span class="ui">Needs input</span></span>), those that run (<span class="ui-path"><span class="ui">Running</span></span>), those with news (<span class="ui-path"><span class="ui">Unread</span></span>) and your <span class="ui-path"><span class="ui">Favorites</span></span>. See <a href="activity-and-notifications.html">activity and notifications</a> and the <a href="session-wall.html">session wall</a>.</p>
 <p>In a project's column:</p>
 <ol>
-<li>Click <span class="ui-path"><span class="ui">Filter sessions</span></span> (the magnifier next to the heading), then type in <span class="ui-path"><span class="ui">Find a session…</span></span>. It matches titles, and worktree or branch names. <span class="ui-path"><span class="ui">Clear the filter</span></span> empties it, <kbd>Esc</kbd> closes it.</li>
+<li>Click <span class="ui-path"><span class="ui">Filter sessions</span></span> (the magnifier next to the heading), then type in the field that takes the heading's place. It matches titles, topics, and worktree or branch names. <kbd>Esc</kbd> or <span class="ui-path"><span class="ui">Clear the filter</span></span> puts the whole list back.</li>
 <li>Sessions grouped under topics fold and unfold; the filter opens the groups that match. See <a href="topics.html">Topics</a>.</li>
 <li>Archived sessions sit at the bottom under &quot;Archived&quot;, folded. Open it to read them, and use <span class="ui-path"><span class="ui">Unarchive</span></span> on a row to bring one back.</li>
 <li><span class="ui-path"><span class="ui">Refresh the list</span></span> reloads the list from the column's <code>…</code> menu.</li>

@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import type { OpencodeFormFieldDto } from '@sillage/protocol'
 import { fieldVisible, type OpencodeAnswer } from '../../lib/opencode-providers'
-import { Field, Select } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { CheckBox, Field, FieldLabel, Select } from '../ui'
 
 /**
  * The details a connection method asks for besides its secret (an Azure resource name, a GitHub
@@ -28,6 +29,24 @@ function ProviderField({ field, value, onChange }: {
   const id = useId()
   const label = field.title ?? field.key
   const hint = field.description ?? undefined
+  const phone = usePhoneLayout()
+
+  if (!phone && field.type === 'boolean') return (
+    <div><CheckBox checked={value === true} onChange={onChange}>{label}</CheckBox>{hint ? <p className="desk-under">{hint}</p> : null}</div>
+  )
+  if (!phone && field.type === 'multiselect') {
+    const chosen = Array.isArray(value) ? value : []
+    return (
+      <div role="group" aria-labelledby={id}>
+        <span id={id}><FieldLabel hint={hint}>{label}</FieldLabel></span>
+        {field.options.map((option) => (
+          <CheckBox key={option.value} checked={chosen.includes(option.value)} onChange={(on) => onChange(on ? [...chosen, option.value] : chosen.filter((entry) => entry !== option.value))}>
+            {option.label}{option.description ? <span className="block text-xs text-ink-faint">{option.description}</span> : null}
+          </CheckBox>
+        ))}
+      </div>
+    )
+  }
 
   if (field.type === 'boolean') {
     return <label className="flex items-start gap-2.5 text-sm text-ink-soft">

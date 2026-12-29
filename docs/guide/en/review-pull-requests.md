@@ -25,15 +25,17 @@ Open {{ui:settings.title > settings.section.git}} and add a github.com token. A 
 | {{ui:pulls.tab.mine}} | Your open pull requests, with what holds each one back: conflicts, failed checks, requested changes. |
 | {{ui:pulls.tab.all}} | Every open pull request of your projects' repositories, and the two lists above. |
 
-Rows are grouped by project. {{ui:pulls.search}} finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; {{ui:pulls.refresh}} asks again now.
+Rows are grouped by project; on a computer, the first two lists are grouped by what each pull request waits for. {{ui:pulls.search}} finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; {{ui:pulls.refresh}} asks again now.
+
+On a computer, the column narrows the list to one project or repository. Once a pull request is open, it keeps the list beside it, to go on to the next one.
 
 A project whose `origin` is on GitHub also has a {{ui:pulls.title}} view under its name, limited to its repository.
 
 ## Read and send a review
 
-1. Open a pull request. {{ui:pulls.talk}} shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out at once.
+1. Open a pull request. {{ui:pulls.talk}} shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out to GitHub at once, with their button or <kbd>Ctrl</kbd> <kbd>Enter</kbd> (<kbd>⌘</kbd> <kbd>Enter</kbd> on a Mac).
 2. Open {{ui:pulls.files}} and click a line to write a remark. Remarks others left on a line show under it.
-3. Your remarks stay on this device until you send them, even after a reload. The bottom bar counts them.
+3. Your remarks stay on this device until you send them, even after a reload. The {{ui:pulls.finish}} button counts them.
 4. Click {{ui:pulls.finish}}, add a message if you wish, then choose {{ui:pulls.choice.comment}}, {{ui:pulls.choice.approve}} or {{ui:pulls.choice.requestChanges}}. GitHub wants a message for the last one.
 
 A review is attached to the commit you read. If new commits arrive meanwhile, Sillage refuses to approve them unread. A remark whose line has changed goes in the message instead.
@@ -59,7 +61,7 @@ To see the change run, or to have it corrected, click {{ui:pulls.handoff}} at th
 
 1. Choose {{ui:pulls.handoff.test}} to have the tests run and the change checked against its description, or {{ui:pulls.handoff.fix}} to have it corrected and committed on a local branch.
 2. Choose the CLI, model and permissions, and add an instruction if you like. A fix can take the remarks you have not sent yet; they stay in your review.
-3. Click {{ui:board.launch.submit}}. The session appears above the tabs and you can go on reading.
+3. Click {{ui:board.launch.submit}}. The session appears with the pull request's links ({{ui:pulls.inSillage}}, to the right of the discussion, on a computer; above the tabs on a phone) and you can go on reading.
 
 The agent works in a worktree on the pull request's commit, on a branch named `pr-482` for number 482, a fork's too. A later launch reuses that worktree if no session is working in it and it can hold the latest commit. The agent is told to publish nothing on GitHub without your agreement. All six CLIs and any agent your administrator added can do this. The repository must be a project in Sillage.
 
@@ -68,7 +70,7 @@ The agent works in a worktree on the pull request's commit, on a branch named `p
 
 ## Link it to a card
 
-{{ui:pulls.card.link}}, above the tabs, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and {{ui:pulls.card.add}} does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.
+{{ui:pulls.card.link}}, in the same place, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and {{ui:pulls.card.add}} does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.
 
 ## Merge your own
 

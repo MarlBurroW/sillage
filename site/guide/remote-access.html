@@ -90,7 +90,7 @@
 <ol>
 <li>Install <a href="https://tailscale.com/download">Tailscale</a> on this computer and on your devices, and sign them into the same tailnet.</li>
 <li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Remote access</span></span> and turn on <span class="ui-path"><span class="ui ui-long">Reachable from my other devices</span></span>. The switch stays off while Tailscale is missing, not connected, or has HTTPS certificates disabled for the tailnet; the page says which.</li>
-<li>Open the address shown under <span class="ui-path"><span class="ui">Open on your phone</span></span> on your phone, or scan its QR code. Use <span class="ui-path"><span class="ui">Copy the address</span></span> to copy it.</li>
+<li>Open the address shown under <span class="ui-path"><span class="ui">Open on your phone</span></span> on your phone, or scan its QR code. The icon beside the address copies it.</li>
 </ol>
 <p>Sillage accepts only the Tailscale account that owns the machine. A device signed into that account is signed into Sillage at once, with no password. Others on the tailnet, and visitors through Funnel, are refused; if the page warns that Funnel is on, turn it off.</p>
 <p>If Tailscale will not let Sillage configure Serve itself (on Linux this needs <code>sudo</code> unless your account is Tailscale's operator), the page prints the one command to run. While remote access is on, the app keeps the computer from sleeping, though the screen may turn off; quitting Sillage ends the access. Desktop has no push notifications and no installable app: the phone uses the page in a browser.</p>
@@ -142,7 +142,7 @@ tailscale serve status
 <ol>
 <li>On the device, open the installed app (on iPhone, from the Home Screen icon).</li>
 <li>Go to <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Notifications</span></span>, tab <span class="ui-path"><span class="ui">Devices</span></span>.</li>
-<li>Click <span class="ui-path"><span class="ui">Turn on on this device</span></span>.</li>
+<li>Click <span class="ui-path"><span class="ui">Turn on on this device</span></span> (<span class="ui-path"><span class="ui">Turn on</span></span> on a computer).</li>
 <li>Check it with <span class="ui-path"><span class="ui">Test notifications</span></span>: choose a delay, click <span class="ui-path"><span class="ui">Send a test notification</span></span>, and close Sillage to see it arrive.</li>
 <li>On the <span class="ui-path"><span class="ui">Alerts</span></span> tab, the <span class="ui-path"><span class="ui">Devices</span></span> column chooses what reaches your devices: decisions, agent requests, finished turns, usage limits, failing scheduled tasks and more. These choices apply to all your devices.</li>
 </ol>

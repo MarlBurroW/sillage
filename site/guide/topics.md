@@ -19,7 +19,7 @@ members do not need to be the owner. Sessions without a topic stay at the top of
 2. Type a name and press <kbd>Enter</kbd>. Names are up to 60 characters.
 
 You can also create one where you place something: **New topic…** in the
-**Topic** choice of a new conversation, or in a session's **Move to** menu,
+**Topic** choice below the field of a new conversation, or in a session's **Move to** menu,
 which files that session under the new topic.
 
 ## Put a session in a topic
@@ -34,8 +34,8 @@ which files that session under the new topic.
 
 ## Manage a topic
 
-The plus at the right of a topic heading starts a conversation already filed under it. The menu
-beside it holds the rest:
+Point at a topic heading: the plus at its right starts a conversation already filed under it, and the
+menu beside it, which a right-click on the heading opens too, holds the rest:
 
 - **New session here** starts a conversation already filed under it.
 - **See its cards** opens the board filtered on this topic.

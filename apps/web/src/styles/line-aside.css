@@ -1,0 +1,43 @@
+/*
+ * The settings of a line of pieces (WallLineSettings): what a card or the band of the wall shows, what
+ * the line of state under a composer says. They stand at the right of the page, whose own line changes
+ * in full view. Its rules name the window too: this file comes before the one that styles windows.
+ */
+/* Out of the layers, like the veil itself. */
+.sg-scrim:has(+ .wall-aside) { background: rgb(0 0 0 / 0.14); backdrop-filter: none; }
+.sg-scrim:has(+ .wall-aside[data-place='status']) { background: none; }
+
+@layer components {
+  .sg-window.wall-aside {
+    --aside-top: calc(var(--sg-bar) + var(--sg-strip) + 8px);
+    width: min(25rem, calc(100vw - 3rem));
+    max-height: calc(var(--sg-sheet-room) + 0.5rem - var(--aside-top) - 1rem);
+    margin: var(--aside-top) 12px auto auto;
+    border-radius: 12px;
+  }
+  .sg-window.wall-aside[data-wide] { width: min(45rem, calc(100vw - 1.5rem)); }
+  .sg-window.wall-aside > .sg-sheet-body { padding: 8px 12px; }
+  .wall-aside-preview { padding: 12px 12px 0; }
+  .wall-line { position: relative; display: flex; align-items: center; gap: 8px; min-height: 2.5rem; padding-right: 4px; border-radius: 8px; font-size: 0.8125rem; line-height: 1.25rem; }
+  .wall-line { @variant hover { background: var(--sg-surface-high); } }
+  .wall-line[data-dragging] { z-index: 1; background: var(--sg-surface-high); box-shadow: var(--sg-shadow-md); }
+  .wall-line-grip { display: grid; flex-shrink: 0; place-items: center; width: 1.75rem; height: var(--sg-control); border-radius: 6px; color: var(--sg-ink-faint); cursor: grab; touch-action: none; }
+  .wall-line-grip { @variant hover { color: var(--sg-ink); } }
+  .wall-line-grip:active { cursor: grabbing; }
+  .wall-line-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink-soft); }
+  .wall-line[data-on] > .wall-line-name { color: var(--sg-ink); }
+  /* Under a narrow page, the forms of a line go under its name. */
+  @media (max-width: 47.5rem) { .wall-aside[data-wide] .wall-line { flex-wrap: wrap; padding-block: 6px; } }
+
+  /* Of the line under the composer, which stays in sight below it. */
+  .sg-window.wall-aside[data-place='status'] {
+    --aside-top: calc(var(--sg-bar) + 12px);
+    width: min(30rem, calc(100vw - 1.5rem));
+    max-height: calc(var(--sg-app-height, 100dvh) - var(--sg-window-bar, 0px) - 11.25rem);
+  }
+  /* The forms of a piece go under its name. */
+  .wall-aside[data-place='status'] .wall-line:has(> .desk-seg) { flex-wrap: wrap; row-gap: 0; padding-bottom: 8px; }
+  .wall-aside[data-place='status'] .wall-line:has(> .desk-seg)::after { content: ''; order: 1; flex-basis: 100%; }
+  .wall-aside[data-place='status'] .wall-line > .desk-seg { order: 2; }
+  .wall-aside[data-place='status'] .wall-line > .desk-seg:not(.desk-seg + .desk-seg) { margin-left: 36px; }
+}

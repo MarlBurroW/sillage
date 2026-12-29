@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { foldForMatch, type AcpAgentDto, type AcpAgentKey, type AcpInstallPlanDto, type AcpRegistryDto, type InstallAcpAgentBody } from '@sillage/protocol'
+import type { AcpAgentDto, AcpAgentKey, AcpInstallPlanDto, AcpRegistryDto, InstallAcpAgentBody } from '@sillage/protocol'
 import { ACP_AGENTS_KEY, ACP_REGISTRY_KEY, acpAgentPath, agentsChanged, type AcpAgentTarget } from './acp-agents'
 import { api } from './api'
+import { hasWords, typedWords } from './typed-words'
 
 /** The official ACP registry, and what an administrator installs from it (docs/ACP-AGENTS.md). */
 
@@ -72,12 +73,9 @@ export function useRollBackAcpAgent(key: AcpAgentKey) {
 
 /** The entries a search finds, by name, and the built-in CLIs last: Sillage runs those already. */
 export function searchRegistry(entries: readonly AcpRegistryEntry[], query: string): AcpRegistryEntry[] {
-  const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
+  const words = typedWords(query)
   return entries
-    .filter(({ id, name, description, authors }) => {
-      const text = foldForMatch([id, name, description, ...authors].join(' '))
-      return terms.every((term) => text.includes(term))
-    })
+    .filter(({ id, name, description, authors }) => hasWords(words, id, name, description, ...authors))
     .sort((a, b) => Number(a.builtin !== null) - Number(b.builtin !== null) || a.name.localeCompare(b.name))
 }
 

@@ -51,7 +51,7 @@ La fusion automatique exige une PR ouverte hors brouillon, une branche fusionnab
 ## Consulter ou suspendre un suivi
 
 - Clique sur le numéro de PR au-dessus de la conversation pour voir **Dernier contrôle**, la branche, les contrôles et **Historique du suivi**. Chaque réveil indique sa cause et le lien dans le fil.
-- Ouvre **Automatisations › PR suivies** pour retrouver tes suivis dans tous les projets. Filtre par état ou par projet puis choisis **Détails du suivi**. Les alertes arrivent dans les [notifications](activity-and-notifications.md).
+- Ouvre **Automatisations › PR suivies** pour retrouver tes suivis dans tous les projets, ou le même onglet dans les automatisations d’un projet. Filtre par état ou par projet puis choisis **Détails du suivi** : la raison d’une pause y est, avec le moyen d’en sortir. Les alertes arrivent dans les [notifications](activity-and-notifications.md).
 - Utilise **Mettre en pause** ou **Arrêter le suivi** pour suspendre ou arrêter les interventions futures. Un tour déjà lancé ou une fusion déjà demandée à GitHub peut se terminer. La fermeture ou la fusion de la PR met fin au suivi.
 - Si Sillage suspend le suivi faute d’accès, après un changement de branche, des modifications locales ou des tentatives infructueuses, lis la raison, corrige le problème puis clique sur **Reprendre**. Sillage s’arrête avant une quatrième correction automatique consécutive.
 - Pour mettre en pause tous tes suivis et empêcher les nouveaux, désactive **Suivi des pull requests** dans **Réglages › Fonctionnalités**. Réactive la fonction puis reprends les suivis de ton choix.

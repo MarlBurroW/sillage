@@ -136,9 +136,9 @@ try {
     await page.getByText('Aucun compte supplémentaire').waitFor()
     await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Nom').fill('Boulot')
-    await dialog.getByRole('button', { name: 'Créer le compte' }).click()
-    // The new account's sign-in opens at once, and closes by itself once Copilot confirms.
+    await dialog.getByRole('textbox', { name: 'Nom', exact: true }).fill('Boulot')
+    await dialog.getByRole('button', { name: 'Créer et connecter' }).click()
+    // The new account's sign-in opens at once, asks for its code by itself, and closes once Copilot confirms.
     const signInDialog = page.getByRole('dialog', { name: 'Connecter Boulot' })
     await signInDialog.waitFor()
     await page.getByText('Non connecté').waitFor()
@@ -147,12 +147,11 @@ try {
     const accountHome = join(data, profile, 'copilot-accounts', created.id)
 
     // 2. Device code: the code Copilot printed, then the GitHub login once it "confirms".
-    await page.getByRole('button', { name: "Se connecter par code d'appareil" }).click()
     await page.getByText('Ouvrir github.com/login/device').waitFor()
     assert.equal(await page.locator('code').first().textContent(), 'B2E9-F9F7')
     assert.equal(await page.getByRole('link', { name: /github.com\/login\/device/ }).getAttribute('href'), 'https://github.com/login/device')
     await page.screenshot({ path: `/var/tmp/sillage-copilot-accounts-${profile}-device.png` })
-    await page.getByText('Connecté', { exact: true }).waitFor({ timeout: 30_000 })
+    await page.getByRole('region', { name: 'Comptes enregistrés' }).getByText('Connecté', { exact: true }).waitFor({ timeout: 30_000 })
     await page.getByText('GitHub · octo-fixture').waitFor()
     await signInDialog.waitFor({ state: 'detached' })
     assert.ok((await lstat(join(accountHome, 'session-state'))).isSymbolicLink(), "sessions are the machine home's")
@@ -196,7 +195,8 @@ try {
 
     // 6. Signing out forgets the home's sign-in.
     await page.goto(base + '/settings/copilot?section=accounts')
-    await page.getByRole('button', { name: 'Déconnecter ce compte' }).click()
+    await page.getByRole('button', { name: 'Actions de Boulot', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Déconnecter ce compte', exact: true }).click()
     await page.getByText('Non connecté').waitFor()
     assert.equal(await readFile(join(accountHome, 'config.json'), 'utf8').catch(() => null), null)
 

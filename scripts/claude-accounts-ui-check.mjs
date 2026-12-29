@@ -82,15 +82,15 @@ try {
   await page.getByRole('tab', { name: 'Comptes', exact: true, selected: true }).waitFor()
   await page.getByText('Aucun compte supplémentaire').waitFor()
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
-  await page.getByLabel('Nom').fill('Boulot')
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Boulot')
   // Guided sign-in is offered first; pasting a secret is the alternative.
   await page.getByRole('radio', { name: /Coller un jeton/ }).click()
-  await page.getByLabel('Jeton ou clé API').fill('sk-ant-api03-pas-le-bon')
+  await page.locator('input[name=token]').fill('sk-ant-api03-pas-le-bon')
   await page.getByRole('button', { name: 'Enregistrer le compte' }).click()
   await page.getByText(/sk-ant-oat01/).first().waitFor()
   // A refused secret keeps the add window open with its error.
   assert.equal(await page.getByRole('dialog').count(), 1)
-  await page.getByLabel('Jeton ou clé API').fill(TOKEN)
+  await page.locator('input[name=token]').fill(TOKEN)
   await page.getByRole('button', { name: 'Enregistrer le compte' }).click()
   await page.getByText('Secret mis à jour le').waitFor()
   await page.getByText('Abonnement', { exact: true }).waitFor()
@@ -100,9 +100,9 @@ try {
   assert.ok(!(await page.content()).includes(TOKEN), 'Le jeton ne revient jamais au navigateur')
   // A Console API key is recognized by prefix and displayed accordingly.
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
-  await page.getByLabel('Nom').fill('Boîte')
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Boîte')
   await page.getByRole('radio', { name: /Coller un jeton/ }).click()
-  await page.getByLabel('Jeton ou clé API').fill('sk-ant-api03-' + 'k'.repeat(40))
+  await page.locator('input[name=token]').fill('sk-ant-api03-' + 'k'.repeat(40))
   await page.getByRole('button', { name: 'Enregistrer le compte' }).click()
   await page.getByText('Clé API', { exact: true }).waitFor()
   const listed = await (await context.request.get(`${base}/api/claude-accounts`)).json()
@@ -117,18 +117,19 @@ try {
 
   // Guided sign-in without a CLI: screen says the CLI printed nothing, then cancel.
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().click()
-  await page.getByLabel('Nom').fill('Guidé')
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Guidé')
   await page.getByRole('button', { name: 'Lancer la connexion' }).click()
   await page.getByText("Ouvrir la page d'autorisation").or(page.getByRole('alert')).first().waitFor({ timeout: 40000 })
   // Refused before it started, the sign-in left the form open: a name was typed there, so it asks.
-  const refused = await page.getByLabel('Nom').count() > 0
+  const refused = await page.getByRole('textbox', { name: 'Nom', exact: true }).count() > 0
   await page.getByRole('button', { name: 'Annuler' }).click()
   if (refused) await page.getByRole('alertdialog', { name: 'Abandonner ta saisie ?' }).getByRole('button', { name: 'Abandonner', exact: true }).click()
   await page.getByRole('button', { name: 'Ajouter un compte' }).first().waitFor()
 
   // Rename without touching the token.
-  await page.getByRole('button', { name: 'Modifier' }).click()
-  await page.getByLabel('Nom').fill('Travail')
+  await page.getByRole('button', { name: 'Actions de Boulot', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Travail')
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await page.getByText('Travail', { exact: true }).waitFor()
 
@@ -155,8 +156,7 @@ try {
   const removed = await context.request.delete(`${base}/api/claude-accounts/${listed.accounts[0].id}`)
   assert.equal(removed.status(), 204)
   await page.reload()
-  await page.getByRole('combobox', { name: 'Compte' }).waitFor()
-  assert.equal(await page.getByRole('combobox', { name: 'Compte' }).textContent(), 'Compte supprimé')
+  await page.getByRole('combobox', { name: 'Compte' }).filter({ hasText: /^Compte supprimé$/ }).waitFor()
   await page.getByRole('combobox', { name: 'Compte' }).click()
   await page.getByRole('option', { name: /Connexion du CLI/ }).click()
   await delay(500)

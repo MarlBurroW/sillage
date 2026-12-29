@@ -72,7 +72,10 @@ export const queryKeys = {
   topics: family('topics', (root) => ({
     ofProject: (projectId: string) => [...root, projectId] as const,
   })),
-  schedules: family('schedules', () => ({})),
+  schedules: family('schedules', (root) => ({
+    /** The runs of a task before the ones it comes with. */
+    runs: (taskId: string) => [...root, 'runs', taskId] as const,
+  })),
   pullRequestWatches: family('pr-watches', (root) => ({
     list: (filter: { projectId?: string; conversationId?: string }) => [...root, filter] as const,
   })),

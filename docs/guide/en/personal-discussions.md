@@ -22,7 +22,7 @@ The header shows {{ui:discussions.personal}}. A discussion has no project folder
 
 ## Where its files live
 
-Each discussion receives its own managed folder on the host, where the agent works and writes files. Open {{ui:discussions.files}} in the column to browse them: each discussion has one, and a folder stays there after you delete its discussion ({{ui:discussions.files.retained}}). It can be deleted separately with {{ui:discussions.files.delete}} once no discussion uses it; this cannot be undone. Forks and CLI continuations of a discussion reuse its folder.
+Each discussion receives its own managed folder on the host, where the agent works and writes files. Open {{ui:discussions.files.short}} at the top of the column to browse them: each folder bears the name of its discussion, and stays there after you delete that discussion. Clicking a folder opens its files on a page of their own. It can be deleted separately with {{ui:discussions.files.delete}} once no discussion uses it; this cannot be undone. Forks and CLI continuations of a discussion reuse its folder.
 
 On Server these files live on the host; on Desktop, on your machine.
 
@@ -30,7 +30,7 @@ On Server these files live on the host; on Desktop, on your machine.
 
 All your discussions share one personal memory: notes where the agent keeps lasting preferences and decisions. It is separate from every project's memory.
 
-1. Open {{ui:discussions.memory}} in the column, or choose {{ui:discussions.context}} in the {{ui:toolbar.more}} menu of a discussion's header (its {{ui:discussions.memory}} card, next to the cards of your personal and global instructions).
+1. Open {{ui:project.section.memory}} at the top of the column, or choose {{ui:discussions.context}} in the {{ui:toolbar.more}} menu of a discussion's header (its {{ui:discussions.memory}} card, next to the cards of your personal and global instructions).
 2. Read and edit the notes. {{ui:discussions.memory.add}} creates one: give it a {{ui:memory.add.name}} and write {{ui:discussions.memory.content}}.
 3. {{ui:discussions.memory.history}} lists the last 100 changes, agents' included, with the text {{ui:discussions.memory.before}} and {{ui:discussions.memory.after}}.
 

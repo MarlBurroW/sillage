@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type R
 import { isSensitiveValue, type AcpAgentKey, type AcpSignInDto } from '@sillage/protocol'
 import { useAcpSignInInput } from '../../lib/acp-sign-in'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { Banner, Button, ValueInput, cx } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, Button, IconButton, RowCause, ValueInput, cx } from '../ui'
 
 type Screen = NonNullable<AcpSignInDto['screen']>
 
@@ -28,6 +29,16 @@ export function columnsIn(parent: HTMLElement): number {
   const columns = Math.floor((room * 100) / ruler.getBoundingClientRect().width)
   screen.remove()
   return Math.min(500, Math.max(20, columns))
+}
+
+/** The same for the window that is about to open, of 640 px and wider than the one that asks: `parent` only lends its place. */
+export function columnsToCome(parent: HTMLElement): number {
+  const room = document.createElement('div')
+  room.style.width = `${Math.min(640, window.innerWidth - 32) - 40}px`
+  parent.append(room)
+  const columns = columnsIn(room)
+  room.remove()
+  return columns
 }
 
 /**
@@ -58,6 +69,7 @@ const KEYS: { label: MessageKey; data: string; face?: ReactNode }[] = [
  */
 export function SignInScreen({ agent, screen }: { agent: AcpAgentKey; screen: Screen }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { mutate, mutateAsync, error } = useAcpSignInInput(agent)
   const [answer, setAnswer] = useState('')
   const box = useRef<HTMLDivElement>(null)
@@ -102,6 +114,23 @@ export function SignInScreen({ agent, screen }: { agent: AcpAgentKey; screen: Sc
     event.preventDefault()
     press(arrow)
   }
+
+  if (!phone) return (
+    <div ref={box} className="flex flex-col gap-3">
+      <ScreenView screen={screen} className="max-h-[min(24rem,50dvh)] min-h-40 overflow-y-auto" />
+      <form onSubmit={enter} onKeyDown={steer} className="flex items-center gap-2">
+        <ValueInput value={answer} onValue={setAnswer} hidden={isSensitiveValue(answer)} placeholder={t('acp.signIn.answer')} aria-label={t('acp.signIn.answer')} className="flex-1" autoFocus />
+        <Button type="submit" size="sm" variant="secondary" icon={<CornerDownLeft size={16} />}>{t('acp.signIn.enter')}</Button>
+      </form>
+      {/* What its menus take, for whoever has the pointer in hand: the arrows also answer from the field. */}
+      <div role="group" aria-label={t('acp.signIn.keys')} className="-mt-1 flex items-center gap-1">
+        {KEYS.map(({ label, data, face }) => face
+          ? <IconButton key={label} type="button" size="sm" label={t(label)} onPointerDown={(event) => event.preventDefault()} onClick={() => press(data)}>{face}</IconButton>
+          : <Button key={label} type="button" size="low" variant="ghost" onPointerDown={(event) => event.preventDefault()} onClick={() => press(data)}>{t(label)}</Button>)}
+      </div>
+      {error ? <RowCause live tone="critical">{error.message}</RowCause> : null}
+    </div>
+  )
 
   return (
     <div ref={box} className="flex flex-col gap-2">

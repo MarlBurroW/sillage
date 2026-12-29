@@ -70,7 +70,7 @@ try {
     const latePopup = lastFrame
     // The favicon belongs to the tab, even when the title has shrunk to make room for a badge.
     await click(tabs.first().locator('..'), { position: { x: 16, y: 16 } })
-    await page.locator('[data-browser-tab][aria-selected=true]').filter({ hasText: 'Login' }).waitFor({ timeout: 3000 })
+    await page.locator('[data-browser-tab]:is([aria-selected=true], [aria-current=true])').filter({ hasText: 'Login' }).waitFor({ timeout: 3000 })
     await page.getByText(t('browser.waitingFrame')).waitFor({ timeout: 3000 })
     const opener = await Promise.race([nextPicture.promise, page.waitForTimeout(5000).then(() => assert.fail('No picture of the opener'))])
     client.send(latePopup)
@@ -93,7 +93,7 @@ try {
     assert.equal(await tabs.count(), 1)
     await click(page.locator('[data-browser-new-tab]'))
     await tabs.nth(1).waitFor()
-    await page.locator('[data-browser-tab][aria-selected=true]').filter({ hasText: 'Login' }).and(tabs.nth(1)).waitFor()
+    await page.locator('[data-browser-tab]:is([aria-selected=true], [aria-current=true])').filter({ hasText: 'Login' }).and(tabs.nth(1)).waitFor()
     await expectColor(0)
     await click(page.locator('[data-browser-close-tab]').nth(1))
     await tabs.nth(1).waitFor({ state: 'detached' })

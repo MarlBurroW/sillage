@@ -1,11 +1,15 @@
-import { Check, Plus, Search, Tag } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Plus, Search } from 'lucide-react'
+import { useState, type KeyboardEvent } from 'react'
 import { CARD_TAGS_PER_CARD_MAX, cardTagKey, normalizeCardTagName, type CardDto, type CardTagRefDto } from '@sillage/protocol'
 import { useCardTags, useCreateCardTag } from '../../lib/card-tags'
 import { useUpdateCard } from '../../lib/cards'
 import { useTranslate } from '../../lib/i18n'
 import { fieldAttributes } from '../../lib/field-kind'
-import { Banner, Button, Popover, cx } from '../ui'
+import { useRovingFocus } from '../../lib/roving-focus'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, Button, CutText, RowCause, cx } from '../ui'
+
+const PICK_ROWS = { axis: 'y' } as const
 
 /**
  * A tag as a colored chip. The tint stays light so a row of tags reads as classification rather
@@ -23,41 +27,11 @@ export function TagChip({ tag, className }: { tag: CardTagRefDto; className?: st
   )
 }
 
-/**
- * The card's tags with an editor applied on every toggle, like the column menu: tags are a quick
- * classification, a save step would make sorting a board tedious.
- */
-export function CardTagsField({ card, projectId }: { card: CardDto; projectId: string }) {
-  const t = useTranslate()
-  const [open, setOpen] = useState(false)
-  return (
-    <section aria-label={t('board.tags.title')} className="flex flex-wrap items-center gap-1.5">
-      {card.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}
-      <Popover
-        open={open}
-        onOpenChange={setOpen}
-        side="bottom"
-        label={t('board.tags.edit')}
-        className="w-72"
-        trigger={
-          <button
-            type="button"
-            className="inline-flex min-h-7 items-center gap-1 rounded-full border border-dashed border-line-strong px-2 text-[0.6875rem] text-ink-faint hover:border-accent hover:text-accent pointer-coarse:min-h-11"
-          >
-            {card.tags.length === 0 ? <Tag size={11} /> : <Plus size={11} />}
-            {t(card.tags.length === 0 ? 'board.tags.add' : 'board.tags.edit')}
-          </button>
-        }
-      >
-        <TagPicker card={card} projectId={projectId} />
-      </Popover>
-    </section>
-  )
-}
-
 /** Every tag of the project with a check, a search that creates the one it does not find. */
 export function TagPicker({ card, projectId }: { card: CardDto; projectId: string }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const rows = useRovingFocus<HTMLDivElement>(PICK_ROWS)
   const { data: catalog } = useCardTags(projectId)
   const update = useUpdateCard(projectId)
   const create = useCreateCardTag(projectId)
@@ -84,6 +58,41 @@ export function TagPicker({ card, projectId }: { card: CardDto; projectId: strin
     })
   }
 
+  const onEnter = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    if (exact) toggle(exact.id)
+    else createAndApply()
+  }
+
+  if (!phone) return (
+    <div className="flex min-h-0 flex-col">
+      <label className="board-pick-find">
+        <Search size={14} aria-hidden="true" />
+        <input {...fieldAttributes('search')} type="search" data-kept autoFocus value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onEnter}
+          aria-label={t('board.tags.search')} placeholder={t('board.tags.search')} />
+      </label>
+      <div ref={rows} role="group" aria-label={t('board.tags.title')} className="board-pick">
+        {shown.map((tag) => {
+          const checked = selected.has(tag.id)
+          return (
+            <button key={tag.id} type="button" role="checkbox" aria-checked={checked} aria-disabled={busy || (!checked && full) || undefined}
+              onClick={() => { if (!busy && (checked || !full)) toggle(tag.id) }}>
+              <Check size={16} aria-hidden className={cx('shrink-0 text-accent', !checked && 'invisible')} />
+              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: tag.color }} />
+              <CutText text={tag.description ? `${tag.name}, ${tag.description}` : tag.name}>{tag.name}{tag.description ? <span className="text-ink-faint"> {tag.description}</span> : null}</CutText>
+            </button>
+          )
+        })}
+        {name && !exact ? (
+          <button type="button" aria-disabled={busy || full || undefined} onClick={createAndApply}><Plus size={16} aria-hidden className="shrink-0 text-ink-faint" /><CutText text={t('board.tags.create', { name })} /></button>
+        ) : null}
+        {shown.length === 0 && !name ? <p>{t('board.tags.empty')}</p> : null}
+      </div>
+      {full ? <p className="shrink-0 border-t border-line px-3 py-2 text-xs text-ink-faint">{t('board.tags.full', { max: CARD_TAGS_PER_CARD_MAX })}</p> : null}
+      {update.isError || create.isError ? <div className="shrink-0 border-t border-line p-3"><RowCause tone="critical" live>{(update.error ?? create.error)?.message}</RowCause></div> : null}
+    </div>
+  )
   return (
     <div className="flex min-h-0 flex-col">
       <label className="flex items-center gap-2 border-b border-line px-3">
@@ -93,12 +102,7 @@ export function TagPicker({ card, projectId }: { card: CardDto; projectId: strin
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            if (exact) toggle(exact.id)
-            else createAndApply()
-          }}
+          onKeyDown={onEnter}
           aria-label={t('board.tags.search')}
           placeholder={t('board.tags.search')}
           className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-faint"

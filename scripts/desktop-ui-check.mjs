@@ -124,10 +124,10 @@ try {
   if (!page.url().endsWith('/projects/new')) await page.goto(new URL('/projects/new', page.url()).href)
   // Application shell indicates the session is open: the rail's settings entry is a button that
   // names its update state after the label.
-  await page.locator('[data-nav-rail]').getByRole('button', { name: /^(Paramètres|Settings)/ }).first().waitFor({ timeout: 60_000 })
+  await page.locator('[data-nav-rail]').getByRole('button', { name: /^(Réglages|Settings)/ }).first().waitFor({ timeout: 60_000 })
   // Desktop has one account: project creation does not ask whether it is shared.
-  await page.getByLabel(/^(Nom|Name)$/).first().waitFor()
-  assert.equal(await page.getByText(/^(Visibilité|Visibility)$/).count(), 0, 'pas de choix privé/partagé en bureau')
+  await page.getByLabel(/^(Nom du projet|Project name)$/).waitFor()
+  assert.equal(await page.locator('[data-start-visibility]').count(), 0, 'pas de choix privé/partagé en bureau')
 
   const url = new URL(page.url())
   assert.equal(url.hostname, '127.0.0.1', `fenêtre sur ${page.url()}`)

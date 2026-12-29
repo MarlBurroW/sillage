@@ -1,5 +1,5 @@
 ---
-source: f66ea04662b0
+source: 44b616259dad
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -15,7 +15,7 @@ Le panneau s’ouvre à côté de la conversation, avec le bouton du panneau dan
 
 ![L’onglet Fichiers : l’explorateur à gauche, un fichier ouvert dans l’éditeur, les fichiers modifiés marqués](screenshot:panel-files)
 
-Le panneau peut se placer à côté du fil ou par-dessus ({{ui:panel.dock}}, {{ui:panel.expand}}), prendre tout l’écran ({{ui:panel.fullscreen.enter}}) et se redimensionner en tirant sur son bord.
+Le panneau peut se placer à côté du fil ou par-dessus ({{ui:panel.dock}}, {{ui:panel.expand}}), prendre tout l’écran ({{ui:panel.fullscreen.enter}}) et se redimensionner en tirant sur son bord : un double clic sur ce bord passe de la largeur normale à la grande, et la largeur choisie vaut pour tous les onglets.
 
 ## Trouver et gérer les fichiers
 
@@ -34,11 +34,11 @@ Les liens symboliques qui restent dans le dossier de travail s’ouvrent normale
 
 ### Changer de dossier
 
-Le nom du dossier sous le titre du panneau ouvre un sélecteur. {{ui:panel.folder.session}} (ou {{ui:panel.folder.project}} depuis une vue de projet) est le choix par défaut. Il liste aussi les {{ui:panel.folder.attached}} (vois [projets](projects.md#dossiers-hors-du-depot)) et {{ui:panel.folder.recent}}, et {{ui:panel.folder.open}} parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}}, seuls les dossiers du projet restent : {{ui:panel.folder.open}} et {{ui:panel.folder.recent}} disparaissent.
+Le nom du dossier, en tête de {{ui:panel.tab.files}} (sous le titre, sur téléphone), ouvre un sélecteur. {{ui:panel.folder.session}} (ou {{ui:panel.folder.project}} depuis une vue de projet) est le choix par défaut. Il liste aussi les {{ui:panel.folder.attached}} (vois [projets](projects.md#dossiers-hors-du-depot)) et {{ui:panel.folder.recent}}, et {{ui:panel.folder.open}} parcourt l’hôte. Cela change ce que Fichiers affiche, pas le dossier de travail de l’agent. Quand un admin désactive {{ui:files.outside.title}} dans {{ui:settings.title}} › {{ui:settings.section.files}}, seuls les dossiers du projet restent : {{ui:panel.folder.open}} et {{ui:panel.folder.recent}} disparaissent.
 
 ### Retrouver un fichier sur ton ordinateur
 
-Dans l’application Desktop, fais un clic droit sur un fichier dans l’arborescence ou ouvre {{ui:editor.tabs.actions}} pour l’onglet actif. Choisis {{ui:native.revealExplorer}} sous Windows ou {{ui:openWith.revealFinder}} sous macOS pour le sélectionner. Sous Linux, {{ui:native.parent}} ouvre son dossier. Un binaire sans aperçu propose la même action et le téléchargement. Enregistre tes modifications pour les retrouver dans une autre application.
+Dans l’application Desktop, fais un clic droit sur un fichier dans l’arborescence ou ouvre {{ui:toolbar.more}} pour le fichier affiché. Choisis {{ui:native.revealExplorer}} sous Windows ou {{ui:openWith.revealFinder}} sous macOS pour le sélectionner. Sous Linux, {{ui:native.parent}} ouvre son dossier. Un binaire sans aperçu propose la même action et le téléchargement. Enregistre tes modifications pour les retrouver dans une autre application.
 
 Pour un dossier, l’action l’ouvre directement. Le menu en haut de {{ui:panel.tab.files}} suit le dossier affiché. Les réglages du projet, les dossiers liés, la liste des worktrees et le menu de l’onglet du terminal ouvrent chacun leur propre emplacement. Depuis une recherche ou les changements Git, tu peux aussi retrouver le fichier sur disque. Son contenu peut différer de la version affichée par Git.
 
@@ -47,7 +47,7 @@ Pour un dossier, l’action l’ouvre directement. Le menu en haut de {{ui:panel
 Clique sur un fichier pour l’ouvrir dans un onglet de l’éditeur. {{ui:editor.tabs.open}} liste les onglets ouverts ; {{ui:editor.tabs.closeOthers}} et {{ui:editor.tabs.closeAll}} font le ménage.
 
 - **Enregistre** avec {{ui:editor.save}} ou <kbd>Ctrl</kbd> + <kbd>S</kbd>. Un point sur l’onglet marque les changements non enregistrés.
-- **Cherche et remplace** avec {{ui:editor.find}} ; {{ui:editor.wrap}} replie les longues lignes ; la position en bas ouvre {{ui:editor.goToLine}}.
+- **Cherche et remplace** avec {{ui:editor.find}} ; {{ui:editor.wrap}} replie les longues lignes ; {{ui:editor.goToLine}} t’y mène. Tout est dans le menu {{ui:toolbar.more}}, en bas de l’éditeur sur ordinateur, où la position ouvre aussi {{ui:editor.goToLine}}.
 - Les fichiers Markdown et SVG basculent entre {{ui:editor.view.preview}} et {{ui:editor.view.source}}. Les images, PDF, sons, vidéos et modèles 3D s’ouvrent dans une visionneuse.
 - Pour agrandir une image, y compris un SVG, clique ou appuie sur son aperçu. Zoome avec la molette ou en écartant deux doigts, puis fais glisser l’image pour te déplacer. Sur ordinateur, **1:1** affiche la taille réelle.
 - Un fichier qui n’est pas du texte UTF-8 s’ouvre en lecture seule, pour que ses caractères ne soient pas altérés.
@@ -67,15 +67,15 @@ Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, 
 
 L’onglet {{ui:panel.tab.git}} travaille sur le dépôt du dossier courant. Si le dossier n’est pas un dépôt, il propose {{ui:git.init.action}}.
 
-L’en-tête montre la branche, ce qu’elle suit et le nombre de commits à pousser ou à tirer. Ses boutons {{ui:git.action.fetch}}, {{ui:git.action.pull}}, {{ui:git.action.push}} (ou {{ui:git.action.publish}} pour une nouvelle branche) et le menu {{ui:git.action.more}} (pull avec merge ou rebase, force push avec lease, stash) parlent au dépôt distant avec les identifiants décrits dans [secrets et accès Git](secrets-and-git.md).
+Sur ordinateur, il range le dépôt en quatre onglets : {{ui:git.changes.title}}, {{ui:git.graph.title}}, {{ui:git.branches.title}} et {{ui:git.stash.title}}. L’en-tête montre la branche, ce qu’elle suit et le nombre de commits à pousser ou à tirer. Ses boutons {{ui:git.action.fetch}}, {{ui:git.action.pull}}, {{ui:git.action.push}} (ou {{ui:git.action.publish}} pour une nouvelle branche) et le menu {{ui:git.action.more}} (pull avec merge ou rebase, stash, force push avec lease) parlent au dépôt distant avec les identifiants décrits dans [secrets et accès Git](secrets-and-git.md).
 
 ![L’onglet Git : changements, branches et stashes à côté du graphe des commits et d’un diff](screenshot:panel-git)
 
 ### Valider des changements
 
-1. Sous {{ui:git.changes.title}}, ouvre un fichier pour lire son diff. {{ui:git.changes.stage}} et {{ui:git.changes.unstage}} déplacent les fichiers entre {{ui:git.changes.unstaged}} et {{ui:git.changes.staged}} ; {{ui:git.changes.discard}} jette les changements d’un fichier, après confirmation.
-2. Écris le {{ui:git.commit.message}}, puis clique sur {{ui:git.commit.submit}} (ou {{ui:git.commit.submitAll}} quand rien n’est indexé). <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> valide aussi.
-3. {{ui:git.commit.amend}} réécrit le dernier commit à la place.
+1. Sous {{ui:git.changes.title}}, relis les fichiers : sur ordinateur, leurs lignes se suivent sous la liste (à côté d’elle dans un panneau large) et un clic sur un fichier y mène ; sur téléphone, un appui ouvre son diff. {{ui:git.changes.putIn}} choisit un fichier, et la liste sépare alors {{ui:git.changes.in}} de {{ui:git.changes.out}} ; {{ui:git.changes.takeOut}} l’en retire. {{ui:git.changes.discard}} jette les changements d’un fichier, après confirmation.
+2. Écris le {{ui:git.commit.message}}, puis clique sur le bouton à côté. Il commite les fichiers choisis, ou tous quand tu n’en as choisi aucun. <kbd>Ctrl</kbd> + <kbd>Entrée</kbd> valide aussi.
+3. {{ui:git.commit.amend}}, dans {{ui:git.action.more}}, réécrit le dernier commit à la place.
 
 Pendant un merge, un rebase, un cherry-pick ou un revert, un bandeau liste les fichiers en conflit. Corrige-les, marque chacun avec {{ui:git.changes.resolve}}, puis {{ui:git.operation.continue}} ou {{ui:git.operation.abort}}.
 
@@ -85,7 +85,7 @@ Pendant un merge, un rebase, un cherry-pick ou un revert, un bandeau liste les f
 
 ### Lire l’historique
 
-Le graphe des commits dessine les branches et les merges, pour {{ui:git.graph.current}} ou {{ui:git.graph.all}}. Cherche avec {{ui:git.graph.search}}, sélectionne un commit pour lire ses changements fichier par fichier. Le menu d’un commit permet de créer une branche à partir de lui, de l’annuler par un nouveau commit, ou de remettre la branche à son niveau ({{ui:git.commits.reset.soft}}, {{ui:git.commits.reset.mixed}} ou {{ui:git.commits.reset.hard}}, ce dernier jetant définitivement le travail non validé). Sur un panneau étroit, {{ui:git.graph.title}} et {{ui:git.graph.work}} basculent entre les deux moitiés.
+{{ui:git.graph.title}} ({{ui:panel.tab.history}} sur téléphone) dessine les branches et les merges, pour {{ui:git.graph.current}} ou {{ui:git.graph.all}}. Cherche avec {{ui:git.graph.search}} : les commits qui ne correspondent pas s’estompent. Clique sur un commit pour lire ses changements fichier par fichier. Le menu d’un commit permet de créer une branche à partir de lui, de l’annuler par un nouveau commit, ou de remettre la branche à son niveau ({{ui:git.commits.reset.soft}}, {{ui:git.commits.reset.mixed}} ou {{ui:git.commits.reset.hard}}, ce dernier jetant définitivement le travail non validé).
 
 ### Ce que l’agent a écrit
 
@@ -104,7 +104,7 @@ Chaque citation attend au-dessus du composeur avec un champ pour un commentaire 
 
 Pour une revue guidée, un second agent lit un changement et le range en étapes, la plus importante d’abord : tu commences par ce qui compte, pas par le premier fichier de la liste. Elle marche pour un tour ou pour un worktree entier, avec chacun des six CLI, dans les conversations de projet d’un dépôt Git. Pour le travail d’un collègue, voir [Relire les pull requests GitHub](review-pull-requests.md).
 
-1. Clique sur {{ui:review.title}} sur la ligne du tour dans le fil, ou sur {{ui:review.launch.action}} dans la barre du worktree au-dessus. Pour un worktree, le changement est tout ce que sa branche ajoute à la branche par défaut, fichiers non commités compris.
+1. Clique sur {{ui:review.title}} sur la ligne du tour dans le fil, ou sur {{ui:review.launch.action}} dans l’en-tête de la conversation. Pour un worktree, le changement est tout ce que sa branche ajoute à la branche par défaut, fichiers non commités compris.
 2. Choisis qui lit : CLI, modèle et compte. La revue consomme le quota de ce compte, donc Sillage n’en lance jamais une de lui-même.
 3. Le guide s’ouvre dans l’onglet {{ui:panel.tab.git}} quand il est prêt, et tu reçois une notification si tu as quitté la conversation.
 

@@ -1,5 +1,5 @@
 ---
-source: dd4f3c47935c
+source: 84f3105d72a2
 title: Prévisualiser ce qu’un agent construit
 nav: Aperçus
 summary: Ouvre le serveur de dev d’un agent dans le panneau avec rechargement à chaud, désigne un élément de la page pour l’envoyer à l’agent, et sur Server donne un lien de démo à des personnes sans compte.
@@ -31,7 +31,7 @@ Quand l’agent présente son serveur de dev, le fil reçoit en bas une carte av
 
 L’agent peut viser une page, comme `/settings/profile` : la carte, l’onglet et l’adresse y mènent. Les serveurs que l’agent n’a pas présentés n’ont pas de carte, car les agents en lancent beaucoup qui ne te sont pas destinés (tests, jeux de données, API) ; ils restent dans la liste de l’onglet. Quand un serveur présenté s’arrête, sa carte devient une ligne qui le dit, que tu peux fermer.
 
-L’onglet {{ui:panel.tab.preview}} apparaît dans le panneau tant qu’un serveur de dev du projet écoute (toujours, sur Desktop). Sa barre d’outils offre :
+L’onglet {{ui:panel.tab.preview}} apparaît dans le panneau tant qu’un serveur de dev du projet écoute (toujours, sur Desktop). Sa barre d’outils, avec son menu {{ui:toolbar.more}}, offre :
 
 - la liste des ports : les serveurs de ce projet, ceux de la conversation en cours d’abord ;
 - {{ui:preview.reload}} ;
@@ -96,7 +96,7 @@ Un administrateur le configure une fois :
 1. Crée un enregistrement DNS générique `*.<domaine d’aperçu>` qui pointe vers le serveur.
 2. Obtiens un certificat TLS générique pour le même nom (Let’s Encrypt en délivre avec un défi DNS).
 3. Ajoute une règle de reverse proxy qui envoie les hôtes `pv-*` vers le port d’aperçu de Sillage : le port principal plus un (7318 par défaut), ou `SILLAGE_PREVIEW_PORT`. Garde l’en-tête `Host` d’origine et envoie `X-Forwarded-Proto` ; les WebSockets doivent passer pour le rechargement à chaud.
-4. Ouvre {{ui:settings.title > settings.section.previews}} (administrateurs seulement, sur Server), saisis le {{ui:previewSettings.domain.label}} et enregistre. Sillage le vérifie alors, puis de nouveau à chaque ouverture de la page ou quand tu cliques sur {{ui:previewSettings.check.run}} : il demande un hôte d’aperçu par ton adresse publique et nomme le maillon qui échoue : nom introuvable, certificat refusé, injoignable, le proxy ne joint pas Sillage, non routé vers Sillage, ou écouteur arrêté.
+4. Ouvre {{ui:settings.title > settings.section.previews}} (administrateurs seulement, sur Server), saisis le {{ui:previewSettings.domain.label}} et enregistre. Sillage le vérifie alors, puis de nouveau à chaque ouverture de la page ou quand tu cliques sur {{ui:previewSettings.check}} : il demande un hôte d’aperçu par ton adresse publique et nomme le maillon qui échoue : nom introuvable, certificat refusé, injoignable, le proxy ne joint pas Sillage, non routé vers Sillage, ou écouteur arrêté.
 
 Laisse le domaine vide pour couper les aperçus. Tant qu’il n’est pas défini, les membres voient un message indiquant qu’un administrateur doit le définir, et les administrateurs reçoivent un lien vers les réglages. Des exemples pour Caddy, nginx, Docker Compose et Kubernetes se trouvent dans le [guide d’installation](https://github.com/MarlBurroW/sillage/blob/main/docs/previews.md).
 

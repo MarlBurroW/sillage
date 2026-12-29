@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { locale } from './i18n'
 
 /**
  * Fine theme settings applied to `<html>` for the entire app. `hue` is shared with the accent;
@@ -203,4 +204,18 @@ export function resolveToken(token: string): string {
   const value = getComputedStyle(probe).color
   probe.remove()
   return value
+}
+
+/** A setting in words, beside its slider and for a screen reader. */
+export function appearanceText(name: AppearanceKey, value: number): string {
+  const number = (input: number, digits = 0, fixed = false) => input.toLocaleString(locale(), { maximumFractionDigits: digits, minimumFractionDigits: fixed ? digits : 0 })
+  switch (name) {
+    case 'hue': return `${number(value)}°`
+    case 'conversationWidth': return `${number(value)} px`
+    case 'readingSize': return `${number(value * 16)} px`
+    case 'readingLeading': return number(value, 2, true)
+    // A step either way from the theme's own light, not a share of anything.
+    case 'lift': return `${value > 0 ? '+' : ''}${number(value * 100, 1)}`
+    default: return `${number(value * 100)} %`
+  }
 }

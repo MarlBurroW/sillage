@@ -44,6 +44,9 @@ async function mount(page) {
     const routerSource = await (await fetch('/src/routes/SettingsPage.tsx')).text()
     const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { AgentsPane } = await import('/src/components/panel/AgentsPane.tsx')
+    // A phone gives its panel to the panes: they are its pages there, lines beside a page elsewhere.
+    const { PhonePanelProvider } = await import('/src/components/phone/PanelPage.tsx')
+    const framed = (pane) => window.innerWidth >= 600 ? pane : React.createElement(PhonePanelProvider, { value: { back: { label: 'Retour', go: () => {} }, earlier: null } }, pane)
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { applyEvent, emptyChatState, noticeText } = await import('/src/lib/chat-fold.ts')
     const { sillageEventSchema } = await import('/@fs' + window.protocolEvents)
@@ -66,8 +69,8 @@ async function mount(page) {
     const wide = window.innerWidth >= 600
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null,
-        React.createElement('aside', { id: 'pane', className: 'flex min-h-0 flex-col border border-line', style: { height: '100dvh', width: wide ? 420 : '100%' } },
-          React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'codex', agents, background, workflows: new Map(), selectedId: null }))))))
+        React.createElement('aside', { id: 'pane', className: `flex min-h-0 flex-col border border-line${window.innerWidth >= 600 ? ' tool-panel' : ''}`, style: { height: '100dvh', width: wide ? 420 : '100%' } },
+          framed(React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'codex', agents, background, workflows: new Map(), selectedId: null })))))))
   })
   await page.locator('#pane').getByText('Améliorer les graphismes de Power Rush').first().waitFor()
 }
@@ -93,8 +96,8 @@ try {
     // The thread line says the state and the tokens spent against the budget, in French.
     // French groups thousands with a narrow no-break space.
     assert.equal((await page.evaluate(() => window.goalNotice)).replace(/\s/g, ' '), 'Objectif en cours : Améliorer les graphismes de Power Rush · 813 572 tokens sur 1 000 000')
-    const section = pane.locator('section', { hasText: 'Travail de fond' })
-    assert.match(await section.innerText(), /Objectif/)
+    const section = name === 'phone' ? await pane.locator('section', { hasText: 'Travail de fond' }).innerText() : (await pane.innerText()).split(/\nSous-agents\b/i)[0]
+    assert.match(section, /Travail de fond[\s\S]*Objectif/i)
     // Only the goal can be stopped: Codex has no stop for a sub-agent.
     const pause = pane.getByRole('button', { name: 'Suspendre cet objectif', exact: true })
     assert.equal(await pause.count(), 1)

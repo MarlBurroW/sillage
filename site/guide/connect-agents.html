@@ -88,7 +88,7 @@
 <p>A CLI must be present on the machine and signed in to a provider account before a conversation can use it. Sillage looks for each CLI by its usual executable name, so a CLI you already installed is picked up as is. Sillage can also install a copy of its own, which it then prefers for new conversations.</p>
 <p>A CLI keeps one sign-in per machine: the <strong>host sign-in</strong>. Every conversation that does not name another account uses it. If the CLI is already signed in on the machine, there is nothing to do in Sillage. To use another subscription or an API key for a given conversation, add an account: see <a href="agent-accounts.html">Accounts per agent</a>.</p>
 <h2 id="find-a-cli-s-settings" data-alternate="trouver-les-reglages-d-un-cli">Find a CLI's settings<a class="anchor" href="#find-a-cli-s-settings" aria-label="Link to this section">#</a></h2>
-<p>Each CLI has a page in <span class="ui-path"><span class="ui">Settings</span></span>, listed by its name under <span class="ui-path"><span class="ui">Agents</span></span>. Its address is <code>/settings/</code> followed by the CLI: <code>claude</code>, <code>codex</code>, <code>opencode</code>, <code>grok</code>, <code>antigravity</code> or <code>copilot</code>. The header gives the vendor and the installed version, with a badge when the CLI is missing, disabled or has an update. For administrators, a dot on a CLI's entry in the list marks an update.</p>
+<p>Each CLI has a page in <span class="ui-path"><span class="ui">Settings</span></span>, listed by its name under <span class="ui-path"><span class="ui">Agents</span></span>. Its address is <code>/settings/</code> followed by the CLI: <code>claude</code>, <code>codex</code>, <code>opencode</code>, <code>grok</code>, <code>antigravity</code> or <code>copilot</code>. The page's bar gives the vendor and the installed version, with a badge when the CLI is missing or has an update. For administrators, a dot on a CLI's entry in the list marks an update.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -99,7 +99,7 @@
 <tbody>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">General</span></span></th>
-<td>The installed version against the recommended one, with the install or update button for administrators; other accounts read <span class="ui-path"><span class="ui">Administrators only</span></span> in its place. While the CLI is missing, administrators also get a switch that shows or hides its install offer on the new-conversation page. For Claude Code, the <a href="#turn-off-claude-code-s-commit-signature">commit signature</a>.</td>
+<td>On a computer, whether the CLI is ready, meaning installed and signed in, with a button that starts a conversation. Then the installed version, with the install or update button for administrators; other accounts read <span class="ui-path"><span class="ui">Administrators only</span></span> in its place. For Claude Code, the <a href="#turn-off-claude-code-s-commit-signature">commit signature</a>.</td>
 </tr>
 <tr>
 <th scope="row"><span class="ui-path"><span class="ui">Defaults</span></span></th>
@@ -111,19 +111,20 @@
 </tr>
 </tbody>
 </table></div>
+<p>While a CLI is missing, its page on a computer only offers to install it, and the tabs come with it. Administrators also get a switch there that shows or hides the install offer on the new-conversation page.</p>
 <p>The page opens on <span class="ui-path"><span class="ui">General</span></span>; the other tabs have an address of their own, such as <code>/settings/claude?section=accounts</code>. For OpenCode, the third tab is <span class="ui-path"><span class="ui">Providers</span></span>, its model providers. Administrators also get <span class="ui-path"><span class="ui">Endpoints</span></span> and <span class="ui-path"><span class="ui">Models</span></span>; for other accounts, <span class="ui-path"><span class="ui">Providers</span></span> only says that an administrator manages them. See <a href="agent-accounts.html#connect-an-opencode-provider">Accounts per agent</a>.</p>
 <h2 id="install-a-cli-from-settings" data-alternate="installer-un-cli-depuis-les-reglages">Install a CLI from Settings<a class="anchor" href="#install-a-cli-from-settings" aria-label="Link to this section">#</a></h2>
 <ol>
-<li>Open the CLI's page in <span class="ui-path"><span class="ui">Settings</span></span>. Its <span class="ui-path"><span class="ui">General</span></span> tab reads <span class="ui-path"><span class="ui">Not installed</span></span> when the CLI is not installed.</li>
+<li>Open the CLI's page in <span class="ui-path"><span class="ui">Settings</span></span>. It says so when the CLI is not installed.</li>
 <li>Click <strong>Install</strong>, followed by the version Sillage recommends. A progress line shows what is downloaded. The package weighs several hundred megabytes, so it can take a few minutes. You can keep using Sillage meanwhile.</li>
 <li>If the install fails, click <span class="ui-path"><span class="ui">Retry</span></span>.</li>
 </ol>
-<p>When a CLI is missing, the new-conversation page also shows administrators the same install button next to it, and a <span class="ui-path"><span class="ui">Don't offer again</span></span> button that stops suggesting that CLI. While the CLI is missing, the <span class="ui-path"><span class="ui">Offer to install it</span></span> switch of its <span class="ui-path"><span class="ui">General</span></span> tab turns that suggestion back on, or off. Installing needs an administrator: other accounts get neither the button nor the switch. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.</p>
+<p>When a CLI is missing, the new-conversation page also offers administrators to install it once they pick it, and a <span class="ui-path"><span class="ui">Don't offer again</span></span> button stops suggesting that CLI. While the CLI is missing, the <span class="ui-path"><span class="ui">Offer to install it</span></span> switch of its page turns that suggestion back on, or off. Installing needs an administrator: other accounts get neither the button nor the switch. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.</p>
 <aside class="callout callout-note" data-label="Note">
 <p>Sillage does not install or update a CLI configured with a custom executable. Its row says: <span class="ui-path"><span class="ui ui-long">This executable is configured separately. Update it with its original installer.</span></span></p>
 </aside>
 <h2 id="keep-versions-in-line" data-alternate="garder-les-versions-a-jour">Keep versions in line<a class="anchor" href="#keep-versions-in-line" aria-label="Link to this section">#</a></h2>
-<p>Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. The <span class="ui-path"><span class="ui">Version</span></span> group of the CLI's <span class="ui-path"><span class="ui">General</span></span> tab shows the installed version, the <span class="ui-path"><span class="ui">Recommended version</span></span> and a status:</p>
+<p>Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. The <span class="ui-path"><span class="ui">Version</span></span> group of the CLI's <span class="ui-path"><span class="ui">General</span></span> tab shows the installed version and a status, with the recommended version when it differs:</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -160,11 +161,11 @@
 </table></div>
 <p>To update:</p>
 <ol>
-<li>Open the CLI's page in <span class="ui-path"><span class="ui">Settings</span></span>. The refresh button of the <span class="ui-path"><span class="ui">Version</span></span> group, <span class="ui-path"><span class="ui">Check versions</span></span>, reads the versions again.</li>
-<li>Click <strong>Update to</strong> the recommended version.</li>
+<li>Open the CLI's page in <span class="ui-path"><span class="ui">Settings</span></span>. <span class="ui-path"><span class="ui">Check</span></span>, in the <span class="ui-path"><span class="ui">Version</span></span> group, reads the versions again; when an update waits, it is the round arrow beside the install button.</li>
+<li>Click <strong>Install</strong> followed by the recommended version (<strong>Update to</strong> on a phone).</li>
 <li>If sessions of that CLI are running, the update waits for its sessions, questions and background tasks to finish. <span class="ui-path"><span class="ui">Cancel update</span></span> withdraws it.</li>
 </ol>
-<p>The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The details then show the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.</p>
+<p><span class="ui-path"><span class="ui">Location</span></span> gives the path of the executable, and the information icon of the version row says whether it comes from Sillage or from the system. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The row then names the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.</p>
 <p>Only an administrator can install or update. Other accounts see the versions without the buttons.</p>
 <h2 id="sign-in" data-alternate="se-connecter">Sign in<a class="anchor" href="#sign-in" aria-label="Link to this section">#</a></h2>
 <h3 id="reuse-the-machine-s-sign-in" data-alternate="reprendre-la-connexion-de-la-machine">Reuse the machine's sign-in<a class="anchor" href="#reuse-the-machine-s-sign-in" aria-label="Link to this section">#</a></h3>
@@ -173,7 +174,7 @@
 <p>An administrator can sign the host CLI in without a terminal:</p>
 <ol>
 <li>Open the CLI's <span class="ui-path"><span class="ui">Accounts</span></span> tab: <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Claude Code</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Accounts</span></span>, or the same tab of Codex, Grok Build or GitHub Copilot.</li>
-<li>In the <span class="ui-path"><span class="ui">Host CLI</span></span> group, check the state: <span class="ui-path"><span class="ui">Signed in</span></span>, <span class="ui-path"><span class="ui">Signed out</span></span> or <span class="ui-path"><span class="ui">Status unavailable</span></span>. The refresh button next to it reads it again.</li>
+<li>The first group of the tab is the sign-in of the machine. Check its state: <span class="ui-path"><span class="ui">Signed in</span></span>, <span class="ui-path"><span class="ui">Signed out</span></span> or <span class="ui-path"><span class="ui">Status unavailable</span></span>. The refresh button next to it reads it again.</li>
 <li>Click <span class="ui-path"><span class="ui">Sign in again</span></span>.</li>
 <li>Open the page Sillage shows, signed in to the account the instance should use.
 <ul>
@@ -181,9 +182,9 @@
 <li>For Claude, authorize Claude Code, then paste back the code the page shows and validate it.</li>
 </ul>
 </li>
-<li>The dialog confirms when the CLI is signed in again. Conversations without their own account use it from their next turn.</li>
+<li>The window closes by itself once the CLI is signed in again, and a message says so. Conversations without their own account use it from their next turn.</li>
 </ol>
-<p>Closing the dialog before you confirm stops the attempt and leaves the current sign-in as it was.</p>
+<p>Closing the window before you confirm stops the attempt and leaves the current sign-in as it was.</p>
 <p>If an environment variable carrying a token is set for the server, the state reads <span class="ui-path"><span class="ui">Token from the environment</span></span>: it answers ahead of the stored sign-in, so signing in again changes nothing until that variable is removed.</p>
 <p>Antigravity and OpenCode have no host sign-in to renew from here. Antigravity signs in through its accounts, OpenCode through its providers: see <a href="agent-accounts.html">Accounts per agent</a>.</p>
 <h2 id="renew-an-expired-sign-in" data-alternate="renouveler-une-connexion-expiree">Renew an expired sign-in<a class="anchor" href="#renew-an-expired-sign-in" aria-label="Link to this section">#</a></h2>

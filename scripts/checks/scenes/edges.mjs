@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { reviewableApi, samplePulls } from '../../fake-github-pulls.mjs'
 import { startFakeGitHub } from '../../fake-github.mjs'
@@ -91,4 +91,3 @@ esac`)
 
 /** The machine's services, as services.mjs answers them. */
 export const writeServices = (folder, units) => writeFileSync(join(folder, 'services.json'), JSON.stringify(units, null, 1))
-export const readServices = (folder) => JSON.parse(readFileSync(join(folder, 'services.json'), 'utf8'))

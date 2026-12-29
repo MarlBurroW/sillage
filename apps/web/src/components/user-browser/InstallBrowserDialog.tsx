@@ -73,9 +73,10 @@ export function InstallBrowserDialog({ open, onOpenChange }: { open: boolean; on
         <Sheet.Body className="flex flex-col gap-4">
           <ol className="flex flex-col gap-3" aria-busy={probing}>
             {(probing ? [] : steps).map((step, index) => (
-              <li key={index} className="flex items-start gap-3 text-sm">
+              // By the text of its first line, taller with a button in it.
+              <li key={index} className="flex items-baseline gap-3 text-sm phone:items-start">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line text-xs text-ink-soft">{index + 1}</span>
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pt-0.5">{step}</div>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 phone:pt-0.5">{step}</div>
               </li>
             ))}
           </ol>

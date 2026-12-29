@@ -6,6 +6,8 @@ import { stripTabs } from '../../lib/panel-places'
 import type { PhoneBack } from '../../lib/phone-nav'
 import { CountDot, ListGroup, ListRow, Screen, ScreenHeader, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { PanelBar, type PanelBarProps } from '../panel/PanelBar'
+import { usePanelFrame } from '../panel/panel-frame'
 import { TooltipButton } from '../ui/Tooltip'
 
 /** What the tool panel, or a page made of one of its panes, gives the bar of each of them on a phone. */
@@ -26,11 +28,11 @@ export function usePhonePanel(): PhonePanel | null {
 }
 
 /**
- * A tab of the tool panel as a screen of the phone: its own bar, then what it shows. A pane wraps
- * itself in it to say what its bar holds; beside the page, where the panel draws the bar, nothing is
- * added.
+ * A tool of the panel, under its own bar: a screen of the phone, or the bar all tools share beside a
+ * page (`desk`, which needs no more than the title by default). A pane wraps itself in it to say what
+ * its bar holds. On a page made of one of these panes, nothing is added.
  */
-export function PanelPage({ title, detail, mark, actions, row, flow = true, earlier = false, className, children }: {
+export function PanelPage<T extends string = string>({ title, detail, mark, actions, row, flow = true, earlier = false, desk, className, children }: {
   title: ReactNode
   detail?: ReactNode
   mark?: ReactNode
@@ -42,11 +44,23 @@ export function PanelPage({ title, detail, mark, actions, row, flow = true, earl
   flow?: boolean
   /** It lists what the loaded part of the thread holds. */
   earlier?: boolean
+  /** Its bar beside a page, where that says more than `title`. */
+  desk?: Partial<PanelBarProps<T>>
   className?: string
   children: ReactNode
 }) {
   const panel = usePhonePanel()
-  if (!panel) return children
+  const frame = usePanelFrame()
+  if (!panel) {
+    if (!frame) return children
+    return (
+      <>
+        <PanelBar title={typeof title === 'string' ? title : ''} {...desk} />
+        {earlier ? frame.earlier : null}
+        {children}
+      </>
+    )
+  }
   return (
     <Screen className={className}>
       <ScreenHeader flow={flow} lined={flow} title={title} detail={detail} mark={mark} back={panel.back} waiting={panel.waiting} actions={actions}>{row}</ScreenHeader>

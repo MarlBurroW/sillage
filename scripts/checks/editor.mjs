@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict'
 
+/** The tree of the files, on a large screen: with no file open the page offers it, otherwise it is behind the actions of the explorer. */
+export async function showExplorer(page, panel) {
+  if (await panel.locator('.files-tree').count()) return
+  const offered = panel.getByRole('button', { name: "Afficher l'arborescence", exact: true })
+  if (await offered.count()) await offered.click()
+  else {
+    await panel.getByRole('button', { name: 'Actions de l’explorateur', exact: true }).click()
+    await page.getByRole('menuitem', { name: "Afficher l'arborescence", exact: true }).click()
+  }
+  await panel.locator('.files-tree').waitFor()
+}
+
 /** Real editor walkthrough in UI test temporary demo workspace. */
 export async function checkEditor({ page, context, base, project }) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`${base}/p/${project.id}/board`)
   await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
   const panel = page.locator('[data-panel="workspace"]')
-  const showTree = panel.getByRole('button', { name: "Afficher l'arborescence", exact: true })
-  if (await showTree.count()) await showTree.click()
+  await panel.locator('.files-strip').waitFor()
+  await showExplorer(page, panel)
   const endpoint = `${base}/api/projects/${project.id}/file`
   const read = async (path = 'package.json') => (await context.request.get(endpoint + '?path=' + encodeURIComponent(path))).json()
   const original = await read()
@@ -31,7 +43,8 @@ export async function checkEditor({ page, context, base, project }) {
   await panel.getByRole('button', { name: 'Fichiers', exact: true }).click()
   await waitText('"uiCheck": "a"')
   await panel.getByRole('button', { name: 'Fermer package.json', exact: true }).click()
-  const recovery = panel.locator('details').filter({ hasText: 'Brouillons conservés' })
+  // A phone folds them under their count; a larger screen says them on one line.
+  const recovery = panel.locator('details, [data-closed-drafts]').filter({ hasText: 'Brouillons conservés' })
   await recovery.getByRole('button', { name: 'package.json', exact: true }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.evaluate(() => localStorage.setItem('sillage.panelTree', '1'))
@@ -68,7 +81,7 @@ export async function checkEditor({ page, context, base, project }) {
   await panel.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
   await waitText('"uiCheck": "b"')
-  assert.equal(await panel.getByRole('button', { name: 'Enregistrement…', exact: true }).isDisabled(), true)
+  assert.equal(await panel.locator('button[aria-busy="true"]').filter({ hasText: 'Enregistrer' }).count(), 1)
   await code.click()
   await page.keyboard.press('Control+s')
   assert.equal(writes, 1, 'A pending save cannot be sent twice after remounting')
@@ -84,7 +97,7 @@ export async function checkEditor({ page, context, base, project }) {
   await code.fill(draftC)
   await code.fill(draftB)
   await waitClean()
-  assert.equal(await save.isDisabled(), true, 'Dirty status compares against the latest saved content')
+  assert.equal(await save.count(), 0, 'Dirty status compares against the latest saved content')
   console.log('OK : brouillons de fichiers après changement d’onglet, fermeture et rechargement ; erreurs et sauvegardes concurrentes.')
 
   const external = makeContent('external')
@@ -149,7 +162,7 @@ export async function checkEditor({ page, context, base, project }) {
   await code.fill(draftC)
   await waitClean()
 
-  if (await showTree.count()) await showTree.click()
+  await showExplorer(page, panel)
   const readEndpoint = endpoint + '?path=vite.config.ts'
   await page.route(readEndpoint, route => route.fulfill({ status: 500, json: { error: { code: 'ui_read_failed', message: 'Lecture indisponible pour le test.' } } }))
   await treeFile('vite.config.ts').click()
@@ -164,14 +177,24 @@ export async function checkEditor({ page, context, base, project }) {
   await code.waitFor()
   // The file slides in over its tree.
   await page.waitForFunction(() => !document.querySelector('[data-panel="workspace"]').getAnimations({ subtree: true }).some((move) => move.playState === 'running'))
+  // A larger screen only shows Save with something to save.
+  await code.click()
+  await page.keyboard.type('// à garder ')
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Editor overflow at ${width}px`)
+    // From a phone's panel to a larger screen's, the text is moved and each draws a key of its own.
+    await save.waitFor()
     const box = await save.boundingBox()
     assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `Save button outside the viewport at ${width}px`)
     if (width < 768) assert.ok(box.height >= 44)
   }
+  await panel.getByRole('button', { name: 'Abandonner les modifications', exact: true }).click()
+  await answer('Abandonner')
+  await waitClean()
   await panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).click()
   await panel.waitFor({ state: 'hidden' })
+  // Opened on a phone, it gives back the step it took in the history: a page opened meanwhile would be given up.
+  await page.waitForFunction(() => !history.state?.sg?.depth)
   console.log('OK : reprise après erreur de lecture, stockage indisponible signalé, commandes de l’éditeur accessibles sur mobile.')
 }

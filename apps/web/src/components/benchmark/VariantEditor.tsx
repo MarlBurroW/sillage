@@ -10,7 +10,7 @@ import { Banner } from '../ui'
  * blocks the run until someone answers in its conversation. The mode of an added agent comes with
  * them (`fixed`). MCP and skills stay at their defaults so variants differ only by what is measured.
  */
-const VARIED_KEYS = new Set(['model', 'effort', 'account', 'permission', 'approval', 'sandbox'])
+export const VARIED_KEYS = new Set(['model', 'effort', 'account', 'permission', 'approval', 'sandbox'])
 
 /**
  * The fields of one variant, opened from its lineup row: CLI, then the model, effort and account

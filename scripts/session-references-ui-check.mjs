@@ -243,7 +243,7 @@ try {
   // Clipboard action is available in both the ellipsis and context menu.
   const row = page.locator('[data-sidebar-session="' + target + '"]')
   await row.hover()
-  await row.locator('.sidebar-session-menu').click()
+  await row.locator('[data-session-menu]').click()
   await page.getByRole('menuitem', { name: 'Copier la référence', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Référence copiée', exact: true }).waitFor()
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), ref)

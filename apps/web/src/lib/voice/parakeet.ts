@@ -13,12 +13,13 @@ export const UNSUPPORTED: Record<NonNullable<ParakeetStatusDto['unsupported']>, 
   memory: 'voice.parakeet.unsupported.memory',
 }
 
-/** The model Sillage installs on its own machine, followed while it comes. For administrators. */
-export function useParakeet() {
+/** The model Sillage installs on its own machine, followed while it comes. The server tells administrators only: `enabled` keeps anyone else from asking. */
+export function useParakeet(enabled = true) {
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: KEY,
     queryFn: ({ signal }) => api.get<ParakeetStatusDto>('/api/voice/parakeet', signal),
+    enabled,
     refetchInterval: ({ state }) => (state.data?.state === 'installing' ? 700 : false),
   })
   const state = query.data?.state

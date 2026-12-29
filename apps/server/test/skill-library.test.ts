@@ -7,7 +7,7 @@ import { librarySkills, projects, skillSources } from '@sillage/db'
 import type { LibrarySkillDto } from '@sillage/protocol'
 import { skillLibraryLaunchOptions } from '../src/agents/claude/skill-library.js'
 import { compatNotes } from '../src/skill-library/compat.js'
-import { parseSkillMarkdown, updateSkillMarkdown } from '../src/skill-library/frontmatter.js'
+import { parseSkillMarkdown, rewriteSkillHeader, updateSkillMarkdown } from '../src/skill-library/frontmatter.js'
 import { contentHash, listFiles } from '../src/skill-library/store.js'
 import { createSkill, harness, http } from './skill-library-support.js'
 
@@ -105,6 +105,26 @@ test('le disque fait foi : dossier disparu, fichier illisible, nom divergent', (
   // Deletion remains possible to remove skills whose directories disappeared.
   library.remove(library.row(skill.id))
   assert.deepEqual(library.list(null), [])
+})
+
+test('an unreadable header is repaired by a whole new one, and by nothing less', (t) => {
+  const { library, root } = harness(t)
+  const skill = create(library)
+  const path = join(root, 'global/sillage/skills/deploy/SKILL.md')
+  writeFileSync(path, '---\nname: deploy\ndescription: "never closed\n---\n\nRun it, then check.')
+  assert.equal(library.list(null)[0]!.problem, 'skill_unreadable')
+  for (const patch of [{ body: 'x' }, { name: 'deploy' }, { description: 'Use when deploying.' }]) {
+    assert.throws(() => library.update(library.row(skill.id), patch), { code: 'skill_unreadable' })
+  }
+  const repaired = library.update(library.row(skill.id), { name: 'deploy', description: 'Use when deploying.' })
+  assert.equal(repaired.problem, null)
+  assert.equal(readFileSync(path, 'utf8'), '---\nname: deploy\ndescription: Use when deploying.\n---\n\nRun it, then check.')
+})
+
+test('text without a header is kept whole under the one it gets', () => {
+  const header = { name: 'deploy', description: 'Use when deploying.' }
+  assert.equal(parseSkillMarkdown(rewriteSkillHeader('No header here.\n\n---\n\nRun it.', header)).body.trim(), 'No header here.\n\n---\n\nRun it.')
+  assert.equal(parseSkillMarkdown(rewriteSkillHeader('---\nname: [\n---\nOld text.', { ...header, body: 'New text.' })).body.trim(), 'New text.')
 })
 
 test('un skill installé se sait modifié localement', (t) => {

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { ActivityCounts } from '../../lib/activity'
 import { useCliUpdateNotice } from '../../lib/agents'
@@ -8,11 +8,11 @@ import { showNavColumn, useColumnSlide } from '../../lib/column-slide'
 import { useRefreshLists } from '../../lib/conversation-status'
 import { useTranslate } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
-import { hasColumn, projectOfSpace, routeSpace, useNavSpace, type NavSpace } from '../../lib/nav-space'
+import { HOME_PATH, NEW_PROJECT_PATH, hasColumn, projectOfSpace, routeSpace, toldByPage, useNavSpace, type NavSpace } from '../../lib/nav-space'
 import { useRailProjects } from '../../lib/rail-projects'
 import { RESIZE_HANDLE, resizeHandle } from '../../lib/resize-handle'
-import { LoadError } from '../ui/Loading'
-import { ProjectColumnLoading } from './ProjectLoading'
+import { LoadError, Skeleton } from '../ui/Loading'
+import { ProjectColumnLoading, SessionListLoading } from './ProjectLoading'
 import { useLogout } from '../../lib/session'
 import { MAX_WIDTH, MIN_WIDTH, resetSidebarWidth, setNavColumnFolded, setSidebarWidth, useNavColumnFolded } from '../../lib/sidebar'
 import { useUpdateNotice } from '../../lib/system'
@@ -21,16 +21,15 @@ import { PullToRefresh } from '../PullToRefresh'
 import { Banner, Button, IconButton, cx } from '../ui'
 import { ActivityColumn } from './ActivityColumn'
 import { AddToRailPopover } from './AddToRailPopover'
-import { AutomationsColumn } from './AutomationsColumn'
-import { BenchmarksColumn } from './BenchmarksColumn'
-import { NavChromeContext } from './chrome'
+import { ColumnHead, NavChromeContext } from './chrome'
 import { DiscussionsColumn } from './DiscussionsColumn'
 import { useNavModel } from './nav-model'
 import { NavRail } from './NavRail'
 import { NotificationsColumn } from './NotificationsColumn'
 import { ProjectColumn } from './ProjectColumn'
 import { PullsColumn } from './PullsColumn'
-import { ProjectsDialog } from './ProjectsDialog'
+import { SettingsColumn } from '../settings/SettingsColumn'
+import { ProjectsDialog } from '../windows'
 import { tourAnchor } from '../tour/anchors'
 
 /**
@@ -70,6 +69,8 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
     : null
   const space = useNavSpace(fallback)
   const listed = space && hasColumn(space) && !folded ? space : null
+  // The page has yet to say whose list it is: the column stands, for nothing to move when it does.
+  const awaited = space === null && !folded && toldByPage(pathname)
   const currentProject = projects?.find((project) => project.id === (space ? projectOfSpace(space) : null))
 
   const rail = useRailProjects(projects, visits, currentProject?.id ?? null)
@@ -82,7 +83,7 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
     const projectId = projectOfSpace(target)
     const root = projectId ? `/p/${projectId}` : `/${target}`
     // Already inside: keep the place (a settings section, a wall view) rather than reset it.
-    const inside = target === 'activity' ? routeSpace(pathname) === 'activity' : pathname === root || pathname.startsWith(`${root}/`)
+    const inside = target === 'activity' ? routeSpace(pathname) === 'activity' && pathname !== HOME_PATH : pathname === root || pathname.startsWith(`${root}/`)
     // Pressing the current space again puts its column away, like an editor's activity bar.
     if (inside && target === space && hasColumn(target)) { setNavColumnFolded(!folded); return }
     if (hasColumn(target)) setNavColumnFolded(false)
@@ -91,7 +92,7 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
 
   // Lists of projects open one without folding it: there, choosing the open project changes nothing.
   const openProject = (id: string) => { if (space !== `project:${id}`) select(`project:${id}`) }
-  const createProject = () => navigate('/projects/new')
+  const createProject = () => navigate(NEW_PROJECT_PATH)
 
   const listedProject = listed ? projectOfSpace(listed) : null
   const project = listedProject ? projects?.find((entry) => entry.id === listedProject) : undefined
@@ -101,7 +102,8 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
       <div className="sidebar-layout">
         <NavRail
           space={space}
-          total={total}
+          // Sessions alone, as the column and the wall count them: a benchmark at work lights its own entry.
+          total={{ ...total, running: activity.running.length }}
           notifications={notifications}
           benchmarks={benchmarks}
           automations={automations}
@@ -112,6 +114,9 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
           hidden={hidden}
           updateNotice={appUpdateNotice || cliUpdateNotice ? t('about.badge.updateAvailable') : undefined}
           username={passwordAuth ? user?.username : undefined}
+          home={pathname === HOME_PATH}
+          adding={pathname === NEW_PROJECT_PATH}
+          onHome={() => navigate(HOME_PATH)}
           onSpace={select}
           onProjectSettings={(id) => { setNavColumnFolded(false); navigate(`/p/${id}`) }}
           onReorder={(draggedId, overId) => reorder(rail.kept.map((project) => project.id), draggedId, overId)}
@@ -125,25 +130,25 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
         <ProjectsDialog open={managing} onOpenChange={setManaging} projects={projects ?? []} rail={rail} currentId={currentProject?.id} recent={recent} countsOf={countsOf}
           onOpenProject={(chosen) => openProject(chosen.id)} onCreate={createProject}
           onSettings={(chosen) => navigate(`/p/${chosen.id}`)} />
-        {listed ? (
-          <nav ref={slide} className="nav-column" aria-label={t('shell.nav.label')} data-nav-column={listed} {...tourAnchor('column')}>
+        {listed || awaited ? (
+          <nav ref={slide} className="nav-column" aria-label={t(listed === 'settings' ? 'settings.title' : 'shell.nav.label')} data-nav-column={listed ?? ''} {...tourAnchor('column')}>
             <PullToRefresh target={column} refreshing={refreshing} onRefresh={refresh} />
             {toggleFavorite.isError && <div className="shrink-0 px-2 pt-2"><Banner>
               <span className="block">{t('shell.favorites.error')}</span><span className="mt-1 block text-xs">{toggleFavorite.error.message}</span>
               <span className="mt-1 flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => { if (toggleFavorite.variables) toggleFavorite.mutate(toggleFavorite.variables) }}>{t('editor.retry')}</Button><IconButton size="sm" label={t('common.close')} onClick={() => toggleFavorite.reset()}><X size={14} /></IconButton></span>
             </Banner></div>}
-            {listed === 'activity' ? (
+            {awaited ? (
+              <><ColumnHead title={<Skeleton className="h-4 w-28" />} /><SessionListLoading /></>
+            ) : listed === 'activity' ? (
               <ActivityColumn runningBenchmarks={runningBenchmarks} waitingRuns={waitingRuns} awaiting={activity.awaiting} running={activity.running} unread={activity.unread} decisions={activity.decisions} cutSessions={cutSessions} favorites={activity.favorites} projects={projects ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'notifications' ? (
-              <NotificationsColumn unread={notifications} />
+              <NotificationsColumn />
             ) : listed === 'discussions' ? (
               <DiscussionsColumn conversations={conversations ?? []} toggleFavorite={toggleFavorite} />
             ) : listed === 'pulls' ? (
               <PullsColumn />
-            ) : listed === 'benchmarks' ? (
-              <BenchmarksColumn />
-            ) : listed === 'automations' ? (
-              <AutomationsColumn />
+            ) : listed === 'settings' ? (
+              <SettingsColumn />
             ) : project ? (
               // Keyed: the filter and open archives belong to one project.
               <ProjectColumn key={project.id} project={project} rail={rail} toggleFavorite={toggleFavorite} />
@@ -161,7 +166,7 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
         ) : null}
       </div>
       {/* On the navigation's outer edge, outside the column so it never counts as its content. */}
-      {listed ? <ColumnGrip column={column} /> : null}
+      {listed || awaited ? <ColumnGrip column={column} /> : null}
     </NavChromeContext.Provider>
   )
 }
@@ -173,12 +178,17 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
 function ColumnGrip({ column }: { column: RefObject<HTMLElement | null> }) {
   const t = useTranslate()
   const grip = useRef<HTMLDivElement>(null)
-  const width = () => column.current?.getBoundingClientRect().width ?? null
-  const say = () => {
+  const width = useCallback(() => column.current?.getBoundingClientRect().width ?? null, [column])
+  const say = useCallback(() => {
     const now = width()
     if (now !== null) grip.current?.setAttribute('aria-valuenow', String(Math.round(now)))
-  }
-  useLayoutEffect(say)
+  }, [width])
+  // Told by the browser as it lays the page out: read here, the width would cost a layout for each render.
+  useEffect(() => {
+    const observer = new ResizeObserver(say)
+    if (column.current) observer.observe(column.current)
+    return () => observer.disconnect()
+  }, [column, say])
   const { onPointerDown, onKeyDown } = resizeHandle({
     widthAt: (clientX) => clientX - (column.current?.getBoundingClientRect().left ?? 0),
     current: width,

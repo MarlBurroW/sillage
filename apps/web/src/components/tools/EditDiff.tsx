@@ -39,13 +39,13 @@ export function EditDiff({ path, hunks }: { path: string; hunks: DiffHunk[] }) {
       <DiffHunks hunks={preview.hunks} path={path} wrap />
       {preview.rest > 0 ? (
         <button type="button" data-diff-open className="flex min-h-9 w-full items-center gap-1.5 px-3 pt-1.5 text-left type-13 text-ink-faint">
-          <Maximize2 size={13} className="shrink-0" />
+          <Maximize2 size={13} className="shrink-0 roomy:size-3.5" />
           {t(preview.rest > 1 ? 'tool.diff.more.other' : 'tool.diff.more.one', { count: preview.rest })}
         </button>
       ) : (
         // All of it is here: the sheet only adds room, and the way to the file.
         <button type="button" data-diff-open aria-label={t('tool.diff.open')} className="absolute top-0 right-0 grid size-11 place-items-center text-ink-faint">
-          <span className="grid size-6 place-items-center rounded-md bg-sunken/85"><Maximize2 size={13} /></span>
+          <span className="grid size-6 place-items-center rounded-md bg-sunken/85"><Maximize2 size={13} className="roomy:size-3.5" /></span>
         </button>
       )}
     </div>

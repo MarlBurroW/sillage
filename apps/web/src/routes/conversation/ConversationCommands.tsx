@@ -69,31 +69,31 @@ export function ConversationCommands({
     ? reviewOf({ scope: 'branch', path: tree.path })
     : lastChangeKey ? reviewOf({ scope: 'turn', turnKey: lastChangeKey }) : null
   usePublishSessionCommands([
-    { key: 'find', label: t('conversation.search'), icon: <Search size={15} />, run: () => dialogs.setFindOpen(true) },
+    { key: 'find', label: t('conversation.search'), icon: <Search size={15} className="roomy:size-4" />, run: () => dialogs.setFindOpen(true) },
     ...(canAskAside
-      ? [{ key: 'side-question', label: t('conversation.aside.open'), icon: <MessageCircleQuestion size={15} />, run: () => dialogs.setSideQuestionOpen(true) }]
+      ? [{ key: 'side-question', label: t('conversation.aside.open'), icon: <MessageCircleQuestion size={15} className="roomy:size-4" />, run: () => dialogs.setSideQuestionOpen(true) }]
       : []),
-    ...(isOwner && features('sharing') ? [{ key: 'export', label: t('export.title'), icon: <Share2 size={15} />, run: () => dialogs.setExportOpen(true) }] : []),
+    ...(isOwner && features('sharing') ? [{ key: 'export', label: t('export.title'), icon: <Share2 size={15} className="roomy:size-4" />, run: () => dialogs.setExportOpen(true) }] : []),
     // Summarizing during a turn would discard context still being changed.
     ...(canCompact && !compactBusy && status === 'idle'
-      ? [{ key: 'compact', label: t('conversation.compact.action'), icon: <Shrink size={15} />, run: () => void compact() }]
+      ? [{ key: 'compact', label: t('conversation.compact.action'), icon: <Shrink size={15} className="roomy:size-4" />, run: () => void compact() }]
       : []),
     ...(isOwner && turnOpen
-      ? [{ key: 'interrupt', label: t('composer.interrupt'), icon: <Square size={13} />, run: () => void interruptConversation(conversationId) }]
+      ? [{ key: 'interrupt', label: t('composer.interrupt'), icon: <Square size={13} className="roomy:size-3.5" />, run: () => void interruptConversation(conversationId) }]
       : []),
-    ...(review ? [{ key: 'review', label: t(review.guide ? 'review.open' : 'review.launch.action'), icon: <ListChecks size={15} />, run: review.open }] : []),
-    ...(features('handoff') ? [{ key: 'handoff', label: t('conversation.handoff.menu'), icon: <ArrowRightLeft size={15} />, run: () => dialogs.setHandoffOpen(true) }] : []),
-    ...(canMove ? [{ key: 'move', label: t('conversation.move.title'), icon: <FolderInput size={15} />, run: () => dialogs.setMoveProjectOpen(true) }] : []),
+    ...(review ? [{ key: 'review', label: t(review.guide ? 'review.open' : 'review.launch.action'), icon: <ListChecks size={15} className="roomy:size-4" />, run: review.open }] : []),
+    ...(features('handoff') ? [{ key: 'handoff', label: t('conversation.handoff.menu'), icon: <ArrowRightLeft size={15} className="roomy:size-4" />, run: () => dialogs.setHandoffOpen(true) }] : []),
+    ...(canMove ? [{ key: 'move', label: t('conversation.move.title'), icon: <FolderInput size={15} className="roomy:size-4" />, run: () => dialogs.setMoveProjectOpen(true) }] : []),
     ...(!conversation.projectId
-      ? [{ key: 'create-project', label: t('discussions.project.create'), icon: <FolderPlus size={15} />, run: () => dialogs.setCreateProjectOpen(true) }]
+      ? [{ key: 'create-project', label: t('discussions.project.create'), icon: <FolderPlus size={15} className="roomy:size-4" />, run: () => dialogs.setCreateProjectOpen(true) }]
       : []),
     ...(conversation.card && features('board')
-      ? [{ key: 'card-show', label: t('conversation.card.show', { number: conversation.card.number }), icon: <SquareKanban size={15} />, run: showCard }]
+      ? [{ key: 'card-show', label: t('conversation.card.show', { number: conversation.card.number }), icon: <SquareKanban size={15} className="roomy:size-4" />, run: showCard }]
       : []),
-    { key: 'turns', label: t('toolbar.tool.turns'), icon: <ListTree size={15} />, run: () => dialogs.setTurnsOpen(true) },
-    { key: 'details', label: t('conversation.meta.details'), icon: <Info size={15} />, run: () => dialogs.setMetaOpen(true) },
-    { key: 'usage', label: t('conversation.usage.title'), icon: <GaugeCircle size={15} />, run: () => dialogs.setUsageOpen(true) },
-    { key: 'instructions', label: t(conversation.projectId ? 'search.session.instructions' : 'discussions.context'), icon: <FileText size={15} />, run: () => dialogs.setInstructionsOpen(true) },
+    { key: 'turns', label: t('toolbar.tool.turns'), icon: <ListTree size={15} className="roomy:size-4" />, run: () => dialogs.setTurnsOpen(true) },
+    { key: 'details', label: t('conversation.meta.details'), icon: <Info size={15} className="roomy:size-4" />, run: () => dialogs.setMetaOpen(true) },
+    { key: 'usage', label: t('conversation.usage.title'), icon: <GaugeCircle size={15} className="roomy:size-4" />, run: () => dialogs.setUsageOpen(true) },
+    { key: 'instructions', label: t(conversation.projectId ? 'search.session.instructions' : 'discussions.context'), icon: <FileText size={15} className="roomy:size-4" />, run: () => dialogs.setInstructionsOpen(true) },
   ])
   return null
 }

@@ -1,6 +1,8 @@
 import './helpers/storage'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Fragment, createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState } from '@sillage/protocol/chat-state'
 import { statusPieces } from '../src/components/chat/status-bar/pieces'
@@ -10,7 +12,7 @@ import { mergeLiveWindow, type StatusData } from '../src/lib/status-data'
 
 test('an account that never chose gets the default line, then every other item switched off', () => {
   const items = resolveStatusBar(null)
-  assert.deepEqual(items.filter((item) => item.on).map((item) => item.key), DEFAULT_STATUS_BAR.map((item) => item.key))
+  assert.deepEqual(items.filter((item) => item.on).map((item) => item.key), DEFAULT_STATUS_BAR.filter((item) => item.on).map((item) => item.key))
   assert.equal(items.length, STATUS_ITEMS.length)
   assert.deepEqual(new Set(items.map((item) => item.key)), new Set(STATUS_ITEMS.map((spec) => spec.key)))
 })
@@ -114,6 +116,16 @@ test('an item without a value hides instead of showing zero', () => {
   }
   assert.deepEqual(ids(statusPieces(item('agents'), { ...data, subAgents: ['Explore'] }, context)), ['agents'])
   assert.deepEqual(ids(statusPieces(item('tokens', { on: false }), { ...data, tokens: { ...data.tokens, input: 5 } }, context)), [])
+})
+
+test('a count of tokens says its unit in full, abbreviated on the phone layout only', () => {
+  const read = (key: 'tokens' | 'lastTurn', phone: boolean) => {
+    const [piece] = statusPieces(item(key), { ...data, tokens: { ...data.tokens, input: 25_600 }, lastTurnTokens: 5_800 }, { ...context, phone })
+    return renderToStaticMarkup(createElement(Fragment, null, piece?.value)).replace(/<[^>]+>/g, '')
+  }
+  assert.match(read('tokens', false), /^25\.6\s?K tokens$/i)
+  assert.match(read('tokens', true), /^25\.6\s?K tok$/i)
+  assert.match(read('lastTurn', false), / tokens$/)
 })
 
 test('the shortcut reminder stays off touch-sized screens and keeps the far right', () => {

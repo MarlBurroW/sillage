@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { menuKey } from '../components/ui/Menu'
 import { giveFocus, lastGestureWasKey } from './focus-ring'
 import { layerOpen, pressed, windowOpen } from './shortcuts'
 
@@ -74,6 +75,12 @@ const LAYER = '[role=menu], [role=listbox], [role=dialog], [role=alertdialog], [
 
 interface Held { node: HTMLElement; trail: HTMLElement[] }
 
+function around(node: HTMLElement): HTMLElement[] {
+  const trail: HTMLElement[] = []
+  for (let box = node.parentElement; box && box !== document.body; box = box.parentElement) trail.push(box)
+  return trail
+}
+
 const nowhere = () => document.activeElement === null || document.activeElement === document.body
 
 /**
@@ -120,10 +127,10 @@ export function useFrameFocus(enabled: boolean, pathname: string): void {
 
     const onFocusIn = ({ target }: FocusEvent) => {
       if (!(target instanceof HTMLElement)) return
-      const trail: HTMLElement[] = []
-      for (let box = target.parentElement; box && box !== document.body; box = box.parentElement) trail.push(box)
-      held = { node: target, trail }
-      if (!target.closest(LAYER)) behind = held
+      held = { node: target, trail: around(target) }
+      // The mouse opens a menu without giving its key the focus: a window opened from there still goes back to it.
+      const from = menuKey(target)
+      if (from instanceof HTMLElement && from !== document.body && !from.closest(LAYER)) behind = from === target ? held : { node: from, trail: around(from) }
       const region = regionOf(target)
       if (region) left.set(region, target)
     }

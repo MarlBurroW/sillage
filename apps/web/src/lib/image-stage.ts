@@ -1,4 +1,5 @@
 import { AT_REST, clampZoom, MAX_ZOOM, pinchedZoom, stretched, within, zoomAround, type Size, type View } from './image-view'
+import { lessMotion } from './less-motion'
 import { releaseVelocity, rubberBand, type PanPoint, type PanSample } from './momentum-pan'
 import { leaves } from './use-sheet-drag'
 
@@ -69,7 +70,6 @@ export function watchStage(options: StageOptions): { stage: Stage; stop: () => v
   let tap: { at: PanPoint; timer: ReturnType<typeof setTimeout> } | null = null
   let touching = false
 
-  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   const size = (): Size => ({ width: stage.clientWidth, height: stage.clientHeight })
   /** A point of the screen, from the middle of the stage. */
   const seen = (event: { clientX: number; clientY: number }): PanPoint => {
@@ -90,7 +90,7 @@ export function watchStage(options: StageOptions): { stage: Stage; stop: () => v
       place(start)
       void node.offsetWidth
     }
-    node.style.transition = still() ? 'none' : `transform ${ms}ms ${ms === THROWN.ms ? THROWN.ease : SOFT}`
+    node.style.transition = lessMotion() ? 'none' : `transform ${ms}ms ${ms === THROWN.ms ? THROWN.ease : SOFT}`
     place(to)
     options.onZoom(to.zoom)
   }
@@ -105,7 +105,7 @@ export function watchStage(options: StageOptions): { stage: Stage; stop: () => v
 
   const slide = (to: number, ms = 0) => {
     offset = to
-    track.style.transition = ms && !still() ? `translate ${ms}ms ${SOFT}` : 'none'
+    track.style.transition = ms && !lessMotion() ? `translate ${ms}ms ${SOFT}` : 'none'
     track.style.translate = to ? `${to}px 0` : ''
   }
   const span = () => stage.clientWidth + GAP_PX
@@ -125,7 +125,7 @@ export function watchStage(options: StageOptions): { stage: Stage; stop: () => v
     turned()
     if (!options.has(step)) return
     slide(-step * span(), ms)
-    turning = { step, timer: setTimeout(turned, still() ? 0 : ms) }
+    turning = { step, timer: setTimeout(turned, lessMotion() ? 0 : ms) }
   }
 
   const settle = () => {

@@ -10,11 +10,9 @@ import { useProjectFolders } from '../../lib/project-folders'
 import { useTreeLevel } from '../../lib/tree'
 import { decodeScope, type WorkspaceScope } from '../../lib/workspace-scope'
 import { DirectoryPicker } from '../DirectoryPicker'
-import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui'
-
-function folderName(path: string) {
-  return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
-}
+import { usePhoneLayout } from '../../lib/viewport'
+import { folderName } from '../../lib/typed-path'
+import { Menu, MenuItem, MenuLabel, MenuSeparator, StripButton } from '../ui'
 
 export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackPath }: {
   scope: WorkspaceScope
@@ -36,6 +34,7 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
   const currentPath = selected?.path ?? rootPath
   const rootLabel = t(decodeScope(scope).kind === 'project' ? 'panel.folder.project' : 'panel.folder.session')
   const name = folderName(currentPath) || rootLabel
+  const phone = usePhoneLayout()
 
   function showFolder(folder: ExplorerFolderDto | ProjectFolderDto | null) {
     openFolder.reset()
@@ -45,19 +44,23 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
 
   return <>
     <Menu align="start" scrollable onOpenChange={open => { if (open && projectId) void folders.refetch() }} trigger={
-      <button type="button" disabled={openFolder.isPending} title={currentPath || rootLabel}
+      phone ? <button type="button" disabled={openFolder.isPending} title={currentPath || rootLabel}
         aria-label={t('panel.folder.switch', { name })}
-        className="flex min-h-6 max-w-full items-center gap-1 rounded text-xs text-ink-soft hover:text-ink focus-visible:outline-accent phone:hit phone:min-h-0 phone:text-inherit phone:text-ink-faint">
+        className="hit flex max-w-full items-center gap-1 rounded text-ink-faint focus-visible:outline-accent">
         {openFolder.isPending ? <LoaderCircle size={12} className="shrink-0 animate-spin" /> : <Folder size={12} className="shrink-0" />}
         <span className="truncate">{name}</span><ChevronDown size={12} className="shrink-0" />
-      </button>
+      </button> : (
+        // The folder one starts from by its role, any other by its name.
+        <StripButton icon={openFolder.isPending ? <LoaderCircle className="animate-spin" /> : <Folder />} label={t('panel.folder.change')} value={selected ? name : rootLabel} on={false} opens
+          disabled={openFolder.isPending} data-folder-shown={currentPath || undefined} />
+      )
     }>
       <ShowOnDiskItem path={currentPath} />
       {outsideFiles ? <>
-        <MenuItem icon={<FolderSearch size={15} />} onSelect={() => setPicking(true)}>{t('panel.folder.open')}</MenuItem>
+        <MenuItem icon={<FolderSearch size={15} className="roomy:size-4" />} onSelect={() => setPicking(true)}>{t('panel.folder.open')}</MenuItem>
         <MenuSeparator />
       </> : null}
-      <MenuItem icon={selected ? <Folder size={15} /> : <Check size={15} />} onSelect={() => showFolder(null)}>
+      <MenuItem icon={selected ? <Folder size={15} className="roomy:size-4" /> : <Check size={15} className="roomy:size-4" />} onSelect={() => showFolder(null)}>
         <FolderLabel name={rootLabel} path={rootPath} />
       </MenuItem>
       {[
@@ -66,7 +69,7 @@ export function FolderSwitcher({ scope, projectId, selected, rootPath: fallbackP
       ].filter(group => group.folders.length).map(group => <Fragment key={group.label}>
         <MenuLabel>{group.label}</MenuLabel>
         {group.folders.map(folder => <MenuItem key={folder.id}
-          icon={folder.id === selected?.id ? <Check size={15} /> : <Folder size={15} />}
+          icon={folder.id === selected?.id ? <Check size={15} className="roomy:size-4" /> : <Folder size={15} className="roomy:size-4" />}
           onSelect={() => showFolder(folder)}>
           <FolderLabel name={folderName(folder.path)} path={folder.path} />
         </MenuItem>)}

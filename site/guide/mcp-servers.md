@@ -28,7 +28,7 @@ agent's context. A project's servers are on in all its conversations.
 
 1. Open **Settings › MCP servers** for a global server, or
    **Project settings › MCP** for a project server.
-2. Click **Declare a server**.
+2. Click **New server** (**Declare a server** on a phone).
 3. Give it a **Name**: letters, digits, hyphens and underscores. The CLI prefixes
    the server's tools with it.
 4. Choose the **Transport**:

@@ -2,9 +2,11 @@ import { Bot, ChevronRight, FileCode, Folder } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { AgentInfoDto } from '@sillage/protocol'
 import { mentionPath, type FileMatchDto } from '../../lib/files'
-import { cx } from '../ui'
+import { cx, IconButton } from '../ui'
 import { TooltipButton } from '../ui/Tooltip'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
+import { SuggestionList } from './SuggestionList'
 
 /**
  * Mention suggestions above the input because phone keyboards would hide lists beneath it.
@@ -41,6 +43,22 @@ export function MentionPicker({
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView({ block: 'nearest' })
   }, [active])
+
+  if (!usePhoneLayout()) {
+    return <SuggestionList label={t(agents.length ? 'mention.picker.ariaAgents' : 'mention.picker.aria')} active={active} onHover={onHover}
+      empty={loading ? null : t(failed ? 'mention.picker.error' : 'mention.picker.empty')}
+      onPick={(index) => { const agent = agents[index]; if (agent) onPickAgent?.(agent); else onPick(files[index - agents.length]!) }}
+      items={[
+        ...agents.map((agent) => ({ key: `agent:${agent.name}`, icon: <Bot size={16} />, name: `@${agent.name}`, detail: agent.description || t('mention.picker.agent') })),
+        ...files.map((file) => ({
+          key: mentionPath(file), icon: file.isDirectory ? <Folder size={16} /> : <FileCode size={16} />,
+          name: file.isDirectory ? `${file.name}/` : file.name, detail: mentionPath(file), mono: 'detail' as const,
+          aside: file.isDirectory ? (
+            <IconButton size="sm" tabIndex={-1} label={t('mention.picker.open')} onMouseDown={(event) => { event.preventDefault(); onOpen(file) }}><ChevronRight size={14} /></IconButton>
+          ) : undefined,
+        })),
+      ]} />
+  }
 
   if (!loading && files.length === 0 && agents.length === 0) {
     return (

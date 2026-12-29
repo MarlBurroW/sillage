@@ -218,7 +218,8 @@ export function accountListQuery<A extends ExtraAccountAgent>(agent: A) {
 /**
  * One CLI's accounts, as the server lists them and as summaries. `agent` may change between renders
  * (a draft switching CLI): one query keyed by the CLI follows it, where screens used to call one
- * hook per CLI and pick by name. Null reads nothing.
+ * hook per CLI and pick by name. Null reads nothing. `query` is for the page that lists them, which
+ * says why there are none.
  */
 export function useAgentAccounts<A extends ExtraAccountAgent>(agent: A | null, enabled = true) {
   const query = useQuery({
@@ -229,7 +230,7 @@ export function useAgentAccounts<A extends ExtraAccountAgent>(agent: A | null, e
   })
   const accounts = query.data?.accounts
   const summaries = useMemo(() => (agent !== null && accounts ? summarize(agent, accounts) : undefined), [agent, accounts])
-  return { accounts, summaries }
+  return { accounts, summaries, query }
 }
 
 /**

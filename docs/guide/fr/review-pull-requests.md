@@ -1,5 +1,5 @@
 ---
-source: 0798db017273
+source: a0b08ab1c625
 title: Relire les pull requests GitHub
 nav: Relire les pull requests
 summary: Retrouve les pull requests qui attendent ta revue dans tous tes dépôts, lis-les, commente des lignes et envoie ton verdict sans quitter Sillage.
@@ -26,15 +26,17 @@ Ouvre {{ui:settings.title > settings.section.git}} et ajoute un jeton github.com
 | {{ui:pulls.tab.mine}} | Tes pull requests ouvertes, avec ce qui les retient : conflits, contrôles en échec, modifications demandées. |
 | {{ui:pulls.tab.all}} | Toutes les pull requests ouvertes des dépôts de tes projets, plus les deux listes précédentes. |
 
-Les lignes sont groupées par projet. {{ui:pulls.search}} en retrouve une par titre, auteur, branche, numéro ou dépôt. Les listes s’actualisent environ toutes les trois minutes tant que Sillage est ouvert ; {{ui:pulls.refresh}} interroge tout de suite.
+Les lignes sont groupées par projet ; sur un ordinateur, les deux premières listes le sont par ce que chaque pull request attend. {{ui:pulls.search}} en retrouve une par titre, auteur, branche, numéro ou dépôt. Les listes s’actualisent environ toutes les trois minutes tant que Sillage est ouvert ; {{ui:pulls.refresh}} interroge tout de suite.
+
+Sur un ordinateur, la colonne réduit la liste à un projet ou à un dépôt. Une fois une pull request ouverte, elle garde la liste à côté, pour passer à la suivante.
 
 Un projet dont l’`origin` est sur GitHub a aussi une vue {{ui:pulls.title}} sous son nom, limitée à son dépôt.
 
 ## Lire et envoyer une revue
 
-1. Ouvre une pull request. {{ui:pulls.talk}} montre ses contrôles, sa description et les échanges, du plus ancien au plus récent. Réponds à un fil ou ajoute un commentaire général : les deux partent aussitôt.
+1. Ouvre une pull request. {{ui:pulls.talk}} montre ses contrôles, sa description et les échanges, du plus ancien au plus récent. Réponds à un fil ou ajoute un commentaire général : les deux partent aussitôt sur GitHub, avec leur bouton ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> (<kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac).
 2. Ouvre {{ui:pulls.files}} et clique sur une ligne pour écrire une remarque. Celles des autres s’affichent sous leur ligne.
-3. Tes remarques restent sur cet appareil jusqu’à l’envoi, même après un rechargement. La barre du bas les compte.
+3. Tes remarques restent sur cet appareil jusqu’à l’envoi, même après un rechargement. Le bouton {{ui:pulls.finish}} les compte.
 4. Clique sur {{ui:pulls.finish}}, ajoute un message si tu veux, puis choisis {{ui:pulls.choice.comment}}, {{ui:pulls.choice.approve}} ou {{ui:pulls.choice.requestChanges}}. GitHub exige un message pour ce dernier.
 
 Une revue porte sur le commit que tu as lu. Si de nouveaux commits arrivent entre-temps, Sillage refuse de les approuver sans lecture. Une remarque dont la ligne a changé part dans le message.
@@ -60,7 +62,7 @@ Pour voir le changement tourner, ou le faire corriger, clique sur {{ui:pulls.han
 
 1. Choisis {{ui:pulls.handoff.test}} pour faire lancer les tests et comparer le changement à sa description, ou {{ui:pulls.handoff.fix}} pour le faire corriger et commiter sur une branche locale.
 2. Choisis le CLI, le modèle et les permissions, et ajoute une consigne si tu veux. Une correction peut emporter tes remarques pas encore envoyées ; elles restent dans ta revue.
-3. Clique sur {{ui:board.launch.submit}}. La session apparaît au-dessus des onglets et tu peux continuer à lire.
+3. Clique sur {{ui:board.launch.submit}}. La session apparaît avec les liens de la pull request ({{ui:pulls.inSillage}}, à droite de la discussion, sur un ordinateur ; au-dessus des onglets sur un téléphone) et tu peux continuer à lire.
 
 L’agent travaille dans un worktree sur le commit de la pull request, celui d’un fork aussi, dans une branche nommée `pr-482` pour le numéro 482. Un lancement suivant reprend ce worktree si aucune session n’y travaille et s’il peut contenir le dernier commit. L’agent a pour consigne de ne rien publier sur GitHub sans ton accord. Les six CLI en sont capables, ainsi que les agents ajoutés par ton administrateur. Le dépôt doit être un projet dans Sillage.
 
@@ -69,7 +71,7 @@ L’agent travaille dans un worktree sur le commit de la pull request, celui d�
 
 ## La lier à une carte
 
-{{ui:pulls.card.link}}, au-dessus des onglets, rattache la pull request à une carte du board du projet, ou en crée une. La carte montre alors la pull request et son état, et {{ui:pulls.card.add}} fait la même chose depuis la carte. Une pull request ouverte par une session de la carte y apparaît d’elle-même quand Sillage la suit. Si une seule carte du projet est liée, une session lancée depuis la pull request la rejoint.
+{{ui:pulls.card.link}}, au même endroit, rattache la pull request à une carte du board du projet, ou en crée une. La carte montre alors la pull request et son état, et {{ui:pulls.card.add}} fait la même chose depuis la carte. Une pull request ouverte par une session de la carte y apparaît d’elle-même quand Sillage la suit. Si une seule carte du projet est liée, une session lancée depuis la pull request la rejoint.
 
 ## Fusionner les tiennes
 

@@ -1,5 +1,5 @@
 import { EffortSlider } from './EffortSlider'
-import { TooltipButton } from '../ui/Tooltip'
+import { Tooltip, TooltipButton } from '../ui/Tooltip'
 import {
   closestCenter,
   DndContext,
@@ -8,14 +8,18 @@ import {
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Check, ChevronLeft, ChevronRight, GripVertical, Pin, PinOff, Plug, RefreshCw, Search, X } from 'lucide-react'
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronLeft, ChevronRight, GripVertical, Pin, PinOff, Plug, PlugZap, RefreshCw, Search, X } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useDragSaid } from '../../lib/drag-said'
 import { DRAG_GRIP, useDragSensors } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
+import { useRovingFocus } from '../../lib/roving-focus'
 import { matchesModelQuery } from '../../lib/model-search'
 import { fieldAttributes } from '../../lib/field-kind'
-import { cx, InfoHint, Switch } from '../ui'
-import { MODEL_EFFORT_KEYS, pinnedExtras, type SettingCompanion, type SettingGroup } from './ComposerSettings'
+import { usePhoneLayout } from '../../lib/viewport'
+import { CutText, cx, IconButton, InfoHint, Switch } from '../ui'
+import { mcpSaid, type McpControlProps } from './McpControl'
+import { MODEL_EFFORT_KEYS, pinnedExtras, useSurfaceEscape, type SettingCompanion, type SettingGroup } from './ComposerSettings'
 
 interface SettingsPanelProps {
   groups: SettingGroup[]
@@ -24,7 +28,7 @@ interface SettingsPanelProps {
   onPinnedChange?: (next: string[]) => void
   disabled?: boolean
   /** MCP is multi-select and renders its own view. */
-  extra?: ReactNode
+  extra?: ReactElement<McpControlProps> | null
   feedback?: ReactNode
   /** Footer control saving these settings as the CLI's defaults; the immediacy note otherwise. */
   defaults?: ReactNode
@@ -42,6 +46,7 @@ const MCP_VIEW = '__mcp'
  */
 export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, extra, feedback, defaults, onDone, onClose }: SettingsPanelProps) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const [view, setView] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
   // Restore focus to the originating row on return, or keyboard navigation would restart at the top
@@ -52,6 +57,8 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
     setView(key)
   }
   const back = () => setView(null)
+  // Escape goes back one level before it closes.
+  useSurfaceEscape(view === null ? null : back)
   useEffect(() => {
     if (view !== null || !returnTo.current) return
     // The key of an added agent's option holds the ID that agent gave it, whatever is in there.
@@ -89,7 +96,12 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
     onPinnedChange(arrayMove(pinned, pinned.indexOf(from), pinned.indexOf(to)))
   }
 
-  const footer = (
+  const footer = !phone ? (
+    <>
+      {feedback ? <div className="shrink-0 px-2 pt-1">{feedback}</div> : null}
+      {defaults ? <footer className="set-foot">{defaults}</footer> : null}
+    </>
+  ) : (
     <>
       {feedback ? <div className="shrink-0 border-t border-line px-3 pt-2">{feedback}</div> : null}
       <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-4 pt-3 pb-[max(0.75rem,var(--sg-safe-bottom))]">
@@ -107,14 +119,14 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
         <SettingsHeading title={detail.label} onClose={onClose} onBack={back}
           action={detail.refresh ? <RefreshButton group={detail} refresh={detail.refresh} />
             : togglePin && !fixed.includes(detail) ? <PinButton group={detail} pinned={pinnedKeys.has(detail.key)} onToggle={togglePin} /> : null} />
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
-          {detail.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{detail.notice}</p> : null}
-          {/* Selection returns to the overview, confirming the applied value and allowing the next setting. */}
+        <SettingsBody>
+          <SettingNotice group={detail} />
+          {/* In a phone's sheet a choice goes back to the overview, which shows it applied. Beside its key the list stays: choices are compared there. */}
           {detail.key === 'effort'
             ? <EffortSlider group={detail} model={groups.find((group) => group.key === 'model')} disabled={disabled} />
             : <SettingOptions group={detail} disabled={disabled} compact={detail.key === 'mode'} focusSearch
-                onPick={(value) => { detail.onChange(value); back() }} />}
-        </div>
+                onPick={(value) => { detail.onChange(value); if (phone) back() }} />}
+        </SettingsBody>
         {footer}
       </>
     )
@@ -124,7 +136,46 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
     return (
       <>
         <SettingsHeading title={t('cliDefaults.mcp.label')} onClose={onClose} onBack={back} />
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{extra}</div>
+        {phone ? <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{extra}</div> : <SettingsList rows=".set-server" tall>{extra}</SettingsList>}
+        {footer}
+      </>
+    )
+  }
+
+  if (!phone) {
+    const rows = [...fixed, ...others]
+    return (
+      <>
+        <SettingsHeading title={t('composer.settings.title')} onClose={onClose} />
+        <div ref={list} data-pinning={togglePin && groups.some((group) => !fixed.includes(group)) ? '' : undefined} className="contents"><SettingsList rows=".set-row" tall>
+          {pinnedGroups.length > 0 && togglePin ? (
+            <section aria-labelledby="settings-pinned">
+              <h3 id="settings-pinned" className="set-title">{t('composer.settings.pinnedSection')}</h3>
+              <PinnedList groups={pinnedGroups} disabled={disabled} onOpen={open} onTogglePin={togglePin} onMove={move} />
+            </section>
+          ) : null}
+          <section aria-labelledby={pinnedGroups.length > 0 ? 'settings-others' : undefined}>
+            {pinnedGroups.length > 0 ? <h3 id="settings-others" className="set-title">{t('composer.settings.otherSection')}</h3> : null}
+            <ul className="flex flex-col">
+              {rows.map((group) => (
+                <li key={group.key}>
+                  <SettingRow group={group} disabled={disabled} onOpen={open} onTogglePin={fixed.includes(group) ? undefined : togglePin} pinned={false} />
+                </li>
+              ))}
+              {extra ? (
+                <li className="set-row">
+                  <button type="button" data-setting-row={MCP_VIEW} onClick={() => open(MCP_VIEW)} className="set-opt"
+                    aria-label={t('composer.settings.quick', { setting: t('cliDefaults.mcp.label'), value: mcpSaid(extra.props) })}>
+                    <span className="set-icon"><PlugZap size={16} /></span>
+                    <span className="set-name">{t('cliDefaults.mcp.label')}</span>
+                    <span className="set-value">{mcpSaid(extra.props)}</span>
+                    <ChevronRight size={14} className="set-chevron" />
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+          </section>
+        </SettingsList></div>
         {footer}
       </>
     )
@@ -229,21 +280,12 @@ function PinnedList({ groups, disabled, onOpen, onTogglePin, onMove }: {
   const sensors = useDragSensors({ keyboard: sortableKeyboardCoordinates })
   const label = (key: unknown) => groups.find((group) => group.key === key)?.label ?? String(key)
   const position = (key: unknown) => groups.findIndex((group) => group.key === key) + 1
+  const said = useDragSaid({ name: label, position, instructions: t('composer.settings.reorder.instructions') })
   const onDragEnd = (event: DragEndEvent) => {
     if (event.over && event.active.id !== event.over.id) onMove(String(event.active.id), String(event.over.id))
   }
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}
-      accessibility={{
-        screenReaderInstructions: { draggable: t('composer.settings.reorder.instructions') },
-        announcements: {
-          onDragStart: ({ active }) => t('composer.settings.reorder.picked', { setting: label(active.id) }),
-          onDragOver: ({ active, over }) => over ? t('composer.settings.reorder.moved', { setting: label(active.id), position: String(position(over.id)) }) : undefined,
-          onDragEnd: ({ active, over }) => over ? t('composer.settings.reorder.dropped', { setting: label(active.id), position: String(position(over.id)) }) : undefined,
-          onDragCancel: ({ active }) => t('composer.settings.reorder.cancelled', { setting: label(active.id) }),
-        },
-      }}
-    >
+    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd} accessibility={said}>
       <SortableContext items={groups.map((group) => group.key)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col">
           {groups.map((group) => (
@@ -263,7 +305,19 @@ function SortableRow({ group, disabled, onOpen, onTogglePin, sortable }: {
   sortable: boolean
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: group.key, disabled: !sortable })
+  if (!phone) return (
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-dragged={isDragging || undefined} className="set-pinned">
+      {/* In the icon's place under the pointer, so that no row stands further in than the others. */}
+      {sortable ? (
+        <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} {...DRAG_GRIP} aria-label={t('composer.settings.reorder', { setting: group.label })} className="set-grip">
+          <GripVertical size={16} />
+        </button>
+      ) : null}
+      <SettingRow group={group} disabled={disabled} onOpen={onOpen} onTogglePin={onTogglePin} pinned />
+    </li>
+  )
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cx('relative flex items-center', isDragging && 'z-10 rounded-md bg-surface shadow-pop')}
@@ -296,6 +350,34 @@ function SettingRow({ group, disabled, onOpen, onTogglePin, pinned }: {
   const caution = current?.tone === 'caution'
   const binary = group.active !== undefined
   const other = binary ? group.options.find((option) => option.value !== group.value && !option.disabled) : undefined
+  const phone = usePhoneLayout()
+  if (!phone) {
+    const name = <>
+      <span className="set-icon">{group.icon}</span>
+      <span className="set-name">{group.label}</span>
+    </>
+    const label = [t('composer.settings.quick', { setting: group.label, value }), group.notice].filter(Boolean).join('. ')
+    const tone = caution || group.notice ? 'caution' : undefined
+    return (
+      <div className="set-row">
+        <Tooltip label={group.notice} disabled={!group.notice} side="left">{binary ? (
+          <button type="button" role="switch" aria-checked={group.value === group.active} data-setting-row={group.key} aria-label={label}
+            disabled={disabled || !other} onClick={() => { if (other) group.onChange(other.value) }} className="set-opt">
+            {name}
+            <span className="set-value" data-tone={tone}>{value}</span>
+            <span aria-hidden className="set-switch" data-tone={tone} />
+          </button>
+        ) : (
+          <button type="button" data-setting-row={group.key} disabled={disabled} aria-label={label} onClick={() => onOpen(group.key)} className="set-opt">
+            {name}
+            <span className="set-value" data-tone={tone}>{value}</span>
+            <ChevronRight size={14} className="set-chevron" />
+          </button>
+        )}</Tooltip>
+        {onTogglePin ? <PinButton group={group} pinned={pinned} onToggle={onTogglePin} /> : null}
+      </div>
+    )
+  }
   const body = (
     <>
       <span className={cx('flex size-5 shrink-0 items-center justify-center', caution ? 'text-caution' : 'text-accent')}>{group.icon}</span>
@@ -337,6 +419,8 @@ function SettingRow({ group, disabled, onOpen, onTogglePin, pinned }: {
 function PinButton({ group, pinned, onToggle }: { group: SettingGroup; pinned: boolean; onToggle: (key: string) => void }) {
   const t = useTranslate()
   const label = t(pinned ? 'composer.settings.unpin' : 'composer.settings.pin', { setting: group.label })
+  const phone = usePhoneLayout()
+  if (!phone) return <IconButton size="sm" label={label} aria-pressed={pinned} onClick={() => onToggle(group.key)} className="set-pin">{pinned ? <PinOff size={14} /> : <Pin size={14} />}</IconButton>
   return (
     <TooltipButton type="button" aria-pressed={pinned} aria-label={label} title={label} onClick={() => onToggle(group.key)}
       className={cx('flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent',
@@ -350,6 +434,8 @@ function PinButton({ group, pinned, onToggle }: { group: SettingGroup; pinned: b
 /** Heading action rereading a group's options from the CLI. */
 export function RefreshButton({ group, refresh }: { group: SettingGroup; refresh: NonNullable<SettingGroup['refresh']> }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  if (!phone) return <IconButton size="sm" label={t('composer.setting.refresh', { setting: group.label })} disabled={refresh.busy} onClick={refresh.run}><RefreshCw size={14} className={cx(refresh.busy && 'animate-spin')} /></IconButton>
   return (
     <TooltipButton type="button" onClick={refresh.run} disabled={refresh.busy} aria-label={t('composer.setting.refresh', { setting: group.label })}
       className="flex size-11 shrink-0 items-center justify-center rounded-md text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
@@ -358,13 +444,46 @@ export function RefreshButton({ group, refresh }: { group: SettingGroup; refresh
   )
 }
 
-export function SettingsHeading({ title, onClose, onBack, action }: { title: string; onClose: () => void; onBack?: () => void; action?: ReactNode }) {
+/** What scrolls between the heading of a setting and its foot. Beside a key, the list does it by itself, under its search. */
+export function SettingsBody({ last = false, children }: {
+  /** Nothing stands under it: it keeps the room of the screen's edge itself. */
+  last?: boolean
+  children: ReactNode
+}) {
+  const phone = usePhoneLayout()
+  return phone ? <div className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain p-3', last && 'pb-[max(0.75rem,var(--sg-safe-bottom))]')}>{children}</div> : children
+}
+
+/** What scrolls in a panel beside its key: one Tab stop, and the arrows from line to line. */
+export function SettingsList({ rows, items, tall = false, children }: { rows?: string; items?: string; tall?: boolean; children: ReactNode }) {
+  const list = useRovingFocus<HTMLDivElement>({ rows, items, others: Boolean(rows) })
+  return <div ref={list} className={cx('set-list', tall && 'set-list-tall')}>{children}</div>
+}
+
+/** What holds the chosen value back, over the values. */
+export function SettingNotice({ group }: { group: SettingGroup }) {
+  const phone = usePhoneLayout()
+  if (!group.notice) return null
+  return <p className={cx('text-xs sg-notice sg-notice-caution sg-notice-message', phone ? 'mb-2' : 'mx-3 mb-2')}>{group.notice}</p>
+}
+
+export function SettingsHeading({ title, hint, onClose, onBack, action }: { title: string; hint?: ReactNode; onClose: () => void; onBack?: () => void; action?: ReactNode }) {
   const t = useTranslate()
   const heading = useRef<HTMLHeadingElement>(null)
   // Move focus into details because the opening button disappears and screen readers need the new location.
+  const phone = usePhoneLayout()
+  const inside = Boolean(onBack)
   useEffect(() => {
-    if (onBack) heading.current?.focus({ preventScroll: true })
-  }, [onBack, title])
+    if (inside) heading.current?.focus({ preventScroll: true })
+  }, [inside, title])
+  // Beside its key on a larger screen: a click elsewhere or Escape closes it, as any menu.
+  if (!phone) return (
+    <header className="set-head">
+      {onBack ? <IconButton size="sm" label={t('composer.settings.back')} onClick={onBack} className="-ml-2"><ChevronLeft size={16} /></IconButton> : null}
+      <h2 ref={heading} tabIndex={-1} data-settings-heading>{title}{hint ? <InfoHint label={title}>{hint}</InfoHint> : null}</h2>
+      {action}
+    </header>
+  )
   return (
     <header data-sheet-handle className={cx('flex shrink-0 items-center gap-1 border-b border-line py-2 pr-2', onBack ? 'pl-1' : 'pl-4')}>
       {onBack ? (
@@ -388,6 +507,13 @@ export function isSearchableModels(group: SettingGroup): boolean {
   return group.key === 'model' && group.options.length > SEARCHABLE_MODEL_COUNT
 }
 
+/** A gateway lists hundreds of models: a tooltip mounted per line would be paid at each opening. */
+const MANY = 100
+
+function Words({ text, plain, className }: { text: string; plain: boolean; className?: string }) {
+  return plain ? <span className={cx('truncate', className)}>{text}</span> : <CutText text={text} className={className} />
+}
+
 /** Arrows navigate; Enter/Space choose without accidental closure. */
 export function SettingOptions({ group, onPick, disabled = false, compact = false, dense = false, focusSearch = false }: {
   group: SettingGroup
@@ -409,6 +535,7 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
     : group.options
   const items = useRef<(HTMLButtonElement | null)[]>([])
   const search = useRef<HTMLInputElement>(null)
+  const phone = usePhoneLayout()
   useEffect(() => {
     if (focusSearch && searchable && !window.matchMedia('(pointer: coarse)').matches) search.current?.focus({ preventScroll: true })
   // Only on mount: a catalog refresh must not pull focus back from the list.
@@ -431,6 +558,8 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
     const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0
     if (step !== 0) {
       event.preventDefault()
+      // From the first line, back to the field the list hangs from.
+      if (!phone && searchable && step < 0 && index === selectable[0]) return search.current?.focus()
       const next = selectable[(selectable.indexOf(index) + step + selectable.length) % selectable.length]
       if (next !== undefined) items.current[next]?.focus()
     } else if (event.key === 'Home' || event.key === 'End') {
@@ -440,24 +569,63 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
     }
   }
 
+  const onSearchKey = (event: React.KeyboardEvent) => {
+    // The current one, which stands in sight, unless a search leaves it out.
+    const first = !phone && !searching ? tabIndex : selectable[0]
+    if (first === undefined) return
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      items.current[first]?.focus()
+    } else if (event.key === 'Enter' && searching) {
+      // The first match is the obvious target once the list is narrowed.
+      event.preventDefault()
+      onPick(options[first]!.value)
+    }
+  }
+
+  if (!phone) return (
+    <>
+      {searchable ? (
+        <label className="set-find">
+          <Search size={14} aria-hidden="true" />
+          <input {...fieldAttributes('search')} ref={search} type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onSearchKey} data-kept
+            aria-label={t('composer.settings.searchModels')} placeholder={t('composer.settings.searchModels')} />
+        </label>
+      ) : null}
+      {options.length === 0 ? <p className="set-none">{t(searching ? 'composer.settings.noMatch' : 'composer.settings.empty')}</p> : null}
+      <div role="radiogroup" aria-label={group.label} className="set-list">
+        {options.map((option, index) => {
+          const checked = option.value === group.value
+          const heading = option.group && option.group !== options[index - 1]?.group ? option.group : null
+          return (
+            <Fragment key={`${option.shortcut ? 'shortcut:' : ''}${option.value}`}>
+              {heading ? <div role="presentation" className="set-title">{heading}</div> : null}
+              <button type="button" role="radio" aria-checked={checked} disabled={disabled || option.disabled} ref={(node) => { items.current[index] = node }}
+                tabIndex={index === tabIndex ? 0 : -1} onKeyDown={(event) => onKeyDown(event, index)} onClick={() => onPick(option.value)}
+                data-tone={option.tone} data-two={option.hint ? '' : undefined} className="set-opt">
+                {option.icon ? <span className="set-icon">{option.icon}</span> : null}
+                <span className="set-name">
+                  <Words text={option.label} plain={options.length > MANY} />
+                  {option.hint ? dense ? <Words text={option.hint} plain={options.length > MANY} className="set-hint" /> : <span className="set-hint">{option.hint}</span> : null}
+                </span>
+                {option.meta ? <span className="set-meta"><span aria-hidden>{option.meta.text}</span><span className="sr-only">{option.meta.label}</span></span> : null}
+                <Check size={16} aria-hidden className={cx('shrink-0 text-accent', !checked && 'invisible')} />
+              </button>
+            </Fragment>
+          )
+        })}
+      </div>
+      {group.companion && group.companion.value === group.value ? <CompanionSwitch companion={group.companion} disabled={disabled} /> : null}
+    </>
+  )
+
   return (
     <>
       {searchable ? (
         <label className="mb-2 flex min-h-11 items-center gap-2 rounded-md border border-line px-3 text-ink-faint">
           <Search size={16} className="shrink-0" />
           <input {...fieldAttributes('search')} ref={search} type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              const first = selectable[0]
-              if (first === undefined) return
-              if (event.key === 'ArrowDown') {
-                event.preventDefault()
-                items.current[first]?.focus()
-              } else if (event.key === 'Enter' && searching) {
-                // The first match is the obvious target once the list is narrowed.
-                event.preventDefault()
-                onPick(options[first]!.value)
-              }
-            }}
+            onKeyDown={onSearchKey}
             aria-label={t('composer.settings.searchModels')} placeholder={t('composer.settings.searchModels')} className="min-w-0 flex-1 bg-transparent py-2 text-base text-ink outline-none focus-visible:outline-2 focus-visible:outline-accent" />
         </label>
       ) : null}
@@ -515,6 +683,20 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
 
 /** See `SettingGroup.companion`. */
 function CompanionSwitch({ companion, disabled }: { companion: SettingCompanion; disabled: boolean }) {
+  const phone = usePhoneLayout()
+  if (!phone) return (
+    <div data-setting-companion className="set-foot">
+      <div className="set-server">
+        <span className="set-name">
+          <span className="truncate">{companion.label}</span>
+          <span className="set-hint">{companion.detail}</span>
+        </span>
+        <InfoHint label={companion.label}>{companion.hint}</InfoHint>
+        <Switch label={companion.name} checked={companion.checked} disabled={disabled || companion.disabled} onCheckedChange={companion.onChange} />
+      </div>
+      {companion.error ? <p role="alert" className="mx-2 mb-1 text-xs text-critical">{companion.error}</p> : null}
+    </div>
+  )
   return (
     <div data-setting-companion className="mt-2 border-t border-line pt-2 pl-3">
       <div className="flex min-h-11 items-center gap-1">

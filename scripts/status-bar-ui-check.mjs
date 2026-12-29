@@ -49,6 +49,8 @@ async function mount(page) {
     await initLocale()
     const { Composer } = await import('/src/components/chat/Composer.tsx')
     const { StatusBar } = await import('/src/components/chat/status-bar/StatusBar.tsx')
+    const { StateSentence } = await import('/src/components/chat/status-bar/StateSentence.tsx')
+    const { TurnNowContext } = await import('/src/lib/turn-now.ts')
     const { StatusBarSettings } = await import('/src/components/chat/status-bar/StatusBarSettings.tsx')
     const { useStatusBar } = await import('/src/lib/status-bar.ts')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
@@ -84,7 +86,9 @@ async function mount(page) {
         commands: [], skills: [], mcpInventory: [], appliedConfig: null,
         context: { usedTokens: 58_000, maxTokens: 200_000, ratio: 0.29 },
         onConfigChange: () => {}, onSend: async () => {}, onInterrupt: () => {},
-        footer: React.createElement(StatusBar, { items, data, onConfigure: () => setOpen(true), onOpen: (place) => { window.opened = place } }),
+        footer: React.createElement(TurnNowContext, { value: { signals: [], step: running ? { label: 'Bash', since: Date.now() - 3_000 } : null, again: null, goToRequest: () => false } },
+          React.createElement('span', { className: 'status-said' }, React.createElement(StateSentence, { agent: 'claude', warm: running })),
+          React.createElement(StatusBar, { items, data, onConfigure: () => setOpen(true), onOpen: (place) => { window.opened = place } })),
       }), React.createElement(StatusBarSettings, { open, onOpenChange: setOpen, agent: 'claude' }))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, React.createElement(Harness)))))
@@ -158,7 +162,11 @@ try {
       assert.match(await text(), /5 h/)
       assert.match(await text(), /1\.2 M tok|1,2 M tok/)
       assert.doesNotMatch(await text(), /sous-agent/)
-      assert.match(await text(), /Session au repos/)
+      // The state is one sentence at the left of the line, and the pieces do not say it again.
+      const said = page.locator('[data-state-word]')
+      assert.equal(await said.innerText(), 'Session au repos')
+      assert.doesNotMatch(await text(), /Session/)
+      const stands = await bar.boundingBox()
 
       // The Add menu shares the field's frame. The status line stays below it.
       const addBox = await insert.boundingBox()
@@ -168,6 +176,9 @@ try {
       // A running turn brings agents and background tasks, and they go when it ends.
       await page.evaluate(() => window.setRunning(true))
       await row.getByText('2 sous-agents · 1 tâche', { exact: true }).waitFor()
+      // What the sentence says takes no room from the pieces: they stay where they were.
+      await said.filter({ hasText: /^Bash, \d+ s$/ }).waitFor()
+      assert.equal((await bar.boundingBox()).x, stands.x, `${name}: the pieces moved with the sentence`)
       await page.screenshot({ path: join(shots, `${name}-running.png`) })
       await page.evaluate(() => window.setRunning(false))
     }
@@ -199,28 +210,40 @@ try {
       await sheet.getByRole('button', { name: 'Personnaliser la barre' }).click()
     }
     await dialog.waitFor()
-    await dialog.getByText('Valeurs d’exemple, pendant un tour.', { exact: false }).waitFor()
+    // A phone shows the line in the sheet, on sample figures; elsewhere the line itself, beside the window, is what one looks at.
+    const item = (key) => dialog.locator(lined ? `[data-wall-line-row="${key}"]` : `[data-status-item="${key}"]`)
+    if (lined) assert.equal(await dialog.locator('[data-status-preview]').count(), 0)
+    else await dialog.getByText('Valeurs d’exemple, pendant un tour.', { exact: false }).waitFor()
 
     // Switching an item on saves the whole line at once and shows it.
     await dialog.getByRole('switch', { name: 'Afficher Contexte' }).click()
-    await page.waitForFunction(() => document.querySelector('[data-status-preview]')?.textContent?.includes('29 %'))
+    await page.waitForFunction((where) => document.querySelector(where)?.textContent?.includes('29 %'), lined ? '[data-status-bar]' : '[data-status-preview]')
     assert.ok(saved.at(-1).some((item) => item.key === 'context' && item.on), 'context switched on')
     // Formats: the quota as a ring; every window instead of the busiest.
-    await dialog.locator('[data-status-item="quota"]').getByRole('radio', { name: 'Anneau' }).click()
+    await item('quota').getByRole('radio', { name: 'Anneau' }).click()
     const beforeWindows = saved.length
-    await dialog.locator('[data-status-item="quota"]').getByRole('radio', { name: 'Toutes' }).click()
+    await item('quota').getByRole('radio', { name: 'Toutes' }).click()
     // The PATCH leaves after the click resolves: wait for it rather than read the previous save.
     for (let i = 0; i < 50 && saved.length === beforeWindows; i++) await delay(100)
     assert.deepEqual(saved.at(-1).find((item) => item.key === 'quota'), { key: 'quota', on: true, format: 'ring', windows: 'all' })
-    // The preview tells what another CLI leaves out.
-    await dialog.getByRole('radio', { name: 'OpenCode' }).click()
-    await dialog.getByText(/Non fourni par OpenCode : Quota du compte/).waitFor()
+    // What other CLIs leave out: said by the preview on a phone, by the information icon of the item elsewhere.
+    if (lined) {
+      const info = item('quota').locator('[data-info]')
+      await (touch ? info.click() : info.hover())
+      await page.getByText(/Fourni par (?!.*OpenCode)/).filter({ visible: true }).first().waitFor()
+      if (touch) await page.keyboard.press('Escape')
+      await dialog.waitFor()
+    } else {
+      await dialog.getByRole('radio', { name: 'OpenCode' }).click()
+      await dialog.getByText(/Non fourni par OpenCode : Quota du compte/).waitFor()
+    }
     // Keyboard reordering: tokens move up one place.
     const order = () => saved.at(-1).map((item) => item.key)
     const before = order().indexOf('tokens')
     await dialog.getByRole('button', { name: 'Déplacer Tokens de la session' }).focus()
     // dnd-kit animates each step: pressing faster than it settles drops the move.
-    for (const key of ['Space', 'ArrowUp', 'Space']) { await page.keyboard.press(key); await delay(150) }
+    // Beside the line, the arrow alone moves it.
+    for (const key of lined ? ['ArrowUp'] : ['Space', 'ArrowUp', 'Space']) { await page.keyboard.press(key); await delay(150) }
     await delay(150)
     assert.equal(order().indexOf('tokens'), before - 1, 'tokens moved up')
     await page.screenshot({ path: join(shots, `${name}-settings.png`) })

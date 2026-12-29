@@ -100,7 +100,8 @@ function stubBenchmark() {
   }
 }
 
-const titles = (page) => page.locator('[data-lineup-row] [data-lineup-title]').allTextContents()
+/** Written in a card or a line of the phone; in its field, in the window of a benchmark that ran. */
+const titles = (page) => page.locator('[data-lineup-row] [data-lineup-title]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-lineup-title') || node.textContent))
 
 /** Names change as each CLI's catalog answers: wait until they hold still before comparing orders. */
 async function settledTitles(page) {
@@ -111,6 +112,104 @@ async function settledTitles(page) {
     if (current !== last) { last = current; since = Date.now() } else if (Date.now() - since > 2000) break
   }
   return JSON.parse(last)
+}
+
+const WIDE = { width: 1440, height: 900 }
+const PHONE = { width: 390, height: 844 }
+
+/** The form of larger screens: a card a variant, whose settings open in a window. */
+async function checkFormDesk(page, profile, picture) {
+  const card = (index) => page.locator('[data-lineup-row]').nth(index)
+  const dialog = page.getByRole('dialog')
+  const item = (name) => page.getByRole('menuitem', { name, exact: typeof name === 'string' })
+  const presets = page.locator('[data-presets-menu]')
+  await presets.getByText(`Frontier ${profile}`, { exact: true }).waitFor()
+
+  // A card opens its settings; nothing changes until they are saved, and typed text is not lost by accident.
+  const before = await settledTitles(page)
+  await card(2).locator('.bench-card-open').click()
+  const name = dialog.getByRole('textbox', { name: 'Nom affiché', exact: true })
+  await name.fill('Le petit')
+  await picture('desktop-variant')
+  await page.keyboard.press('Escape')
+  await dialog.getByRole('button', { name: 'Continuer à écrire', exact: true }).click()
+  assert.equal(await name.inputValue(), 'Le petit')
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal((await titles(page))[2], 'Le petit')
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-lineup-row]') !== null), true, 'the keyboard is back on its card')
+  await card(2).locator('.bench-card-open').click()
+  await name.fill('')
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.deepEqual(await settledTitles(page), before, 'without a name of its own, it has its model’s')
+
+  // Sorting by list price puts the cheapest models first, and can be undone.
+  await page.getByRole('button', { name: 'Trier les variantes', exact: true }).click()
+  await item('Les moins chères d’abord').click()
+  await page.locator('[data-lineup-undo]').waitFor()
+  const prices = await page.locator('[data-lineup-row] [data-lineup-price]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-lineup-price')))
+  const outputs = prices.map((value) => (value === 'none' ? Infinity : Number(value.split('/')[1])))
+  assert.deepEqual(outputs, [...outputs].sort((a, b) => a - b), `sorted by output price: ${prices}`)
+  await picture('desktop-sorted')
+  await page.locator('[data-lineup-undo]').getByRole('button', { name: 'Annuler', exact: true }).click()
+  assert.deepEqual(await titles(page), before, 'undo restores the order')
+
+  // Alt and the arrows move a card from where one is; the mouse drags it by any place of it.
+  await card(0).locator('.bench-card-open').focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  assert.deepEqual((await titles(page)).slice(0, 2), [before[1], before[0]])
+  await page.keyboard.press('Alt+ArrowUp')
+  assert.deepEqual(await titles(page), before)
+  await card(9).scrollIntoViewIfNeeded()
+  const from = await card(9).boundingBox()
+  const to = await card(0).boundingBox()
+  await page.mouse.move(from.x + 40, from.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 40, from.y + 20, { steps: 4 })
+  await page.mouse.move(to.x + 40, to.y + 40, { steps: 12 })
+  await page.mouse.up()
+  await delay(300)
+  assert.equal((await titles(page))[0], before[9], 'dragged card leads')
+  assert.equal(await dialog.count(), 0, 'a drag opens nothing')
+  // The form now differs from the preset it came from: the key of the presets says so.
+  assert.match(await presets.getAttribute('aria-description'), /modifié/i)
+
+  // Save as a new preset from the presets menu, then find it there.
+  await presets.click()
+  await item('Enregistrer comme preset…').click()
+  await dialog.locator('[data-preset-save]').waitFor()
+  await dialog.getByRole('textbox', { name: 'Nom', exact: true }).fill(`Tri maison ${profile}`)
+  await picture('desktop-save-preset')
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+  await presets.click()
+  await item(new RegExp(`Tri maison ${profile}`)).waitFor()
+  await picture('desktop-presets-menu')
+  await item(new RegExp(`^Frontier ${profile}`)).click()
+  await page.locator('[data-lineup-undo]').waitFor()
+  assert.deepEqual(await settledTitles(page), before, 'loading the preset restores its order')
+  await presets.click()
+  await item('Gérer les presets…').click()
+  await page.locator('[data-presets-manage]').waitFor()
+  await picture('desktop-manage')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-presets-manage]').waitFor({ state: 'detached' })
+
+  // Several catalog models at once, up to the room left (10 of 12 here).
+  await page.locator('[data-lineup-add-models]').click()
+  const adding = page.locator('[data-add-models]')
+  const boxes = adding.getByRole('checkbox')
+  await boxes.first().waitFor({ timeout: 60_000 })
+  await boxes.nth(0).click()
+  await boxes.nth(1).click()
+  assert.equal(await boxes.nth(2).getAttribute('aria-disabled'), 'true', 'no room beyond the limit')
+  await picture('desktop-add-models')
+  await dialog.getByRole('button', { name: 'Ajouter 2 modèles', exact: true }).click()
+  await adding.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('[data-lineup-row]').count(), 12)
+  assert.equal(await page.locator('[data-lineup-add]').count(), 0, 'full, nothing offers to add')
+  assert.ok(await page.locator('[data-lineup-add-models]').isDisabled())
 }
 
 async function checkForm(page, base, profile, request) {
@@ -124,97 +223,36 @@ async function checkForm(page, base, profile, request) {
   assert.ok(created.ok(), await created.text())
   const preset = await created.json()
 
-  for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+  const open = async (viewport) => {
     await page.setViewportSize(viewport)
     await page.goto(`${base}/benchmarks/new?preset=${preset.id}`)
     await page.locator('[data-lineup-row]').nth(9).waitFor()
     assert.equal(await page.locator('[data-lineup-row]').count(), 10)
-    await page.locator('[data-preset-tag]').waitFor()
     await page.locator('[data-lineup-comparison]').first().waitFor()
     // Catalog names land once the CLIs answered: wait for a public name rather than an alias.
     await page.waitForFunction(() => [...document.querySelectorAll('[data-lineup-title]')].some((node) => /Opus|Sonnet|GPT/.test(node.textContent ?? '')), null, { timeout: 60_000 }).catch(() => undefined)
-    await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-form.png`), fullPage: size === 'desktop' })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal scroll')
-
-    // One row open at a time; Escape closes it without closing anything else.
-    const third = page.locator('[data-lineup-row]').nth(2)
-    await third.locator('button[aria-expanded]').first().click()
-    await third.locator('[data-lineup-panel]').waitFor()
-    await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-expanded.png`) })
-    await page.locator('[data-lineup-row]').nth(4).locator('button[aria-expanded]').first().click()
-    await page.locator('[data-lineup-row]').nth(4).locator('[data-lineup-panel]').waitFor()
-    assert.equal(await page.locator('[data-lineup-panel]').count(), 1, 'accordion: one open row')
-    await page.locator('[data-lineup-row]').nth(4).getByRole('textbox', { name: 'Nom affiché', exact: true }).focus()
-    await page.keyboard.press('Escape')
-    await page.locator('[data-lineup-panel]').waitFor({ state: 'detached' })
-
-    if (size === 'desktop') {
-      // Sorting by list price puts the cheapest models first, and can be undone.
-      const before = await settledTitles(page)
-      await page.getByRole('button', { name: 'Trier les variantes', exact: true }).click()
-      await page.getByRole('menuitem', { name: 'Les moins chères d’abord', exact: true }).click()
-      await page.locator('[data-lineup-undo]').waitFor()
-      const prices = await page.locator('[data-lineup-row] [data-lineup-price]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-lineup-price')))
-      const outputs = prices.map((value) => (value === 'none' ? Infinity : Number(value.split('/')[1])))
-      assert.deepEqual(outputs, [...outputs].sort((a, b) => a - b), `sorted by output price: ${prices}`)
-      await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-sorted.png`) })
-      await page.locator('[data-lineup-undo]').getByRole('button', { name: 'Annuler', exact: true }).click()
-      assert.deepEqual(await titles(page), before, 'undo restores the order')
-
-      // Dragging the last row by its handle to the top.
-      const handle = page.locator('[data-lineup-row]').nth(9).getByRole('button', { name: 'Déplacer la variante 10', exact: true })
-      const target = page.locator('[data-lineup-row]').first()
-      const from = await handle.boundingBox()
-      const to = await target.boundingBox()
-      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-      await page.mouse.down()
-      await page.mouse.move(from.x + from.width / 2, from.y - 20, { steps: 4 })
-      await page.mouse.move(to.x + 20, to.y + 4, { steps: 12 })
-      await page.mouse.up()
-      await delay(300)
-      const dragged = await titles(page)
-      assert.equal(dragged[0], before[9], 'dragged row leads')
-      // The form now differs from the preset it came from.
-      assert.match(await page.locator('[data-preset-tag]').textContent(), /modifié/)
-
-      // Save as a new preset from the presets menu, then find it there.
-      await page.locator('[data-presets-menu]').click()
-      await page.getByRole('menuitem', { name: 'Enregistrer comme preset…', exact: true }).click()
-      const dialog = page.getByRole('dialog')
-      await dialog.locator('[data-preset-save]').waitFor()
-      await dialog.getByRole('textbox', { name: 'Nom', exact: true }).fill(`Tri maison ${profile}`)
-      await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-save-preset.png`) })
-      await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
-      await dialog.waitFor({ state: 'detached' })
-      await page.locator('[data-presets-menu]').click()
-      await page.getByRole('menuitem', { name: new RegExp(`Tri maison ${profile}`) }).waitFor()
-      await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-presets-menu.png`) })
-      await page.getByRole('menuitem', { name: new RegExp(`^Frontier ${profile}`) }).click()
-      await page.locator('[data-lineup-undo]').waitFor()
-      assert.deepEqual(await settledTitles(page), before, 'loading the preset restores its order')
-
-      await page.locator('[data-presets-menu]').click()
-      await page.getByRole('menuitem', { name: 'Gérer les presets…', exact: true }).click()
-      await page.locator('[data-presets-manage]').waitFor()
-      await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-manage.png`) })
-      await page.keyboard.press('Escape')
-      await page.locator('[data-presets-manage]').waitFor({ state: 'detached' })
-
-      // Several catalog models at once, up to the room left (10 of 12 here).
-      await page.getByRole('button', { name: 'Ajouter des modèles', exact: true }).click()
-      const adding = page.locator('[data-add-models]')
-      const boxes = adding.locator('[data-add-models-list] input[type="checkbox"]')
-      await boxes.first().waitFor({ timeout: 60_000 })
-      await boxes.nth(0).check()
-      await boxes.nth(1).check()
-      assert.ok(await boxes.nth(2).isDisabled(), 'no room beyond the limit')
-      await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-add-models.png`) })
-      await adding.getByRole('button', { name: 'Ajouter (2)', exact: true }).click()
-      await adding.waitFor({ state: 'detached' })
-      assert.equal(await page.locator('[data-lineup-row]').count(), 12)
-      assert.ok(await page.getByRole('button', { name: 'Ajouter une variante', exact: true }).isDisabled())
-    }
   }
+  const picture = (name, fullPage = false) => page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${name}.png`), fullPage })
+
+  await open(WIDE)
+  await picture('desktop-form')
+  await checkFormDesk(page, profile, picture)
+
+  await open(PHONE)
+  await page.locator('[data-preset-tag]').waitFor()
+  await picture('phone-form')
+  // One row open at a time; Escape closes it without closing anything else.
+  const rowAt = (index) => page.locator('[data-lineup-row]').nth(index)
+  await rowAt(2).locator('button[aria-expanded]').first().click()
+  await rowAt(2).locator('[data-lineup-panel]').waitFor()
+  await picture('phone-expanded')
+  await rowAt(4).locator('button[aria-expanded]').first().click()
+  await rowAt(4).locator('[data-lineup-panel]').waitFor()
+  assert.equal(await page.locator('[data-lineup-panel]').count(), 1, 'accordion: one open row')
+  await rowAt(4).getByRole('textbox', { name: 'Nom affiché', exact: true }).focus()
+  await page.keyboard.press('Escape')
+  await page.locator('[data-lineup-panel]').waitFor({ state: 'detached' })
   assert.deepEqual(errors, [], 'no page error')
 }
 
@@ -241,7 +279,7 @@ async function checkCopyAndContinue(page, base, profile) {
     return route.fulfill({ json: stub })
   })
 
-  for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+  for (const [size, viewport] of [['desktop', WIDE], ['phone', PHONE]]) {
     await page.setViewportSize(viewport)
     // New from this benchmark: everything prefilled, the starting files kept by reference.
     await page.goto(`${base}/benchmarks/new?from=stub-benchmark`)
@@ -262,29 +300,34 @@ async function checkCopyAndContinue(page, base, profile) {
     // Names settle as each CLI's catalog answers: compare orders once they hold still.
     const lineupBefore = await settledTitles(page)
     if (size === 'desktop') {
-      const opus = page.locator('[data-lineup-row]').first()
-      const opusKey = await opus.getAttribute('data-lineup-row')
-      await opus.locator('button[aria-controls]').first().click()
-      const panel = page.locator(`[data-lineup-row="${opusKey}"] [data-lineup-panel]`)
-      await panel.waitFor()
-      await panel.getByRole('button', { name: 'Descendre', exact: true }).click()
-      await delay(200)
-      // Moving down re-inserts the row's node: focus must follow it, for the next step.
-      assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-lineup-row]')?.getAttribute('data-lineup-row')), opusKey, 'focus stays on the moved row')
-      // At the end of the list "Move down" turns disabled: focus goes to "Move up", not to the page.
-      await page.keyboard.press('Enter')
-      await delay(200)
-      assert.equal(await page.evaluate(() => [document.activeElement?.closest('[data-lineup-row]')?.getAttribute('data-lineup-row'), document.activeElement?.getAttribute('data-lineup-move')]).then(String), [opusKey, 'up'].join(','), 'focus moves to the other move control at the end')
-      await panel.getByRole('button', { name: 'Monter', exact: true }).click()
-      await panel.getByRole('button', { name: 'Monter', exact: true }).click()
-      await panel.getByRole('button', { name: 'Dupliquer', exact: true }).click()
+      // Its menu moves, copies and takes away the card it is on, and the focus stays with it.
+      const opusKey = await page.locator('[data-lineup-row]').first().getAttribute('data-lineup-row')
+      const opus = page.locator(`[data-lineup-row="${opusKey}"]`)
+      const from = async (name, card = opus) => {
+        await card.locator('[data-lineup-menu]').click()
+        await page.getByRole('menuitem', { name, exact: true }).click()
+        await page.getByRole('menu').waitFor({ state: 'detached' })
+      }
+      for (let step = 0; step < 2; step += 1) await from('Reculer d’une place')
+      assert.equal(await page.locator('[data-lineup-row]').nth(2).getAttribute('data-lineup-row'), opusKey)
+      // The menu gives the focus back once it has gone, a frame or two later on a loaded machine.
+      await page.waitForFunction((key) => document.activeElement?.closest('[data-lineup-row]')?.getAttribute('data-lineup-row') === key, opusKey, { timeout: 2_000 })
+        .catch(() => assert.fail('focus stays on the moved card'))
+      await opus.locator('[data-lineup-menu]').click()
+      assert.equal(await page.getByRole('menuitem', { name: 'Reculer d’une place', exact: true }).getAttribute('aria-disabled'), 'true')
+      await page.keyboard.press('Escape')
+      for (let step = 0; step < 2; step += 1) await from('Avancer d’une place')
+      await from('Dupliquer')
+      // The copy opens, ready to be changed: closed as it is, then removed, the lineup is back.
+      await page.getByRole('dialog').waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({ state: 'detached' })
       assert.equal(await page.locator('[data-lineup-row]').count(), 4)
-      // The copy opens below its source; removing it brings the lineup back.
-      await page.locator('[data-lineup-row]').nth(1).locator('[data-lineup-panel]').getByRole('button', { name: 'Retirer', exact: true }).click()
+      await from('Retirer', page.locator('[data-lineup-row]').nth(1))
       assert.equal(await page.locator('[data-lineup-row]').count(), 3)
       await page.getByRole('button', { name: 'Trier les variantes', exact: true }).click()
       await page.keyboard.press('Escape')
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Ajouter des fichiers', exact: true }).click()])
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-benchmark-files]').click()])
       await chooser.setFiles([])
     } else {
       await page.locator('[data-inherited-inputs]').getByRole('button', { name: 'Ne pas reprendre ces fichiers', exact: true }).click()
@@ -307,24 +350,98 @@ async function checkCopyAndContinue(page, base, profile) {
       assert.equal(created.checkScript, stub.checkScript)
     }
 
+    const dialog = page.locator('[data-benchmark-lineup-dialog]')
+    const picture = (name) => page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-lineup-${name}.png`) })
+    if (size === 'desktop') {
+      // Continuing: a new variant added after the others, an existing one renamed and moved.
+      const edit = async () => {
+        await page.goto(`${base}/benchmarks/stub-benchmark`)
+        await page.locator('.desk-bar-keys').getByRole('button', { name: 'Plus', exact: true }).click()
+        await page.getByRole('menuitem', { name: 'Variantes : ordre, noms, nouveaux modèles…', exact: true }).click()
+        await dialog.locator('[data-lineup-row]').nth(2).waitFor()
+      }
+      const line = (index) => dialog.locator('[data-lineup-row]').nth(index)
+      const window = page.getByRole('dialog').filter({ has: dialog })
+      const saveKey = window.getByRole('button', { name: 'Enregistrer', exact: true })
+      await edit()
+      await picture('dialog')
+      // A variant that ran shows its frozen settings as text, not as a button to change them.
+      assert.equal(await line(0).locator('[data-lineup-settings]').count(), 0)
+      await line(0).locator('[data-lineup-locked]').getByText('claude-opus-5-5 · medium').waitFor()
+      assert.ok(await saveKey.isDisabled(), 'nothing changed, nothing to save')
+      await line(0).getByRole('textbox').fill('Opus du jour')
+      await line(0).getByRole('button', { name: /^Déplacer / }).focus()
+      await page.keyboard.press('ArrowDown')
+      assert.deepEqual((await titles(page)).slice(0, 2), ['Sonnet maison', 'Opus du jour'])
+      await dialog.locator('[data-lineup-add]').click()
+      await page.getByRole('menuitem', { name: 'Copier une variante', exact: true }).click()
+      // The menu also names the models of the last CLI used: the variants are in the one that opened from it.
+      await page.getByRole('menu').last().getByRole('menuitem', { name: /Terra/ }).click()
+      const settings = page.getByRole('dialog').filter({ has: page.locator('[data-variant-window]') })
+      await settings.waitFor()
+      await picture('add')
+      // Escape closes the window on top, then asks before dropping unsaved edits.
+      await page.keyboard.press('Escape')
+      await settings.waitFor({ state: 'detached' })
+      assert.equal(await dialog.locator('[data-lineup-row]').count(), 4)
+      assert.match(await dialog.locator('[data-lineup-summary]').textContent(), /^1 nouvelle variante, 1 run sera lancé, ordre changé, noms changés$/)
+      await page.keyboard.press('Escape')
+      const keep = page.getByRole('button', { name: 'Continuer à écrire', exact: true })
+      await keep.click()
+      await keep.waitFor({ state: 'detached' })
+      assert.equal(await dialog.locator('[data-lineup-row]').count(), 4, 'edits kept after declining to discard')
+      // Enter in a name never saves: a save may launch runs.
+      await line(0).getByRole('textbox').press('Enter')
+      await delay(200)
+      assert.equal(lineup, null)
+      // While the save is under way, Escape neither closes the window nor offers to discard: the
+      // edits land whatever happens to the window.
+      slowSave = 1500
+      await saveKey.click()
+      await delay(250)
+      await page.keyboard.press('Escape')
+      await delay(250)
+      assert.equal(await keep.count(), 0, 'Escape during a save asks nothing')
+      assert.ok(await dialog.isVisible(), 'the window waits for its save')
+      await dialog.waitFor({ state: 'detached' })
+      slowSave = 0
+      assert.deepEqual(lineup.variants.slice(0, 3), [{ id: 'v2', label: 'Sonnet maison' }, { id: 'v1', label: 'Opus du jour' }, { id: 'v3', label: null }])
+      assert.equal(lineup.variants[3].config.agent, 'codex')
+      assert.equal(lineup.confirmRemoval, false)
+      // The save names the lineup it edited, so a variant added elsewhere meanwhile is not dropped.
+      assert.deepEqual(lineup.base, ['v1', 'v2', 'v3'])
+
+      // Removing a variant that ran keeps its line, struck, until it is saved: that asks, and says what goes with it.
+      await edit()
+      await line(2).locator('[data-lineup-remove]').click()
+      assert.equal(await line(2).getAttribute('data-cut'), '')
+      await line(2).locator('[data-lineup-restore]').click()
+      await line(2).locator('[data-lineup-remove]').click()
+      await saveKey.click()
+      await page.getByRole('button', { name: 'Supprimer et enregistrer', exact: true }).click()
+      await dialog.waitFor({ state: 'detached' })
+      assert.equal(lineup.confirmRemoval, true)
+      assert.equal(lineup.variants.length, 2)
+      continue
+    }
+
     // Continuing: a new model added after the others, an existing one renamed and moved.
     await page.goto(`${base}/benchmarks/stub-benchmark`)
     await page.locator('[data-benchmark-lineup-edit]').click()
-    const dialog = page.locator('[data-benchmark-lineup-dialog]')
     await dialog.waitFor()
     await dialog.locator('[data-lineup-row]').nth(2).waitFor()
-    await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-lineup-dialog.png`) })
+    await picture('dialog')
     const first = dialog.locator('[data-lineup-row]').first()
     await first.locator('button[aria-expanded]').first().click()
     // A variant that ran shows its frozen settings as text, not as fields.
     await first.locator('[data-lineup-panel]').getByText('Ce sont les réglages avec lesquels elle a tourné', { exact: false }).waitFor()
     assert.equal(await first.locator('[data-lineup-panel]').getByRole('combobox').count(), 0)
-    await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-lineup-locked.png`) })
+    await picture('locked')
     await first.getByRole('textbox', { name: 'Nom affiché', exact: true }).fill('Opus du jour')
     await first.getByRole('button', { name: 'Descendre', exact: true }).click()
     await dialog.getByRole('button', { name: 'Ajouter une variante', exact: true }).click()
     await dialog.locator('[data-lineup-row]').nth(3).locator('[data-lineup-panel]').waitFor()
-    await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${size}-lineup-add.png`) })
+    await picture('add')
     assert.match(await dialog.locator('[data-lineup-summary]').textContent(), /1 nouvelle variante · 1 run sera lancé/)
     // Escape closes the open row first, then asks before dropping unsaved edits.
     await page.keyboard.press('Escape')
@@ -355,10 +472,10 @@ async function checkCopyAndContinue(page, base, profile) {
     // Removing a variant that ran needs a confirmation, and says what goes with it.
     await page.locator('[data-benchmark-lineup-edit]').click()
     await dialog.waitFor()
-    // On a phone the row's own actions live in its opened panel.
+    // The row's own actions live in its opened panel.
     const third = dialog.locator('[data-lineup-row]').nth(2)
-    if (size === 'phone') await third.locator('button[aria-expanded]').first().click()
-    await (size === 'phone' ? third.locator('[data-lineup-panel]').getByRole('button', { name: 'Retirer', exact: true }) : third.getByRole('button', { name: 'Retirer cette variante', exact: true })).click()
+    await third.locator('button[aria-expanded]').first().click()
+    await third.locator('[data-lineup-panel]').getByRole('button', { name: 'Retirer', exact: true }).click()
     await dialog.locator('[data-lineup-save]').click()
     const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog').filter({ hasText: 'Supprimer les résultats' }))
     await confirm.getByRole('button', { name: 'Supprimer et enregistrer', exact: true }).click()

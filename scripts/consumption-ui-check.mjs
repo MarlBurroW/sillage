@@ -119,24 +119,28 @@ try {
   await page.waitForURL(/\/consumption$/)
   releaseLists()
   const view = page.locator('[data-consumption-page]')
-  await view.locator('[data-supervision-tab="consumption"][aria-current="page"]').waitFor()
+  await view.locator('[data-supervision-tab="consumption"]:is([aria-selected="true"], [aria-current="page"])').waitFor()
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   assert.match(page.url(), /\/consumption$/)
   assert.equal(await page.locator('[data-nav-space="supervision"]').getAttribute('aria-current'), 'page')
   assert.equal(await page.locator('[data-nav-column]').count(), 0)
 
   // Thirty days by default: three Opus days, one Codex turn; the unpriced model adds tokens only.
-  const tile = (label) => view.locator('dl > div').filter({ hasText: label }).locator('dd').first()
+  const tile = (label) => view.getByRole('region', { name: label, exact: true })
+  /** On a phone, which has its own page. */
+  const phoneTile = (label) => view.locator('dl > div').filter({ hasText: label }).locator('dd').first()
   await tile('Coût équivalent API').filter({ hasText: '24,60' }).waitFor()
-  assert.match(await tile('Sessions').innerText(), /^2$/)
-  await view.getByText('Pas de prix public pour house-model').waitFor()
+  assert.match(await tile('Sessions').innerText(), /\n2\n/)
+  await tile('Coût équivalent API').getByText(/house-model/).waitFor()
 
   // One bar per day of the period, today last; the chart details a bar on hover and by keyboard.
   const chart = view.locator('[data-consumption-chart="cost"]')
   assert.equal(await chart.locator('[data-bucket]').count(), 30)
   // The unpriced model weighs nothing in dollars: it only shows once tokens are charted.
-  assert.equal(await chart.locator('.consumption-segment').count(), 4)
-  for (const cli of ['Claude Code', 'Codex']) await chart.getByRole('list', { name: 'CLI' }).getByText(cli, { exact: true }).waitFor()
+  const stacked = (metric) => view.locator(`[data-consumption-chart="${metric}"] [data-bucket] b`)
+  assert.equal(await stacked('cost').count(), 4)
+  // The legend says what each adds up to.
+  for (const [cli, cost] of [['Claude Code', '23,10'], ['Codex', '1,50']]) await chart.getByRole('listitem').filter({ hasText: cli }).filter({ hasText: cost }).waitFor()
   await chart.locator('[data-bucket]').nth(28).hover()
   const tooltip = chart.locator('[data-consumption-tooltip]')
   await tooltip.getByText('7,70').waitFor()
@@ -152,22 +156,31 @@ try {
   await page.keyboard.press('Escape')
   await tooltip.waitFor({ state: 'detached' })
   await view.getByRole('radio', { name: 'Tokens' }).click()
-  assert.equal(await view.locator('[data-consumption-chart="tokens"] .consumption-segment').count(), 5)
+  await view.locator('[data-consumption-chart="tokens"]').waitFor()
+  assert.equal(await stacked('tokens').count(), 5)
 
   // One breakdown at a time.
   const table = view.locator('[data-consumption-breakdown]')
   const row = (name) => table.getByRole('row').filter({ hasText: name })
+  const by = (name) => view.getByRole('radio', { name, exact: true }).click()
   await row('Claude Code').getByText('23,10').waitFor()
-  await view.getByRole('tab', { name: 'Modèle' }).click()
-  await row('claude-opus-5-5').getByText('4,00 $US en entrée · 20,00 $US en sortie').waitFor()
-  await row('house-model').getByText('Pas de prix public').waitFor()
-  await view.getByRole('tab', { name: 'Projet' }).click()
+  await by('Modèle')
+  await row('claude-opus-5-5').getByText(/^4,00\s\$US.*20,00\s\$US/).waitFor()
+  await row('house-model').getByText('Pas de prix public').first().waitFor()
+  await by('Projet')
   await row('Nimbus').getByRole('link', { name: 'Nimbus' }).waitFor()
   await row('Hors projet').getByText('1,50').waitFor()
-  await view.getByRole('tab', { name: 'Session' }).click()
+  // A column sorts, one way then the other.
+  const cost = table.getByRole('columnheader', { name: 'Coût' })
+  for (const way of ['descending', 'ascending']) {
+    await cost.getByRole('button').click()
+    assert.equal(await cost.getAttribute('aria-sort'), way)
+  }
+  assert.match(await table.getByRole('row').nth(1).innerText(), /Hors projet/)
+  await by('Session')
   await row('Session supprimée').getByText('1,50').waitFor()
   assert.equal(await row(conversation.title).getByRole('link').getAttribute('href'), `/p/${project.id}/c/${conversation.id}`)
-  if (other) await view.getByRole('tab', { name: 'Compte' }).waitFor()
+  if (other) await view.getByRole('radio', { name: 'Compte', exact: true }).waitFor()
 
   // A longer period switches to months and reaches the old turn; the address keeps the choice.
   await view.getByRole('radio', { name: 'Tout' }).click()
@@ -188,7 +201,7 @@ try {
   // Phone: the periods are chips under the finger, the table keeps a name, the tokens and the cost.
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${base}/consumption`)
-  await tile('Coût équivalent API').filter({ hasText: '24,60' }).waitFor()
+  await phoneTile('Coût équivalent API').filter({ hasText: '24,60' }).waitFor()
   assert.equal(await view.getByRole('radiogroup', { name: 'Période' }).isVisible(), false)
   await view.getByRole('tablist', { name: 'Période' }).getByRole('tab', { name: '7 jours' }).click()
   await page.waitForURL(/period=7d/)

@@ -1,5 +1,5 @@
 ---
-source: 5a1b0d6284fd
+source: 4fc198c87c52
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -34,7 +34,7 @@ d’outils navigateur dont elles n’ont pas besoin.
    {{ui:agentTools.family.userBrowser}}.
 2. Sillage installe tout seul Playwright MCP (quelques Mo) et réutilise un Chrome, un Chromium ou
    un Edge trouvé sur la machine. S’il n’y en a aucun, un administrateur télécharge un Chromium
-   (environ 170 Mo) : en bas de la même page, sous {{ui:agentTools.browser.title}}, il clique sur
+   (environ 170 Mo) : en bas de la même page, sous {{ui:agentTools.browser.own}}, il clique sur
    {{ui:agentTools.browser.install}}, ou sur {{ui:browser.access.noEngine.action}} dans l’onglet
    {{ui:panel.tab.browser}} d’une conversation. {{ui:agentTools.browser.readyShort}} s’affiche quand
    les deux éléments sont là. Dans un conteneur Docker, le navigateur demande aussi
@@ -64,7 +64,8 @@ panneau. L’onglet où travaille l’agent porte sa marque.
 1. Ouvre {{ui:tour.step.panel.title > panel.tab.browser}}. Tant qu’aucun navigateur n’est ouvert,
    clique sur {{ui:browser.open}}. L’agent l’ouvre lui-même à sa première navigation.
 2. Suis l’agent. Un appel d’outil dans le fil propose {{ui:toolcall.browser.view}}. Pendant que
-   l’agent agit, une ligne au-dessus de la page l’indique, et la page ignore tes clics.
+   l’agent agit, une ligne sous la page (au-dessus, sur téléphone) l’indique, et la page ignore
+   tes clics.
 3. Pour te connecter, passer un contrôle anti-robot ou remplir quelque chose, agis sur la page, ou
    clique sur {{ui:browser.takeOver}} si l’agent est en train d’agir. Tu as la main : les actions de
    l’agent attendent, et il sait pourquoi. Il peut toujours lire la page.
@@ -209,7 +210,7 @@ régler ces cas :
 
 - **Le profil a été ouvert avec un navigateur plus récent.** Un plus ancien pourrait effacer ses
   connexions, donc Sillage ne l’ouvre pas. Mets le navigateur à jour dans
-  {{ui:agentTools.browser.title}}, sous {{ui:settings.title > settings.section.agentTools}}.
+  {{ui:agentTools.browser.own}}, sous {{ui:settings.title > settings.section.agentTools}}.
 - **Un autre processus utilise les données du navigateur.** Un navigateur a été lancé dessus en dehors
   de Sillage : arrête ce processus sur le serveur.
 - **Le serveur ne peut pas écrire les données du navigateur.** Son disque, ou son dossier temporaire,

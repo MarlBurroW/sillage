@@ -23,15 +23,19 @@ registerHooks({
   load: (url, context, next) => (/\.(css|bin)(\?|$)/.test(url) ? { format: 'module', source: 'export default ""', shortCircuit: true } : next(url, context)),
 })
 const { AgentSelect } = await import('../src/components/AgentSelect')
-const { ApiExecutionPolicyEditor, unrestrictedAgent } = await import('../src/components/ApiExecutionPolicyEditor')
+const { ApiExecutionPolicyEditor } = await import('../src/components/ApiExecutionPolicyEditor')
 const { ApiTokenPermissionsEditor } = await import('../src/components/ApiTokenPermissionsEditor')
 const { LineupEditor } = await import('../src/components/benchmark/LineupEditor')
+const { KeyRules } = await import('../src/components/settings/KeyRules')
+const { unrestrictedAgent } = await import('../src/components/settings/api-key-form')
 const { VariantFields } = await import('../src/components/benchmark/VariantEditor')
-const { MaintenanceSettings } = await import('../src/components/board/BoardLinkDialog')
+const { PhoneMaintenance } = await import('../src/components/board/BoardLinkDialog')
+const { MaintenancePane } = await import('../src/components/board/BoardLinkWindow')
 const { acpSettings } = await import('../src/components/chat/cli-settings/acp')
 const { AgentFailure, isAgentFailure } = await import('../src/components/chat/AgentFailure')
 const { MessageBubble } = await import('../src/components/chat/MessageBubble')
 const { ConsumptionChart } = await import('../src/components/consumption/ConsumptionChart')
+const { ConsumptionReading } = await import('../src/components/consumption/ConsumptionDesk')
 const { TooltipProvider } = await import('../src/components/ui/Tooltip')
 const { describeQuery } = await import('../src/components/wall/describe-query')
 const { indicatorPieces } = await import('../src/components/wall/indicator-pieces')
@@ -39,10 +43,10 @@ const { keyValues, suggest } = await import('../src/components/wall/query-vocabu
 const { rememberAgents } = await import('../src/lib/agent-identities')
 const { TOKEN_AGENTS, impliedPolicyText } = await import('../src/lib/api-tokens')
 const { arrangeRows } = await import('../src/lib/benchmark-lineup')
+const { useConsumptionPage } = await import('../src/lib/consumption')
 const { homeTimeZone } = await import('../src/lib/dates')
 const { translate } = await import('../src/lib/i18n')
 const { queryKeys } = await import('../src/lib/query-keys')
-const { ConsumptionPage } = await import('../src/routes/ConsumptionPage')
 
 /** Agents an administrator adds (docs/ACP-AGENTS.md), in every other place that names or offers an agent. */
 
@@ -101,22 +105,26 @@ test('a lineup sorted by CLI puts the added agents after the six, by name', () =
 })
 
 const MAINTENANCE = { settings: { repo: 'owner/name' }, set: () => {}, project: { id: 'project', defaultConfig: {} }, readOnly: false }
-const board = (sessionAgent: AgentKind) => text(html(createElement(MaintenanceSettings, { ...MAINTENANCE, settings: { ...MAINTENANCE.settings, sessionAgent } } as unknown as ComponentProps<typeof MaintenanceSettings>)))
+const board = (form: typeof PhoneMaintenance | typeof MaintenancePane, sessionAgent: AgentKind) => text(html(createElement(form, { ...MAINTENANCE, settings: { ...MAINTENANCE.settings, sessionAgent } } as unknown as ComponentProps<typeof PhoneMaintenance>)))
 
 test('something saved with an agent that is off or gone names it, says so and asks it nothing', () => {
   const said = { 'acp-vibe': translate('error.agent_disabled', { agent: 'Vibe' }), 'acp-kimi': translate('error.agent_removed', { agent: 'Kimi' }) }
   for (const [agent, reason] of Object.entries(said) as [AcpAgentKey, string][]) {
-    const shown = board(agent)
-    assert.ok(shown.includes(reason), shown)
-    assert.doesNotMatch(shown, /acp-/)
-    assert.ok(!shown.includes(' Mode '))
+    for (const form of [PhoneMaintenance, MaintenancePane]) {
+      const shown = board(form, agent)
+      assert.ok(shown.includes(reason), shown)
+      assert.doesNotMatch(shown, /acp-/)
+      assert.ok(!shown.includes(' Mode '))
+    }
     // Its field is the one of a choice made, mark included, not the pale text of an empty one.
     const field = html(createElement(AgentSelect, { value: agent, onChange: () => {} }))
     assert.ok(field.includes(`<span aria-label="${agent === 'acp-vibe' ? 'Vibe' : 'Kimi'}"`) && !field.includes('data-placeholder'), field)
   }
   // Its mode is in view, not folded with the settings one looks for.
-  const goose = board('acp-goose')
-  assert.ok(goose.includes(' Mode ') && !goose.includes(translate('board.github.session.more')), goose)
+  for (const form of [PhoneMaintenance, MaintenancePane]) {
+    const goose = board(form, 'acp-goose')
+    assert.ok(goose.includes(' Mode ') && !goose.includes(translate('board.github.session.more')), goose)
+  }
 })
 
 test('the mode of an added agent is among what a benchmark variant varies', () => {
@@ -151,6 +159,10 @@ test('a token form keeps the added agents apart, off until ticked', () => {
   // No dollar budget: nothing says what an added agent spends.
   assert.ok(!text(form(['acp-goose'])).includes(translate('apiTokens.policy.budget')))
   assert.ok(text(form(['claude'])).includes(translate('apiTokens.policy.budget')))
+
+  // A computer lists the same, a line each.
+  const lines = html(createElement(KeyRules, { value: { agents: [unrestrictedAgent('claude')] }, onChange: () => {} })).split(`role="group" aria-label="${translate('acp.agents.others')}"`)
+  assert.deepEqual(lines.map((part) => [part.match(/role="checkbox"/g)!.length, (part.match(/aria-checked="true"/g) ?? []).length]), [[6, 1], [1, 0]])
 
   // Without any added agent the form is what it was.
   rememberAgents({ agents: [] })
@@ -189,13 +201,16 @@ const report = (fields: Partial<ConsumptionReport>): ConsumptionReport => ({
 const consumption = (fields: Partial<ConsumptionReport>) => {
   const client = knowing()
   client.setQueryData(['consumption', '30d', homeTimeZone()], report(fields))
-  return html(createElement(ConsumptionPage), client)
+  // The page without its bar and its strip, which go to places of a document.
+  const Reading = () => createElement(ConsumptionReading, { page: useConsumptionPage() })
+  return html(createElement(Reading), client)
 }
 
 test('an agent that reports no tokens is named without a figure, and never as zero', () => {
   const page = consumption({ total: amount(5000), sessions: 1, agents: [{ agent: 'claude', ...amount(5000) }], unreported: ['acp-kimi'] })
-  const row = page.split('<tr').at(-1)!
-  assert.match(text(row), new RegExp(` Kimi ${translate('acp.consumption.notReported')} — — — — — — `))
+  const row = page.split('role="row"').at(-1)!
+  assert.match(text(row), new RegExp(` Kimi ${translate('acp.consumption.notReported')} `))
+  assert.doesNotMatch(text(row).split(translate('acp.consumption.notReported'))[1]!.split('</')[0]!, /^[^A-Za-z]*0/)
   assert.ok(text(page).includes('Claude Code'))
   // Alone over the period: its name, and none of the totals that would read as zero.
   const alone = text(consumption({ unreported: ['acp-goose'] }))

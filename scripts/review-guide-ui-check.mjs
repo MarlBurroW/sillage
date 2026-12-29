@@ -129,7 +129,7 @@ async function instance(profile, webRoot) {
   await dialog.waitFor()
   await capture('launch')
   await button('review.launch.action', dialog).click()
-  const panel = page.locator('[data-review]')
+  const panel = page.locator('[data-review]:not(button)')
   await panel.getByRole('status').getByText(t('review.writing')).waitFor()
   await dialog.waitFor({ state: 'hidden' })
   await capture('writing')
@@ -163,7 +163,7 @@ async function instance(profile, webRoot) {
   await button('review.file.excerpt', panel).click()
 
   // A remark, kept across a reload, then the next step.
-  await button('review.remark.on', panel, { line: 6 }).click()
+  await panel.locator('.remark-line[data-line="6"]').click()
   await panel.getByRole('textbox').fill(desktop ? 'Make the limit configurable.' : 'Rends la limite réglable.')
   await capture('remark')
   await button('review.remark.add', panel).click()
@@ -198,8 +198,8 @@ async function instance(profile, webRoot) {
   await sent.waitFor()
   await capture('sent')
 
-  // Reviewing the whole branch, from the worktree bar.
-  const bar = page.getByRole('region', { name: t('worktrees.conversation.label') })
+  // Reviewing the whole branch, from the bar of the page.
+  const bar = page.locator('[data-window-top]:not([data-in-panel])').first()
   await button('review.launch.action', bar).click()
   await button('review.launch.action', dialog).click()
   await panel.getByRole('status').waitFor()

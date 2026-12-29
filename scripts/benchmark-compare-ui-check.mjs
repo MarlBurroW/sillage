@@ -174,92 +174,122 @@ async function popupOf(page, click) {
 
 async function checkCompare(page, base, profile) {
   const shot = (name) => page.screenshot({ path: join(shots, `${profile}-${name}.png`) })
+  const tab = (name) => page.getByRole('tab', { name, exact: typeof name === 'string' })
+  const at = (name, vs) => page.waitForURL((url) => (name === undefined || url.searchParams.get('tab') === name) && (vs === undefined || url.searchParams.get('vs') === vs))
+  const sides = page.locator('[data-benchmark-compare="columns"]')
+  const heads = () => sides.locator('[data-compare-head]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-compare-head')))
+  const reference = () => sides.locator('[data-compare-baseline]').getAttribute('data-compare-baseline')
+  const results = page.locator('[data-benchmark-results]')
+  const saved = page.locator('[data-compare-saved]')
+  const chip = (id) => page.locator(`[data-compare-saved-chip="${id}"]`)
   await page.setViewportSize(WIDE)
-  await page.goto(base + '/benchmarks/cafe')
-  await page.locator('[data-benchmark-results]').waitFor()
 
-  // Short public names, the exact model beside them, the late variant dated.
-  const headers = await page.locator('[data-benchmark-results] th[scope=rowgroup]').allInnerTexts()
-  assert.equal(headers.length, 4)
-  assert.ok(headers[3].includes('ajoutée le'), `the added variant says so: ${headers[3]}`)
+  // It opens on the comparison, the whole lineup side by side as long as it fits.
+  await page.goto(base + '/benchmarks/cafe')
+  await sides.waitFor()
+  assert.deepEqual(await heads(), ['v1', 'v2', 'v3', 'v4'])
+  assert.equal(await reference(), 'v1')
+  assert.ok(await sides.locator('[data-compare-verdict]').count() >= 3, 'verdicts for the mark, the time and the cost')
+  assert.ok(await sides.locator('[data-compare-row]').count() >= 5)
+  assert.ok(await sides.locator('[data-compare-winner]').count() >= 1)
+  await shot('wide-compare')
+
+  // The measures: a line a variant, the exact model and the day the late one joined under its name.
+  await tab('Mesures').click()
+  await results.waitFor()
+  assert.equal(await results.locator('[data-benchmark-group]').count(), 4)
+  await results.locator('[data-benchmark-group="v4"] .bench-variant-name').hover()
+  await page.getByRole('tooltip').getByText(/gpt-6\.1-terra[\s\S]*ajoutée le/).waitFor()
   await shot('wide-measures')
 
-  // Picking from the measures: an inline line, then the duel.
-  await page.locator('[data-compare-check="v1"]').check()
-  await page.locator('[data-compare-check="v3"]').check()
-  const line = page.locator('[data-compare-selection]')
-  await line.waitFor()
+  // Ticked there, compared in a click: the first one ticked is the reference.
+  await page.locator('[data-compare-clear]').waitFor({ state: 'detached' })
+  for (const id of ['v2', 'v4']) await page.locator(`[data-compare-check="${id}"]`).click()
+  await at('measures', 'v1,v3')
   await shot('wide-measures-selected')
-  await line.getByRole('button', { name: 'Comparer', exact: true }).click()
-  await page.waitForURL((url) => url.searchParams.get('tab') === 'compare' && url.searchParams.get('vs') === 'v1,v3')
-  const duel = page.locator('[data-benchmark-compare="duel"]')
-  await duel.waitFor()
-  assert.ok(await duel.locator('[data-compare-verdict]').count() >= 2, 'verdicts for time and cost at least')
-  assert.ok(await duel.locator('[data-duel-row]').count() >= 5)
+  await page.getByRole('button', { name: 'Comparer ces 2', exact: true }).click()
+  await at('compare', 'v1,v3')
+  await sides.waitFor()
+  assert.deepEqual(await heads(), ['v1', 'v3'])
   // The fastest of the two that succeeded wins time: v3's failed run does not count.
-  assert.equal(await duel.locator('[data-compare-verdict="durationMs"]').getAttribute('data-winner'), 'v3')
-  await duel.locator('[data-compare-duel]').scrollIntoViewIfNeeded()
-  await shot('wide-compare-duel')
+  assert.equal(await sides.locator('[data-compare-verdict="durationMs"]').getAttribute('data-winner'), 'v3')
+  await shot('wide-compare-two')
 
-  // Swapping sides changes the address, so the comparison can be sent as it is.
-  await duel.getByRole('button', { name: 'Inverser les côtés' }).click()
-  await page.waitForURL((url) => url.searchParams.get('vs') === 'v3,v1')
+  // The reference changes the address, so the comparison can be sent as it is; columns keep their places.
+  const menuOf = (id) => sides.locator(`[data-compare-menu="${id}"]`).click()
+  await menuOf('v3')
+  await page.getByRole('menuitem', { name: 'Prendre comme référence', exact: true }).click()
+  await at('compare', 'v3,v1')
+  assert.equal(await reference(), 'v3')
+  assert.deepEqual(await heads(), ['v1', 'v3'])
+  // A gap is read from the reference, whose own column has none.
+  assert.equal(await sides.locator('[data-compare-row="durationMs"] [data-compare-cell="v3"] em').count(), 0)
+  assert.match(await sides.locator('[data-compare-row="durationMs"] [data-compare-cell="v1"] em').innerText(), /^×2,2$/)
 
-  // A third variant turns the duel into a matrix against the baseline.
+  // A third one from the strip, then out again from its own menu.
   await page.locator('[data-compare-chip="v2"]').click()
-  const matrix = page.locator('[data-benchmark-compare="matrix"]')
-  await matrix.waitFor()
-  assert.equal(await matrix.locator('[data-compare-head]').count(), 3)
-  assert.ok(await matrix.locator('[data-compare-winner]').count() >= 1)
-  await shot('wide-compare-matrix')
-
-  // A saved comparison applies in one click, and can be renamed.
-  await page.locator('[data-compare-saved-chip="c-mid"]').click()
-  await page.waitForURL((url) => url.searchParams.get('vs') === 'v2,v4')
-  await duel.waitFor()
-  await page.getByRole('button', { name: 'Renommer ou supprimer cette comparaison' }).click()
-  const editor = page.getByRole('dialog')
-  await editor.getByLabel('Titre (facultatif)').fill('Sonnet contre Terra')
-  await editor.getByRole('button', { name: 'Enregistrer', exact: true }).click()
-  await editor.waitFor({ state: 'detached' })
-  await page.locator('[data-compare-saved-chip="c-mid"]', { hasText: 'Sonnet contre Terra' }).waitFor()
-
-  // Two comparisons over the same variants: the one clicked is the one renamed or deleted.
-  await page.locator('[data-compare-saved-chip="c-dup"]').click()
-  await page.waitForURL((url) => url.searchParams.get('vs') === 'v4,v2')
-  assert.equal(await page.locator('[data-compare-saved-chip="c-dup"]').getAttribute('aria-pressed'), 'true')
-  assert.equal(await page.locator('[data-compare-saved-chip="c-mid"]').getAttribute('aria-pressed'), 'false')
-  await page.getByRole('button', { name: 'Renommer ou supprimer cette comparaison' }).click()
-  assert.equal(await page.getByRole('dialog').getByLabel('Titre (facultatif)').inputValue(), 'Doublon')
-  await page.keyboard.press('Escape')
-  await page.getByRole('dialog').waitFor({ state: 'detached' })
-  await page.locator('[data-compare-saved-chip="c-mid"]').click()
-  await page.waitForURL((url) => url.searchParams.get('vs') === 'v2,v4')
-  assert.equal(await page.locator('[data-compare-saved-chip="c-mid"]').getAttribute('aria-pressed'), 'true')
-
-  // The current selection becomes a new saved comparison.
-  await page.locator('[data-compare-chip="v2"]').click()
-  await page.locator('[data-compare-chip="v4"]').click()
+  await at('compare', 'v3,v1,v2')
+  assert.deepEqual(await heads(), ['v1', 'v2', 'v3'])
+  await shot('wide-compare-three')
+  await menuOf('v2')
+  await page.getByRole('menuitem', { name: 'Retirer de la comparaison', exact: true }).click()
+  await at('compare', 'v3,v1')
+  // Down to one, it says what is missing and gives them all back.
   await page.locator('[data-compare-chip="v1"]').click()
-  await page.locator('[data-compare-chip="v3"]').click()
-  await page.waitForURL((url) => url.searchParams.get('vs') === 'v1,v3')
+  await page.locator('[data-compare-all]').click()
+  await sides.waitFor()
+  assert.equal((await heads()).length, 4)
+
+  // A saved comparison opens in one click. Two hold the same variants: the one that starts from this reference is on.
+  const openSaved = async (id) => { await saved.click(); await chip(id).click(); await page.getByRole('menu').waitFor({ state: 'detached' }) }
+  const on = async () => { await saved.click(); const ids = await page.locator('[data-compare-saved-chip][data-on]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-compare-saved-chip'))); await page.keyboard.press('Escape'); return ids }
+  await openSaved('c-mid')
+  await at('compare', 'v2,v4')
+  assert.deepEqual(await on(), ['c-mid'])
+  await openSaved('c-dup')
+  await at('compare', 'v4,v2')
+  assert.equal(await reference(), 'v4')
+  assert.deepEqual(await on(), ['c-dup'])
+
+  // They are renamed and deleted together, in a window that keeps nothing until it is saved.
+  const window = page.getByRole('dialog', { name: 'Comparaisons enregistrées', exact: true })
+  const manage = async () => { await saved.click(); await page.locator('[data-compare-manage]').click(); await window.waitFor() }
+  await manage()
+  const names = window.getByRole('textbox')
+  assert.deepEqual(await names.evaluateAll((nodes) => nodes.map((node) => node.value)), ['Milieu de gamme', 'Doublon'])
+  await names.first().fill('Sonnet contre Terra')
+  await window.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await window.waitFor({ state: 'detached' })
+  await saved.click()
+  await page.locator('[data-compare-saved-chip="c-mid"]', { hasText: 'Sonnet contre Terra' }).waitFor()
+  await page.keyboard.press('Escape')
+
+  // What is side by side becomes a new saved comparison.
+  await page.goto(base + '/benchmarks/cafe?tab=compare&vs=v1,v3')
+  await sides.waitFor()
+  await saved.click()
   await page.locator('[data-compare-save]').click()
-  await page.getByRole('dialog').getByLabel('Titre (facultatif)').fill('Haut de gamme')
-  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click()
-  await page.locator('[data-compare-saved-chip]', { hasText: 'Haut de gamme' }).waitFor()
+  const save = page.getByRole('dialog')
+  await save.getByRole('textbox').fill('Haut de gamme')
+  await save.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await save.waitFor({ state: 'detached' })
   await page.reload()
-  await page.locator('[data-compare-saved-chip]', { hasText: 'Haut de gamme' }).waitFor()
+  await page.getByRole('button', { name: '3 comparaisons', exact: true }).click()
+  await page.locator('[data-compare-saved-chip][data-on]', { hasText: 'Haut de gamme' }).waitFor()
   await shot('wide-compare-saved')
+  await page.keyboard.press('Escape')
 
   // The chart keeps the compared variants in front.
-  await page.getByRole('tab', { name: 'Graphique' }).click()
-  await page.locator('[data-benchmark-chart]').waitFor()
-  assert.equal(await page.locator('[data-chart-muted]').count(), 2)
+  await tab('Graphique').click()
+  const charts = page.locator('[data-benchmark-chart]')
+  const duration = charts.locator('[data-chart-metric="durationMs"]')
+  await charts.waitFor()
+  assert.equal(await duration.locator('[data-muted]').count(), 2)
   await page.waitForTimeout(300)
   await shot('wide-chart-emphasis')
 
   // History reads the union of the series' lineups: the rerun's own model gets its row.
-  await page.getByRole('tab', { name: /Historique/ }).click()
+  await tab(/^Historique/).click()
   await page.locator('[data-benchmark-series]').waitFor()
   assert.equal(await page.locator('[data-series-cell="cafe:v9"]').innerText(), '—')
   assert.notEqual(await page.locator('[data-series-cell="cafe-2:v9"]').innerText(), '—')
@@ -267,58 +297,51 @@ async function checkCompare(page, base, profile) {
   await page.waitForTimeout(300)
   await shot('wide-history')
 
-  // Tapping the open benchmark in the column (how the phone drawer closes) keeps what is open:
-  // its bare address gets the tab and the selection back. Back still follows the address.
-  await page.goto(base + '/benchmarks/cafe?tab=compare&vs=v2,v4')
-  await page.locator('[data-benchmark-compare="duel"]').waitFor()
-  await page.locator('[data-sidebar-benchmarks] a[href="/benchmarks/cafe"]').click()
-  await page.waitForURL((url) => url.searchParams.get('tab') === 'compare' && url.searchParams.get('vs') === 'v2,v4')
-  await page.locator('[data-benchmark-compare="duel"]').waitFor()
-  assert.equal(await page.getByRole('tab', { name: /^Comparer/ }).getAttribute('aria-selected'), 'true', 'the column tap keeps the open tab')
-  await page.goto(base + '/benchmarks/cafe?tab=chart')
-  await page.locator('[data-benchmark-chart]').waitFor()
-  await page.locator('[data-sidebar-benchmarks] a[href="/benchmarks/cafe"]').click()
-  await page.waitForURL((url) => url.searchParams.get('tab') === 'chart')
-  await page.getByRole('tab', { name: /^Comparer/ }).click()
-  await page.waitForURL((url) => url.searchParams.get('tab') === 'compare')
+  // A date of the history opens that launch, and Back follows the address to the tab one came from.
+  await page.locator('[data-benchmark-series] a[href="/benchmarks/cafe-2"]').click()
+  await page.waitForURL(/\/benchmarks\/cafe-2(\?|$)/)
   await page.goBack()
-  await page.waitForURL((url) => url.searchParams.get('tab') === 'chart')
-  await page.locator('[data-benchmark-chart]').waitFor()
-  assert.equal(await page.getByRole('tab', { name: 'Graphique' }).getAttribute('aria-selected'), 'true', 'Back follows the address')
+  await page.waitForURL(/\/benchmarks\/cafe\?/)
+  await page.locator('[data-benchmark-series]').waitFor()
+  assert.equal(await tab(/^Historique/).getAttribute('aria-selected'), 'true', 'Back follows the address')
+  // Its list is a page, one key away.
+  await page.locator('[data-benchmark-back]').click()
+  await page.waitForURL(/\/benchmarks$/)
+  const list = page.locator('[data-benchmarks-list]')
+  await list.getByRole('link', { name: /Parseur qui plante/ }).waitFor()
+  // Each launch of a series has its own line, the relaunched one with its mark.
+  await list.locator('[data-benchmark-line="cafe"]').waitFor()
+  await list.locator('[data-benchmark-line="cafe-2"]').getByLabel('Relance', { exact: true }).waitFor()
+  await shot('wide-list')
 
   // A variant whose only run crashed fast sorts after those that succeeded, and its chart bar is
   // hatched and labelled rather than drawn as the shortest one.
-  await page.goto(base + '/benchmarks/crash')
-  await page.locator('[data-benchmark-results]').waitFor()
-  await page.locator('[data-benchmark-results] thead').getByRole('button', { name: 'Durée', exact: true }).click()
+  await page.goto(base + '/benchmarks/crash?tab=measures')
+  await results.waitFor()
+  await results.locator('[data-sort="durationMs"]').getByRole('button').click()
+  assert.equal(await results.locator('[data-sort="durationMs"]').getAttribute('aria-sort'), 'ascending')
   const groups = await page.locator('[data-benchmark-group]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-benchmark-group')))
   assert.deepEqual(groups, ['v2', 'v1', 'v3'], 'a failed run never sorts as the fastest')
-  await page.getByRole('tab', { name: 'Graphique' }).click()
-  await page.locator('[data-benchmark-chart]').waitFor()
-  assert.equal(await page.locator('[data-chart-failed-only]').count(), 1)
-  await page.getByText('runs en échec seulement').first().waitFor()
+  await tab('Graphique').click()
+  await charts.waitFor()
+  assert.equal(await duration.locator('[data-chart-failed-only]').count(), 1)
+  assert.match(await duration.locator('[data-chart-failed-only]').getAttribute('aria-label'), /runs en échec seulement/)
   await page.waitForTimeout(200)
   await shot('wide-chart-failed-only')
+  // Nor does it win anything side by side.
+  await tab('Comparer').click()
+  assert.equal(await sides.locator('[data-compare-verdict="durationMs"]').getAttribute('data-winner'), 'v2')
 
-  // Two variants: no picking, but the saved comparison is applied, renamed and kept, and swapping
-  // sides leaves no count on the tab nor a selection line over a table without checkboxes.
-  await page.goto(base + '/benchmarks/duo?tab=compare')
-  await page.locator('[data-benchmark-compare="duel"]').waitFor()
-  assert.equal(await page.locator('[data-compare-picker]').count(), 0, 'nothing to pick between two variants')
-  await page.locator('[data-compare-saved-chip="c-duo"]').waitFor()
-  assert.equal(await page.locator('[data-compare-saved-chip="c-duo"]').getAttribute('aria-pressed'), 'true')
-  await page.getByRole('button', { name: 'Inverser les côtés' }).click()
-  await page.waitForURL((url) => url.searchParams.get('vs') === 'v2,v1')
-  assert.equal(await page.getByRole('tab', { name: 'Comparer', exact: true }).count(), 1, 'no count on the tab of a duel')
-  await page.getByRole('tab', { name: 'Mesures' }).click()
-  await page.locator('[data-benchmark-results]').waitFor()
-  assert.equal(await page.locator('[data-compare-selection]').count(), 0, 'no selection line without checkboxes')
+  // Two variants: both are there, nothing is ticked in the measures, and a leftover id in the address mutes no bar.
+  await page.goto(base + '/benchmarks/duo')
+  await sides.waitFor()
+  assert.deepEqual(await heads(), ['v1', 'v2'])
+  assert.deepEqual(await on(), ['c-duo'])
+  await tab('Mesures').click()
+  await results.waitFor()
+  assert.equal(await page.locator('[data-compare-check]').count(), 0, 'nothing to choose between two variants')
   await page.waitForTimeout(200)
   await shot('wide-duo-measures')
-  // A leftover single id in the address of a duel mutes no bar: both variants are compared.
-  await page.goto(base + '/benchmarks/duo?tab=chart&vs=v2')
-  await page.locator('[data-benchmark-chart]').waitFor()
-  assert.equal(await page.locator('[data-chart-muted]').count(), 0, 'no bar muted on a duel')
 
   // A phone picks from a menu, and nothing overflows.
   await page.setViewportSize(PHONE)
@@ -340,14 +363,14 @@ async function checkCompare(page, base, profile) {
  */
 async function checkBlind(page, base, profile) {
   const key = 'sillage.benchmark.blind.cafe'
-  await page.goto(base + '/benchmarks/cafe')
-  await page.locator('[data-benchmark-results]').waitFor()
+  await page.goto(base + '/benchmarks/cafe?tab=outputs')
+  await page.locator('[data-output-column]').first().waitFor()
   await page.evaluate((name) => localStorage.setItem(name, JSON.stringify({ order: ['v4', 'v2', 'v1'], revealed: false })), key)
   await page.reload()
   const blind = page.locator('[data-benchmark-blind]')
   await blind.waitFor()
-  await blind.locator('[data-output-column="Variante A"]').frameLocator('iframe').getByRole('heading', { name: 'Petit Noir' }).waitFor()
-  await blind.locator('[data-output-column="Variante D"]').frameLocator('iframe').getByRole('heading', { name: 'Le Comptoir' }).waitFor()
+  await page.locator('[data-output-column="Variante A"]').frameLocator('iframe').getByRole('heading', { name: 'Petit Noir' }).waitFor()
+  await page.locator('[data-output-column="Variante D"]').frameLocator('iframe').getByRole('heading', { name: 'Le Comptoir' }).waitFor()
   // The newcomer's letter is written down at once: reordering the lineup later cannot move it.
   await page.waitForFunction((name) => JSON.stringify(JSON.parse(localStorage.getItem(name) ?? '{}').order) === JSON.stringify(['v4', 'v2', 'v1', 'v3']), key)
   await page.screenshot({ path: join(shots, `${profile}-wide-blind.png`) })
@@ -362,9 +385,11 @@ async function checkSharing(page, base, profile, canPublish) {
   const shot = (name) => page.screenshot({ path: join(shots, `${profile}-${name}.png`) })
   await page.goto(base + '/benchmarks/cafe')
   await page.locator('[data-benchmark-share-open]').click()
-  const dialog = page.locator('[data-benchmark-share]')
-  await dialog.locator('[data-share-runs]').waitFor()
-  assert.equal(await dialog.locator('[data-share-comparisons] [role=switch]').count(), 3, 'every saved comparison can be featured')
+  const dialog = page.getByRole('dialog').filter({ has: page.locator('[data-benchmark-share]') })
+  await dialog.locator('[data-share-summary]').waitFor()
+  await dialog.getByRole('button', { name: 'Run par run', exact: true }).click()
+  assert.ok(await dialog.locator('[data-share-run]').count() >= 4, 'what readers find of every run')
+  assert.equal(await dialog.locator('[data-share-comparisons] [role=checkbox]').count(), 3, 'every saved comparison can be featured')
   await dialog.getByRole('switch', { name: 'Masquer les modèles au départ' }).click()
   await dialog.locator('[data-share-reveal]').getByRole('radio', { name: 'À la fin' }).click()
   await shot('wide-share-options')
@@ -382,9 +407,10 @@ async function checkSharing(page, base, profile, canPublish) {
   await slides.close()
 
   if (canPublish) {
+    // A new link is copied at once, and shown among the others.
     await dialog.getByRole('button', { name: 'Créer un lien public' }).click()
-    await dialog.locator('[data-share-published] a').first().waitFor()
-    await dialog.getByRole('tab', { name: /Liens publics \(1\)/ }).click()
+    await dialog.locator('[data-share-published]').waitFor()
+    assert.equal(await dialog.getByRole('radio', { name: /^Liens publics/ }).getAttribute('aria-checked'), 'true')
     const refresh = dialog.locator('[data-share-refresh]')
     await refresh.waitFor()
     assert.equal(await refresh.isDisabled(), false, 'a new link keeps its options and can be updated')

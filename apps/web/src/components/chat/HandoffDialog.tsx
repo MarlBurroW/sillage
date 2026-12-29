@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ConversationDto } from '@sillage/protocol'
-import { agentLabel, useAgentList } from '../../lib/agent-identities'
+import { agentLabel, agentMeta, useAgentList } from '../../lib/agent-identities'
 import { handoffConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
-import { Banner, Button, ChoiceList, Select } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Pills } from '../start/Pills'
+import { Banner, Button, ChoiceList, FieldLabel, Segmented, Select } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { AccountChoice } from './AccountChoice'
 import { ModelChoice, useAgentChoice } from './agent-choice'
@@ -32,6 +34,7 @@ export function HandoffDialog({
   source: ConversationDto
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -70,32 +73,44 @@ export function HandoffDialog({
 
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
-      <Sheet.Content width="28rem" busy={busy}>
-        <Sheet.Header title={t('conversation.handoff.title')} busy={busy} />
-        <Sheet.Body className="flex flex-col gap-3">
+      <Sheet.Content width={phone ? '28rem' : 'form'} busy={busy}>
+        <Sheet.Header title={t('conversation.handoff.title')} busy={busy} hint={phone ? undefined : t('conversation.handoff.description', { agent: agentLabel(source.agent) })} />
+        <Sheet.Body className="flex flex-col gap-3 roomy:gap-4">
           <Sheet.Description className="text-sm text-ink-soft">
-            {t('conversation.handoff.description', { agent: agentLabel(source.agent) })}
+            {phone ? t('conversation.handoff.description', { agent: agentLabel(source.agent) }) : t('conversation.handoff.short')}
           </Sheet.Description>
 
-          <ChoiceList
+          {phone ? <ChoiceList
             label={t('conversation.handoff.agent')}
             value={agent}
             options={choice.agentOptions}
             onChange={choice.selectAgent}
-          />
+          /> : (
+            <div>
+              <FieldLabel>{t('conversation.handoff.agent')}</FieldLabel>
+              <Pills data-first="" label={t('conversation.handoff.agent')} value={agent} onChange={choice.selectAgent}
+                pills={choice.agentOptions.map((option) => ({ value: option.value, label: option.label, mark: option.icon, tone: agentMeta(option.value).brand ?? undefined, facts: [option.hint] }))} />
+            </div>
+          )}
           {blocked ? <Banner>{blocked}</Banner> : null}
 
           <ModelChoice choice={choice} />
 
           <AccountChoice config={choice.config} onChange={choice.setConfig} enabled={open && choice.usable} />
 
-          <Select
+          {phone ? <><Select
             label={t('conversation.handoff.budget.label')}
             value={String(budget)}
             options={budgetOptions}
             onChange={(value) => setBudget(Number(value))}
           />
-          <p className="text-xs text-ink-faint">{t('conversation.handoff.budget.hint')}</p>
+          <p className="text-xs text-ink-faint">{t('conversation.handoff.budget.hint')}</p></> : (
+            <div>
+              <FieldLabel hint={t('conversation.handoff.budget.hint')}>{t('conversation.handoff.budget.label')}</FieldLabel>
+              <Segmented fill label={t('conversation.handoff.budget.label')} value={String(budget)} onChange={(value) => setBudget(Number(value))}
+                options={budgetOptions.map(({ value, label, hint }) => ({ value, label: hint ? `${label}, ${hint}` : label, text: `${Math.round(Number(value) / 1000)}k` }))} />
+            </div>
+          )}
 
           {error ? <Banner tone="critical">{error}</Banner> : null}
 

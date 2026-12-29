@@ -193,12 +193,14 @@ try {
 
   // The card panel gives each session its own tree.
   await tile(6).locator('[data-card-open]').click()
-  const panel = page.getByRole('complementary', { name: 'Carte #6', exact: true })
-  await panel.getByRole('button', { name: /^Sessions/ }).click()
-  const sessionLink = (title) => panel.getByRole('link').filter({ has: page.getByText(title, { exact: true }) })
-  await sessionLink('Dark radar tiles, second try').waitFor()
-  assert.match(await sessionLink('Dark radar tiles, second try').innerText(), /Vierge\s*feat\/6-dark-map-retry/)
-  assert.match(await sessionLink('Dark radar tiles').innerText(), /À fusionner\s*feat\/6-dark-map$/)
+  const panel = page.locator('[data-panel]')
+  await panel.getByRole('heading', { name: 'Carte #6', exact: true }).waitFor()
+  await panel.getByRole('tab', { name: /^Sessions/ }).click()
+  const sessionTree = (title) => panel.locator('.board-session').filter({ has: page.getByText(title, { exact: true }) }).locator('.board-session-tree')
+  await sessionTree('Dark radar tiles, second try').getByRole('img', { name: 'Vierge', exact: true }).waitFor()
+  assert.equal(await sessionTree('Dark radar tiles, second try').innerText(), 'feat/6-dark-map-retry')
+  await sessionTree('Dark radar tiles').getByRole('img', { name: 'À fusionner', exact: true }).waitFor()
+  assert.equal(await sessionTree('Dark radar tiles').innerText(), 'feat/6-dark-map')
   await page.screenshot({ animations: 'disabled', path: join(shots, 'card-panel-desktop.png') })
 
   // The session list says the same as the card, including for the fresh tree, and the project's

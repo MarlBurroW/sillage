@@ -1,7 +1,7 @@
 import { desktopFiles, revealLabel, showOnDisk } from '../../lib/native-open'
 import { focusEditorFile } from '../../lib/editor-focus'
 import { FolderSearch, Loader, Search, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { useEditorDraftPaths } from '../../lib/editor-documents'
 import { useEditorTabs } from '../../lib/editor-tabs'
 import { fileIconUrl } from '../../lib/file-icons'
@@ -9,8 +9,11 @@ import { useCurrentUser } from '../../lib/session'
 import { useFileSearch } from '../../lib/tree'
 import { useTranslate } from '../../lib/i18n'
 import { fieldAttributes } from '../../lib/field-kind'
-import { Button, IconButton, cx } from '../ui'
+import { capOf } from '../../lib/shortcuts'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Button, Caps, IconButton, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { splitPath } from './git/change-kind'
 
 /** Keyboard file opening within the current workspace, never another project. */
 export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect }: {
@@ -21,6 +24,7 @@ export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect 
   onSelect: (path: string) => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: user } = useCurrentUser()
   const { paths, active: activePath } = useEditorTabs(scope)
   const drafts = useEditorDraftPaths(user?.id ?? '', scope)
@@ -63,32 +67,72 @@ export function QuickOpen({ scope, workspaceLabel, open, onOpenChange, onSelect 
     onOpenChange(false)
   }
 
+  const field = {
+    ...fieldAttributes('search'), role: 'combobox', 'aria-label': t('editor.quickOpen.query'), 'aria-autocomplete': 'list', 'aria-expanded': true, 'aria-controls': id,
+    'aria-activedescendant': entries[index] ? `${id}-${index}` : undefined,
+    value: query, onChange: (event: ChangeEvent<HTMLInputElement>) => { setQuery(event.target.value); setActive(0) },
+    placeholder: t('editor.quickOpen.placeholder'), maxLength: 200,
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        setActive(entries.length ? (index + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length : 0)
+      } else if (event.key === 'Enter') { event.preventDefault(); choose(entries[index]) }
+    },
+  } as const
+  const onCloseAutoFocus = (event: Event) => {
+    const path = selected.current
+    if (!path) return
+    event.preventDefault()
+    focusEditorFile(scope, path)
+  }
+
+  // The window of the search (`DeskPalette`), for the files of one folder.
+  if (!phone) return <Sheet.Root open={open} onOpenChange={onOpenChange}>
+    <Sheet.Content width="parts" initialFocus="field" dirty={false} aria-describedby={undefined} className="desk-palette"
+      onOpenAutoFocus={() => { selected.current = null }} onCloseAutoFocus={onCloseAutoFocus}>
+      <Sheet.Title className="sr-only">{t('editor.quickOpen.title')}</Sheet.Title>
+      <div className="desk-palette-field">
+        <Search size={18} aria-hidden="true" className="shrink-0 text-ink-faint" />
+        <input {...field} autoFocus />
+        {pending ? <Loader size={16} className="shrink-0 text-ink-faint motion-safe:animate-spin" aria-label={t('editor.quickOpen.loading')} /> : null}
+      </div>
+      <div ref={list} id={id} role="listbox" aria-label={t('editor.quickOpen.results')} className="desk-palette-list scroll-y" onMouseDown={(event) => event.preventDefault()}>
+        {entries.map((path, entryIndex) => {
+          const { dir, name } = splitPath(path)
+          return (
+            <div key={path} id={`${id}-${entryIndex}`} role="option" aria-label={path} aria-selected={entryIndex === index} data-two={dir ? '' : undefined} className="desk-palette-row"
+              onMouseMove={() => { if (entryIndex !== index) setActive(entryIndex) }} onClick={() => choose(path)}>
+              <img src={fileIconUrl(name, false)} alt="" className="desk-palette-icon" />
+              <span className="desk-palette-text"><span className="desk-palette-title">{name}</span>{dir ? <span className="desk-palette-why">{dir.replace(/\/$/, '')}</span> : null}</span>
+              {drafts.includes(path) ? <span className="desk-palette-note">{t('editor.tab.unsaved')}</span> : null}
+            </div>
+          )
+        })}
+        {searching && result.isError ? <p role="alert" className="desk-palette-none"><strong>{t('editor.quickOpen.error')}</strong><span><Button size="low" variant="secondary" onClick={() => void result.refetch()}>{t('editor.retry')}</Button></span></p>
+          : entries.length === 0 && !pending ? <p role="status" className="desk-palette-none">{t(searching ? 'editor.quickOpen.empty' : 'editor.quickOpen.start')}</p> : null}
+      </div>
+      <footer className="desk-palette-foot">
+        <span className="min-w-0 truncate" title={workspaceLabel}>{searching && result.data?.truncated ? t('editor.quickOpen.truncated') : workspaceLabel}</span>
+        <div className="desk-palette-hints">
+          {desktopFiles() && highlighted ? <Button variant="ghost" size="low" icon={<FolderSearch size={14} />} onClick={() => showOnDisk(highlighted, scope)}>{t(revealLabel())}</Button> : null}
+          {highlighted ? <span><Caps keys={capOf('enter')} /><span className="desk-palette-does">{t('search.hint.open')}</span></span> : null}
+        </div>
+      </footer>
+    </Sheet.Content>
+  </Sheet.Root>
+
   return <Sheet.Root open={open} onOpenChange={onOpenChange}>
     <Sheet.Content size="full" width="36rem" initialFocus="field" dirty={false}
       className="mt-24 mb-auto max-h-[min(36rem,calc(var(--sg-sheet-room)-7rem))]"
       onOpenAutoFocus={() => { selected.current = null }}
-      onCloseAutoFocus={(event) => {
-        const path = selected.current
-        if (!path) return
-        event.preventDefault()
-        focusEditorFile(scope, path)
-      }}>
+      onCloseAutoFocus={onCloseAutoFocus}>
       <Sheet.Title data-sheet-handle className="px-4 pt-3 text-sm font-semibold text-ink phone:pt-0">{t('editor.quickOpen.title')}</Sheet.Title>
       <Sheet.Description className="px-4 pt-1 text-xs text-ink-faint"><span className="block truncate font-medium" title={workspaceLabel}>{workspaceLabel}</span>{t('editor.quickOpen.hint')}</Sheet.Description>
       <div className="m-3 flex shrink-0 items-center gap-2 rounded-lg border border-line bg-sunken pl-3 focus-within:border-accent">
         <Search size={16} className="shrink-0 text-ink-faint" />
-        <input {...fieldAttributes('search')} enterKeyHint="go" role="combobox" aria-label={t('editor.quickOpen.query')} aria-autocomplete="list" aria-expanded="true" aria-controls={id}
-          aria-activedescendant={entries[index] ? `${id}-${index}` : undefined}
-          value={query} onChange={(event) => { setQuery(event.target.value); setActive(0) }}
-          placeholder={t('editor.quickOpen.placeholder')} maxLength={200}
-          className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-              event.preventDefault()
-              setActive(entries.length ? (index + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length : 0)
-            } else if (event.key === 'Enter') { event.preventDefault(); choose(entries[index]) }
-          }} />
+        <input {...field} enterKeyHint="go"
+          className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint" />
         <IconButton label={t('editor.quickOpen.close')} onClick={() => onOpenChange(false)}><X size={16} /></IconButton>
       </div>
       <div ref={list} id={id} role="listbox" aria-label={t('editor.quickOpen.results')} data-lowers-keyboard className="min-h-0 overflow-y-auto overscroll-contain px-2 pb-2">

@@ -76,13 +76,13 @@ function constant(node, sourceCode) {
     if (found) return found.defs[0]?.parent?.kind === 'const' ? found.defs[0].node.init : undefined
   }
 }
-/** Every value an attribute may give: `size={15}`, `size="15"`, `size={phone ? 18 : 15}`, `size={S}`. */
+/** Every value an attribute may give: `size={15}`, `size="15"`, `size={phone ? 18 : 15}`, `size={S}`, which keeps where it was `written`. */
 function* values(node, sourceCode) {
   if (node?.type === 'JSXExpressionContainer') yield* values(node.expression, sourceCode)
   if (node?.type === 'Literal') yield node
   if (node?.type === 'ConditionalExpression') { yield* values(node.consequent, sourceCode); yield* values(node.alternate, sourceCode) }
   if (node?.type === 'LogicalExpression') yield* values(node.right, sourceCode)
-  if (node?.type === 'Identifier') for (const one of values(constant(node, sourceCode), sourceCode)) yield Object.assign(Object.create(node), { value: one.value })
+  if (node?.type === 'Identifier') for (const one of values(constant(node, sourceCode), sourceCode)) yield Object.assign(Object.create(node), { value: one.value, written: one })
 }
 /** `fontSize: 15` as a stylesheet would say it. */
 const NO_UNIT = /^(fontWeight|lineHeight|opacity)$/
@@ -92,12 +92,19 @@ function report(context, hits) {
   if (hits.length === 0) return
   const { ast, visitorKeys } = context.sourceCode
   const onPhone = phoneReader(ast, visitorKeys)
-  for (const { node, loc, kind, text, instead } of hits) if (!onPhone(node)) context.report({ loc: loc ?? node.loc, messageId: kind, data: { text, instead } })
+  const seen = hits.filter(({ node }) => !onPhone(node) && !(node.written && onPhone(node.written)))
+  const [held] = context.options
+  // The figures of this file: what they count is kept for a reason (kept.js), so only a kind that rose is an error, and all of it is shown.
+  const figures = held && (held[context.filename.replaceAll('\\', '/').split('/src/').at(-1)] ?? {})
+  const rose = (kind) => !figures || seen.filter((hit) => hit.kind === kind).length > (figures[kind] ?? 0)
+  for (const { node, loc, kind, text, instead } of seen) if (rose(kind)) context.report({ loc: loc ?? node.loc, messageId: kind, data: { text, instead } })
 }
+/** The baseline, for a run that must say nothing of what it counts. Without it, a rule says everything. */
+const FIGURES = [{ type: 'object' }]
 const messagesFor = (...kinds) => Object.fromEntries(kinds.map((kind) => [kind, '{{text}}: {{instead}}.']))
 
 const scale = {
-  meta: { type: 'suggestion', schema: [], messages: messagesFor('size', 'leading', 'weight', 'tracking', 'radius', 'height', 'icon', 'shadow', 'ink', 'strength', 'time', 'curve') },
+  meta: { type: 'suggestion', schema: FIGURES, messages: messagesFor('size', 'leading', 'weight', 'tracking', 'radius', 'height', 'icon', 'shadow', 'ink', 'strength', 'time', 'curve') },
   create(context) {
     const hits = []
     const { sourceCode } = context
@@ -171,7 +178,7 @@ const WINDOW = 'Sheet: it holds the keyboard, Back, the focus and the guard on t
 /** `inset-0`, or the same said side by side. */
 const COVERS = [/ (inset-0|inset-x-0|left-0) /, / (inset-0|inset-x-0|right-0) /, / (inset-0|inset-y-0|top-0) /, / (inset-0|inset-y-0|bottom-0) /]
 const frame = {
-  meta: { type: 'suggestion', schema: [], messages: messagesFor('bar', 'tabs', 'state', 'window', 'foot', 'body') },
+  meta: { type: 'suggestion', schema: FIGURES, messages: messagesFor('bar', 'tabs', 'state', 'window', 'foot', 'body') },
   create(context) {
     const hits = []
     return {
@@ -242,3 +249,9 @@ export const scalesConfig = [
     rules: { 'scales/frame': 'warn' },
   },
 ]
+
+/** The same for `pnpm lint` and the editor: an error, and only where a file goes past its figures. */
+export const guardedBy = (figures) => scalesConfig.map((config) => ({
+  ...config,
+  rules: Object.fromEntries(Object.keys(config.rules).map((rule) => [rule, ['error', figures]])),
+}))

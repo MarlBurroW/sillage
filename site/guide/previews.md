@@ -27,7 +27,7 @@ When the agent presents its dev server, the thread gets a card at its bottom wit
 
 The agent can point at a page, such as `/settings/profile`, and the card, the tab and the address all land on it. Servers the agent did not present get no card, since agents start many that are not meant for you (tests, fixtures, APIs); they stay in the tab's list. When a server the agent presented stops, its card turns into a line saying so, which you can dismiss.
 
-The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar offers:
+The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar, with its **More** menu, offers:
 
 - the port list: servers of this project, those of the current conversation first;
 - **Reload**;
@@ -92,7 +92,7 @@ An administrator sets this up once:
 1. Create a wildcard DNS record `*.<preview domain>` pointing at the server.
 2. Get a wildcard TLS certificate for the same name (Let's Encrypt issues them with a DNS challenge).
 3. Add a reverse proxy rule sending `pv-*` hosts to Sillage's preview port: the main port plus one (7318 by default), or `SILLAGE_PREVIEW_PORT`. Keep the original `Host` header and send `X-Forwarded-Proto`; WebSockets must pass for hot reload.
-4. Open **Settings › Previews** (administrators only, Server only), type the **Domain** and save. Sillage then checks it, and again each time you open the page or click **Check again**: it requests a preview host through your public address and names the link that fails: name not found, certificate refused, unreachable, proxy cannot reach Sillage, not routed to Sillage, or listener down.
+4. Open **Settings › Previews** (administrators only, Server only), type the **Domain** and save. Sillage then checks it, and again each time you open the page or click **Check**: it requests a preview host through your public address and names the link that fails: name not found, certificate refused, unreachable, proxy cannot reach Sillage, not routed to Sillage, or listener down.
 
 Leave the domain empty to turn previews off. Until it is set, members see a message saying an administrator must set it, and administrators get a link to the settings. Caddy, nginx, Docker Compose and Kubernetes examples are in the [setup guide](https://github.com/MarlBurroW/sillage/blob/main/docs/previews.md).
 

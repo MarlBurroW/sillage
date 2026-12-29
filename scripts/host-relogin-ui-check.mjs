@@ -203,7 +203,7 @@ async function check(profile, webRoot) {
     message: 'unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses',
   }])
   await page.goto(`${base}/p/${session.projectId}/c/${session.id}`)
-  const failure = page.getByRole('status').filter({ hasText: 'La connexion de Codex ne fonctionne plus' })
+  const failure = page.locator('[data-thread-error]').filter({ hasText: 'La connexion de Codex ne fonctionne plus' })
   await failure.waitFor()
   await failure.scrollIntoViewIfNeeded()
   await shot(page, 'thread-error')
@@ -213,10 +213,10 @@ async function check(profile, webRoot) {
   assert.equal(await dialog.getByRole('link', { name: /Ouvrir la page de connexion/ }).getAttribute('href'), 'https://auth.openai.com/codex/device')
   await shot(page, 'codex-dialog')
   await writeFile(join(dir, 'confirm-codex'), '')
-  await dialog.getByText('Le CLI est reconnecté', { exact: false }).waitFor()
-  assert.ok(existsSync(join(homes.codex, 'auth.json')), 'Codex wrote its sign-in in the host home')
-  await dialog.getByText('Fermer', { exact: true }).click()
+  // The window closes by itself, with a word in the corner.
+  await page.getByText('Le CLI est reconnecté', { exact: false }).waitFor()
   await dialog.waitFor({ state: 'hidden' })
+  assert.ok(existsSync(join(homes.codex, 'auth.json')), 'Codex wrote its sign-in in the host home')
 
   for (const cli of ['codex', 'grok', 'copilot']) {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -263,8 +263,9 @@ async function check(profile, webRoot) {
       await shot(page, 'grok-dialog')
     }
     await writeFile(join(dir, `confirm-${cli}`), '')
-    await dialog.getByText('Le CLI est reconnecté', { exact: false }).waitFor()
-    await dialog.getByText('Fermer', { exact: true }).click()
+    // Copilot is on a phone by now, where the window stays to say it.
+    await (cli === 'copilot' ? dialog : page).getByText('Le CLI est reconnecté', { exact: false }).first().waitFor()
+    if (cli === 'copilot') await dialog.getByText('Fermer', { exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
     await row.getByText('Connecté', { exact: true }).waitFor()
     if (cli === 'copilot') await row.getByText('renewed-octo', { exact: true }).waitFor()

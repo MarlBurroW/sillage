@@ -1,17 +1,26 @@
 import { PanelEmptyState } from './PanelEmptyState'
-import { ChevronRight, Loader } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronRight, FilePen, FilePlus2, FileX2, History, Loader, Pencil } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { EditTurn, EditedFile } from '../../lib/chat-fold'
 import { parseUnifiedDiff } from '../../lib/diff'
 import { useEditDiff } from '../../lib/edits'
 import { languageFromPath } from '../../lib/highlight'
 import { formatTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { DiffHunks } from '../DiffHunks'
 import { HighlightedCode } from '../chat/HighlightedCode'
 import { PanelPage, usePhonePanel } from '../phone/PanelPage'
-import { cx } from '../ui'
-import { ACTIONS, SectionTitle } from './diff-parts'
+import { IconButton, StateTile, Tooltip, cx } from '../ui'
+import { CHANGE_KINDS, splitPath } from './git/change-kind'
+import { FoldArrow, ToolLine } from './ToolLine'
+
+/** Change-kind icon and tone. */
+const ACTIONS: Record<EditedFile['action'], { icon: ReactNode; tone: string }> = {
+  created: { icon: <FilePlus2 size={12} />, tone: 'text-positive' },
+  modified: { icon: <Pencil size={12} />, tone: 'text-caution' },
+  deleted: { icon: <FileX2 size={12} />, tone: 'text-critical' },
+}
 
 /**
  * Agent-written changes by turn, derived from the log rather than repository. This is history, not
@@ -31,11 +40,22 @@ export function HistoryPane({
   const t = useTranslate()
   const phone = usePhonePanel() !== null
 
+  if (!phone) {
+    return (
+      <PanelPage title={t('panel.tab.history')} earlier>
+        {turns.length === 0 ? <StateTile icon={<History size={22} />} title={t('changes.history.none')} text={t('changes.history.empty')} /> : (
+          // One stop per line: the keys of a file are its own.
+          <div className="tool-scroll" data-history>
+            {[...turns].reverse().map((turn, index) => <DeskTurn key={turn.id} conversationId={conversationId} turn={turn} first={index === 0} onOpenFile={onOpenFile} />)}
+          </div>
+        )}
+      </PanelPage>
+    )
+  }
+
   return (
     <PanelPage title={t('panel.tab.history')} earlier>
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto pb-safe">
-      {phone ? null : <SectionTitle>{t('changes.history.title')}</SectionTitle>}
-
       {turns.length === 0 ? (
         <PanelEmptyState>
           <p className="text-xs text-ink-faint">{t('changes.history.empty')}</p>
@@ -53,6 +73,52 @@ export function HistoryPane({
       ))}
     </div>
     </PanelPage>
+  )
+}
+
+const filesOf = (t: ReturnType<typeof useTranslate>, count: number) => t(count > 1 ? 'changes.files.countMany' : 'changes.files.countOne', { count })
+
+/** Beside a page: a line per turn, its files under it, the lines each pass changed under those. */
+function DeskTurn({ conversationId, turn, first, onOpenFile }: { conversationId: string; turn: EditTurn; first: boolean; onOpenFile: (path: string) => void }) {
+  const t = useTranslate()
+  // The turn whose result one just saw is the one asked about.
+  const [open, setOpen] = useState(first)
+  const label = turn.label || t('activity.turn.noMessage')
+  return (
+    <section>
+      <ToolLine icon={<FoldArrow open={open} />} className="history-turn" open={open} onOpen={() => setOpen((value) => !value)}
+        name={<span className="truncate" title={label}>{label}</span>}
+        detail={<><time dateTime={new Date(turn.ts).toISOString()}>{formatTime(turn.ts)}</time><span>{filesOf(t, turn.files.length)}</span></>} />
+      {open ? turn.files.map((file) => <DeskFile key={file.path} conversationId={conversationId} file={file} onOpenFile={onOpenFile} />) : null}
+    </section>
+  )
+}
+
+const KINDS = { created: CHANGE_KINDS.added, modified: CHANGE_KINDS.modified, deleted: CHANGE_KINDS.deleted } as const
+
+function DeskFile({ conversationId, file, onOpenFile }: { conversationId: string; file: EditedFile; onOpenFile: (path: string) => void }) {
+  const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  const kind = KINDS[file.action]
+  const { dir, name } = splitPath(file.path)
+  const passes = file.toolCallIds.length
+  return (
+    <>
+      <div className="tool-file history-file">
+        <Tooltip label={file.path}>
+          <button type="button" className="tool-file-open" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            <FoldArrow open={open} />
+            <span className={cx('tool-letter', kind.tone)} aria-label={t(kind.label)}>{kind.letter}</span>
+            <span className={cx('shrink-0', file.action === 'deleted' && 'line-through')}>{name}</span>
+            <span className="min-w-0 flex-1 truncate text-ink-faint">{dir.replace(/\/$/, '')}</span>
+            {passes > 1 ? <span className="shrink-0 text-ink-faint">{t('changes.file.passes', { count: passes })}</span> : null}
+          </button>
+        </Tooltip>
+        {/* Deleted, it has nothing to open. */}
+        {file.action === 'deleted' ? null : <span className="tool-file-keys"><IconButton size="sm" label={t('changes.file.open')} onClick={() => onOpenFile(file.path)}><FilePen size={16} /></IconButton></span>}
+      </div>
+      {open ? file.toolCallIds.map((id, index) => <EditDiff key={id} conversationId={conversationId} toolCallId={id} path={file.path} rank={passes > 1 ? index + 1 : null} />) : null}
+    </>
   )
 }
 
@@ -197,8 +263,24 @@ function EditDiff({
   rank: number | null
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data, error, isPending } = useEditDiff(conversationId, toolCallId, path)
   const files = useMemo(() => (data?.kind === 'patch' ? parseUnifiedDiff(data.patch) : []), [data])
+
+  if (!phone) {
+    const about = [rank === null ? null : t('changes.edit.pass', { rank }), data?.partial ? t('changes.edit.partial') : null, data?.reason].filter(Boolean).join(' · ')
+    return (
+      <>
+        {about ? <p className="history-pass">{about}</p> : null}
+        {isPending ? <p role="status" className="tool-say history-say"><Loader size={13} className="motion-safe:animate-spin" />{t('changes.edit.loading')}</p>
+          : error || !data ? <p role="alert" className="tool-say history-say text-critical">{error instanceof Error ? error.message : t('changes.edit.error')}</p>
+            : <div className="tool-change">
+                {files.map((entry) => <DiffHunks key={entry.path} hunks={entry.hunks} path={path} />)}
+                {data.kind === 'content' ? <HighlightedCode code={data.content} language={languageFromPath(path)} className="px-4 py-2 font-mono text-xs/5 text-ink" /> : null}
+              </div>}
+      </>
+    )
+  }
 
   if (isPending) {
     return (

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -214,8 +214,11 @@ try {
   await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
   await page.keyboard.press('Shift+?')
   await help.getByText('Raccourcis clavier', { exact: true }).waitFor()
-  assert.equal(await help.locator('dt').count(), 20)
-  assert.equal(await help.locator('h3').count(), 4, 'listed by place')
+  // The window holds every line of the list, however many there are.
+  const listed = (await readFile(join(webDir, 'src/lib/shortcuts.ts'), 'utf8')).match(/label: 'shortcuts\./g).length
+  assert.ok(listed >= 22)
+  assert.equal(await help.locator('dt').count(), listed)
+  assert.equal(await help.locator('h3').count(), 5, 'listed by place')
   if (shots) await page.screenshot({ path: join(shots, 'shortcuts-help.png') })
   const before = path()
   await page.keyboard.press('Alt+ArrowDown')
@@ -271,6 +274,28 @@ try {
   assert.equal(new URL(onMac.url()).pathname, `/p/${project.id}/c/${hero.id}`)
   await onMac.keyboard.press('Meta+k')
   await onMac.getByRole('combobox').waitFor()
+  assert.match(await onMac.getByRole('dialog').locator('footer').innerText(), /⌘\s*K/, 'the search names the keys of a Mac')
+  await onMac.keyboard.press('Escape')
+  // ⌥ ↓ belongs to the text there, but an empty message has none: it goes from session to session, and on.
+  assert.ok(rows.length > 2, rows.join(' '))
+  await onMac.goto(`${base}${rows[0]}`)
+  await onMac.locator('[data-composer-input]:visible').click()
+  for (const step of [1, 2]) {
+    await onMac.keyboard.press('Alt+ArrowDown')
+    await onMac.waitForURL((url) => url.pathname === rows[step])
+    await onMac.waitForFunction(() => document.activeElement?.matches('[data-composer-input]') && document.activeElement.value === '')
+  }
+  await onMac.keyboard.type('ici')
+  await onMac.keyboard.press('Alt+ArrowUp')
+  await onMac.waitForTimeout(200)
+  assert.equal(new URL(onMac.url()).pathname, rows[2], 'in a text, ⌥ ↑ moves the caret')
+  await onMac.locator('[data-composer-input]:visible').fill('')
+  // The list is written with the keys of the machine one sits at.
+  await onMac.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
+  await onMac.keyboard.press('Shift+?')
+  const caps = (await onMac.locator('[data-shortcuts-dialog] kbd').allInnerTexts()).join(' ')
+  assert.ok(/⌘/.test(caps) && /⇧/.test(caps) && /⌥/.test(caps) && !/Ctrl|Maj|Alt/.test(caps), caps)
+  if (shots) await onMac.screenshot({ path: join(shots, 'shortcuts-help-mac.png') })
 
   assert.deepEqual(errors, [])
   console.log('shortcuts UI check: OK')

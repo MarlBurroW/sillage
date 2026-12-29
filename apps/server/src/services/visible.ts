@@ -73,7 +73,7 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
   const attribution = (userId: string, isAdmin: boolean) => {
     const allProjects = ctx.db.select().from(projects).all()
     const allConversations = new Map(ctx.db.select({
-      id: conversations.id, userId: conversations.userId, projectId: conversations.projectId, title: conversations.title,
+      id: conversations.id, userId: conversations.userId, projectId: conversations.projectId, title: conversations.title, agent: conversations.agent,
     }).from(conversations).all().map((row) => [row.id, row]))
     return (origin: ServiceProcess['origin']) => {
       if (origin?.projectId === null && origin.userId) {
@@ -115,7 +115,7 @@ export function serviceView(ctx: Pick<AppContext, 'db' | 'config'>): ServiceView
         startedAt: entry.startedAt, memoryBytes: entry.memoryBytes,
         processCount: entry.processCount, processes: entry.processes,
         projectId: project?.id ?? null, projectName: project?.name ?? null,
-        conversationId: linked?.id ?? null, conversationTitle: linked?.title ?? null,
+        conversationId: linked?.id ?? null, conversationTitle: linked?.title ?? null, agent: linked?.agent ?? null,
         origin: entry.origin ? entry.origin.conversationId ? 'agent' : 'terminal' : 'unknown',
         // Control launchers through their conversation or terminal. Stopping agent tools
         // (MCP servers) here would break conversations without freeing useful resources.

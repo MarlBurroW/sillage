@@ -162,7 +162,7 @@ async function check(profile, webRoot) {
     message: 'Failed to authenticate: OAuth session expired and could not be refreshed',
   }])
   await page.goto(`${base}/p/${session.projectId}/c/${session.id}`)
-  const failure = page.getByRole('status').filter({ hasText: 'La connexion Claude ne fonctionne plus' })
+  const failure = page.locator('[data-thread-error]').filter({ hasText: 'La connexion Claude ne fonctionne plus' })
   await failure.waitFor()
   await failure.getByText('OAuth session expired', { exact: false }).waitFor()
   await failure.scrollIntoViewIfNeeded()
@@ -178,16 +178,17 @@ async function check(profile, webRoot) {
   const firstUrl = await link.getAttribute('href')
   assert.match(firstUrl, /^https:\/\/claude\.ai\/oauth\/authorize\?flow\d+$/)
   // A wrong code: the CLI exits, a fresh one brings a new link.
-  await dialog.getByRole('textbox', { name: 'Code' }).fill('bad-code')
+  await dialog.getByRole('textbox', { name: 'Colle ce code', exact: true }).fill('bad-code')
   await dialog.getByRole('button', { name: 'Valider le code', exact: true }).click()
   await dialog.getByText('Code refusé. Le lien ci-dessus est nouveau', { exact: false }).waitFor()
+  await dialog.getByRole('button', { name: 'Ses dernières lignes de sortie', exact: true }).click()
   await dialog.getByText("That code wasn't accepted", { exact: false }).waitFor()
   assert.notEqual(await link.getAttribute('href'), firstUrl)
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-dialog-refused.png`), animations: 'disabled' })
-  await dialog.getByRole('textbox', { name: 'Code' }).fill('good-code')
+  await dialog.getByRole('textbox', { name: 'Colle ce code', exact: true }).fill('good-code')
   await dialog.getByRole('button', { name: 'Valider le code', exact: true }).click()
-  await dialog.getByText('Le CLI est reconnecté', { exact: false }).waitFor()
-  await dialog.getByRole('button', { name: 'Fermer', exact: true }).last().click()
+  // The window closes by itself, with a word in the corner.
+  await page.getByText('Le CLI est reconnecté', { exact: false }).waitFor()
   await dialog.waitFor({ state: 'hidden' })
 
   const logins = (await readFile(loginLog, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))

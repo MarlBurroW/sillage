@@ -12,8 +12,13 @@ export interface FieldProps extends Omit<ComponentPropsWithRef<'input'>, 'id'> {
   label: string
   /** What it takes, for the keyboard of a phone (lib/field-kind.ts). Read from `type` when that says it. */
   kind?: FieldKind
+  /** Under it, for as long as it is there: what one has to know to fill it. */
   hint?: string
+  /** What it is for: behind an info icon on larger screens, under it on a phone. */
+  explain?: string
   error?: string
+  /** Said after its name: « facultatif ». Quieter on larger screens, in brackets on a phone. */
+  optional?: string
   icon?: ReactNode
   /** Control at the end of the box, such as the button that reveals a password. */
   trailing?: ReactNode
@@ -22,7 +27,7 @@ export interface FieldProps extends Omit<ComponentPropsWithRef<'input'>, 'id'> {
 /** The box of a field, for an input that carries its name some other way than a visible label. */
 export const inputClass =
   'tap-target min-w-0 rounded-md border border-(--sg-field-line) bg-(--sg-field) px-3 text-sm text-ink outline-none ' +
-  'transition-colors placeholder:text-ink-faint hover:border-(--sg-field-line-over) focus:border-accent focus:shadow-(--sg-field-ring) disabled:opacity-60 roomy:disabled:opacity-45 ' +
+  'transition-colors placeholder:text-ink-faint hover:border-(--sg-field-line-over) focus:border-accent focus:shadow-(--sg-field-ring) disabled:opacity-6 roomy:disabled:opacity-450 roomy:disabled:opacity-45 ' +
   'roomy:aria-invalid:border-critical roomy:aria-invalid:shadow-none'
 
 /** The same box around an input and what goes with it: an icon, a unit, a button. */
@@ -32,16 +37,25 @@ export const fieldBox = ({ invalid = false }: { invalid?: boolean } = {}) => cx(
     : 'border-(--sg-field-line) hover:border-(--sg-field-line-over) focus-within:border-accent focus-within:shadow-(--sg-field-ring)',
 )
 
-export function Field({ label, hint, error, ...props }: FieldProps) {
+export function Field({ label, hint: under, explain, error, optional, ...props }: FieldProps) {
   const id = useId()
   const phone = usePhoneLayout()
+  const hint = under ?? (phone ? explain : undefined)
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
 
   return (
     <div className="desk-control flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ink-soft roomy:text-ink">
-        {label}
-      </label>
+      {phone || !(explain || optional) ? (
+        <label htmlFor={id} className="text-sm font-medium text-ink-soft roomy:text-ink">
+          {optional ? `${label} (${optional})` : label}
+        </label>
+      ) : (
+        <span className="desk-label mb-0">
+          <label htmlFor={id}>{label}</label>
+          {optional ? <span className="font-normal text-ink-faint">{optional}</span> : null}
+          {explain ? <InfoHint label={label}>{explain}</InfoHint> : null}
+        </span>
+      )}
 
       <Input {...props} id={id} aria-describedby={describedBy} invalid={Boolean(error)} />
 
@@ -59,7 +73,7 @@ export function Field({ label, hint, error, ...props }: FieldProps) {
 }
 
 /** The field without its name: in a `FieldRow`, which gives it one, or with an `aria-label`. */
-export function Input({ kind, icon, trailing, invalid, className, autoFocus = false, ...props }: Omit<FieldProps, 'label' | 'hint' | 'error'> & { id?: string; invalid?: boolean }) {
+export function Input({ kind, icon, trailing, invalid, className, autoFocus = false, ...props }: Omit<FieldProps, 'label' | 'hint' | 'error' | 'optional'> & { id?: string; invalid?: boolean }) {
   const mayFocus = useOpeningFocus()
   const row = useContext(FieldContext)
   const wrong = invalid ?? row?.invalid ?? false

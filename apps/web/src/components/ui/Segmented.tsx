@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { CountValue } from '../../lib/awaited-count'
 import { usePhoneLayout } from '../../lib/viewport'
 import { Count } from './Count'
 import { CutText } from './CutText'
@@ -13,7 +14,7 @@ interface Segment<T extends string> {
   /** Visible text, the name when there is no icon; an icon alone is enough when the choices are a familiar set. */
   text?: string
   /** After the text: how many it holds. */
-  count?: number
+  count?: CountValue
 }
 
 /**
@@ -36,6 +37,8 @@ export function Segmented<T extends string>({ label, value, onChange, options, f
   className?: string
 }) {
   const phone = usePhoneLayout()
+  // A value none of them has still leaves one for the Tab key.
+  const reached = options.some((option) => option.value === value) ? value : options[0]?.value
   return (
     <div
       role={tabs ? 'tablist' : 'radiogroup'}
@@ -67,7 +70,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, f
           aria-label={option.label}
           // The visible text already says it: a tooltip would repeat the button.
           tooltipDisabled={text ? true : undefined}
-          tabIndex={value === option.value ? 0 : -1}
+          tabIndex={option.value === reached ? 0 : -1}
           onClick={() => onChange(option.value)}
           className={!phone ? cx('desk-seg-item', fill && 'flex-1', wrap && 'max-w-full') : cx(
             'inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded px-2 text-xs font-medium transition-colors md:h-7 md:min-w-7 pointer-coarse:h-10 pointer-coarse:min-w-10',

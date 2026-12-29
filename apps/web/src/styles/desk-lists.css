@@ -1,0 +1,210 @@
+/*
+ * Lists one reads and sorts, on larger screens: notifications and the message opened beside them,
+ * decisions, the folders of the discussions, the palette. What every page shares is in
+ * desk-frame.css; this only holds what these have of their own.
+ */
+@layer components {
+  /* 1. A line of the notifications */
+  .desk-message .desk-row-title { font-weight: 400; color: var(--sg-ink-soft); }
+  .desk-message[data-unread] .desk-row-title { font-weight: 600; color: var(--sg-ink); }
+  .desk-message[aria-current='true'] .desk-row-title { color: var(--sg-ink); }
+  /* In the margin, where nothing else ever stands: a line that was read moves no word. */
+  .desk-message[data-unread]::before { content: ''; position: absolute; top: calc(50% - 3px); left: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--sg-ink); }
+  .desk-message-times { font-size: 0.75rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .desk-message-from { flex-shrink: 0; max-width: 45%; color: var(--sg-ink-soft); }
+  /* Not a control: a press there opens the line like anywhere else on it. */
+  .desk-row-ends > .desk-message-end { display: flex; align-items: center; gap: 12px; pointer-events: none; }
+  .desk-message .desk-row-ends { pointer-events: none; }
+  .desk-message-end > time { min-width: 3.875rem; font-size: 0.75rem; line-height: 1rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .desk-message-keys { display: flex; align-items: center; margin-right: calc((1rem - var(--sg-control-low)) / 2); }
+  .desk-message-keys > * { flex-shrink: 0; pointer-events: auto; }
+  /* Under a finger they always show. A line that was read has one less and keeps its place, so that times stand in one column. */
+  @media (pointer: coarse) { .desk-message-keys { justify-content: flex-end; min-width: calc(2 * var(--sg-control-low)); } }
+  /* They take the place of the time, over the line's own ground. Nothing else moves. */
+  @media (hover: hover) and (pointer: fine) {
+    .desk-message-keys { position: absolute; right: 0; opacity: 0; pointer-events: none; }
+    .desk-message-keys > * { pointer-events: none; }
+    .desk-message:is(:hover, :has(:focus-visible), :has([data-state='open'])) {
+      .desk-message-end > time { visibility: hidden; }
+      .desk-message-keys { opacity: 1; }
+      .desk-message-keys > * { pointer-events: auto; }
+    }
+  }
+  /* A finger has the menu, which says it too. */
+  @media not ((hover: hover) and (pointer: fine)) { .desk-message-keys > [data-notification-read] { display: none; } }
+  @container desk-body (max-width: 32.49875rem) {
+    .desk-message-from { display: none; }
+    .desk-row-ends > .desk-message-end { gap: 8px; }
+  }
+
+  /* Who speaks. A silenced one stands back. */
+  .desk-senders > section { margin-top: 8px; }
+  .desk-side-link[data-off] { color: var(--sg-ink-faint); }
+
+  /* 2. What opens beside a list, or over it where the page is narrow */
+  .desk-aside { position: relative; z-index: 4; display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; min-height: 0; border-left: 1px solid var(--sg-line); background: var(--sg-canvas); }
+  .desk-aside[data-message-pane='over'] { position: absolute; inset: 0 0 0 auto; z-index: 20; box-shadow: var(--sg-shadow-lg); }
+  .desk-aside-in { padding: 24px; }
+  .desk-aside-body { outline-offset: -2px; }
+  .desk-aside-foot { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-height: 53px; padding: 8px 16px; border-top: 1px solid var(--sg-line); background: var(--sg-surface); }
+  /* What enters slides, over a layout that already has its last width. */
+  @media (prefers-reduced-motion: no-preference) { .desk-aside { animation: desk-aside var(--sg-t-move) var(--sg-ease); } }
+
+  /* 3. A message */
+  .desk-message-text { display: flex; flex-direction: column; gap: 12px; max-width: 40rem; font-size: 0.875rem; line-height: 1.25rem; overflow-wrap: break-word; color: var(--sg-ink); }
+  .desk-message-text > h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; line-height: 1.5rem; font-weight: 600; text-wrap: balance; }
+  .desk-message-text > h3 > span:first-child { min-width: 0; }
+  .desk-message-when { display: flex; flex-wrap: wrap; gap: 0 12px; margin: -8px 0 4px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .desk-message-content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .desk-message-picture { width: 11rem; height: 7rem; overflow: hidden; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-sunken); transition: border-color var(--sg-t-touch) ease-out; }
+  .desk-message-picture { @variant hover { border-color: var(--sg-line-strong); } }
+  .desk-message-picture > img { width: 100% !important; height: 100% !important; object-fit: cover; }
+  .desk-message-file { display: flex; align-items: center; gap: 12px; height: 2.75rem; padding: 0 12px; border: 1px solid var(--sg-line); border-radius: 8px; font-size: 0.8125rem; line-height: 1.25rem; transition: border-color var(--sg-t-touch) ease-out; }
+  .desk-message-file { @variant hover { border-color: var(--sg-line-strong); } }
+
+  /* The views of the discussions: two of them, room enough for their names */
+  .desk-word-views { margin-bottom: 12px; }
+  .desk-word-views > li > .nav-view-cell { gap: 8px; font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+  .desk-word-views > li > .nav-view-cell:not([aria-current='page']) { background: color-mix(in oklch, var(--sg-sunken) 40%, transparent); @variant hover { background: var(--sg-surface-high); } }
+
+  /* The folder nobody uses says so at the end of its line; with little room, in place of its date. */
+  .desk-folder-kept { display: none; }
+  @container desk-body (max-width: 40rem) {
+    .desk-folder-status, .desk-folder-made:has(+ .desk-folder-kept) { display: none; }
+    .desk-folder-kept { display: inline; }
+  }
+
+  /* 4. A decision: its card on the page, then its window */
+  .desk-decision { padding: 19px; }
+  .desk-decision > header { display: flex; align-items: flex-start; gap: 24px; }
+  .desk-decision > header > h2, .desk-decision-ask > h3 { flex: 1; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.5rem; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; color: var(--sg-ink); }
+  .desk-decision-left { display: flex; flex-shrink: 0; align-items: center; gap: 6px; height: 1.5rem; font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .desk-decision-left[data-tone='caution'] { color: var(--sg-caution-text); }
+  @container desk-body (max-width: 40rem) { .desk-decision > header { flex-direction: column; gap: 0; } }
+  .desk-decision-from { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-width: 0; margin: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .desk-decision > .desk-decision-from { margin-top: 4px; }
+  .desk-decision-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .desk-decision-answers > button { max-width: 100%; }
+  .desk-decision-end { display: flex; flex-direction: column; min-width: 0; font-size: 0.8125rem; line-height: 1.25rem; }
+  .desk-decision-ask > h3 { margin-top: 8px; }
+  .desk-decision-answer { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
+  .desk-decision-clock { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .desk-decision-clock > svg { margin-top: 1px; }
+  .desk-decision-outcome { display: flex; flex-direction: column; gap: 4px; padding: 11px 15px; border: 1px solid var(--sg-line); border-radius: 8px; font-size: 0.875rem; line-height: 1.25rem; overflow-wrap: anywhere; color: var(--sg-ink); }
+  .desk-decision-outcome > p { margin: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .desk-decision-outcome > strong { font-weight: 600; }
+  /* What leads elsewhere, at the other end of the foot from what answers: its words on the window's edge. */
+  .desk-foot-lead { order: -1; margin-right: auto; margin-left: -0.75rem; }
+
+  /* 5. The search. One height whatever it finds: the field and the foot stay where the eye left them. */
+  .desk-palette { height: min(35rem, 100dvh - var(--sg-window-bar, 0px) - 2 * clamp(24px, 12dvh, 120px)); }
+  .desk-palette-field { display: flex; align-items: center; flex-shrink: 0; gap: 12px; height: calc(3.25rem + 1px); padding: 0 20px; border-bottom: 1px solid var(--sg-line); }
+  .desk-palette-field > input { flex: 1; min-width: 0; height: 3.25rem; padding: 0; border: 0; outline: none; background: none; font-size: 1rem; line-height: 1.5rem; color: var(--sg-ink); }
+  .desk-palette-field > input::placeholder { color: var(--sg-ink-faint); opacity: 1; }
+  .desk-palette-token { display: flex; align-items: center; flex-shrink: 0; gap: 6px; max-width: 45%; height: var(--sg-control-low); padding: 0 8px 0 6px; border-radius: 6px; background: var(--sg-surface-high); font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; white-space: nowrap; color: var(--sg-ink); }
+  .desk-palette-token > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .desk-palette-token > svg:last-child { flex-shrink: 0; color: var(--sg-ink-faint); }
+  .desk-palette-token { @variant hover { > svg:last-child { color: var(--sg-ink); } } }
+  .desk-palette-token[data-look='step'] { padding-left: 8px; background: var(--sg-accent-wash); }
+  .desk-palette-token[data-look='offer'] { padding: 0 6px; background: none; @variant hover { background: var(--sg-surface-high); } }
+
+  .desk-palette-list { position: relative; flex: 1; min-height: 0; padding: 0 8px 8px; overscroll-behavior: contain; }
+  .desk-palette-list > section:first-child > [role='option']:first-child, .desk-palette-list > [role='option']:first-child { margin-top: 8px; }
+  .desk-palette-list > [role='option']:not(:first-child) { margin-top: 8px; }
+  .desk-palette-list h3 { display: flex; align-items: center; gap: 12px; height: 2rem; margin: 0; padding: 4px 12px 0; font-size: 0.6875rem; line-height: 1rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sg-ink-faint); }
+  .desk-palette-list h3 > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk-palette-list h3 > button { @variant hover { color: var(--sg-ink); } }
+  .desk-palette-into { letter-spacing: inherit; text-transform: inherit; text-underline-offset: 3px; @variant hover { text-decoration: underline; } }
+  :is(.desk-palette-list h3, .desk-palette-rest) > button:last-child:not(.desk-palette-into) { flex-shrink: 0; margin-left: auto; font-size: 0.6875rem; line-height: 1rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--sg-ink-faint); @variant hover { color: var(--sg-ink); } }
+  .desk-palette-rest { display: flex; margin: 0; padding: 8px 12px; }
+  .desk-palette-row { display: flex; align-items: center; gap: 12px; height: 2.25rem; padding: 0 12px; border-radius: 8px; scroll-margin-block: 40px 8px; font-size: 0.75rem; line-height: 1rem; cursor: pointer; }
+  .desk-palette-row[data-two] { height: 3rem; }
+  .desk-palette-row[aria-selected='true'] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); }
+  .desk-palette-row[aria-disabled] { cursor: default; color: var(--sg-ink-faint); }
+  .desk-palette-row[aria-disabled] .desk-palette-title { color: inherit; }
+  .desk-palette-icon { display: grid; flex-shrink: 0; place-items: center; width: 16px; height: 16px; color: var(--sg-ink-soft); }
+  .desk-palette-text { flex: 1; min-width: 0; }
+  .desk-palette-title, .desk-palette-why { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desk-palette-title { font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink); }
+  .desk-palette-title > span:first-child { white-space: pre; }
+  .desk-palette-row[data-kind='file'] .desk-palette-title { font-family: var(--font-mono); font-size: 0.8125rem; }
+  .desk-palette-number { font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .desk-palette-why { color: var(--sg-ink-faint); }
+  .desk-palette-row mark { padding: 0; border-radius: 0; background: none; font-weight: 600; color: var(--sg-ink); }
+  .desk-palette-place, .desk-palette-note { overflow: hidden; max-width: 12rem; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .desk-palette-place { flex-shrink: 1; }
+  .desk-palette-note { flex-shrink: 0; }
+  /* What happens in a project: three figures, whole. */
+  .desk-palette-row[data-kind='project'] .desk-palette-note { max-width: 20rem; }
+  .desk-palette-note[data-hot] { color: var(--sg-caution-text); }
+  .desk-palette-note[data-tone='critical'] { color: var(--sg-critical-text); }
+
+  .desk-palette-says { margin: 0; padding: 20px 12px 12px; font-size: 0.8125rem; line-height: 1.25rem; overflow-wrap: anywhere; color: var(--sg-ink-soft); }
+  .desk-palette-says[data-tone='positive'] { color: var(--sg-positive-text); }
+  .desk-palette-says[data-tone='critical'] { color: var(--sg-critical-text); }
+  .desk-palette-none { display: grid; gap: 4px; margin: 0; padding: 40px 12px 32px; text-align: center; font-size: 0.8125rem; line-height: 1.25rem; overflow-wrap: anywhere; color: var(--sg-ink-soft); }
+  .desk-palette-none > strong { font-size: 0.875rem; font-weight: 600; color: var(--sg-ink); }
+
+  .desk-palette-foot { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 12px; height: calc(2.5rem + 1px); padding: 0 12px; border-top: 1px solid var(--sg-line); font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .desk-palette-signs { display: flex; flex-shrink: 0; gap: 2px; }
+  .desk-palette-signs > button { display: flex; align-items: center; gap: 6px; height: var(--sg-control-low); padding: 0 8px; border-radius: 6px; @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+  .desk-palette-signs > button[aria-pressed='true'] { background: var(--sg-surface-high); color: var(--sg-ink); }
+  .desk-palette-signs kbd { min-width: 16px; padding: 0 4px; border: 1px solid var(--sg-line-strong); border-radius: 4px; font: 0.6875rem/0.875rem var(--font-mono); text-align: center; }
+  .desk-palette-hints { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; margin-left: auto; padding-right: 8px; white-space: nowrap; }
+  .desk-palette-hints > span { display: flex; flex-shrink: 0; align-items: center; gap: 6px; }
+  .desk-palette-hints > span:last-child { flex-shrink: 1; min-width: 0; }
+  .desk-palette-hints > span > :last-child { display: inline-block; max-width: 6rem; overflow: hidden; text-overflow: ellipsis; }
+  .desk-palette-hints .desk-palette-does { max-width: none; }
+  .desk-palette-does::first-letter { text-transform: uppercase; }
+  /* As high as their heading, for the pointer; a finger gets lines of its own size. */
+  .desk-palette-list h3 > button { align-self: stretch; }
+  @media (pointer: coarse) {
+    .desk-palette-list h3 { height: 2.75rem; }
+    .desk-palette-row { height: 2.75rem; }
+    .desk-palette-row[data-two] { height: 3.5rem; }
+  }
+
+  /* 6. What an update brings: a picture, its words, and keys that stand still from page to page */
+  .desk-news { height: 31rem; }
+  .desk-news-page { display: grid; flex: 1; grid-template-columns: 58% minmax(0, 1fr); min-height: 0; }
+  .desk-news-picture { display: grid; place-items: center; min-width: 0; min-height: 0; margin: 0; overflow: hidden; border-right: 1px solid var(--sg-line); background: radial-gradient(110% 85% at 50% 0%, color-mix(in oklch, var(--sg-accent) 18%, transparent), transparent 70%), var(--sg-sunken); container-type: size; }
+  .desk-news-picture > img { max-width: calc(100cqw - 3rem); max-height: calc(100cqh - 2.5rem); border: 1px solid var(--sg-line); border-radius: 8px; box-shadow: var(--sg-shadow-md); }
+  .desk-news-picture.desk-news-notes { display: block; padding: 20px; overflow-y: auto; background: none; container-type: normal; outline-offset: -2px; }
+  .desk-news-words { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 56px 24px 69px; overflow-y: auto; }
+  .desk-news-words > h2 { margin: 12px 0 8px; font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; text-wrap: balance; color: var(--sg-ink); }
+  .desk-news-words > p { margin: 0 0 20px; font-size: 0.875rem; line-height: 1.25rem; text-wrap: pretty; color: var(--sg-ink-soft); }
+  .desk-news-close { position: absolute; top: 8px; right: 8px; }
+  .desk-news-foot { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; width: 42%; padding: 0 24px 16px; }
+  .desk-news-dots { display: flex; flex: 1; min-width: 0; margin-left: -8px; }
+  .desk-news-dots > button { position: relative; display: grid; place-items: center; flex: 0 1 24px; height: 24px; }
+  .desk-news-dots > button::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sg-line-strong); transition: background var(--sg-t-touch) ease-out; }
+  .desk-news-dots > button { @variant hover { &::before { background: var(--sg-ink-faint); } } }
+  .desk-news-dots > button[aria-current]::before { background: var(--sg-accent); }
+  @media (prefers-reduced-motion: no-preference) {
+    .desk-news-page > * > * { animation: desk-news var(--sg-t-move) var(--sg-ease); }
+    .desk-news-page:not([data-forward]) { --news-from: -12px; }
+  }
+}
+/* Over the size of the thread, which no layer holds: here Markdown is a few lines of a list. */
+:is(.desk-decision, .desk-decision-ask, .desk-message-content) > .sg-reading, .desk-news-notes .sg-reading { font-size: 0.875rem; line-height: 1.25rem; }
+.desk-decision > .sg-reading { max-width: 42.5rem; margin-top: 12px; color: var(--sg-ink-soft); }
+.desk-decision-ask > .sg-reading { margin-top: 8px; color: var(--sg-ink-soft); }
+:is(.desk-decision, .desk-decision-ask) > .sg-reading strong { color: var(--sg-ink); }
+/* Over the column's own inset, which no layer holds. */
+.nav-column-scroll.desk-senders { padding-top: 8px; }
+.nav-view-bar.desk-word-views { padding-top: 4px; }
+@media (forced-colors: active) {
+  .desk-message[data-unread]::before { background: CanvasText; forced-color-adjust: none; }
+  .desk-palette-row[aria-selected='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* The system writes a <mark> for its own ground: without it, black on black. */
+  .desk-palette-row mark { background: Mark; color: MarkText; }
+  .desk-palette-signs > button[aria-pressed='true'], .desk-palette-token { outline: 1px solid ButtonText; outline-offset: -1px; }
+  .desk-news-dots > button::before { border: 1px solid ButtonText; }
+  .desk-news-dots > button[aria-current]::before { background: Highlight; forced-color-adjust: none; }
+}
+@keyframes desk-aside { from { opacity: 0; transform: translateX(24px); } }
+@keyframes desk-news { from { opacity: 0; transform: translateX(var(--news-from, 12px)); } }
+@layer utilities {
+  /* A line of these lists is as high as its neighbours, even on a narrow page: the whole title is in what it opens. */
+  :is(.desk-message, [data-discussion-folder]) .desk-row-title > .truncate { white-space: nowrap; }
+}

@@ -14,6 +14,8 @@ import * as Sheet from '../../components/ui/Sheet'
 import { agentLabel } from '../../lib/agent-identities'
 import { sessionVersionGap } from '../../lib/session-version'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
+import { SessionFacts } from './SessionFacts'
 
 /** “Details” dialog: model, workspace, origin, card, API control, handoff block and usage. */
 export function ConversationDetailsDialog({
@@ -41,6 +43,18 @@ export function ConversationDetailsDialog({
 }) {
   const t = useTranslate()
   const versionGap = sessionVersionGap(conversation.agent, state.cliVersion)
+  if (!usePhoneLayout()) {
+    return (
+      <Sheet.Root open={open} onOpenChange={onOpenChange}>
+        <Sheet.Content width="form">
+          <Sheet.Header title={t('conversation.meta.details')} />
+          <Sheet.Body>
+            <SessionFacts conversation={conversation} state={state} worktree={worktree} origin={origin} continued={continued} handoff={handoff} billingAccount={billingAccount} />
+          </Sheet.Body>
+        </Sheet.Content>
+      </Sheet.Root>
+    )
+  }
 
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>

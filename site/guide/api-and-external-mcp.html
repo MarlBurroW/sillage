@@ -132,6 +132,10 @@ the app.</p>
 launches.</p>
 </li>
 <li>
+<p>Choose its <span class="ui-path"><span class="ui">Lifetime</span></span>: <span class="ui-path"><span class="ui">Until revoked</span></span>, or an expiry of 30,
+90 or 365 days.</p>
+</li>
+<li>
 <p>Tick the <span class="ui-path"><span class="ui">Allowed actions</span></span>. All but the project creation and the unattended scope
 are ticked at first:</p>
 <div class="table-scroll"><table>
@@ -170,28 +174,24 @@ are ticked at first:</p>
 </table></div>
 </li>
 <li>
-<p>Under <span class="ui-path"><span class="ui">Projects</span></span>, set <span class="ui-path"><span class="ui">Project access</span></span> to
+<p>Set <span class="ui-path"><span class="ui">Project access</span></span> to
 <span class="ui-path"><span class="ui">Every project</span></span> (every project you can see) or <span class="ui-path"><span class="ui">Only selected projects</span></span>.
 A token restricted this way cannot create projects, and reaches less if it leaks.</p>
 </li>
 <li>
-<p>Choose its <span class="ui-path"><span class="ui">Lifetime</span></span>: <span class="ui-path"><span class="ui">Until revoked</span></span>, or an expiry of 30,
-90 or 365 days.</p>
+<p>Under <span class="ui-path"><span class="ui ui-long">Allowed CLIs, models and effort</span></span>, set what sessions it launches may use. The
+<a href="added-agents.html">agents an administrator added</a> are apart, under <span class="ui-path"><span class="ui">Other agents</span></span>, and off
+at first.</p>
 </li>
 <li>
-<p>Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
-per session (Claude only, <span class="ui-path"><span class="ui ui-long">Maximum budget per session (USD)</span></span>), and, under
-<span class="ui-path"><span class="ui">Defaults for new sessions</span></span>, the CLI, model, effort and <span class="ui-path"><span class="ui">Permissions</span></span> used
-when the client omits a choice. The <a href="added-agents.html">agents an administrator added</a> are apart,
-under <span class="ui-path"><span class="ui">Other agents</span></span>, and off at first.</p>
-</li>
-<li>
-<p>When the token can launch sessions, optionally open <span class="ui-path"><span class="ui">Webhook URL</span></span>: the address is
-called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
+<p>When the token can launch sessions, open <span class="ui-path"><span class="ui ui-long">Permissions, defaults, budget, webhook</span></span> for the rest: the CLI, model, effort
+and <span class="ui-path"><span class="ui">Permissions</span></span> used when the client omits a choice, an optional budget cap per
+session (Claude only, <span class="ui-path"><span class="ui ui-long">Maximum budget per session (USD)</span></span>) and a <span class="ui-path"><span class="ui">Webhook URL</span></span>. That
+address is called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
 at creation.</p>
 </li>
 <li>
-<p>Click <span class="ui-path"><span class="ui">Create the token</span></span> and copy the token now. Only its fingerprint is stored, so
+<p>Click <span class="ui-path"><span class="ui">Create the key</span></span> (<span class="ui-path"><span class="ui">Create the token</span></span> on a phone) and copy the token now. Only its fingerprint is stored, so
 it cannot be shown again.</p>
 </li>
 </ol>
@@ -271,9 +271,9 @@ session cannot run unattended without the <span class="ui-path"><span class="ui"
 <p>This is the reverse of <a href="mcp-servers.html">connecting MCP servers</a>: an agent elsewhere uses Sillage as
 its server. Tools are filtered by the token's scopes and restricted to its projects.</p>
 <p><strong>Over HTTP</strong>, for a client on another machine. Under <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API &amp; MCP</span></span>,
-<span class="ui-path"><span class="ui">How to connect an MCP client</span></span> shows the three settings any client needs: the transport
+<span class="ui-path"><span class="ui">Connect a client</span></span> (<span class="ui-path"><span class="ui">How to connect an MCP client</span></span> on a phone) shows the three settings any client needs: the transport
 (streamable HTTP, not stdio or SSE), the URL, <code>https://&lt;your-address&gt;/api/v1/mcp</code>, and the
-authentication, an <code>Authorization: Bearer &lt;token&gt;</code> header. For Claude Code:</p>
+authentication, an <code>Authorization: Bearer &lt;token&gt;</code> header. On a computer, choose your client to get its lines ready to copy. For Claude Code:</p>
 <div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-297" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-297"><code class="language-bash">claude mcp add --transport http sillage https://&lt;your-address&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;token&gt;&quot;
 </code></pre>

@@ -31,6 +31,7 @@ try {
   browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport, locale: 'fr-FR' })
+    const phone = viewport.width < 500
     const errors = []
     page.on('pageerror', (error) => { errors.push(error.message); console.error(error.message) })
     await page.route('**/api/**', async (route) => {
@@ -50,6 +51,7 @@ try {
       const React = (await import('/node_modules/.vite/deps/react.js')).default
       const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
       const { ChatThread } = await import('/src/components/chat/ChatThread.tsx')
+      const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
       await (await import('/src/lib/i18n/index.ts')).initLocale()
       const { applyEvent, emptyChatState } = await import('/src/lib/chat-fold.ts')
       const { buildRows } = await import('/src/lib/tool-rows.ts')
@@ -64,7 +66,7 @@ try {
       window.appendEvent = (event) => {
         state = applyEvent(state, ++seq, Date.now(), event)
         root.render(React.createElement(QueryClientProvider, { client },
-          React.createElement(MemoryRouter, null, React.createElement(ChatThread, { rows: buildRows(state.items), conversationId: 'fixture', canDecide: true })),
+          React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, React.createElement(ChatThread, { rows: buildRows(state.items), conversationId: 'fixture', canDecide: true }))),
         ))
       }
 
@@ -78,16 +80,18 @@ try {
       window.warning = warning
     })
     const warnings = page.locator('[data-agent-notices="warning"]')
-    await warnings.first().waitFor()
+    await warnings.nth(1).waitFor()
     assert.equal(await warnings.count(), 2)
-    assert.equal(await warnings.first().locator(':scope > summary').innerText(), '2 avertissements\n· Détails')
+    // A line of the thread like the steps around it on a computer, a fold of its own on a phone.
+    const heading = warnings.first().locator(phone ? ':scope > summary' : '.step-line')
+    assert.equal(await heading.innerText(), phone ? '2 avertissements\n· Détails' : '2 avertissements')
     assert.ok(await page.getByText('Blocking failure stays visible', { exact: true }).isVisible())
     assert.equal(await page.getByText('Different warning sharing the same code', { exact: true }).isVisible(), false)
     // Folded, two warnings take one line: no taller than the single warning further down.
     const folded = (await warnings.first().boundingBox()).height
     const single = (await warnings.nth(1).boundingBox()).height
     assert.ok(folded <= single + 1 && folded <= 56, `Folded warnings take ${folded}px, a single one ${single}px`)
-    await warnings.first().locator(':scope > summary').focus()
+    await heading.focus()
     await page.keyboard.press('Enter')
     await page.getByText('Different warning sharing the same code', { exact: true }).waitFor()
     await page.getByText('Répété 2 fois', { exact: true }).waitFor()
@@ -95,9 +99,10 @@ try {
     assert.ok(await warnings.first().getByText('"preserved": true', { exact: false }).first().isVisible())
     await page.evaluate(() => window.appendEvent(window.warning))
     await page.getByText('Répété 3 fois', { exact: true }).waitFor()
-    assert.equal(await warnings.first().getAttribute('open'), '')
+    if (phone) assert.equal(await warnings.first().getAttribute('open'), '')
+    else assert.equal(await heading.getAttribute('aria-expanded'), 'true')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    await warnings.first().locator(':scope > summary').click()
+    await heading.click()
     await page.locator('#check').screenshot({ path: '/var/tmp/compact-notices-' + viewport.width + '.png' })
     assert.deepEqual(errors, [])
     await page.close()

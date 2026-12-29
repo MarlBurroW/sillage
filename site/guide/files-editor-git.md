@@ -13,7 +13,7 @@ The panel opens beside the conversation, with the panel button in the conversati
 
 ![The Files tab: explorer on the left, an open file in the editor, changed files marked](https://usesillage.dev/screenshots/panel-files-light.webp)
 
-The panel can sit beside the thread or over it (**Show beside conversation**, **Show over conversation**), take the full screen (**Show IDE in full screen**), and be resized by dragging its edge.
+The panel can sit beside the thread or over it (**Back beside the page**, **Over the page**), take the full screen (**Full screen**), and be resized by dragging its edge: a double click on that edge switches between the standard and the large width, and the width you choose holds for every tab.
 
 ## Find and manage files
 
@@ -32,11 +32,11 @@ Symbolic links inside the working folder open normally; one that leads outside i
 
 ### Switch folder
 
-The folder name under the panel title opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off **Files outside projects** in **Settings** › **Files**, only the project's folders remain: **Open a folder…** and **Recently opened** disappear.
+The folder name at the top of **Files** (under the title on a phone) opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off **Files outside projects** in **Settings** › **Files**, only the project's folders remain: **Open a folder…** and **Recently opened** disappear.
 
 ### Find a file on your computer
 
-In the Desktop app, right-click a file in the tree or open **Tab actions** for the active tab. Choose **Show in File Explorer** on Windows or **Show in Finder** on macOS to select it. On Linux, **Open containing folder** opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
+In the Desktop app, right-click a file in the tree or open **More** for the file shown. Choose **Show in File Explorer** on Windows or **Show in Finder** on macOS to select it. On Linux, **Open containing folder** opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
 
 For a folder, the action opens it directly. The folder menu at the top of **Files** follows the folder on display. The project settings, linked folders, worktree list and terminal tab menu each open their own location. Search results and Git changes can also show the file on disk. A Git snapshot may differ from that file.
 
@@ -45,7 +45,7 @@ For a folder, the action opens it directly. The folder menu at the top of **File
 Click a file to open it in a tab of the editor. **Open files** lists the open tabs; **Close others** and **Close all** tidy them.
 
 - **Save** with **Save** or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.
-- **Find and replace** with **Find in file**; **Wrap long lines** wraps long lines; the position at the bottom opens **Go to line**.
+- **Find and replace** with **Find in file**; **Wrap long lines** wraps long lines; **Go to line** takes you there. All are in the **More** menu, at the bottom of the editor on a computer, where the position also opens **Go to line**.
 - Markdown and SVG files toggle between **Preview** and **Source**. Images, PDFs, audio, video and 3D models open in a viewer.
 - Click or tap an image preview, including an SVG, to open it full screen. Zoom with the mouse wheel or by spreading two fingers, then drag to pan. On a computer, **1:1** shows the image at actual size.
 - A file that is not UTF-8 text opens read-only so its characters are not altered.
@@ -65,15 +65,15 @@ Drafts are kept on the device until saved, and a button lists the saved drafts o
 
 The **Git** tab works on the repository of the current folder. If the folder is not a repository, it offers **Initialize a repository**.
 
-The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons **Fetch**, **Pull**, **Push** (or **Publish branch** for a new branch) and the menu **More git actions** (pull with merge or rebase, force push with lease, stash) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
+On a computer it sorts the repository into four tabs: **Changes**, **Graph**, **Branches** and **Stashes**. The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons **Fetch**, **Pull**, **Push** (or **Publish branch** for a new branch) and the menu **More git actions** (pull with merge or rebase, stash, force push with lease) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
 
 ![The Git tab: changes, branches and stashes beside the commit graph and a diff](https://usesillage.dev/screenshots/panel-git-light.webp)
 
 ### Commit changes
 
-1. Under **Changes**, open a file to read its diff. **Stage** and **Unstage** move files between **Not staged** and **Staged**; **Discard changes** throws a file's changes away, with confirmation.
-2. Write the **Commit message**, then click **Commit** (or **Stage all and commit** when nothing is staged). <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
-3. **Amend the last commit** rewrites the last commit instead.
+1. Under **Changes**, read the files: on a computer their lines follow one another under the list (beside it in a wide panel) and a click on a file takes you to its own; on a phone, a tap opens its diff. **Put in the commit** chooses a file, and the list then tells **In the commit** from **Left out**; **Take out of the commit** removes it. **Discard changes** throws a file's changes away, with confirmation.
+2. Write the **Commit message**, then click the button beside it. It commits the files you chose, or all of them when you chose none. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
+3. **Amend the last commit**, in **More git actions**, rewrites the last commit instead.
 
 During a merge, rebase, cherry-pick or revert, a banner lists the files in conflict. Fix them, mark each with **Mark as resolved**, then **Continue** or **Abort**.
 
@@ -83,7 +83,7 @@ During a merge, rebase, cherry-pick or revert, a banner lists the files in confl
 
 ### Read the history
 
-The commit graph draws branches and merges, for **Current branch** or **All branches**. Search with **Find a commit…**, select a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it (**Soft**, **Mixed** or **Hard**, the last discarding uncommitted work for good). On a narrow panel, **Graph** and **Working tree** switch between the two halves.
+**Graph** (**History** on a phone) draws branches and merges, for **Current branch** or **All branches**. Search with **Find a commit…**: commits that do not match fade. Click a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it (**Soft**, **Mixed** or **Hard**, the last discarding uncommitted work for good).
 
 ### What the agent wrote
 
@@ -102,7 +102,7 @@ Each citation waits above the composer with a field for an optional comment: sev
 
 A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository. For a colleague's work, see [Review GitHub pull requests](review-pull-requests.md).
 
-1. Click **Guided review** on the turn's line in the thread, or **Start a guided review** in the worktree bar above it. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
+1. Click **Guided review** on the turn's line in the thread, or **Start a guided review** in the conversation's header. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
 2. Choose who reads: CLI, model and account. The review uses that account's quota, so Sillage never starts one by itself.
 3. The guide opens in the **Git** tab when it is ready, and you get a notification if you left the conversation.
 

@@ -46,6 +46,9 @@ async function mount(page, selected) {
     const routerSource = await (await fetch('/src/routes/SettingsPage.tsx')).text()
     const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { AgentsPane } = await import('/src/components/panel/AgentsPane.tsx')
+    // A phone gives its panel to the panes: they are its pages there, lines beside a page elsewhere.
+    const { PhonePanelProvider } = await import('/src/components/phone/PanelPage.tsx')
+    const framed = (pane) => window.innerWidth >= 600 ? pane : React.createElement(PhonePanelProvider, { value: { back: { label: 'Retour', go: () => {} }, earlier: null } }, pane)
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { applyEvent, emptyChatState } = await import('/src/lib/chat-fold.ts')
     const { sillageEventSchema } = await import('/@fs' + window.protocolEvents)
@@ -113,9 +116,9 @@ async function mount(page, selected) {
     const wide = window.innerWidth >= 600
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null,
-        React.createElement('aside', { id: 'pane', className: 'flex min-h-0 flex-col border border-line', style: { height: '100dvh', width: wide ? 420 : '100%' } },
-          React.createElement(AgentsPane, { conversationId: 'fixture', agent: isCodex ? 'codex' : isGrok ? 'grok' : 'claude', agents, background: [],
-            workflows: new Map(), selectedId: selected === 'codex-list' || selected === 'grok-list' ? null : selected }))))))
+        React.createElement('aside', { id: 'pane', className: `flex min-h-0 flex-col border border-line${window.innerWidth >= 600 ? ' tool-panel' : ''}`, style: { height: '100dvh', width: wide ? 420 : '100%' } },
+          framed(React.createElement(AgentsPane, { conversationId: 'fixture', agent: isCodex ? 'codex' : isGrok ? 'grok' : 'claude', agents, background: [],
+            workflows: new Map(), selectedId: selected === 'codex-list' || selected === 'grok-list' ? null : selected })))))))
   }, selected)
   const heading = { 'call-bg': 'Construire le bibliothécaire', 'call-fg': 'Relire les tests', 'grok-list': 'Lire les notes', 'grok-fg': 'Lire les notes', 'grok-bg': 'Dire pong' }[selected] ?? '/root/relay'
   await page.locator('#pane').getByText(heading).first().waitFor()
@@ -173,7 +176,8 @@ try {
     assert.match(await relayRow.innerText(), /Agent · gpt-6\.1-terra · Effort : Moyen/)
     assert.match(await pongRow.innerText(), /Agent · gpt-6\.2-sol · Effort : Faible/)
     // The pane cuts the end of a long line: the whole of it stays one hover away.
-    assert.match(await relayRow.locator('[title]').getAttribute('title'), /gpt-6\.1-terra · Effort : Moyen · Agent en cours/)
+    if (name === 'phone') assert.match(await relayRow.locator('[title]').getAttribute('title'), /gpt-6\.1-terra · Effort : Moyen · Agent en cours/)
+    else assert.match(await list.locator('.tool-line').first().innerText(), /Agent en cours[\s\S]*En cours/)
     const indent = async (row) => (await row.boundingBox()).x
     assert.ok(await indent(pongRow) > await indent(relayRow), 'grandchild indented under its parent')
     // A narrow pane truncates the line rather than wrapping or overflowing it.

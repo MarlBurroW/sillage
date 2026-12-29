@@ -108,10 +108,10 @@ export const CodeBlock = memo(function CodeBlock({ language, code }: { language:
         {fine ? (
           <>
             <ToolbarButton label={wrapLabel} active={wrap} onClick={toggleWrap}>
-              <WrapText size={13} />
+              <WrapText size={13} className="roomy:size-3.5" />
             </ToolbarButton>
             <ToolbarButton label={t('code.download')} onClick={download}>
-              <Download size={13} />
+              <Download size={13} className="roomy:size-3.5" />
             </ToolbarButton>
           </>
         ) : (
@@ -126,9 +126,9 @@ export const CodeBlock = memo(function CodeBlock({ language, code }: { language:
           onClick={() => copy(code)}
         >
           {state === 'copied' ? (
-            <Check size={13} className="text-positive" />
+            <Check size={13} className="text-positive roomy:size-3.5" />
           ) : (
-            <Copy size={13} className={state === 'failed' ? 'text-critical' : undefined} />
+            <Copy size={13} className={cx('roomy:size-3.5', state === 'failed' && 'text-critical')} />
           )}
         </ToolbarButton>
       </div>

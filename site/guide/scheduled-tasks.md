@@ -15,32 +15,30 @@ run. A check script can decide beforehand whether the run is needed at all.
 The host must be awake and Sillage running when a task is due. On Desktop, quitting the app or
 putting the computer to sleep means no runs.
 
-![The automations view of a project, with a weekly task and its run history](https://usesillage.dev/screenshots/schedule-light.webp)
+![The automations view of a project, with when each task runs, its last runs and the next one](https://usesillage.dev/screenshots/schedule-light.webp)
 
 ## Find an automation
 
 Open the project and choose **Automations** in its views bar. The page lists the
-project's tasks, with when each runs, its next and last run, and its limits. The sessions that
+project's tasks, with when each runs, its last five runs, its last and its next one. The sessions that
 runs open stay out of the project's session list: they are grouped under their task, in its run
 history.
 
 To see all your automations at once, open **Automations** in the rail: it waits in
 **More** until you pin it ([interface-tour](interface-tour.md#choose-what-stays-in-view)),
-and **All automations** on a project's page leads there too. Its column lists your
+and **All automations** on a project's page leads there too. The page lists your
 [personal automations](#personal-automations) under **Personal**, then every project's
-tasks under their project, with a dot for their state and when they run next; the page beside it
-shows their cards grouped the same way. A group's name, in the column or on the page, shows only
-its tasks, and the **All** filter brings the others back.
+tasks under their project. **Search automations**, keep those in one project, or only those that
+fail or are paused.
 
-Each task has its own page, with its run history open: choose it in the column, or search for its
-name in the command palette. Notifications about a task lead there as well.
+Each task has its own page, with its settings, its prompt and its runs: click its line, or search for
+its name in the command palette. Notifications about a task lead there as well.
 
 ## Create a task
 
 1. In **Automations**, click **New automation**. From the page of all your
-   automations, or the `+` of its column, first choose where it goes: a project, or
-   **Personal** for a task outside every project. The form names that place under
-   its title.
+   automations, first choose where it goes: a project, or
+   **Personal** for a task outside every project. The form names that place.
 2. Under **Starts**, choose **On a schedule**. The other
    choice, a webhook, is covered in [webhooks and issues](webhooks-and-issues.md).
 3. In the **Request** section, give it a **Name** and a
@@ -55,20 +53,20 @@ name in the command palette. Notifications about a task lead there as well.
      **Weekdays, 9:00**. It is read on the server's clock.
    - **Once**: a single date and time, which must be in the future.
 
-   A line shows the next run, so you can check it.
+   The next runs show below, so you can check them.
 5. In **Agent**, pick the CLI, model, effort and permission mode of the
    session.
-6. In **Safeguards**, set the **Maximum duration (min)** (30 minutes
-   by default, 24 hours at most) and what happens
-   **If the previous run is still going**: **skip** drops the run, and
-   **wait** starts it once the previous one is done.
-7. Click **Create the task**.
+6. In **Safeguards**, set how long a run may last (30 minutes
+   by default, 24 hours at most) and what happens when the previous run is still going: this one is
+   skipped, or starts once the previous one is done.
+7. Click **Create automation** (**Create the task** on a phone). While something is
+   missing, the foot of the form says what, and leads to it.
 
 > [!WARNING]
 > Nobody is there to answer a permission request: a run that asks waits until its maximum
 > duration. Pick a permission mode that fits what the task has to do on its own. An unattended
-> task can instead leave you a question to answer later, if you turn on
-> **The agent can ask you to decide** under **Safeguards**: see
+> task can instead leave you a question to answer later, if you let it
+> under **Safeguards**: see
 > [webhooks and issues](webhooks-and-issues.md#let-an-unattended-agent-ask-you).
 
 Sillage adds the run date and the previous run's date, link and last reply to each run, under
@@ -86,8 +84,8 @@ session, and selecting the task’s name shows the new cadence.
 ## Personal automations
 
 Some tasks belong to no project: a morning digest of your notes, a watch on a website, a reminder.
-Create them from **Automations** in the rail, with **New automation** or the `+` of its
-column, then **Personal**. A personal task works like any other, with these
+Create them from **Automations** in the rail, with **New automation**, then
+**Personal**. A personal task works like any other, with these
 differences:
 
 - It is yours alone. Nobody else sees it, administrators included, where a project's tasks are seen
@@ -148,28 +146,28 @@ failing test. A recurring watch then uses tokens only when it finds something.
    | 11 | Notify you with what the script prints (a title line, or JSON), no session |
    | Anything else | An error: nothing runs |
 
-4. Set the **Time limit (s)** (5 to 1800 seconds, 120 by default).
+4. Set its delay (5 to 1800 seconds, 120 by default).
 5. Click **Test**. It runs the script on the server, as written, without
    launching anything, on a copy of the saved state. The verdict is
    **Would wake the agent**, **Nothing to do**,
    **Would notify you, no session** or **Error: nothing would run**, with the output
    and errors.
 
-A task shows **· nothing to do** in its history for a run the check skipped, and
+A task's history says why the check skipped a run, and
 **Run without checking** starts one by hand regardless of the script.
 
 > [!NOTE]
-> A script an agent proposes does not run until you approve it. The task shows
-> **Awaiting approval**: click **Review and approve**, read the script, test it, then
+> A script an agent proposes does not run until you approve it. The task says
+> so in the list and on its page: click **Review and approve**, read the script, test it, then
 > click **Approve**. Until then runs are skipped, and if the agent changes the
 > script later, it needs your approval again. The script runs on the server with your account's
 > rights, outside any session.
 
 ## Follow a task and its runs
 
-Select a task’s name to see its schedule, limits and prompt. The strip shows up to 12 runs,
-with the newest on the right. Hover, focus or tap a segment to see the result and time of
-that run. Select the result to open the history.
+In the list, the bars show the last runs of a task, with the newest on the right. Point at one to see
+its result and its time; a failure also stands in words, with its date. Click the task to open its
+page: its settings, its prompt, and every run.
 
 The play button (**Run now**) starts a run by hand when none is in progress.
 Use the switch to pause or resume the task. Open **More** for the other actions.
@@ -181,14 +179,12 @@ Use the switch to pause or resume the task. Open **More** for the other actions.
 - For the task's creator, **Mute its notifications**, which keeps its runs going but stops
   what they send you (see [activity and notifications](activity-and-notifications.md)).
 
-Open the run history on a task card to see each run with its date, its state
-(**running**, **finished**, **failed**,
-**cut off**, **skipped**) and a link to the session it opened,
-where the result is. Runs started by hand are marked **· manual**.
+Each run of the history gives its date, how it went and why when it was skipped, cut or failed. Click
+one to open its session, where the result is. Runs started by hand are marked. The last twenty show
+first; **Show older ones** brings the others.
 
-If a model alias such as a CLI's default moves to a newer model between two runs, the history says
-so, because context size, effort levels and prices may differ. Edit the task to keep the earlier
-model.
+If a model alias such as a CLI's default moves to a newer model between two runs, the task says
+so, because context size, effort levels and prices may differ, and offers to keep the earlier model.
 
 > [!NOTE]
 > When a subscription limit stops a run, scheduled runs are reported rather than resumed

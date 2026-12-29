@@ -95,7 +95,7 @@ export function BottomBar() {
           <Tab name="activity" label={t('shell.overview.heading')} to="/wall" current={isCurrent('activity', space === 'activity')} onSelect={select} icon={<Activity aria-hidden />}
             waiting={total.awaiting} />
           <Tab name="notifications" label={t('notifications.page.title')} to="/notifications" current={isCurrent('notifications', space === 'notifications')} onSelect={select} icon={<Bell aria-hidden />}
-            waiting={notifications} state={notifications > 0 ? t('shell.overview.unreadCount', { count: notifications }) : undefined} />
+            waiting={notifications} state={notifications > 0 ? t(notifications === 1 ? 'shell.overview.unreadCount.one' : 'shell.overview.unreadCount', { count: notifications }) : undefined} />
           {shown.map((key) => {
             const entry = entries.get(key)!
             return <Tab key={key} name={key} label={entry.label} to={entry.to} act={entry.act} current={isCurrent(key, entry.current)} onSelect={select} icon={entry.icon}

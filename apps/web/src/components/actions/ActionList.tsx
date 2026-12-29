@@ -13,7 +13,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ProjectActionDto } from '@sillage/protocol'
 import {
   actionView,
@@ -25,8 +25,13 @@ import {
 import { useTranslate } from '../../lib/i18n'
 import { useNow } from '../../lib/now'
 import { showTerminal } from '../../lib/panel'
-import { Badge, Banner, Button, Card, ClampedBlock, ConfirmDialog, IconButton, Menu, MenuItem, MenuSeparator, cx } from '../ui'
-import { ActionDialog } from './ActionDialog'
+import { useRovingFocus } from '../../lib/roving-focus'
+import { usePhoneLayout } from '../../lib/viewport'
+import { MENU_KITS, type MenuKit } from '../menu-kits'
+import { LinesMenu } from '../panel/LinesMenu'
+import { ToolLine } from '../panel/ToolLine'
+import { Badge, Banner, Button, Card, ClampedBlock, ConfirmDialog, CutText, IconButton, IconLink, Menu, MenuItem, MenuSeparator, PageNotice, Tag, cx } from '../ui'
+import { ActionDialog } from '../windows'
 
 /**
  * Project actions in settings-list style. Each offers one named primary action matching state:
@@ -44,16 +49,15 @@ export function ActionList({
   actions,
   conversationId,
   handlers,
-  compact = false,
 }: {
   actions: ProjectActionDto[]
-  /** Narrow launcher layout with tighter spacing and icon-only primary actions. */
-  compact?: boolean
   /** Conversation actions run within its worktree. */
   conversationId?: string
   handlers: ActionHandlers
 }) {
   const run = useRunAction()
+  const phone = usePhoneLayout()
+  const list = useRovingFocus<HTMLDivElement>({ rows: '.tool-line' })
   // Last-run ages move with time even when no action changes and the panel around stays still:
   // the clock only redraws the rows, which read the time as they draw (a run started after its last
   // tick is newer than it).
@@ -66,6 +70,29 @@ export function ActionList({
     else run.mutate({ action, op: view.primary === 'stop' ? 'stop' : 'run', conversationId })
   }
 
+  if (!phone) {
+    const menuOf = (kind: MenuKit, action: ProjectActionDto) => (
+      <ActionMenuItems kind={kind} action={action} onRun={(op) => run.mutate({ action, op, conversationId })} onEdit={() => handlers.onEdit(action)} onDelete={() => handlers.onDelete(action)} />
+    )
+    return (
+      <>
+        {run.error ? <PageNotice tone="critical">{run.error.message}</PageNotice> : null}
+        {/* ↑ ↓ from action to action, ← → along the keys of one. */}
+        <LinesMenu line="data-action" menu={(id) => {
+          const action = actions.find((entry) => entry.id === id)
+          return action ? menuOf('context', action) : null
+        }}>
+          <div ref={list} role="list" className="tool-scroll tool-list">
+            {actions.map((action) => (
+              <ActionLine key={action.id} action={action} busy={run.isPending && run.variables?.action.id === action.id} onPrimary={() => primary(action)}
+                onRun={(op) => run.mutate({ action, op, conversationId })} menu={menuOf('menu', action)} />
+            ))}
+          </div>
+        </LinesMenu>
+      </>
+    )
+  }
+
   return (
     <>
       {run.error ? (
@@ -74,13 +101,12 @@ export function ActionList({
         </div>
       ) : null}
 
-      <ul className={cx('flex flex-col', compact ? '' : 'gap-2 p-3')}>
+      <ul className="flex flex-col gap-2 p-3">
         {actions.map((action) => (
           <ActionRow
             key={action.id}
             action={action}
             busy={run.isPending && run.variables?.action.id === action.id}
-            compact={compact}
             onPrimary={() => primary(action)}
             onRun={(op) => run.mutate({ action, op, conversationId })}
             onEdit={() => handlers.onEdit(action)}
@@ -179,6 +205,66 @@ const PRIMARY = {
   output: { label: 'actions.showOutput', icon: <SquareTerminal size={14} /> },
 } as const
 
+interface ActionRowProps {
+  action: ProjectActionDto
+  busy: boolean
+  onPrimary: () => void
+  onRun: (op: RunOp) => void
+  onEdit: () => void
+  onDelete: () => void
+}
+
+const KEY_ICONS = { run: <Play size={16} />, stop: <Square size={16} />, output: <SquareTerminal size={16} /> } as const
+
+/** What an action offers beside its keys, under « … » and by a right click on its line. */
+function ActionMenuItems({ action, kind, onRun, onEdit, onDelete }: Omit<ActionRowProps, 'busy' | 'onPrimary'> & { kind: MenuKit }) {
+  const t = useTranslate()
+  const { Item, Separator } = MENU_KITS[kind]
+  const view = actionView(action)
+  return (
+    <>
+      {action.service && (view.live || view.failed) ? <Item icon={<ScrollText size={16} />} onSelect={() => onRun('logs')}>{t('actions.logs')}</Item> : null}
+      {/* Tasks, and services without systemd: their output is a terminal, not a journal. */}
+      {!action.service && action.lastRun ? <Item icon={<SquareTerminal size={16} />} onSelect={() => showTerminal(action.lastRun!.terminalId)}>{t('actions.showOutput')}</Item> : null}
+      <Item icon={<Pencil size={16} />} onSelect={onEdit}>{t('actions.edit')}</Item>
+      <Separator />
+      <Item icon={<Trash2 size={16} />} tone="critical" onSelect={onDelete}>{t('actions.delete')}</Item>
+    </>
+  )
+}
+
+/** In the tool panel: a line, its command and its state under its name, and one key that does what one expects of it now. */
+function ActionLine({ action, busy, onPrimary, onRun, menu }: Omit<ActionRowProps, 'onEdit' | 'onDelete'> & { menu: ReactNode }) {
+  const t = useTranslate()
+  const view = actionView(action)
+  const isService = action.kind === 'service'
+  const named = (key: 'actions.run' | 'actions.stop' | 'actions.showOutput' | 'actions.restart') => `${t(key)} : ${action.label}`
+  // Its state on the way: a key that waits keeps the focus.
+  const act = (run: () => void) => () => { if (!busy) run() }
+  return (
+    <ToolLine role="listitem" data-action={action.id}
+      icon={isService ? <Server /> : <SquareTerminal />}
+      name={<>
+        <span className="truncate" title={action.description || undefined}>{action.label}</span>
+        {action.status === 'proposed' ? <Tag tone="caution">{t('actions.badge.proposed')}</Tag> : view.live ? <Tag tone="accent">{t('actions.badge.running')}</Tag> : view.failed ? <Tag tone="critical">{t('actions.badge.failed')}</Tag> : null}
+      </>}
+      detail={<>
+        <CutText className="font-mono" text={`${action.subdir ? `${action.subdir}/ · ` : ''}${action.command}`} />
+        <span className={cx('truncate', view.failed && action.status !== 'proposed' && 'text-critical')}>{describeActionState(action, t)}</span>
+      </>}
+      ends={<>
+        {view.href ? <IconLink size="sm" to={view.href} target="_blank" rel="noreferrer" label={t('actions.openUrl', { url: view.href.replace(/^https?:\/\//, '') })}><ExternalLink size={16} /></IconLink> : null}
+        {/* Restart sits beside Stop: stopping then relaunching by hand is two clicks and a wait. */}
+        {isService && view.live ? <IconButton size="sm" label={named('actions.restart')} aria-disabled={busy || undefined} onClick={act(() => onRun('restart'))}><RotateCw size={16} /></IconButton> : null}
+        {view.primary === 'review'
+          ? <Button size="low" variant="secondary" aria-label={`${t('actions.review')} : ${action.label}`} onClick={onPrimary}>{t('actions.review')}</Button>
+          : <IconButton size="sm" label={named(PRIMARY[view.primary].label)} aria-busy={busy || undefined} onClick={act(onPrimary)}>{busy ? <Loader size={16} className="motion-safe:animate-spin" /> : KEY_ICONS[view.primary]}</IconButton>}
+        <Menu trigger={<IconButton size="sm" label={t('actions.more')}><MoreHorizontal size={16} /></IconButton>}>{menu}</Menu>
+      </>}
+    />
+  )
+}
+
 /**
  * Settings-style action row: icon tile, name, badges, command, status, primary named button, and
  * secondary menu.
@@ -186,27 +272,18 @@ const PRIMARY = {
 function ActionRow({
   action,
   busy,
-  compact,
   onPrimary,
   onRun,
   onEdit,
   onDelete,
-}: {
-  action: ProjectActionDto
-  busy: boolean
-  compact: boolean
-  onPrimary: () => void
-  onRun: (op: RunOp) => void
-  onEdit: () => void
-  onDelete: () => void
-}) {
+}: ActionRowProps) {
   const t = useTranslate()
   const view = actionView(action)
   const isService = action.kind === 'service'
   const primary = PRIMARY[view.primary]
 
   const body = (
-        <div className={cx('flex items-start gap-3', compact ? 'px-3 py-2.5' : 'px-5 py-4')}>
+        <div className="flex items-start gap-3 px-5 py-4">
           <span
             className={cx(
               'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md',
@@ -223,12 +300,10 @@ function ActionRow({
               {isService && view.live ? <Badge tone="positive">{t('actions.badge.running')}</Badge> : null}
               {view.failed ? <Badge tone="critical">{t('actions.badge.failed')}</Badge> : null}
             </div>
-            {compact ? null : (
-              <p title={action.command} className="truncate font-mono text-xs text-ink-faint">
-                {action.subdir ? `${action.subdir}/ · ` : ''}
-                {action.command}
-              </p>
-            )}
+            <p title={action.command} className="truncate font-mono text-xs text-ink-faint">
+              {action.subdir ? `${action.subdir}/ · ` : ''}
+              {action.command}
+            </p>
             {view.href ? (
               <a
                 href={view.href}
@@ -252,7 +327,7 @@ function ActionRow({
               icon={busy ? <Loader size={14} className="animate-spin" /> : primary.icon}
               onClick={onPrimary}
             >
-              <span className={cx(compact && 'sr-only')}>{t(primary.label)}</span>
+              {t(primary.label)}
             </Button>
             {/* Restart sits beside Stop: stopping then relaunching by hand is two clicks and a wait. */}
             {isService && view.live ? (
@@ -285,5 +360,5 @@ function ActionRow({
   )
 
   // Launcher cards would stack boxes inside a box: preserve anatomy with separator lines instead.
-  return compact ? <li className="border-b border-line last:border-b-0">{body}</li> : <li><Card>{body}</Card></li>
+  return <li><Card>{body}</Card></li>
 }

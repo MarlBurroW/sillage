@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import type { CurrentUser } from '@sillage/protocol'
 import { ApiRequestError, api } from './api'
 import { forgetDrafts } from './editor-documents'
+import { forgetKept } from './kept-text'
 import { forgetLocalStore } from './local-store'
 import { currentAccount, forgetAccount } from './persisted-map'
 import { queryKeys } from './query-keys'
@@ -18,6 +19,7 @@ let refusals = 0
 function dropSession(queryClient: QueryClient): void {
   void forgetLocalStore()
   forgetToasts()
+  forgetKept()
   queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.auth.root()[0] && query.queryKey[0] !== queryKeys.system.root()[0] })
 }
 
@@ -83,6 +85,7 @@ export function useLogout() {
       if (user) forgetDrafts(user.id)
       forgetAccount()
       forgetToasts()
+      forgetKept()
       void forgetLocalStore()
       // Signing in leads back to the address it was asked at, which may not be the next account's.
       window.history.replaceState(null, '', '/')

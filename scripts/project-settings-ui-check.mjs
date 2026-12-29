@@ -10,7 +10,10 @@ import { chromium } from 'playwright'
 import { checkAppearance } from './appearance-navigation-flow.mjs'
 import { checkGeneral } from './general-settings-flow.mjs'
 import { checkSchedule } from './schedule-navigation-flow.mjs'
+import { pageTabs } from './page-tabs.mjs'
+import { checkSettingsDetails } from './settings-details-flow.mjs'
 import { checkSettingsMenu } from './settings-menu-flow.mjs'
+import { checkSettingsSearch } from './settings-search-flow.mjs'
 
 // Run against disposable Server and Desktop databases, with real hooks and persistence.
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -60,12 +63,12 @@ async function check(context, origin, project, width, profile) {
   page.setDefaultTimeout(15000)
   const url = `${origin}/p/${project.id}`
   await page.goto(url)
-  const nav = page.getByRole('navigation', { name: 'Réglages du projet', exact: true })
+  const { strip: nav, tab, current } = pageTabs(page, 'Réglages du projet', width)
   const go = async (name) => {
-    await nav.getByRole('link', { name, exact: true }).click()
-    await nav.getByRole('link', { name, exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+    await tab(name).click()
+    await current(name).waitFor()
   }
-  // On a phone a note opens in a window over the list, which leaves it for the other sections.
+  // A note opens in a window over the list. On a phone it is a screen, whose draft waits for the way back.
   const phone = width < 768
   const steps = await page.evaluate(() => history.length)
   await page.getByLabel('Nom', { exact: true }).waitFor()
@@ -78,20 +81,14 @@ async function check(context, origin, project, width, profile) {
   await go('Mémoire')
   const memory = page.getByRole('region', { name: 'Mémoire', exact: true })
   await memory.locator('[data-memory-file]').first().waitFor()
-  const note = phone ? page.getByRole('dialog') : memory
+  const note = page.getByRole('dialog')
   const closeNote = async () => {
-    if (!phone) return memory.getByRole('button', { name: 'Retour aux notes' }).click()
     await note.getByRole('button', { name: 'Fermer', exact: true }).click()
     await note.waitFor({ state: 'hidden' })
     // The window's own step of the history goes a moment after it.
     await page.waitForFunction(() => !history.state?.sg?.depth)
   }
-  if (phone) assert.ok(await memory.locator('[data-memory-file]').count() >= 29, 'a phone scrolls the whole list')
-  else {
-    assert.equal(await memory.locator('[data-memory-file]').count(), 12)
-    await memory.getByRole('button', { name: 'Suivant', exact: true }).click()
-    await memory.getByRole('status').filter({ hasText: 'Page 2' }).waitFor()
-  }
+  assert.ok(await memory.locator('[data-memory-file]').count() >= 29, 'the whole list is there to scroll')
   await page.getByLabel('Rechercher une note').fill('elephant')
   await memory.locator('[data-memory-file="note-28.md"]').waitFor()
   assert.equal(await memory.locator('[data-memory-file]').count(), 1)
@@ -100,29 +97,43 @@ async function check(context, origin, project, width, profile) {
   if (phone) {
     await closeNote()
     await memory.locator('[data-memory-file="note-28.md"]').filter({ hasText: 'Non enregistré' }).waitFor()
+  } else {
+    // The window asks before what was typed in it is lost.
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Continuer à écrire', exact: true }).click()
+    assert.equal(await note.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/memory/note-28.md') && r.request().method() === 'PUT'), note.getByRole('button', { name: 'Enregistrer', exact: true }).click()])
+    await note.waitFor({ state: 'hidden' })
   }
   await go('Général')
   assert.equal(await page.getByLabel('Nom', { exact: true }).inputValue(), 'Brouillon conservé')
   await go('Consignes')
   assert.equal(await instructions.inputValue(), 'Consigne non enregistrée')
   await go('Mémoire')
-  if (phone) await memory.locator('[data-memory-file="note-28.md"]').click()
+  // What was saved no longer has the word that found it.
+  if (!phone) {
+    assert.equal(await page.getByLabel('Rechercher une note').inputValue(), 'elephant')
+    await page.getByLabel('Rechercher une note').fill('note-28')
+  }
+  await memory.locator('[data-memory-file="note-28.md"]').click()
   assert.equal(await note.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
   await closeNote()
-  assert.equal(await page.getByLabel('Rechercher une note').inputValue(), 'elephant')
+  if (phone) assert.equal(await page.getByLabel('Rechercher une note').inputValue(), 'elephant')
   await page.getByLabel('Rechercher une note').fill('note-00')
   await memory.locator('[data-memory-file="note-00.md"]').click()
   await closeNote()
-  await page.getByLabel('Rechercher une note').fill('elephant')
-  await memory.locator('[data-memory-file="note-28.md"]').click()
-  assert.equal(await note.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
-  await Promise.all([page.waitForResponse((r) => r.url().endsWith('/memory/note-28.md') && r.request().method() === 'PUT'), note.getByRole('button', { name: 'Enregistrer', exact: true }).click()])
+  if (phone) {
+    await page.getByLabel('Rechercher une note').fill('elephant')
+    await memory.locator('[data-memory-file="note-28.md"]').click()
+    assert.equal(await note.locator('textarea:visible').inputValue(), 'Brouillon mémoire')
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/memory/note-28.md') && r.request().method() === 'PUT'), note.getByRole('button', { name: 'Enregistrer', exact: true }).click()])
+  }
   const stored = await (await context.request.get(`${origin}/api/projects/${project.id}/memory`)).json()
   assert.equal(stored.files.find((f) => f.file === 'note-28.md').content, 'Brouillon mémoire')
-  await closeNote()
-  if (phone) assert.equal(await memory.getByText('Non enregistré').count(), 0)
+  if (phone) await closeNote()
+  assert.equal(await memory.getByText('Non enregistré').count(), 0)
   await page.getByLabel('Rechercher une note').fill('no-such-note')
-  await page.getByText('Aucune note ne correspond à la recherche.').waitFor()
+  await page.getByText(phone ? 'Aucune note ne correspond à la recherche.' : 'Aucun résultat pour « no-such-note »').waitFor()
   await page.getByLabel('Rechercher une note').fill('')
   await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${width}-memory.png`) })
   await go('Skills')
@@ -133,9 +144,27 @@ async function check(context, origin, project, width, profile) {
   if (phone) assert.ok(await page.evaluate(() => history.length) <= steps + 1)
   else {
     await page.goBack()
-    await nav.getByRole('link', { name: 'Agents', exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+    await current('Agents').waitFor()
     await page.goForward()
-    await nav.getByRole('link', { name: 'Général', exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+    await current('Général').waitFor()
+  }
+  if (!phone) {
+    // Unlinked with the keyboard, a folder's line leaves with its key: the way to link one is next.
+    const linked = join(data, `linked-${profile}`)
+    await mkdir(linked, { recursive: true })
+    await ok(await context.request.post(`${origin}/api/projects/${project.id}/folders`, { data: { path: linked } }))
+    await page.reload()
+    const line = page.locator(`[data-linked-folder="${linked}"]`)
+    await line.getByRole('button', { name: `Délier ${linked}`, exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await line.waitFor({ state: 'detached' })
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Lier un dossier')
+    // The name is saved by Enter, and its two keys leave with the draft.
+    await page.getByLabel('Nom', { exact: true }).fill(`${project.name} renommé`)
+    await page.keyboard.press('Enter')
+    await page.getByRole('region', { name: 'Général', exact: true }).getByRole('button', { name: 'Annuler', exact: true }).waitFor({ state: 'detached' })
+    assert.equal((await (await context.request.get(`${origin}/api/projects`)).json()).find((p) => p.id === project.id).name, `${project.name} renommé`)
+    await ok(await context.request.patch(`${origin}/api/projects/${project.id}`, { data: { name: project.name } }))
   }
   await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${width}-general.png`) })
   // The category bar remains reachable even at the bottom of the active section.
@@ -145,8 +174,10 @@ async function check(context, origin, project, width, profile) {
   const outer = await page.locator('main').evaluate((el) => ({ height: el.clientHeight, scroll: el.scrollHeight }))
   assert.ok(outer.scroll <= outer.height + 1, JSON.stringify(outer))
   await page.goto(`${url}#worktrees`)
-  if (project.git) {
-    await nav.getByRole('link', { name: 'Worktrees', exact: true }).and(page.locator('[aria-current=page]')).waitFor()
+  // They have a page of their own on a computer, which their old address leads to.
+  if (project.git && !phone) await page.waitForURL(`${url}/worktrees`)
+  else if (project.git) {
+    await current('Worktrees').waitFor()
     await page.screenshot({ animations: 'disabled', path: join(shots, `${profile}-${width}-worktrees.png`) })
   }
   await page.goto(`${url}?section=memory`)
@@ -176,6 +207,8 @@ try {
     const project = projects.find((p) => p.name === 'Nimbus')
     await fixture(context, origin, project.id)
     await checkSettingsMenu(context, origin, width, 'server', shots)
+    if (width >= 768) await checkSettingsSearch(context, origin)
+    if (width >= 768) await checkSettingsDetails(context, origin)
     await check(context, origin, project, width, 'server')
     await checkAppearance(context, origin, width, 'server', shots)
     await checkGeneral(context, origin, width, 'server', shots)
@@ -212,7 +245,7 @@ try {
   await deletePage.getByRole('button', { name: 'Supprimer note-27.md ?', exact: true }).click()
   const confirm = deletePage.getByRole('alertdialog').or(deletePage.getByRole('dialog'))
   await confirm.getByRole('button', { name: 'Supprimer la note', exact: true }).click()
-  await deletePage.getByText('Aucune note ne correspond à la recherche.').waitFor()
+  await deletePage.getByText('Aucun résultat pour « note-27 »').waitFor()
   await owner.close()
   const deskPort = await freePort()
   const desktop = run(['--import', 'tsx', 'src/main.ts'], { ...env, SILLAGE_PROFILE: 'desktop', SILLAGE_HANDSHAKE_FD: '3', SILLAGE_PORT: String(deskPort), SILLAGE_DATA_DIR: join(data, 'desktop') }, true)

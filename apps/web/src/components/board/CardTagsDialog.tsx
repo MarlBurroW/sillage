@@ -4,27 +4,37 @@ import { Link } from 'react-router-dom'
 import { CARD_TAG_COLORS, CARD_TAG_DESCRIPTION_MAX, CARD_TAG_NAME_MAX, conversationPath, type CardTagDto } from '@sillage/protocol'
 import { useCardTagSettings, useCardTags, useCreateCardTag, useDeleteCardTag, useMergeCardTag, useUpdateCardTag } from '../../lib/card-tags'
 import { useTranslate } from '../../lib/i18n'
+import { colorName } from '../../lib/project-colors'
 import { fieldAttributes } from '../../lib/field-kind'
+import { usePhoneLayout } from '../../lib/viewport'
 import { Banner, Button, ConfirmDialog, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSwatch, MenuSwatchRow, Switch } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { BoardTagsWindow } from './BoardTagsWindow'
 import { TagChip } from './CardTags'
+import { useNewTagName } from './use-board'
 
 /**
  * The project's tag catalog in its own window, opened from the board header: renaming, recoloring
  * and describing tags, folding duplicates agents created, and closing the catalog to agents.
  */
-export function CardTagsDialog({ projectId, canConfigure, open, onClose }: {
+export function CardTagsDialog(props: CardTagsDialogProps) {
+  return usePhoneLayout() ? <PhoneTags {...props} /> : <BoardTagsWindow {...props} />
+}
+
+interface CardTagsDialogProps {
   projectId: string
   /** Project owner: the only one who decides whether agents may create tags. */
   canConfigure: boolean
   open: boolean
   onClose: () => void
-}) {
+}
+
+function PhoneTags({ projectId, canConfigure, open, onClose }: CardTagsDialogProps) {
   const t = useTranslate()
   const { data: catalog, isError, error } = useCardTags(open ? projectId : undefined)
   const settings = useCardTagSettings(projectId)
   const create = useCreateCardTag(projectId)
-  const [name, setName] = useState('')
+  const [name, setName] = useNewTagName()
   const tags = catalog?.tags ?? []
 
   return (
@@ -122,7 +132,7 @@ function TagRow({ tag, others, projectId }: { tag: CardTagDto; others: CardTagDt
         <MenuLabel>{t('board.tags.colorLabel')}</MenuLabel>
         <MenuSwatchRow>
           {CARD_TAG_COLORS.map((color) => (
-            <MenuSwatch key={color} color={color} label={color} selected={color.toUpperCase() === tag.color.toUpperCase()}
+            <MenuSwatch key={color} color={color} label={colorName(color, t)} selected={color.toUpperCase() === tag.color.toUpperCase()}
               onSelect={() => update.mutate({ id: tag.id, color })} />
           ))}
         </MenuSwatchRow>

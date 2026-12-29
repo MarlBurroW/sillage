@@ -26,7 +26,8 @@ projects:
 
 - **Needs input**: sessions blocked on a request, decisions to make, benchmark
   runs blocked on a request, and sessions a restart cut that you can resume. Answer from the conversation; the row leaves the list once handled.
-- **Running**: sessions that are working.
+- **Running**: sessions that are working. On a computer, the benchmarks at work have
+  their own heading right under it.
 - **Unread**: conversations that changed while you were elsewhere.
 - **Favorites** and your saved **Views**.
 
@@ -42,15 +43,23 @@ A scheduled task, a webhook automation or GitHub maintenance can ask you to deci
 unattended. The question shows as a toast (**Decision to make**) and as a row under
 **To decide** in Activity. Click **Answer**, pick a suggested
 answer or write your own, then **Send**. **Later** leaves it
-pending. The history icon of the Activity column (**All decisions**) opens the
+pending. Clicking an answer directly opens the same window with that answer already chosen: nothing
+leaves before **Send**. The history icon of the Activity column (**All decisions**) opens the
 **Decisions** page, with **Pending** and **All**
 (answered, expired, withdrawn). Setting them up is in [webhooks and issues](webhooks-and-issues.md#let-an-unattended-agent-ask-you).
 
 ## Read your notifications
 
 Choose **Notifications** in the rail. A notification is a message that needs no
-answer. Open one to read it, with its details, files the task attached and links to the session
-or the task (**Open the session**, **Open the task**). Some carry an
+answer. The page lists them day by day. On a computer, its tabs sort them
+(**All**, **Unread**,
+**Messages**, **Alerts**) and the column says who speaks:
+**Everything that comes in**, Sillage, then each task, session or browser profile. Choose one to keep
+its messages only.
+
+Nothing opens by itself. Open a notification to read it, with its details, files the task attached and
+links to the session or the task (**Open the session**,
+**Open the task**); it shows beside the list, and <kbd>Escape</kbd> closes it. Some carry an
 action button, such as **Update** or **Run again**.
 
 - **Mark all as read** clears the unread count.
@@ -94,8 +103,8 @@ no push: it keeps toasts and the sounds above.
 1. Open Sillage over HTTPS. On iPhone and iPad, add it to the Home Screen first, then open it
    from its icon.
 2. Open **Settings › Notifications**, tab
-   **Devices**, click **Turn on on this device**, then accept the browser's
-   permission request.
+   **Devices**, click **Turn on on this device** (**Turn on** on a computer), then
+   accept the browser's permission request.
 3. On the **Alerts** tab, each kind has two switches, for all your
    devices: **In Sillage** for a toast while Sillage is open in front of you, and
    **Devices** for a notification on your subscribed devices. For example

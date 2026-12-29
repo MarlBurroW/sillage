@@ -6,23 +6,12 @@
 /* A stacking order of its own: what a card raises stays under the session in front. */
 .wall-desk { display: flex; flex-direction: column; height: 100%; min-height: 0; isolation: isolate; }
 
-.wall-head { display: flex; flex-shrink: 0; align-items: stretch; gap: 4px; height: var(--header-height); padding: 0 12px 0 16px; border-bottom: 1px solid var(--sg-line); }
-.wall-head > * { align-self: center; }
-.wall-title { display: flex; align-items: center; gap: 8px; margin: 0 10px 0 0; font-size: 0.875rem; font-weight: 650; white-space: nowrap; }
-.wall-tabs { align-self: stretch !important; margin-bottom: -1px; }
-/* Closer and quieter than a page's own tabs: these share their line with the title, and the reader's views join them. */
-.wall-tabs > div { gap: 2px; }
-.wall-tabs [role='tab'] { gap: 7px; max-width: 14rem; padding-inline: 10px; font-size: 0.8125rem; line-height: 1.5; font-weight: 400; }
-/* The mark stands on the header's line instead of covering it. */
-.wall-tabs > div > [aria-hidden] { bottom: 1px; height: 1px; }
-.wall-tabs [data-tab-active] { color: var(--sg-ink); }
-.wall-tabs [data-wall-section] + [data-wall-view] { margin-left: 15px; }
-.wall-tabs [data-wall-section] + [data-wall-view]::before { left: -9px; }
+/* On a phone, whose tabs are chips. */
 .wall-tab-count { padding: 0 6px; border-radius: 999px; background: var(--sg-sunken); font: 0.6875rem/1rem var(--font-mono); font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
 .wall-tab-count-attention { background: color-mix(in oklch, var(--sg-caution) 20%, transparent); color: var(--sg-caution); }
 .wall-tab-modified { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: var(--sg-caution); }
 
-/* The account's and the machine's figures, on the header's ground: chrome of the desk, not a card on it. A fixed height, so the cards never move when a figure arrives. */
+/* The account's and the machine's figures, on a phone: larger screens have .wall-band. */
 .wall-indicators { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--sg-line); font-size: 0.6875rem; color: var(--sg-ink-faint); }
 @media (pointer: coarse) { .wall-indicators { height: 44px; } }
 
@@ -52,8 +41,6 @@
 .wall-query-suggestion-hint { margin-left: auto; font-size: 0.75rem; color: var(--sg-ink-faint); }
 
 .wall-filters { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-/* A wide screen wraps the chips rather than hiding the last ones past the edge; a phone keeps one swipeable row. */
-@media (min-width: 768px) { .wall-filters { flex-wrap: wrap; overflow: visible; } }
 .wall-chip { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--sg-line); border-radius: 999px; font-size: 0.75rem; color: var(--sg-ink-soft); white-space: nowrap; }
 .wall-chip > svg:first-child { color: var(--sg-ink-faint); }
 .wall-chip { @variant hover { border-color: var(--sg-line-strong); color: var(--sg-ink); } }
@@ -64,10 +51,7 @@
 
 .wall-bar { display: flex; flex-shrink: 0; align-items: center; gap: 12px; min-height: 36px; padding: 8px 16px 0; font-size: 0.75rem; color: var(--sg-ink-faint); background: var(--sg-sunken); }
 .wall-bar b { font-weight: 600; color: var(--sg-ink-soft); font-variant-numeric: tabular-nums; }
-.wall-out-of-view { flex-shrink: 0; margin-left: auto; padding: 0 8px; font-size: 0.75rem; color: var(--sg-ink-faint); white-space: nowrap; }
-.wall-out-of-view ~ * { margin-left: 0; }
-/* As tall as a finger, without the line growing for it. */
-.wall-out-of-view .wall-link { margin: -14px -6px; padding: 14px 6px; }
+.wall-link { margin: -14px -6px; padding: 14px 6px; }
 .wall-link { color: var(--sg-accent); }
 .wall-link { @variant hover { text-decoration: underline; } }
 
@@ -144,7 +128,7 @@
 /* A card is a glance: the time of each message and its actions stay in the conversation. */
 .wall-tile-body .sg-message-footer { display: none; }
 .wall-tile-body .sg-user-bubble { box-shadow: none; }
-.wall-tile-body .sg-tool-heading, .wall-tile-body .sg-tool-group-heading { min-height: 30px; height: 30px; }
+.wall-tile-body :is(.sg-tool-heading, .sg-tool-group-heading, .step-top) { min-height: 30px; height: 30px; }
 /* Nor does anything scroll there: where scrollbars take room, the words have it. */
 .wall-tile-body :is(pre, .overflow-auto, .overflow-x-auto, .overflow-y-auto) { scrollbar-width: none; }
 /* Pictures too: enough to tell what they show, and to leave room for the words. */
@@ -168,8 +152,11 @@
   .wall-tile-ask, .wall-tile-thread, .wall-tile-request { --sg-read-size: 0.875; width: 100%; max-width: 720px; margin-inline: auto; }
 }
 
-.wall-tile-decision { position: relative; z-index: 1; display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 7px 10px; border-left: 2px solid var(--sg-caution); background: var(--sg-surface-high); font-size: 0.75rem; color: var(--sg-ink); text-align: left; }
+.wall-tile-decision { position: relative; z-index: 1; display: flex; font-size: 0.75rem; color: var(--sg-ink); text-align: left; }
 .wall-tile-decision > svg { flex-shrink: 0; color: var(--sg-caution); }
+@variant phone {
+  .wall-tile-decision { flex-shrink: 0; align-items: center; gap: 8px; margin: 8px 14px 0; padding: 7px 10px; border-left: 2px solid var(--sg-caution); background: var(--sg-surface-high); }
+}
 .wall-tile-decision-cta { flex-shrink: 0; margin-left: auto; font-weight: 600; color: var(--sg-caution); }
 
 /* The composer at rest: where the conversation writes, the card says what the session is doing. Over the glow of a request above it, as there. */
@@ -219,11 +206,11 @@
 .wall-session-frame[data-shedding] .wall-session-content { will-change: opacity; }
 .wall-session-content [data-shared] { opacity: 0; }
 /* At once: on touch the project's name, a link, fades as any pressed control does (touch.css), and would show twice meanwhile. */
-.wall-session-content :is([data-shared], .sg-conversation-heading a) { transition-property: background-color, border-color, color; }
+.wall-session-content :is([data-shared], .desk-bar-piece) { transition-property: background-color, border-color, color; }
 .wall-session-content [data-shared]:has([data-mockup-tools]) { opacity: 1; visibility: hidden; }
 .wall-session-content [data-shared] :is(iframe, [data-mockup-tools]) { visibility: visible; }
 .wall-session-frame[data-shedding] [data-mockup-stage] { transform-origin: 0 0; }
-.wall-session-frame[data-shedding] :is([data-window-top], [data-window-top] ~ section, .sg-composer-frame) { border-color: transparent; background: none; box-shadow: none; }
+.wall-session-frame[data-shedding] :is([data-window-top], .sg-composer-frame) { border-color: transparent; background: none; box-shadow: none; }
 .wall-session-frame:is([data-waiting], [data-shedding]) .sg-conversation-content { transition: none; }
 
 /*
@@ -254,6 +241,7 @@
 .wall-face-foot { border-radius: 10px; }
 .wall-face-lift { box-shadow: var(--sg-shadow-md); }
 .wall-veil-above { background: linear-gradient(to bottom, var(--sg-canvas), transparent); }
+.wall-veil-step { background: var(--sg-canvas); }
 .wall-veil-below { background: linear-gradient(to top, var(--sg-canvas), transparent); }
 .wall-veil-request { background: linear-gradient(to top, var(--sg-surface) 20%, transparent); }
 /* What the picture is read from: the card's parts as the window has them, laid out and gone before anything is painted. */
@@ -271,26 +259,6 @@
 .wall-help td:first-child { white-space: nowrap; }
 .wall-help code { font-family: var(--font-mono); color: var(--sg-accent); }
 
-/* Phone: one column of tiles, chips and tabs scroll sideways. */
-@media (max-width: 767px) {
-  .wall-head { padding-left: 8px; }
-  .wall-title, .wall-out-of-view > span { display: none; }
-  .wall-controls { padding: 8px 12px; }
-  .wall-query-kbd, .wall-query-problem { display: none; }
-  .wall-query-row .sg-button-label { display: none; }
-  .wall-bar { padding: 6px 12px 0; }
-  .wall-grid-area { padding: 12px; }
-  .wall-tile-actions { position: static; padding: 0; background: none; opacity: 1; }
-  .wall-bed .wall-tile-actions { position: absolute; padding-right: 8px; }
-  .wall-tile-key { display: none; }
-  .wall-session { inset: 0; }
-  .wall-session-frame { border-radius: 0; box-shadow: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wall-tile { transition: none; }
-}
-
 /* New view dialog: the filters wrap instead of scrolling, and the result reads back below them. */
 .wall-compose { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .wall-compose-label { font-size: 0.875rem; font-weight: 500; color: var(--sg-ink-soft); }
@@ -301,3 +269,159 @@
 .wall-compose-preview ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .wall-compose-preview li { display: flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--sg-ink); }
 .wall-compose-project { flex-shrink: 0; font-size: 0.75rem; color: var(--sg-ink-faint); }
+
+/* Phone: one column of tiles, chips and tabs scroll sideways. */
+@media (max-width: 767px) {
+  .wall-controls { padding: 8px 12px; }
+  .wall-query-kbd, .wall-query-problem { display: none; }
+  .wall-bar { padding: 6px 12px 0; }
+  .wall-grid-area { padding: 12px; }
+  .wall-tile-actions { position: static; padding: 0; background: none; opacity: 1; }
+  .wall-bed .wall-tile-actions { position: absolute; padding-right: 8px; }
+  .wall-tile-key { display: none; }
+  .wall-session { inset: 0; }
+  .wall-session-frame { border-radius: 0; box-shadow: none; }
+}
+
+/*
+ * Larger screens. The bar, the strips and the margins are the page's own (desk-frame.css); what is
+ * written here is what only the wall has. Above all this, a phone keeps the wall as it was drawn for it.
+ */
+@variant roomy {
+  .wall-tab-modified { width: 6px; height: 6px; background: var(--sg-accent); }
+  .wall-out-of-view { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; margin-left: 4px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wall-out-of-view > button { color: var(--sg-accent-text); }
+
+  /* The band of figures: as tall as a strip, and there as soon as one is chosen, so that the cards never move when a figure arrives. */
+  .wall-band { display: flex; flex-shrink: 0; align-items: center; gap: 2px; min-height: var(--sg-strip); padding: 0 8px; overflow: hidden; border-bottom: 1px solid var(--sg-line); background: var(--sg-canvas); font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .wall-piece { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: var(--sg-control-low); padding: 0 8px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; transition: background-color var(--sg-t-touch) ease-out; }
+  .wall-piece { @variant hover { background: var(--sg-surface-high); } }
+  .wall-piece:focus-visible { outline-offset: -2px; }
+  .wall-piece[hidden], .wall-piece [hidden] { display: none; }
+  .wall-piece b { font-weight: 500; color: var(--sg-ink); }
+  .wall-piece-icon { display: grid; flex-shrink: 0; }
+  .wall-piece-more { justify-content: center; min-width: 1.75rem; color: var(--sg-ink-soft); }
+  /* A ring or a bar is a figure, not a word: it keeps the state's own colour. */
+  .wall-gauge { --wall-gauge: var(--sg-accent); display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; }
+  .wall-gauge[data-tone='caution'] { --wall-gauge: var(--sg-caution); }
+  .wall-gauge[data-tone='critical'] { --wall-gauge: var(--sg-critical); }
+  .wall-gauge > svg { color: var(--wall-gauge); }
+  .wall-gauge[data-tone='caution'] > b { color: var(--sg-caution-text); }
+  .wall-gauge[data-tone='critical'] > b { color: var(--sg-critical-text); }
+
+  /* A saved view: its query and what it gives, then its filters, as one block. */
+  .wall-query-strip { gap: 12px; border-bottom-color: transparent; }
+  .wall-filters-strip { min-height: calc(var(--sg-control-low) + 12px); padding-bottom: 6px; }
+  .wall-query { flex: 0 1 28.75rem; min-width: 12.5rem; height: var(--sg-control-low); padding: 0 1px 0 8px; border-color: var(--sg-line-strong); background: var(--sg-field); }
+  .wall-query { @variant hover { border-color: var(--sg-ink-faint); } }
+  .wall-query:focus-within { border-color: var(--sg-accent); box-shadow: 0 0 0 1px var(--sg-accent); }
+  .wall-query > svg { width: 0.875rem; height: 0.875rem; }
+  .wall-query-overlay, .wall-query-input { font: 0.75rem/calc(var(--sg-control-low) - 2px) var(--font-mono); @media (pointer: coarse) { font-size: max(16px, 1rem); } }
+  .wall-query-overlay { color: var(--sg-ink); }
+  .wall-query-key { color: var(--sg-accent-text); }
+  .wall-query-negation { color: var(--sg-critical-text); }
+  /* The message is what gives way: what one types stays in sight. */
+  .wall-query-stack { flex: 1 0 9rem; }
+  .wall-query-problem { flex: 0 1 auto; min-width: 0; max-width: 45%; font-size: 0.6875rem; line-height: 1rem; color: var(--sg-critical-text); }
+  .wall-query > button { width: 1.5rem; height: 1.5rem; margin: 0; border-radius: 4px; }
+  .wall-query > button > svg { width: 0.875rem; height: 0.875rem; }
+  .wall-query-kbd { flex-shrink: 0; min-width: 1.125rem; border-bottom-width: 1px; font: 0.6875rem/1rem var(--font-sans); text-align: center; }
+  @media (pointer: coarse) {
+    .wall-query > button { position: relative; width: 2.25rem; height: 2.25rem; margin: -1px; }
+    .wall-query-kbd { display: none; }
+  }
+  .wall-query-suggestions { z-index: 40; border-radius: 10px; background: var(--sg-surface); }
+  .wall-query-suggestions li { align-items: center; min-height: 2rem; padding: 0 8px; border-radius: 6px; font-size: 0.75rem; line-height: 1rem; }
+  .wall-query-suggestions li { @variant hover { background: var(--sg-surface-high); } }
+  .wall-query-suggestions li b { color: var(--sg-accent-text); }
+  .wall-query-suggestions .wall-query-suggestion-active { background: var(--sg-surface-high); }
+
+  .wall-summary { display: flex; flex-shrink: 100; align-items: center; gap: 8px; min-width: min(5rem, 100%); overflow: hidden; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wall-summary b { font-weight: 600; color: var(--sg-ink); }
+  .wall-summary > * + *::before { content: ''; display: inline-block; width: 1px; height: 10px; margin-right: 8px; background: var(--sg-line-strong); }
+
+  .wall-filters { overflow: visible; }
+  .wall-chip { height: var(--sg-control-low); padding: 0 9px; border-radius: 6px; line-height: 1rem; transition: background-color var(--sg-t-touch) ease-out, border-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+  .wall-chip > svg:first-child { width: 0.875rem; height: 0.875rem; }
+  .wall-chip[aria-expanded='true'] { border-color: var(--sg-line-strong); color: var(--sg-ink); }
+  .wall-tile-decision-cta { color: var(--sg-caution-text); }
+  .wall-chip[aria-pressed='true'] > svg:first-child { color: var(--sg-accent-text); }
+  .wall-filters-separator { margin: 0 6px; background: var(--sg-line-strong); }
+  /* The arrows are the first to leave a narrow page: the outline of a chip already says it opens. */
+  @container desk-strip (max-width: 71.25rem) { .wall-filters .wall-chip[aria-haspopup] > svg:last-child { display: none; } }
+
+  .wall-grid-area { padding: 0; }
+  .wall-grid[data-alone] { max-width: none; }
+  /* The cards to come, where those of a full wall are. */
+  .wall-bones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 16px; }
+  .wall-bone { display: flex; flex-direction: column; height: 21.25rem; border-radius: 12px; background: var(--sg-canvas); box-shadow: 0 0 0 1px var(--sg-line); }
+  .wall-bone-head { display: flex; align-items: center; gap: 14px; height: var(--sg-bar); padding: 0 18px; border-bottom: 1px solid var(--sg-line); }
+
+  /* The head of a card is the bar of its conversation, at the same places: it holds still when the card opens. */
+  .wall-tile-title { font-weight: 600; }
+  .wall-tile-unread .wall-tile-title { font-weight: 600; }
+  .wall-tile-unread-dot { width: 7px; height: 7px; }
+  .wall-tile-pinned { color: var(--sg-ink-faint); }
+  .wall-tile-away-tag { height: 1rem; border-color: var(--sg-caution); color: var(--sg-caution-text); }
+  .wall-tile-lab { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--sg-surface-high); color: var(--sg-ink-soft); }
+  /* Out of sight, its keys are out of reach too: they come with the pointer, or once the card has the focus. */
+  .wall-tile-actions { top: 1px; right: 1px; gap: 2px; height: calc(var(--header-height) - 1px); padding-left: 36px; border-top-right-radius: 11px; visibility: hidden; transition: opacity var(--sg-t-touch) ease-out, visibility var(--sg-t-touch); }
+  .wall-tile:is([data-pointed], :focus-within) .wall-tile-actions, .wall-bed .wall-tile-actions { visibility: visible; }
+  .wall-tile:focus-within .wall-tile-actions { opacity: 1; }
+  .wall-tile-key { min-width: 1.125rem; border-bottom-width: 1px; font: 0.6875rem/1rem var(--font-sans); text-align: center; }
+  @media (pointer: coarse) {
+    .wall-tile .wall-tile-actions { visibility: visible; opacity: 1; }
+    .wall-tile-key { display: none; }
+  }
+
+  .wall-tile-body { padding: 14px 16px 0; }
+  /* Out of sight rather than out of the page: the way into the conversation starts from where it is. */
+  .wall-tile-body[data-tight] .wall-tile-thread { flex: none; height: 0; margin-bottom: -12px; clip-path: inset(50%); }
+  .wall-tile-body:is([data-tight='2'], [data-tight='3']) .wall-tile-ask .sg-markdown { -webkit-line-clamp: 1; }
+  .wall-tile-body[data-tight='3'] .wall-tile-ask { display: none; }
+  .wall-tile-body[data-tight='3']:not(:has(.wall-tile-request)) { padding: 0; }
+  .wall-tile-thread[data-fit='end']::before { height: 26px; }
+  .wall-tile-thread[data-cut]::before { height: var(--wall-cut); background: var(--sg-canvas); }
+  .wall-grid[data-alone] :is(.wall-tile-ask, .wall-tile-thread, .wall-tile-request) { --sg-read-leading: 1.571; }
+
+  .wall-tile-decision { flex: 0 1 auto; align-items: flex-start; gap: 10px; min-height: 0; margin: 12px 16px 0; padding: 12px; overflow: auto; scrollbar-width: none; border-left-width: 1.5px; box-shadow: none; }
+  .wall-tile-decision > svg { position: sticky; top: 2px; margin-top: 2px; }
+  .wall-tile-decision h3 { margin: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+  .wall-tile-decision-why { display: -webkit-box; margin: 4px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--sg-ink-soft); }
+  .wall-tile-decision-due { margin: 4px 0 0; color: var(--sg-ink-faint); }
+  .wall-tile-decision[data-tight='1'] .wall-tile-decision-why { -webkit-line-clamp: 1; }
+  .wall-tile-decision:is([data-tight='2'], [data-tight='3']) .wall-tile-decision-why, .wall-tile-decision[data-tight='3'] .wall-tile-decision-due { display: none; }
+  .wall-tile-decision[data-tight='3'] h3 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+  .wall-tile-decision-answers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .wall-tile-decision-answers > button { max-width: 100%; height: auto; min-height: var(--sg-control-low); padding-block: 5px; white-space: normal; text-align: left; }
+
+  /* The preview of a card's line, in the window that sets it (line-aside.css). */
+  .wall-cards-preview { justify-content: start; min-height: 3.75rem; }
+  .wall-cards-preview .wall-tile-info { padding: 0; }
+
+  .wall-help td { padding: 6px 12px 6px 0; color: var(--sg-ink-soft); }
+  .wall-help code { font-size: 0.75rem; color: var(--sg-ink); }
+  .wall-compose { gap: 10px; margin-top: 0; }
+  .wall-compose-preview { gap: 8px; padding: 12px; border-radius: 8px; color: var(--sg-ink-soft); }
+  .wall-compose-preview ul { gap: 4px; }
+
+  /* The state in its own box, the information under it: the boxes of a line of cards are on one line, whatever each has to say (WallTiles.tsx). */
+  .wall-tile-foot { height: 34px; margin: 12px 10px 0; gap: 12px; line-height: 1rem; }
+  .wall-tile-since { font-size: 0.75rem; }
+  .wall-tile-info { margin: 0; padding: 7px 16px 9px; }
+  .wall-tile-info:empty { padding: 0 0 10px; }
+  .wall-tile-info code { font-size: 0.6875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall-tile, .wall-tile-actions, .wall-piece, .wall-chip { transition: none; }
+}
+
+/* Where the words of the cards start. */
+.wall-grid-area > .desk-stale { margin-left: 16px; }
+
+/* Shadows draw the edges of a card and of its window: forced colours have none. */
+@media (forced-colors: active) and (min-width: 768px) {
+  .wall-tile, .wall-session-frame { outline: 1px solid CanvasText; }
+  .wall-tile[data-pointed] { outline-color: Highlight; }
+}

@@ -40,7 +40,7 @@ Use this when the agent is already installed on the machine, or is not in the re
 2. Type a **Name**: the one everyone will see.
 3. In **Command**, type the program alone, for example `goose`. Give its full path if Sillage does not find it.
 4. Click **Add an argument** for each word that follows it. For goose, there is one: `acp`. The agent's documentation says which words start it in ACP mode.
-5. Click **Check** to try it, then **Add**.
+5. Click **Check** to try it, then **Add an agent** (**Add** on a phone).
 
 ## Give it a key
 

@@ -18,7 +18,7 @@ const read = (text: string): number | null | undefined => {
  * another: it only counts, brought back within them, once left or confirmed by Enter. `null` when
  * it is emptied, where `optional`.
  */
-export function NumberField({ value, onChange, label, unit, min = 0, max, step = 1, optional = false, invalid, className, ...props }: Omit<ComponentPropsWithRef<'input'>, 'value' | 'onChange' | 'min' | 'max' | 'step' | 'type'> & {
+export function NumberField({ value, onChange, label, unit, min = 0, max, step = 1, optional = false, className, ...props }: Omit<ComponentPropsWithRef<'input'>, 'value' | 'onChange' | 'min' | 'max' | 'step' | 'type'> & {
   value: number | null
   onChange: (value: number | null) => void
   /** Its name, where no `FieldRow` gives it one. */
@@ -30,11 +30,10 @@ export function NumberField({ value, onChange, label, unit, min = 0, max, step =
   step?: number
   /** May be left empty: no limit. */
   optional?: boolean
-  invalid?: boolean
 }) {
   const unitId = useId()
   const row = useContext(FieldContext)
-  const wrong = invalid ?? row?.invalid ?? false
+  const wrong = row?.invalid ?? false
   const [text, setText] = useState(value === null ? '' : String(value))
   // « 2, » is already 2, and somebody is writing what comes after.
   useEffect(() => { setText((now) => read(now) === value ? now : value === null ? '' : String(value)) }, [value])
@@ -63,14 +62,14 @@ export function NumberField({ value, onChange, label, unit, min = 0, max, step =
     settle(String(Number((from + by).toFixed(6))))
   }
   return (
-    <span className={cx(fieldBox({ invalid: wrong }), 'desk-number w-32 cursor-text', className)}
+    <span className={cx(fieldBox({ invalid: wrong }), 'desk-number cursor-text', className)}
       onPointerDown={(event) => {
         const field = event.currentTarget.querySelector('input')
         if (event.target === field) return
         event.preventDefault()
         field?.focus()
       }}>
-      <input id={label ? undefined : row?.id} {...props} type="text" role="spinbutton" inputMode={numberKeypad(step, min)} autoComplete="off" aria-label={label} aria-describedby={[unit ? unitId : null, props['aria-describedby'] ?? row?.describedBy].filter(Boolean).join(' ') || undefined}
+      <input id={label ? undefined : row?.id} {...props} type="text" role="spinbutton" inputMode={numberKeypad(step, min)} autoComplete="off" aria-label={label ?? props['aria-label']} aria-describedby={[unit ? unitId : null, props['aria-describedby'] ?? row?.describedBy].filter(Boolean).join(' ') || undefined}
         aria-valuenow={value ?? undefined} aria-valuemin={min} aria-valuemax={max} aria-invalid={wrong || undefined}
         value={text} onChange={(event) => type(event.target.value)} onKeyDown={keys}
         onBlur={(event) => { props.onBlur?.(event); settle(event.target.value) }}

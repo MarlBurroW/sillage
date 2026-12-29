@@ -23,6 +23,10 @@ let appearance = { theme: 'dark', syntax: 'sillage', values: {} }
 let writes = 0
 const errors = []
 
+const isPhone = (page) => page.viewportSize().width < 768
+/** The six of them: buttons of a phone's grid, radios on a computer. */
+const indicators = (page) => page.getByRole(isPhone(page) ? 'group' : 'radiogroup', { name: 'Indicateur d’activité', exact: true })
+
 async function mount(page) {
   await page.goto(origin + '/__typing_check')
   await page.evaluate(async () => {
@@ -59,7 +63,7 @@ async function mount(page) {
           React.createElement(TooltipProvider, null, React.createElement(Screen)))))
   })
   await page.getByRole('navigation', { name: 'Catégories d’apparence' }).getByRole('link', { name: 'Animations', exact: true }).click()
-  await page.getByRole('group', { name: 'Indicateur d’activité', exact: true }).waitFor()
+  await indicators(page).waitFor()
 }
 
 async function openContext(width) {
@@ -84,8 +88,7 @@ async function openContext(width) {
 
 async function expectStyle(page, variant) {
   await page.locator('#live-turn .sg-typing-' + variant).waitFor()
-  const group = page.getByRole('group', { name: 'Indicateur d’activité', exact: true })
-  assert.equal(await group.locator('[aria-pressed="true"]').count(), 1)
+  assert.equal(await indicators(page).locator('[aria-pressed="true"], [aria-checked="true"]').count(), 1)
 }
 async function waitSaved(variant) {
   for (let i = 0; i < 40 && appearance.typingIndicator !== variant; i++) await delay(50)
@@ -104,26 +107,26 @@ try {
   const first = await openContext(1440)
   await mount(first.page)
   await expectStyle(first.page, 'sillage')
-  const choices = first.page.getByRole('group', { name: 'Indicateur d’activité', exact: true })
-  assert.equal(await choices.getByRole('button').count(), 6)
-  assert.equal(await choices.getByRole('button', { name: 'Sillage', exact: true }).getAttribute('aria-pressed'), 'true')
+  const choices = indicators(first.page)
+  assert.equal(await choices.getByRole('radio').count(), 6)
+  assert.equal(await choices.getByRole('radio', { name: 'Sillage', exact: true }).getAttribute('aria-checked'), 'true')
   assert.equal(await first.page.locator('#live-turn').innerText(), 'Rédaction')
   for (const [name, variant] of [['Onde', 'wave'], ['Orbite', 'orbit'], ['Encre', 'ink'], ['Constellation', 'constellation'], ['Souffle', 'breath'], ['Sillage', 'sillage']]) {
-    await choices.getByRole('button', { name, exact: true }).click()
+    await choices.getByRole('radio', { name, exact: true }).click()
     await expectStyle(first.page, variant)
   }
   const card = first.page.getByRole('region', { name: 'Indicateur d’activité', exact: true })
   for (const theme of ['Clair', 'Sombre', 'Sombre contrasté']) {
     await first.page.getByRole('link', { name: 'Interface', exact: true }).click()
-    await first.page.getByRole('button', { name: theme, exact: true }).click()
+    await first.page.getByRole('radio', { name: theme, exact: true }).click()
     await first.page.getByRole('link', { name: 'Animations', exact: true }).click()
     await delay(150)
     await card.screenshot({ path: output + '/desktop-' + theme + '.png' })
   }
   await first.page.getByRole('link', { name: 'Interface', exact: true }).click()
-  await first.page.getByRole('button', { name: 'Sombre', exact: true }).click()
+  await first.page.getByRole('radio', { name: 'Sombre', exact: true }).click()
   await first.page.getByRole('link', { name: 'Animations', exact: true }).click()
-  await choices.getByRole('button', { name: 'Orbite', exact: true }).focus()
+  await choices.getByRole('radio', { name: 'Orbite', exact: true }).focus()
   await first.page.keyboard.press('Enter')
   await expectStyle(first.page, 'orbit')
   await waitSaved('orbit')
@@ -143,7 +146,7 @@ try {
   await second.page.setViewportSize({ width: 320, height: 844 })
   assert.ok(await second.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await second.page.emulateMedia({ reducedMotion: 'reduce' })
-  const mobileChoices = second.page.getByRole('group', { name: 'Indicateur d’activité', exact: true })
+  const mobileChoices = indicators(second.page)
   await mobileChoices.getByRole('button', { name: 'Encre', exact: true }).click()
   await expectStyle(second.page, 'ink')
   assert.equal(await second.page.locator('#live-turn .sg-typing-ink-draw').evaluate((el) => getComputedStyle(el).animationName), 'none')

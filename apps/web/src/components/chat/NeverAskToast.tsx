@@ -9,16 +9,16 @@ import { Button } from '../ui'
 export function NeverAskToast({ id }: { id: string }) {
   const t = useTranslate()
   const update = useUpdateCliOptions()
-  const undo = (
-    <Button size="sm" variant="secondary" busy={update.isPending}
+  const undo = (size: 'sm' | 'low') => (
+    <Button size={size} variant="secondary" busy={update.isPending}
       onClick={() => update.mutate({ claude: { neverAskInBypass: false } }, { onSuccess: () => dismissToast(id) })}>
       {t('permission.neverAsk.undo')}
     </Button>
   )
   return (
     <ToastFrame id={id} tone="neutral" icon={<ShieldOff size={18} />} title={t('permission.neverAsk.done')}
-      headline={update.error?.message ?? t('permission.neverAsk.done.detail')} answers={undo}>
-      <div className="mt-2.5 flex">{undo}</div>
+      headline={update.error?.message ?? t('permission.neverAsk.done.detail')} answers={undo('sm')}>
+      <div className="desk-toast-keys">{undo('low')}</div>
     </ToastFrame>
   )
 }

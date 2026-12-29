@@ -5,31 +5,34 @@
  * holds. Scoped to navigation: pages and dialogs keep their presentation.
  */
 /* Root-level: the desktop title bar lines its mark up with the rail (index.css). */
-:root { --nav-rail-width: 52px; }
+:root { --nav-rail-width: 52px; --nav-rail-key: 40px; }
 .sidebar-layout { display: flex; height: 100%; min-height: 0; }
 
 /* Rail: every entry behaves alike, so they share one shape. */
-.nav-rail { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: var(--nav-rail-width); min-height: 0; padding: 10px 0 8px; background: var(--sg-canvas); border-right: 1px solid var(--sg-line); }
-.nav-rail-brand { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 36px; margin-bottom: 4px; }
-.nav-rail-item { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 6px; color: var(--sg-ink-soft); touch-action: manipulation; }
+.nav-rail { display: flex; flex-direction: column; align-items: center; gap: 2px; flex-shrink: 0; width: var(--nav-rail-width); min-height: 0; padding: 10px 0 8px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--sg-canvas); border-right: 1px solid var(--sg-line); }
+.nav-rail-item { position: relative; display: grid; place-items: center; flex-shrink: 0; width: var(--nav-rail-key); height: var(--nav-rail-key); border-radius: 6px; color: var(--sg-ink-soft); touch-action: manipulation; }
+/* The way home stands over the spaces, not among them. */
+.nav-rail-item[data-rail-entry='home'] { margin-bottom: 4px; }
 .nav-rail-item[data-state=open] { background: var(--sg-surface-high); color: var(--sg-ink); }
 .nav-rail-item { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
 .nav-rail-item[aria-current=page] { background: color-mix(in oklch, var(--sg-accent-wash) 60%, transparent); color: var(--sg-ink); }
 /* The marker sits on the rail's own edge and keeps right angles, like every left-border cue. */
 .nav-rail-item[aria-current=page]::before { content: ''; position: absolute; top: 5px; bottom: 5px; left: calc((100% - var(--nav-rail-width)) / 2); width: 2px; background: var(--sg-accent); }
 .nav-rail-rule { flex-shrink: 0; width: 24px; height: 1px; margin: 6px 0; background: var(--sg-line); }
-.nav-rail-projects { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 0; }
+/* One project and the entry that adds one stay whole: in a rail shorter than that, above a tablet's keyboard, it is the rail that scrolls. */
+.nav-rail-projects { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: calc(2 * var(--nav-rail-key) + 2px); }
+.nav-rail-projects:has(> [data-nav-visiting]) { min-height: calc(3 * var(--nav-rail-key) + 4px); }
 /* Only the kept projects scroll; the entry that adds one follows them and never leaves the rail. */
 .nav-rail-projects-list { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 /* Each end fades by what it hides, up to a mark's worth: a list two pixels too long must not look cut. */
 .nav-rail-projects-list:is([data-more-above], [data-more-below]) { mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-above, 0px), #000 calc(100% - var(--fade-below, 0px)), transparent); }
 /* An empty slot shaped like a project mark: it reads as the place the next one goes. */
-.nav-rail-add { display: grid; place-items: center; width: 30px; height: 30px; border: 1px dashed var(--sg-line-strong); border-radius: 22%; color: var(--sg-ink-faint); transition: border-color .15s, color .15s; }
-.nav-rail-item[data-state=open] > .nav-rail-add { border-color: var(--sg-accent); color: var(--sg-accent); }
-.nav-rail-item { @variant hover { > .nav-rail-add { border-color: var(--sg-accent); color: var(--sg-accent); } } }
+.nav-rail-add { display: grid; place-items: center; width: 30px; height: 30px; border: 1px dashed var(--sg-line-strong); border-radius: 22%; color: var(--sg-ink-faint); transition: border-color .12s, color .12s; }
+.nav-rail-item[data-state=open] > .nav-rail-add { border-color: var(--sg-accent); color: var(--sg-accent-text); }
+.nav-rail-item { @variant hover { > .nav-rail-add { border-color: var(--sg-accent); color: var(--sg-accent-text); } } }
 /* Open without being kept: the same dashed outline says the slot is not its own yet. */
 .nav-rail-item[data-nav-visiting] > .nav-project-mark { outline: 1px dashed var(--sg-line-strong); outline-offset: 2px; }
-.nav-rail-badge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--sg-caution); color: var(--sg-canvas); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.nav-rail-badge { position: absolute; top: 2px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--sg-caution-text); color: var(--sg-canvas); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 .nav-rail-dot { position: absolute; right: 3px; bottom: 3px; width: 10px; height: 10px; border: 2px solid var(--sg-canvas); border-radius: 50%; }
 .nav-inline-dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; }
 /* One meaning per color everywhere a state is marked: amber waits, accent works, ink is unread. */
@@ -43,27 +46,20 @@ img.nav-project-mark { background: none; }
 /* Column: the list of the selected space, and nothing else. */
 .nav-column { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container-type: inline-size; }
 .nav-column { @variant roomy { flex: none; width: var(--sidebar-desktop-width); border-left: 0; } }
-.nav-column-head { display: flex; align-items: center; gap: 9px; flex-shrink: 0; min-height: 50px; padding: 0 6px 0 14px; }
-.nav-column-head h2 { flex: 1; min-width: 0; overflow: hidden; font-size: 0.875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.nav-column-mark { display: flex; flex-shrink: 0; border-radius: 4px; }
+/* The head of a project. Other lists have that of the kit (`SideHead`). */
+.nav-column-head { display: flex; align-items: flex-start; gap: 11px; flex-shrink: 0; min-height: 74px; padding: 13px 6px 0 14px; }
+.nav-column-head h2 { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; overflow: hidden; font-size: 1rem; line-height: 1.5rem; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
+.nav-column-mark { display: flex; flex-shrink: 0; border-radius: 8px; }
 .nav-column-mark { @variant hover { opacity: .8; } }
 .nav-column-mark:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 2px; }
 .nav-column-actions { display: flex; align-items: center; flex-shrink: 0; }
-.nav-column > .sidebar-project-links { padding-inline: 12px; }
-.nav-column > .sidebar-sessions-heading, .nav-column > .sidebar-session-filter { margin-inline: 8px; }
-.nav-column-scroll { flex: 1; min-height: 144px; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 6px; }
+.nav-column-scroll { flex: 1; min-height: 144px; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 8px 8px; }
 .nav-column-scroll { @variant roomy { scroll-padding-block: 24px; } }
-.nav-column > .sidebar-archives { padding: 0 8px; }
-/* The first list of a column follows its heading directly; later ones are ruled off. */
-.nav-column-sections > section:first-child > .sidebar-sessions-heading { border-top: 0; }
-.nav-count { margin-left: 8px; color: var(--sg-ink-faint); font-size: 0.625rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-.nav-count-caution { color: var(--sg-caution); font-weight: 600; }
+/* The discussions start right under « Nouvelle discussion », with no heading of theirs between the two. */
+.nav-column-scroll.sidebar-personal { padding-top: 6px; }
+.nav-column-none { padding: 12px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
+.nav-count { margin-left: 8px; color: var(--sg-ink-faint); font-size: 0.6875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 /* Doubled class: .sidebar-session comes later in this file and would take the gap back. */
-.sidebar-session.nav-benchmark, .sidebar-session.nav-automation { gap: 8px; padding-right: 9px; font-size: 0.75rem; }
-.sidebar-project-links { padding: 0 4px 9px; flex-shrink: 0; }
-.sidebar-project-link { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 7px; border-left: 2px solid transparent; border-radius: 0 5px 5px 0; color: var(--sg-ink-soft); font-size: 0.75rem; }
-.sidebar-project-link > svg { flex-shrink: 0; color: var(--sg-ink-faint); }
-.sidebar-project-link > span:last-child { font-size: 0.625rem; white-space: nowrap; }
 /* A project's views on one row: an icon and the figure worth a glance, names in the tooltip. */
 .nav-view-bar { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px; flex-shrink: 0; padding: 0 10px 10px; }
 .nav-view-cell { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 34px; border-radius: 5px; color: var(--sg-ink-faint); }
@@ -72,8 +68,8 @@ img.nav-project-mark { background: none; }
 /* The current view's mark keeps right angles, like the left-edge cues it stands for. */
 .nav-view-cell[aria-current='page']::after { content: ''; position: absolute; right: 9px; bottom: 0; left: 9px; height: 2px; background: var(--sg-accent); }
 .nav-view-figure { color: var(--sg-ink-soft); font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.nav-view-figure[data-tone='caution'] { color: var(--sg-caution); }
-.nav-view-figure[data-tone='positive'] { color: var(--sg-positive); }
+.nav-view-figure[data-tone='caution'] { color: var(--sg-caution-text); }
+.nav-view-figure[data-tone='positive'] { color: var(--sg-positive-text); }
 
 /*
  * A project's banner: its identity and view bar on a halo in the hue of the project's logo, or the
@@ -94,9 +90,7 @@ img.nav-project-mark { background: none; }
 .project-banner[data-halo='logo']::before {
   --halo: oklch(from var(--halo-source) calc(var(--banner-l) + var(--sg-lift)) calc(c * (0.35 + var(--sg-tint) * 0.35)) h);
 }
-.project-banner > .nav-column-head { align-items: flex-start; min-height: 74px; padding-top: 13px; gap: 11px; }
-.project-banner > .nav-column-head h2 { display: flex; flex-direction: column; gap: 4px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
-.project-banner-path { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--sg-ink-faint); font-size: 0.65625rem; font-weight: 400; letter-spacing: 0; }
+.project-banner-path { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--sg-ink-faint); font-size: 0.6875rem; line-height: 1rem; font-weight: 400; letter-spacing: 0; }
 .project-banner-path > svg { flex-shrink: 0; }
 .project-banner-path > span { min-width: 0; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
 /* Cells sit on the halo as darker glass; the current one keeps its own wash. */
@@ -104,19 +98,28 @@ img.nav-project-mark { background: none; }
 .project-banner .nav-view-cell:not([aria-current='page']) { @variant hover { background-color: var(--sg-surface-high); } }
 /* At the narrowest column width the French label can wrap onto two lines. */
 .nav-new-conversation { flex-shrink: 0; min-height: min-content; margin: 0 10px 6px; padding-block: 4px; text-align: center; }
-.nav-new-conversation + .sidebar-sessions-heading { border-top: 0; }
-.sidebar-sessions-heading { display: flex; align-items: center; flex-shrink: 0; min-height: 40px; padding: 0 4px 0 12px; border-top: 1px solid var(--sg-line); font-size: 0.75rem; font-weight: 500; }
+/* The name of a list over it, and its keys: what is under it starts right below. */
+.sidebar-sessions-heading { display: flex; align-items: center; flex-shrink: 0; min-height: 40px; padding-left: 12px; font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+.nav-column > .sidebar-sessions-heading { margin: 0 4px 0 8px; }
 .sidebar-sessions-heading > span { flex: 1; }
-/* A heading that opens its list as a page: same text, and the accent says which one is shown. */
-.sidebar-sessions-heading > .nav-heading-link { display: flex; flex: 1; align-items: center; align-self: stretch; margin-left: -12px; padding-left: 10px; border-left: 2px solid transparent; }
-.nav-heading-link { @variant hover { color: var(--sg-ink); background-color: var(--sg-surface-high); } }
-.nav-heading-link[aria-current='page'] { border-left-color: var(--sg-accent); color: var(--sg-accent); }
-.sidebar-add-session { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 5px; color: var(--sg-ink-faint); }
-.sidebar-session-filter { display: flex; align-items: center; gap: 7px; flex-shrink: 0; margin: 0 4px 6px; padding: 2px 3px 2px 8px; border: 1px solid var(--sg-line-strong); border-radius: 5px; color: var(--sg-ink-faint); }
-.sidebar-session-filter:focus-within { border-color: var(--sg-accent); }
-.sidebar-session-filter input { width: 100%; min-width: 0; border: 0; background: none; outline: none; font-size: 0.75rem; color: var(--sg-ink); }
-/* The field has its own clear button: the browser's would sit beside it as a second cross. */
-.sidebar-session-filter input::-webkit-search-cancel-button { display: none; }
+.sidebar-sessions-heading > [data-glyph] { margin: 0 2px; }
+/* One that opens its list on the page is a line among the others, its count in a pill. */
+.sidebar-sessions-heading:has(> .nav-heading-link) { min-height: 36px; padding-left: 0; }
+.nav-heading-link { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 36px; padding: 0 11px; border-radius: 6px; transition: background-color var(--sg-t-touch) ease-out; }
+.nav-heading-link { @variant hover { background: var(--sg-surface-high); } }
+.nav-heading-link[aria-current='page'] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); }
+.nav-heading-link[aria-current='page'] { @variant hover { background: color-mix(in oklch, var(--sg-accent-wash) 75%, transparent); } }
+.nav-column-sections .sidebar-sessions-heading:not(:has(> .nav-heading-link)) { min-height: 36px; padding-left: 11px; }
+.nav-column-sections .sidebar-sessions-heading > span { display: flex; align-items: center; gap: 8px; }
+.nav-column-sections > section + section { margin-top: 6px; }
+.nav-column-sections { padding-top: 4px; }
+/* The filter of a list takes the place of its name. */
+.nav-session-filter { gap: 0; padding-left: 0; }
+.nav-session-filter > .desk-search { flex: 1; width: auto; min-width: 0; margin: 0 2px; }
+/*
+ * The rows of a phone's Settings › Appearance, which shows there what the list of a larger screen says.
+ * That list draws its own with the kit's (`SideRow`, desk-frame.css).
+ */
 .sidebar-session { display: flex; align-items: center; gap: 2px; min-height: 45px; padding: 0 3px 0 9px; border-left: 2px solid transparent; border-radius: 0 5px 5px 0; color: var(--sg-ink-soft); }
 .sidebar-session-link { display: flex; align-items: center; gap: 8px; align-self: stretch; min-width: 0; flex: 1; padding: 6px 0; font-size: 0.75rem; }
 .sidebar-session-link > svg { flex-shrink: 0; }
@@ -126,22 +129,33 @@ img.nav-project-mark { background: none; }
 .sidebar-session-signals:empty { display: none; }
 .sidebar-session-actions { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 32px; }
 .sidebar-session-age { font-size: 0.625rem; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sidebar-session-menu { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4px; opacity: 0; color: var(--sg-ink-faint); }
 .sidebar-session-details { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 32px; border-radius: 4px; color: var(--sg-ink-faint); }
 .sidebar-session-info { opacity: 0; }
-/* Its buttons take the date's place under the mouse; a finger holds the row instead (touch rules, below). */
-@media (hover: hover) and (pointer: fine) {
-  .sidebar-session:hover .sidebar-session-menu, .sidebar-session:focus-within .sidebar-session-menu, .sidebar-session:hover .sidebar-session-info, .sidebar-session:focus-within .sidebar-session-info { opacity: 1; }
-  .sidebar-session:hover .sidebar-session-age, .sidebar-session:focus-within .sidebar-session-age { visibility: hidden; }
-}
-.sidebar-session-details[data-state=open] { opacity: 1; }
-.sidebar-session-menu[data-state=open] { opacity: 1; background: var(--sg-surface-high); }
 .sidebar-session.sidebar-unread .sidebar-session-title { color: var(--sg-ink); font-weight: 600; }
 .sidebar-session.sidebar-unread { border-left-color: var(--sg-ink-faint); }
-.sidebar-current, .sidebar-session.sidebar-current { border-left-color: var(--sg-accent); background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); color: var(--sg-ink); }
-.sidebar-archives { flex-shrink: 0; max-height: 40%; display: flex; flex-direction: column; }
-.sidebar-archives > button { display: flex; align-items: center; gap: 8px; flex-shrink: 0; min-height: 36px; padding: 5px 12px; color: var(--sg-ink-faint); font-size: 0.75rem; }
-.sidebar-archives > ul { min-height: 0; overflow-y: auto; }
+/* Put away sessions, at the foot of the list: folded, then opening upward with a scroll of their own. */
+.sidebar-archives { display: flex; flex-direction: column; flex-shrink: 0; max-height: 40%; padding: 0 10px 4px 8px; border-top: 1px solid var(--sg-line); }
+.sidebar-archives > button { display: flex; align-items: center; gap: 8px; flex-shrink: 0; width: 100%; min-height: 36px; padding: 0 11px; border-radius: 6px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
+.sidebar-archives > button { @variant hover { background: var(--sg-surface-high); } }
+.sidebar-archives > button:disabled { pointer-events: none; }
+.sidebar-archives > button > svg:last-child { margin-left: auto; transition: rotate var(--sg-t-in) var(--sg-ease); }
+.sidebar-archives > [aria-expanded='true'] > svg:last-child { rotate: 90deg; }
+.sidebar-archives > ul { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--sg-line-strong) transparent; }
+
+/* A line being renamed: the field stands where its words did. */
+.nav-rename, .nav-topic-input, .nav-banner-rename { min-width: 0; border: 1px solid var(--sg-accent); border-radius: 4px; background: var(--sg-sunken); color: var(--sg-ink); outline: none; }
+.nav-rename { flex: 1; height: 28px; padding: 0 6px; font-size: 0.75rem; }
+.nav-banner-rename { width: calc(100% + 7px); height: 24px; margin-left: -7px; padding: 0 6px; font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
+
+/*
+ * A line on its way: its copy follows the pointer, a stroke in the gap between two others says where it
+ * lands, and nothing else moves.
+ */
+.nav-carried { border-radius: 6px; background: var(--sg-surface-high); box-shadow: var(--sg-shadow-lg); cursor: grabbing; list-style: none; }
+/* Over the copy: that is where it would hide. */
+.nav-stroke { position: fixed; z-index: 1000; height: 2px; border-radius: 1px; background: var(--sg-accent); pointer-events: none; }
+[data-moving] { opacity: 0.3; }
+[data-moving] > .desk-side-actions { visibility: hidden; }
 
 /*
  * Topics: a project's sessions grouped under headings. A heading is small capitals, a count and a
@@ -150,50 +164,46 @@ img.nav-project-mark { background: none; }
  * for themselves, so long names keep their width.
  */
 .nav-topic { margin-top: 10px; }
-.nav-topic-head { position: relative; display: flex; align-items: center; min-height: 28px; border-radius: 5px; }
-.nav-topic-toggle { display: flex; flex: 1; align-items: center; gap: 6px; align-self: stretch; min-width: 0; padding: 0 3px 0 11px; color: var(--sg-ink-faint); font-size: 0.65625rem; font-weight: 600; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.nav-topic-head { position: relative; display: flex; align-items: center; min-height: 28px; border-radius: 6px; }
+.nav-topic-toggle { display: flex; flex: 1; align-self: stretch; min-width: 0; padding: 0 0 0 11px; color: var(--sg-ink-faint); font-size: 0.6875rem; line-height: 1rem; font-weight: 600; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
 .nav-topic-toggle { @variant hover { color: var(--sg-ink-soft); } }
+.nav-topic-words { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
 .nav-topic-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-topic-count { flex-shrink: 0; font-size: 0.625rem; font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.nav-topic-count { flex-shrink: 0; font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .nav-topic-rule { flex: 1; min-width: 10px; height: 1px; background: var(--sg-line); }
-.nav-topic-chevron { flex-shrink: 0; opacity: 0; transition: transform .15s; }
-.nav-topic-head[data-folded='false'] .nav-topic-chevron { transform: rotate(90deg); }
-.nav-topic-head[data-folded='true'] .nav-topic-chevron, .nav-topic-toggle:focus-visible .nav-topic-chevron { opacity: 1; }
-@media (hover: hover) { .nav-topic-head:hover .nav-topic-chevron { opacity: 1; } }
-.nav-topic-actions { position: absolute; top: 50%; right: 19px; display: flex; align-items: center; gap: 1px; padding-left: 6px; background: var(--sg-surface); opacity: 0; transform: translateY(-50%); }
-.nav-topic-head:is(:hover, :focus-within) .nav-topic-actions, .nav-topic-actions:has([data-state='open']) { opacity: 1; }
-.nav-topic-action { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--sg-ink-faint); }
-.nav-topic-action[data-state='open'] { background-color: var(--sg-surface-high); color: var(--sg-ink); }
-.nav-topic-action { @variant hover { background-color: var(--sg-surface-high); color: var(--sg-ink); } }
-.nav-topic-input { width: 100%; height: 26px; padding: 0 6px; border: 1px solid var(--sg-accent); border-radius: 4px; background: var(--sg-sunken); color: var(--sg-ink); font-size: 0.75rem; outline: none; }
-.nav-topic-naming { padding-left: 4px; }
-.nav-topic-empty { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 11px; border-radius: 5px; color: var(--sg-ink-faint); font-size: 0.71875rem; }
+/* Only a folded topic says that it is: its keys take that place under the pointer. */
+.nav-topic-chevron { display: none; flex-shrink: 0; margin-right: 6px; }
+.nav-topic-head[data-folded='true'] .nav-topic-chevron { display: block; }
+.nav-topic-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; opacity: 0; pointer-events: none; }
+.nav-topic-head:is(:hover, :has(:focus-visible), :has(> .nav-topic-actions [data-state='open'])) {
+  .nav-topic-actions { opacity: 1; pointer-events: auto; }
+  /* What they stand over fades away: the ground of a column is no plain colour to hide it with. */
+  .nav-topic-words { mask-image: linear-gradient(to right, #000 calc(100% - 72px), transparent calc(100% - 58px)); }
+}
+.nav-topic-input { width: 100%; height: 32px; padding: 0 6px; font-size: 0.75rem; }
+/* A name is typed where it was read: neither its letters nor the rows under it move. */
+.nav-topic-naming { padding: 0 4px 0 16px; }
+.nav-topic-naming .nav-topic-input { height: 28px; padding: 0 8px; }
+.desk-side-row .nav-rename { margin-left: -7px; font-size: inherit; }
+.nav-topic-empty { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 11px; border-radius: 6px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
 .nav-topic-empty { @variant hover { background-color: var(--sg-surface-high); color: var(--sg-ink); } }
-.nav-topic-loose { display: flex; align-items: center; min-height: 32px; margin: 2px 0 4px; padding: 0 11px; border: 1px dashed var(--sg-line-strong); border-radius: 5px; color: var(--sg-ink-faint); font-size: 0.71875rem; }
-.nav-topic-drop { background-color: color-mix(in oklch, var(--sg-accent-wash) 70%, transparent); outline: 1px dashed var(--sg-accent); outline-offset: -1px; }
+.nav-topic-loose { display: flex; align-items: center; min-height: 36px; padding: 0 11px; border: 1px dashed var(--sg-line-strong); border-radius: 6px; color: var(--sg-ink-faint); font-size: 0.75rem; list-style: none; }
+/* What receives the session that is held over it. */
+.nav-topic-drop { border-radius: 6px; background-color: color-mix(in oklch, var(--sg-accent-wash) 40%, transparent); outline: 1px dashed var(--sg-accent); outline-offset: -1px; }
 /* A topic's mark wherever it appears, and its name as a fact about something else (a card). */
 .topic-mark { display: inline-block; flex-shrink: 0; border-radius: 2px; @variant phone { border-radius: 3px; } }
 .topic-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 11rem; color: var(--sg-ink-faint); font-size: 0.59375rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .sidebar-account-avatar { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid var(--sg-line-strong); border-radius: 50%; font-size: 11px; }
-.sidebar-project-link, .sidebar-session, .sidebar-add-session, .sidebar-session-menu, .sidebar-session-details, .sidebar-archives > button, .sidebar-account { @variant hover { background-color: var(--sg-surface-high); } }
-.sidebar-session :focus-visible, .sidebar-layout button:focus-visible, .sidebar-layout a:focus-visible { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
-
-/* Rows of lists spanning projects name the project under the title. */
-.sidebar-session-wide { min-height: 50px; }
-.sidebar-session-wide .sidebar-session-link { align-items: flex-start; padding-block: 8px; }
-.sidebar-session-wide .sidebar-session-link > svg { margin-top: 1px; }
-.sidebar-session-wide .sidebar-session-signals { height: 17px; }
-.sidebar-session-wide .sidebar-session-card, .sidebar-session-wide .sidebar-session-link > svg:not(:first-child) { margin-top: 1px; }
-.sidebar-session-text { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
-.sidebar-session-project { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--sg-ink-faint); font-size: 0.65625rem; font-weight: 400; }
-.sidebar-session-project > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.sidebar-session-link { text-align: left; }
+.sidebar-session { @variant hover { background-color: var(--sg-surface-high); } }
+/* Not the name of a line, whose ring goes round the line. */
+.sidebar-session :focus-visible, .sidebar-layout :is(button, a:not(.desk-open)):focus-visible { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
 
 /*
  * Rows of several lines (Settings › Appearance › Session list). The title leads, a size up; the
  * lines under it step back. Air parts one session from the next more than the lines of one
  * session, as padding inside the row so hover and the open session's background take it in.
  */
+.sidebar-session-text { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
 .sidebar-session-multiline .sidebar-session-link { align-items: flex-start; padding-block: 13px; }
 .sidebar-session-multiline .sidebar-session-link > svg { margin-top: 1px; }
 .sidebar-session-multiline .sidebar-session-text { gap: 3px; }
@@ -202,7 +212,6 @@ button.sidebar-session-link { text-align: left; }
 .sidebar-session-multiline .sidebar-session-details { align-self: flex-start; margin-top: 6px; }
 .sidebar-session-line { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 1px; }
 .sidebar-session-line > .sidebar-session-title { min-width: 0; }
-.sidebar-session-place { display: inline-flex; flex-shrink: 0; }
 .sidebar-session-meta { display: flex; align-items: center; min-width: 0; overflow: hidden; color: var(--sg-ink-faint); font-size: 0.65625rem; font-weight: 400; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); }
 .sidebar-session-sep { flex-shrink: 0; width: 3px; height: 3px; margin: 0 6px; border-radius: 50%; background: currentColor; opacity: .5; }
 .sidebar-session-item { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 0; }
@@ -210,6 +219,12 @@ button.sidebar-session-link { text-align: left; }
 .sidebar-session-item[data-tone='positive'] { color: var(--sg-positive); }
 .sidebar-session-item[data-tone='caution'] { color: var(--sg-caution); }
 .sidebar-session-item[data-tone='critical'] { color: var(--sg-critical); }
+@variant roomy {
+  .sidebar-session-item[data-tone='positive'] { color: var(--sg-positive-text); }
+  .sidebar-session-item[data-tone='caution'] { color: var(--sg-caution-text); }
+  .sidebar-session-item[data-tone='critical'] { color: var(--sg-critical-text); }
+  .session-preview-card-number { color: var(--sg-accent-text); }
+}
 .sidebar-session-item[data-tone='ink'] { color: var(--sg-ink); font-weight: 500; }
 /* Branch, model, card title: they shrink first, but stay readable; what no longer fits fades at the edge. */
 .sidebar-session-grow { flex-shrink: 1; min-width: 11ch; }
@@ -232,6 +247,17 @@ button.sidebar-session-link { text-align: left; }
 .sidebar-session.sidebar-unread .sidebar-session-excerpt { color: var(--sg-ink-soft); }
 .sidebar-session-excerpt-lead > span { display: inline-flex; margin-right: 5px; vertical-align: -2px; }
 .sidebar-session-you { color: var(--sg-ink-soft); font-weight: 500; }
+@variant roomy {
+  .desk-side-lines { gap: 2px; font-size: 0.6875rem; line-height: 1rem; }
+  .sidebar-session-meta { height: 1rem; font-size: 0.6875rem; line-height: 1rem; }
+  .sidebar-session-meta code { font-size: 0.6875rem; }
+  .sidebar-session-meta .sidebar-session-card { font-size: 0.6875rem; line-height: 0.875rem; border-radius: 4px; }
+  .sidebar-session-excerpt { line-height: 1rem; }
+  .desk-side-row[data-unread] .sidebar-session-excerpt { color: var(--sg-ink-soft); }
+  .sidebar-session-item[data-tone='positive'] { color: var(--sg-positive-text); }
+  .sidebar-session-item[data-tone='caution'] { color: var(--sg-caution-text); }
+  .sidebar-session-item[data-tone='critical'] { color: var(--sg-critical-text); }
+}
 /* Settings › Appearance: real rows at the column's width, on its surface. */
 .sidebar-rows-preview { width: min(100%, var(--sidebar-desktop-width)); padding: 4px; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-surface); container-type: inline-size; }
 
@@ -343,6 +369,21 @@ a.session-preview-card { @variant hover { .session-preview-card-number { text-de
 .session-preview-popover .session-preview-hero:not(:has(.session-preview-gauge)) .session-preview-cli { padding-right: 30px; }
 .session-preview-popover .session-preview-gauge { padding-top: 29px; }
 
+/* Larger screens: a panel like any other beside the navigation, its words on the scale. */
+@variant roomy {
+  .session-preview-tooltip, .session-preview-popover {
+    border-radius: 12px;
+    line-height: 1rem;
+    .session-preview-cli, .session-preview-gauge .tabular-nums, .session-preview-tiles dd.session-preview-tile-detail, .session-preview-foot { font-size: 0.6875rem; }
+    .session-preview-head h3 { margin: 9px 0 10px; font-size: 1rem; line-height: 1.25rem; font-weight: 600; letter-spacing: 0; }
+    .session-preview-account { margin: -2px 0 8px; }
+    .session-preview-status { gap: 4px 12px; }
+    .session-preview-card { padding: 4px 0 8px; font-size: 0.75rem; }
+    .session-preview-worktree p { margin-top: 3px; font-size: 0.6875rem; line-height: 1rem; }
+    .session-preview-close { top: 8px; }
+  }
+}
+
 @media (max-width: 480px) {
   .session-preview-tooltip, .session-preview-popover { --session-preview-inset: 13px; }
   .session-preview-head h3 { font-size: clamp(18px, 5.2vw, 23px); }
@@ -350,47 +391,33 @@ a.session-preview-card { @variant hover { .session-preview-card-number { text-de
 
 @container (max-width: 240px) {
   .nav-new-conversation { padding-inline: 6px; font-size: 0.8125rem; }
-  .sidebar-project-link { flex-wrap: wrap; gap: 4px 7px; }
-  .sidebar-project-link > span:last-child:not(:nth-child(2)) { width: calc(100% - 21px); margin-left: 21px; }
   .sidebar-session-actions { width: 24px; }
   .sidebar-session-details { width: 24px; }
 }
 @media (hover: none), (pointer: coarse) {
-  .sidebar-project-link, .sidebar-archives > button { min-height: 44px; }
+  .sidebar-archives > button, .nav-heading-link { height: auto; min-height: 44px; }
   .nav-view-cell { height: 44px; }
-  .nav-rail-item { width: 44px; height: 44px; }
-  .nav-column-head { min-height: 56px; }
-  .sidebar-add-session { width: 44px; height: 44px; }
+  :root { --nav-rail-key: 44px; }
   .sidebar-session { position: relative; min-height: 48px; padding-right: 6px; transition: background-color .2s ease-out; }
-  /* The held row stays lit while its menu is open; its own button lights alone. */
-  .sidebar-session[data-held] { background-color: var(--sg-surface-high); }
-  .sidebar-session:not(.sidebar-current):has(> button:active) { background-color: transparent; }
   .sidebar-session-meta { font-size: 0.71875rem; }
   .sidebar-session-excerpt { font-size: 0.75rem; }
   .sidebar-session-multiline .sidebar-session-details { margin-top: 0; }
   .sidebar-session-link { font-size: 0.8125rem; }
-  /*
-   * The worktree when there is one, then the date, which closes every row on the same edge: the
-   * row's actions open by holding it. Both buttons keep their place in the page for VoiceOver,
-   * Switch Control and a keyboard, which cannot hold.
-   */
+  /* The worktree when there is one, then the date, which closes every row on the same edge. */
   .sidebar-session-details { position: relative; z-index: 1; width: 40px; height: 44px; }
   .sidebar-session-actions { position: static; order: 1; justify-items: end; width: auto; min-width: 38px; height: 44px; padding: 0 5px 0 6px; }
   .sidebar-session-multiline .sidebar-session-actions { justify-items: end; }
   .sidebar-session-age { font-size: 0.71875rem; }
-  /* The date is part of what a finger taps to open the session. */
-  .sidebar-session-link::after { content: ''; position: absolute; inset: 0; }
-  .sidebar-session-menu, .sidebar-session-info { opacity: 1; }
-  :is(.sidebar-session-menu, .sidebar-session-info):not(:focus-visible) { position: absolute; inset: auto 6px 0 auto; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .sidebar-session-menu:focus-visible { inset: 0 6px 0 auto; z-index: 1; width: 44px; background: var(--sg-surface-high); }
+  .sidebar-session-info { position: absolute; inset: auto 6px 0 auto; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* Below 16 px, iOS zooms into a field (index.css). */
-  .sidebar-session-filter input { font-size: max(16px, 1rem); }
-  .nav-topic-input { height: 36px; font-size: max(16px, 1rem); }
-  /* No hover: a heading keeps its menu in sight, which also starts a session in it. */
+  :is(.nav-topic-input, .nav-rename) { height: 36px; font-size: max(16px, 1rem); }
+  .nav-topic-naming .nav-topic-input, .desk-side-row .nav-rename { height: 36px; font-size: max(16px, 1rem); }
   .nav-topic-head { min-height: 44px; }
-  .nav-topic-actions { position: static; padding-left: 0; background: none; opacity: 1; transform: none; }
+  .nav-topic-head[data-held] { background-color: var(--sg-surface-high); }
+  /* No hover: a heading keeps its menu in sight, which also starts a session in it. */
+  .nav-topic-head .nav-topic-actions { position: static; opacity: 1; pointer-events: auto; }
+  .nav-topic-head.nav-topic-head .nav-topic-words { mask-image: none; }
   .nav-topic-new { display: none; }
-  .nav-topic-action { width: 40px; height: 40px; }
   .nav-topic-empty, .nav-topic-loose { min-height: 44px; }
 }
 
@@ -408,7 +435,15 @@ a.session-preview-card { @variant hover { .session-preview-card-number { text-de
   .sg-session-link { min-height: 44px; }
 }
 
-/* Settings keep their list inside the page; on large screens it takes the look of a navigation column. */
-@media (min-width: 64rem) {
-  .settings-nav { width: calc(var(--sidebar-width) + 1px); padding: 0 8px 8px; border-right: 1px solid var(--sg-line); background: var(--sg-gradient-surface); background-color: var(--sg-surface); }
+/* Appearance beside its key: parts under a rule, each name over what it sets. */
+.desk-quick > section { padding-bottom: 12px; }
+.desk-quick > section + section { padding-top: 4px; border-top: 1px solid var(--sg-line); }
+.desk-quick h3 { margin: 0; padding: 10px 0 6px; color: var(--sg-ink-soft); font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+.desk-quick > section:first-child > h3 { padding-top: 2px; }
+.desk-quick h3 + .desk-seg + div { margin-top: 6px; }
+
+/* Forced colours take every ground away: the marks that are only a ground keep theirs. */
+@media (forced-colors: active) {
+  .topic-mark, .nav-inline-dot, .nav-rail-dot { forced-color-adjust: none; }
+  .nav-rail-item[aria-current=page]::before, .nav-view-cell[aria-current='page']::after, .nav-stroke { background: Highlight; forced-color-adjust: none; }
 }

@@ -11,8 +11,8 @@ import { useTranslate } from '../../lib/i18n'
 import { useUpdatePullRequestSettings } from '../../lib/pull-requests'
 import { Banner, Card, CardHeader, ConfirmDialog, InfoHint, Select, Switch } from '../ui'
 
-const reactions = { ignore: BellOff, notify: Bell, wake: Zap }
-const events = {
+export const PULL_REACTION_ICONS = { ignore: BellOff, notify: Bell, wake: Zap }
+export const PULL_EVENT_ICONS = {
   failed: CircleX, conflict: TriangleAlert, changesRequested: MessageSquareDiff, comment: MessageCircle,
   inline: FileCode2, approved: CheckCheck, passed: CircleCheck, dequeued: ListMinus, merged: GitMerge, closed: GitPullRequestClosed,
 }
@@ -28,7 +28,7 @@ export function PullRequestSettings({ projectId, isOwner, data }: { projectId: s
   const [confirm, setConfirm] = useState(false)
   const { settings } = data
   const choices = PR_WATCH_REACTIONS.map((value) => {
-    const Icon = reactions[value]
+    const Icon = PULL_REACTION_ICONS[value]
     return { value, label: t(`pr.reaction.${value}`), icon: <Icon size={15} className={value === 'wake' ? 'text-accent' : ''} /> }
   })
   return <>
@@ -58,7 +58,7 @@ export function PullRequestSettings({ projectId, isOwner, data }: { projectId: s
       <CardHeader title={t('pr.reactions')} hint={<InfoHint label={t('pr.reactions')}>{t('pr.reactions.hint')}</InfoHint>} />
       <ul className="@container divide-y divide-line px-3 text-sm sm:px-5">
         {PR_WATCH_EVENTS.map((event) => {
-          const Icon = events[event]
+          const Icon = PULL_EVENT_ICONS[event]
           const label = t(`pr.event.${event}`)
           const value = settings.reactions[event]
           return <li key={event} className="grid min-h-12 grid-cols-[minmax(0,1fr)_min(61%,13rem)] items-center gap-2 py-1.5">

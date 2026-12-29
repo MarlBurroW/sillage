@@ -144,7 +144,7 @@ try {
       if (phone) await (await fingerOn(page)).hold(row)
       else {
         await row.hover()
-        await row.locator('.sidebar-session-menu').click()
+        await row.locator('[data-session-menu]').click()
       }
       // A submenu on wide screens; on a phone the choices follow in the menu itself.
       if (!phone) await page.getByRole('menuitem', { name: /Déplacer vers/ }).click()
@@ -172,19 +172,54 @@ try {
         await expectSettled(async () => (await listSessions()).find(s => s.id === other.id).topicId === migration.id)
       }
 
+      // A right click on a heading has what its « … » has: its place among the topics, then its name, typed there.
+      if (!phone) {
+        const order = () => column.locator('[data-topic-heading], .nav-topic-toggle').evaluateAll((nodes) => nodes.map((node) => node.textContent))
+        const choose = async (name) => {
+          await heading.click({ button: 'right' })
+          await page.getByRole('menuitem', { name, exact: true }).click()
+        }
+        const first = await order()
+        await choose('Monter')
+        await expectSettled(async () => (await order())[0] !== first[0])
+        await choose('Descendre')
+        await expectSettled(async () => (await order())[0] === first[0])
+        await choose('Renommer')
+        await column.locator('.nav-topic-input:focus').waitFor()
+        await page.keyboard.press('Escape')
+        await column.locator('.nav-topic-input').waitFor({ state: 'detached' })
+      }
+
       // A new topic is named in place.
       if (phone) {
         await column.getByRole('button', { name: 'Actions du projet Nimbus', exact: true }).tap()
         await page.getByRole('menuitem', { name: 'Nouveau topic', exact: true }).tap()
-      } else await column.getByRole('button', { name: 'Nouveau topic', exact: true }).click()
+      } else {
+        // With the keys, Escape goes back to what asked for one.
+        const asks = column.getByRole('button', { name: 'Nouveau topic', exact: true })
+        await asks.press('Enter')
+        await column.locator('.nav-topic-input:focus').waitFor()
+        await page.keyboard.press('Escape')
+        await column.locator('.nav-topic-input').waitFor({ state: 'detached' })
+        await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nouveau topic')
+        await page.keyboard.press('Enter')
+      }
       await column.locator('.nav-topic-input').fill(`Neuf ${tag}`)
       await column.locator('.nav-topic-input').press('Enter')
       await column.getByRole('region', { name: `Neuf ${tag}`, exact: true }).waitFor()
+      // The topic just named has the focus, not the one that happened to be under the field.
+      if (!phone) await page.waitForFunction((name) => document.activeElement?.matches('.nav-topic-toggle') && document.activeElement.closest('[data-topic]').getAttribute('aria-label') === name, `Neuf ${tag}`)
       await page.screenshot({ path: join(shots, `created-${tag}.png`) })
 
       // The topic's "new session" opens a draft already filed under it.
+      // No CLI is on here, and one that is off leaves no choice under the field: this page is told of one that is.
+      await page.route('**/api/agents', async (route) => {
+        const response = await route.fetch()
+        const answer = await response.json()
+        await route.fulfill({ response, json: { ...answer, agents: answer.agents.map((entry) => entry.agent === 'claude' ? { ...entry, enabled: true, installed: true, reason: null } : entry) } })
+      })
       await page.goto(`${base}/p/${project.id}/c/new?topic=${oncall.id}`)
-      await (phone ? page.locator('[data-draft-chip="topic"]') : page.getByRole('combobox', { name: 'Topic' })).getByText('Astreinte').waitFor()
+      await (phone ? page.locator('[data-draft-chip="topic"]') : page.locator('main').getByRole('button', { name: /^Topic, / })).getByText('Astreinte').waitFor()
       await page.screenshot({ path: join(shots, `draft-${tag}.png`) })
 
       // The board filters on one topic, and a card names its own beside its column.
@@ -206,7 +241,7 @@ try {
         .catch(async (error) => { console.error('URL', page.url(), 'tiles', await page.locator('[data-card-tile]').count()); await page.screenshot({ path: join(shots, `board-fail-${tag}.png`) }); throw error })
       await page.screenshot({ path: join(shots, `board-${tag}.png`) })
       await page.goto(`${base}/p/${project.id}/board?carte=${card.number}`)
-      await page.getByRole('button', { name: /^Topic Astreinte, changer/ }).click()
+      await page.getByRole('button', { name: phone ? /^Topic Astreinte, changer/ : /^Topic, Astreinte$/ }).click()
       await page.getByRole('menuitem', { name: 'Migration' }).click()
       await expectSettled(async () => (await api('GET', `/api/projects/${project.id}/cards`)).find(c => c.id === card.id).topicId === migration.id)
       await page.screenshot({ path: join(shots, `card-${tag}.png`) })

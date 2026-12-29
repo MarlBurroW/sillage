@@ -1,0 +1,186 @@
+/*
+ * The conversation on every screen but a phone's: its composer, the panels that open from it, its line
+ * of state, and the thread. Everything hangs on two edges: the prose, 48 px narrower than the width the
+ * account reads at on each side, and the composer, 16 px wider than the prose, so that what one types
+ * stands under what one reads.
+ */
+@layer components {
+  /* 1. A panel beside its key: a head, a search, lines that scroll, a foot that stays */
+  .set-pop { font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); border-radius: var(--radius-menu); }
+  .set-head { display: flex; flex-shrink: 0; align-items: center; gap: 4px; min-height: 2.5rem; padding: 0 6px 0 12px; }
+  .set-head > h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink); outline: none; }
+  .set-find { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 2rem; margin: 0 8px 6px; padding: 0 10px; border: 1px solid var(--sg-line); border-radius: 6px; background: var(--sg-sunken); color: var(--sg-ink-faint); transition: border-color var(--sg-t-touch) ease-out; }
+  .set-find:focus-within { border-color: var(--sg-accent); box-shadow: var(--sg-field-ring); }
+  .set-find > input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink); }
+  .set-find > input::placeholder { color: var(--sg-ink-faint); opacity: 1; }
+  .set-find > input::-webkit-search-cancel-button { display: none; }
+  .set-list { flex: 0 1 auto; min-height: 0; max-height: 18.5rem; padding: 2px 4px 4px; overflow: hidden auto; overscroll-behavior: contain; }
+  .set-list-tall { max-height: 26.25rem; }
+  .set-title { display: flex; align-items: center; gap: 4px; margin: 0; padding: 8px 8px 4px; font-size: 0.6875rem; line-height: 1rem; font-weight: 400; color: var(--sg-ink-faint); }
+  .set-title > [data-info] { margin: calc((1rem - var(--desk-info)) / 2) calc((0.875rem - var(--desk-info)) / 2); }
+  .set-none { margin: 0; padding: 14px 12px 16px; color: var(--sg-ink-faint); }
+  .set-opt { display: flex; flex: 1; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 2rem; padding: 0 8px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.25rem; text-align: left; color: var(--sg-ink-soft); outline-offset: -2px; }
+  .set-opt[data-two] { min-height: 3rem; padding-block: 6px; }
+  @media (pointer: coarse) { .set-opt { min-height: 2.75rem; } }
+  .set-opt:not([aria-disabled='true']) { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+  .set-opt:is([aria-checked='true'][role='radio']) { color: var(--sg-ink); }
+  .set-opt:disabled { pointer-events: none; opacity: 0.5; }
+  .set-opt[aria-disabled='true'] { cursor: default; }
+  .set-opt[data-tone='caution'] .set-name > :first-child { color: var(--sg-caution-text); }
+  .set-name { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .set-hint { font-size: 0.6875rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .set-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1rem; color: var(--sg-ink-faint); }
+  .set-icon > :is(svg, img) { width: 1rem; height: 1rem; }
+  .set-value { flex: 0 1 auto; max-width: 9.375rem; overflow: hidden; font-size: 0.75rem; line-height: 1rem; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink-faint); }
+  .set-value[data-tone='caution'] { color: var(--sg-caution-text); }
+  .set-row > .set-opt > .set-name { white-space: nowrap; }
+  .set-chevron { flex-shrink: 0; color: var(--sg-ink-faint); }
+  .set-meta { flex-shrink: 0; font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .set-row { display: flex; align-items: center; }
+  /* What pins it shows on the line one is on: sixteen pins in a column say nothing. A line that has none keeps its place: values and arrows are read down one edge. */
+  .set-pin { margin-left: 2px; }
+  [data-pinning] .set-row:not(:has(> .set-pin)) { padding-right: calc(var(--sg-control-low) + 2px); }
+  @media (hover: hover) and (pointer: fine) {
+    .set-pin:not([aria-pressed='true']) { opacity: 0; }
+    :is(.set-row:hover, .set-row:focus-within) > .set-pin { opacity: 1; }
+  }
+  .set-pinned { position: relative; }
+  .set-pinned[data-dragged] { z-index: 10; border-radius: 6px; background: var(--sg-surface); box-shadow: var(--sg-shadow-md); }
+  .set-grip { position: absolute; left: 0; top: 0; bottom: 0; z-index: 1; display: grid; place-items: center; width: 2rem; border-radius: 6px; color: var(--sg-ink-faint); cursor: grab; touch-action: none; outline-offset: -2px; }
+  .set-grip { @variant hover { color: var(--sg-ink); } }
+  .set-grip:active { cursor: grabbing; }
+  @media (hover: hover) and (pointer: fine) { .set-pinned:not(:hover, :has(.set-grip:focus-visible)) > .set-grip { opacity: 0; } }
+  .set-pinned:is(:hover, :has(.set-grip:focus-visible)) > .set-grip ~ .set-row .set-icon { opacity: 0; }
+  @media (pointer: coarse) { .set-grip ~ .set-row .set-icon { opacity: 0; } }
+  .set-switch { position: relative; flex-shrink: 0; width: 2rem; height: 1.25rem; border-radius: 0.625rem; background: color-mix(in oklch, var(--sg-ink) 28%, var(--sg-surface)); transition: background-color var(--sg-t-touch) ease-out; }
+  .set-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 1rem; height: 1rem; border-radius: 50%; background: var(--sg-sunken); transition: translate var(--sg-t-touch) ease-out; }
+  :root[data-theme='light'] .set-switch::after { background: var(--sg-surface); }
+  [aria-checked='true'] > .set-switch { background: var(--sg-accent); }
+  [aria-checked='true'] > .set-switch[data-tone='caution'] { background: var(--sg-caution); }
+  [aria-checked='true'] > .set-switch::after { translate: 0.75rem 0; }
+  .set-server { display: flex; align-items: center; gap: 8px; min-height: 2.75rem; padding: 4px 8px; }
+  .set-server > .set-name { line-height: 1.125rem; }
+  .turn-number { flex-shrink: 0; min-width: 1.25rem; font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+  .set-linked { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin: 0 8px 6px; padding: 2px 2px 2px 10px; border-radius: 6px; background: var(--sg-surface-high); color: var(--sg-ink); }
+  .set-foot { flex-shrink: 0; padding: 4px; border-top: 1px solid var(--sg-line); }
+  .set-effort { flex-shrink: 0; padding: 10px 12px 14px; border-top: 1px solid var(--sg-line); }
+
+  /* 2. The composer: a field, one line of keys, nothing that moves when a turn starts */
+  .composer-frame { position: relative; display: flex; flex-direction: column; padding: 6px; border: 1px solid var(--sg-line); border-radius: 16px; background: var(--sg-gradient-surface); background-color: var(--sg-surface); box-shadow: var(--sg-shadow-md); transition: border-color var(--sg-t-touch) ease-out; }
+  .composer-frame:has(textarea:focus) { border-color: color-mix(in oklch, var(--sg-accent) 70%, transparent); }
+  .composer-words { padding: 8px 9px; font-size: 1rem; line-height: 1.5rem; }
+  .composer-line { display: flex; align-items: center; gap: 4px; min-width: 0; height: var(--sg-control); margin-top: 4px; white-space: nowrap; }
+  .composer-round { position: relative; display: grid; flex-shrink: 0; place-items: center; width: var(--sg-control); height: var(--sg-control); border: 1px solid var(--sg-line); border-radius: 50%; background: var(--sg-surface-high); color: var(--sg-ink); transition: border-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out, opacity var(--sg-t-touch) ease-out; }
+  .composer-round { @variant hover { border-color: var(--sg-line-strong); } }
+  .composer-round:disabled { pointer-events: none; opacity: 0.45; }
+  .composer-halt { border-color: var(--sg-line-strong); margin-right: 4px; }
+  .composer-halt { @variant hover { border-color: color-mix(in oklch, var(--sg-critical) 50%, transparent); color: var(--sg-critical-text); } }
+  .composer-go { border: 0; background: var(--sg-gradient-accent); color: var(--sg-accent-ink); outline-offset: 2px; }
+  .composer-go { @variant hover { filter: brightness(1.1); } }
+  .composer-go:disabled { opacity: 0.5; }
+  /* As high as any control, one against the next, and lit 2 px inside its edge: 36 to press, 32 drawn. */
+  .composer-key, .composer-model, .composer-now { height: var(--sg-control); margin-inline: -2px; border: 2px solid transparent; border-radius: 10px; background-clip: padding-box; outline-offset: -4px; }
+  .composer-key { position: relative; display: grid; flex-shrink: 0; place-items: center; width: var(--sg-control); color: var(--sg-ink-faint); transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+  .composer-key:is([data-state='open'], [aria-expanded='true']) { background-color: var(--sg-surface-high); color: var(--sg-ink); }
+  .composer-key { @variant hover { background-color: var(--sg-surface-high); color: var(--sg-ink); } }
+  .composer-key[data-stated] { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 12px 0 10px; font-size: 0.75rem; line-height: 1rem; }
+  .composer-key:disabled { pointer-events: none; opacity: 0.45; }
+  .composer-key[data-recording='true'] { background-color: color-mix(in oklch, var(--sg-critical) 12%, transparent); color: var(--sg-critical-text); }
+  .composer-rule { flex-shrink: 0; width: 1px; height: 1rem; margin: 0 4px; background: var(--sg-line); }
+  .composer-model { display: flex; align-items: center; gap: 6px; min-width: 4rem; max-width: 20.25rem; padding: 0 8px; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--sg-ink); transition: background-color var(--sg-t-touch) ease-out; }
+  .composer-model > svg:last-child { margin-left: 0; }
+  .composer-model > span:first-child > svg { width: 0.9375rem; height: 0.9375rem; }
+  .composer-model[data-state='open'] { background-color: var(--sg-surface-high); }
+  .composer-model { @variant hover { background-color: var(--sg-surface-high); } }
+  .composer-model:disabled { pointer-events: none; opacity: 0.45; }
+  .composer-effort { flex-shrink: 4; font-weight: 400; color: var(--sg-ink-faint); }
+  .composer-dot { position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sg-surface); }
+  .composer-pin { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; max-width: 9.375rem; height: var(--sg-control-low); padding: 0 8px; border: 1px solid var(--sg-line); border-radius: 6px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); outline-offset: -2px; transition: border-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+  .composer-pin > svg { flex-shrink: 0; width: 0.875rem; height: 0.875rem; }
+  .composer-pin[data-state='open'] { border-color: var(--sg-line-strong); color: var(--sg-ink); }
+  .composer-pin { @variant hover { border-color: var(--sg-line-strong); color: var(--sg-ink); } }
+  .composer-pin[aria-checked='true'] { border-color: color-mix(in oklch, var(--sg-accent) 45%, transparent); color: var(--sg-accent-text); }
+  .composer-pin[data-tone='caution'] { color: var(--sg-caution-text); }
+  .composer-pin[data-tone='caution'][aria-checked='true'] { border-color: color-mix(in oklch, var(--sg-caution) 45%, transparent); }
+  .composer-pin:disabled { pointer-events: none; opacity: 0.45; }
+  .composer-ring { display: flex; flex-shrink: 0; align-items: center; padding: 0 4px; }
+  .composer-count { position: absolute; top: 1px; right: -1px; min-width: 0.875rem; height: 0.875rem; padding: 0 3px; border-radius: 7px; background: var(--sg-accent-wash); font-size: 0.625rem; line-height: 0.875rem; text-align: center; color: var(--sg-ink); }
+  .composer-now { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 0 8px; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-accent-text); transition: background-color var(--sg-t-touch) ease-out; }
+  .composer-now { @variant hover { background-color: var(--sg-accent-wash); } }
+  .composer-slot { display: contents; }
+  /* What gives way, step by step (ComposerLine). While it is measured the model keeps its whole name, then takes what is left. */
+  .composer-line[data-measuring] .composer-model { flex-shrink: 0; }
+  .composer-line:not([data-fit='0']) .composer-pin > span { display: none; }
+  .composer-line:not([data-fit='0'], [data-fit='1']) :is(.composer-now > span, .composer-ring > span > span) { display: none; }
+  .composer-line:is([data-fit='3'], [data-fit='4'], [data-fit='5']) :is([data-voice], .composer-rule) { display: none; }
+  .composer-line:is([data-fit='4'], [data-fit='5']) [data-pins] { display: none; }
+  .composer-line[data-fit='5'] [data-mic] { display: none; }
+
+  /* What a sign under the caret may stand for, over the composer: never in its flow, which would move the field at each letter. */
+  .suggest { display: flex; flex-direction: column; margin-left: -1px; max-width: 32.5rem; max-height: clamp(7.5rem, calc(var(--sg-app-height, 100dvh) - 14rem), 19.875rem); margin-bottom: 6px; padding: 4px; border: 1px solid var(--sg-line-strong); border-radius: 10px; background: var(--sg-surface); box-shadow: var(--sg-shadow-lg); font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+  .suggest > ul { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+  .suggest-title { flex-shrink: 0; margin: 0; padding: 4px 8px; font-size: 0.6875rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .suggest-none { margin: 0; padding: 6px 8px 10px; color: var(--sg-ink-faint); }
+  .suggest-line { display: flex; align-items: center; border-radius: 6px; }
+  .suggest-line[data-on] { background: var(--sg-surface-high); color: var(--sg-ink); }
+  .suggest-line > [role='option'] { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 2rem; padding: 0 8px; border-radius: 6px; text-align: left; white-space: nowrap; }
+  @media (pointer: coarse) { .suggest-line > [role='option'] { height: 2.75rem; } }
+  .suggest-icon { display: inline-flex; flex-shrink: 0; color: var(--sg-ink-faint); }
+  .suggest-name { flex-shrink: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; }
+  .suggest-name.font-mono { font-size: 0.75rem; }
+  .suggest-detail { flex: 1; min-width: 0; overflow: hidden; font-size: 0.75rem; line-height: 1rem; text-overflow: ellipsis; color: var(--sg-ink-faint); }
+  .suggest-detail.font-mono { font-size: 0.6875rem; }
+
+  /* 3. What stands under the thread, on the same two edges, and its line of state */
+  .composer-dock { width: 100%; max-width: min(calc((var(--sg-conversation-width) - 64) * 1px), 100% - 16px); margin-inline: auto; }
+  .status-row { display: flex; align-items: center; gap: 12px; min-width: 0; height: var(--sg-control-low); margin-top: 4px; padding: 0 11px; overflow: hidden; font-size: 0.6875rem; line-height: 1rem; white-space: nowrap; color: var(--sg-ink-faint); }
+  /* The sentence has its share of the line whatever it says: the pieces after it keep their place through a whole turn, and none of them comes or goes with a word. */
+  .status-said { display: flex; flex: 0 0 34%; min-width: 0; margin: 0 -6px; }
+  .status-word { display: inline-flex; flex-shrink: 1; align-items: center; gap: 6px; min-width: 0; height: var(--sg-control-low); padding: 0 6px; border-radius: 6px; outline-offset: -2px; transition: background-color var(--sg-t-touch) ease-out; }
+  .status-word > svg { flex-shrink: 0; }
+  button.status-word { @variant hover { background: var(--sg-surface-high); } }
+
+  /* 4. In the margin of the thread, above what stands under it: the turns, and the way back to its end */
+  .thread-turns, .thread-down { position: absolute; bottom: calc(100% + 12px); z-index: 10; border: 1px solid var(--sg-line-strong); background: var(--sg-surface); box-shadow: var(--sg-shadow-md); }
+  .thread-turns { right: 68px; display: flex; align-items: center; height: var(--sg-control); padding: 0 3px; border-radius: 999px; }
+  .thread-turns > button { border-radius: 999px; }
+  .thread-down { right: 24px; display: grid; place-items: center; width: var(--sg-control); height: var(--sg-control); border-radius: 50%; color: var(--sg-ink-soft); transition: opacity var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+  .thread-down { @variant hover { color: var(--sg-ink); } }
+  .thread-down:not([data-shown]) { opacity: 0; pointer-events: none; }
+  /* Under this the margin has no room for two keys beside the prose: the turns are in the menu of the bar. */
+  @container thread (max-width: 58.74rem) { .thread-turns { display: none; } }
+  @container thread (max-width: 49.5rem) { .thread-down { right: 8px; } }
+
+  /* 5. A side question, over the end of the thread: what it is about stays in view beside its answer */
+  .aside-place { position: absolute; inset: auto 0 100%; z-index: 20; display: grid; justify-items: center; padding: 0 24px 8px; pointer-events: none; }
+  .aside { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: calc((var(--sg-conversation-width) - 96) * 1px); padding: 0 12px 12px; border: 1px solid var(--sg-line-strong); border-radius: 12px; background: var(--sg-surface); box-shadow: var(--sg-shadow-lg); font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); pointer-events: auto; animation: sg-fade-in var(--sg-t-in) ease-out; }
+  .aside > header { display: flex; flex-shrink: 0; align-items: center; gap: 6px; height: 2.5rem; margin-right: -6px; }
+  .aside > header > h2 { margin: 0; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; color: var(--sg-ink); }
+  .aside-said { max-height: min(20rem, calc(var(--sg-app-height, 100dvh) * 0.4)); margin: 0 -12px; padding: 0 12px; overflow: hidden auto; overscroll-behavior: contain; color: var(--sg-ink); }
+  .aside-turn { margin-bottom: 10px; }
+  .aside-turn + .aside-turn { padding-top: 10px; border-top: 1px solid var(--sg-line); }
+  .aside-turn > p { margin: 0; }
+  .aside-turn > .aside-asked { margin: 0 0 6px; font-weight: 500; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .aside-turn .sg-reading { gap: 8px; font-size: 0.875rem; line-height: 1.25rem; }
+  .aside-keys { display: flex; gap: 4px; margin: 6px 0 0 -8px; }
+  .aside > form { display: flex; flex-shrink: 0; align-items: flex-end; gap: 8px; }
+  .aside > form > button { min-width: 6rem; }
+  .aside > form > textarea { flex: 1; min-width: 0; min-height: var(--sg-control); max-height: 8rem; field-sizing: content; resize: none; padding: calc((var(--sg-control) - 1.25rem) / 2 - 1px) 10px; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-sunken); font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink); outline: none; transition: border-color var(--sg-t-touch) ease-out; }
+  .aside > form > textarea:focus { border-color: var(--sg-accent); box-shadow: var(--sg-field-ring); }
+  .aside > form > textarea::placeholder { color: var(--sg-ink-faint); opacity: 1; }
+
+  /* 6. What a window says of a session or an account: who it is, then a fact a line */
+  .facts-head { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; line-height: 1.25rem; }
+  .facts-head > svg, .facts-head > img { flex-shrink: 0; }
+  .facts { display: grid; grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr); gap: 8px 20px; margin: 16px 0 0; font-size: 0.8125rem; line-height: 1.25rem; }
+  .facts > dt { color: var(--sg-ink-faint); }
+  .facts > dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--sg-ink); }
+  .facts > dd:has(> button) { flex-wrap: nowrap; }
+  .facts-link { color: var(--sg-ink); text-decoration: underline; text-decoration-color: var(--sg-line-strong); text-underline-offset: 3px; }
+  .facts-link { @variant hover { text-decoration-color: currentColor; } }
+  .facts-handoff { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--sg-line); font-size: 0.8125rem; line-height: 1.25rem; }
+  .facts-handoff > summary { display: flex; flex-wrap: wrap; gap: 0 8px; border-radius: 4px; cursor: pointer; color: var(--sg-ink-soft); }
+  .facts-handoff > pre { max-height: 16rem; margin: 8px 0 0; padding: 10px 12px; overflow: auto; border-radius: 8px; background: var(--sg-sunken); font-size: 0.75rem; line-height: 1.125rem; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--sg-ink-soft); }
+  .facts-more { display: flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 1.75rem; margin-left: -6px; padding: 0 6px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink-soft); }
+  .facts-more { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+}

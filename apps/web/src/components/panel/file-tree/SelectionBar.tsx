@@ -25,7 +25,7 @@ export function SelectionBar({ actions }: { actions: Actions }) {
     <div
       role="toolbar"
       aria-label={t('filetree.selection.aria')}
-      className="mx-2 mb-1.5 flex items-center gap-px rounded-md border border-accent/40 bg-accent-wash pr-0.5 pl-2"
+      className="tree-selection mx-2 mb-1.5 flex items-center gap-px rounded-md border border-accent/40 bg-accent-wash pr-0.5 pl-2"
     >
       <span className="min-w-0 flex-1 truncate text-xs font-medium whitespace-nowrap text-ink">
         {t(count > 1 ? 'filetree.selection.count.other' : 'filetree.selection.count.one', { count })}
@@ -33,19 +33,19 @@ export function SelectionBar({ actions }: { actions: Actions }) {
       <RootAction
         compact
         label={t('filetree.entry.cut')}
-        icon={<Scissors size={13} />}
+        icon={<Scissors size={13} className="roomy:size-4" />}
         onClick={() => actions.onClipboard('cut', targets())}
       />
       <RootAction
         compact
         label={t('filetree.entry.copy')}
-        icon={<Copy size={13} />}
+        icon={<Copy size={13} className="roomy:size-4" />}
         onClick={() => actions.onClipboard('copy', targets())}
       />
       <RootAction
         compact
         label={t('filetree.entry.downloadZip')}
-        icon={<Download size={13} />}
+        icon={<Download size={13} className="roomy:size-4" />}
         onClick={() => {
           const picked = targets()
           // Download single files directly; wrapping adds nothing.
@@ -57,20 +57,20 @@ export function SelectionBar({ actions }: { actions: Actions }) {
       <RootAction
         compact
         label={t('filetree.selection.delete', { count })}
-        icon={<Trash2 size={13} />}
+        icon={<Trash2 size={13} className="roomy:size-4" />}
         onClick={() => actions.onDelete(targets())}
       />
       <RootAction
         compact
         label={t('filetree.selection.clear')}
-        icon={<X size={13} />}
+        icon={<X size={13} className="roomy:size-4" />}
         onClick={() => clearSelection(scope)}
       />
     </div>
   )
 }
 
-/** Icon button of the explorer header and of the selection bar. */
+/** Icon button of the selection bar. */
 export function RootAction({
   label,
   icon,
@@ -92,7 +92,7 @@ export function RootAction({
       className={cx(
         'flex size-11 shrink-0 pointer-coarse:size-11 items-center justify-center rounded',
         'text-ink-faint transition-colors hover:bg-surface-high hover:text-ink',
-        compact ? 'md:size-6' : 'md:size-7',
+        compact && 'md:size-7',
       )}
     >
       {icon}

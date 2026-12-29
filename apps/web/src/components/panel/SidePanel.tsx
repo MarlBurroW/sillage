@@ -1,4 +1,4 @@
-import { TooltipButton } from '../ui/Tooltip'
+import './panel.css'
 import {
   Bot,
   FileCode,
@@ -7,9 +7,7 @@ import {
   Layers2,
   Maximize,
   Minimize,
-  Search,
   Columns2,
-  FolderTree,
   Globe,
   MonitorPlay,
   PlugZap,
@@ -17,7 +15,7 @@ import {
   SquareTerminal,
   Zap,
 } from 'lucide-react'
-import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AgentKind, McpServerStatus } from '@sillage/protocol'
 import { useActions } from '../../lib/actions'
 import type { BackgroundWork } from '../../lib/background'
@@ -25,19 +23,17 @@ import type { EditTurn, TaskState, TurnCheckpoint } from '../../lib/chat-fold'
 import { useOpenPanelFile } from '../../lib/editor-focus'
 import { useProjectFolders } from '../../lib/project-folders'
 import { folderScope, useExplorerFolder } from '../../lib/explorer-folders'
-import { useTranslate } from '../../lib/i18n'
+import { useTranslate, type MessageKey } from '../../lib/i18n'
 import {
+  panelJustOpened,
   restorePanelWidth,
-  setDockedPanelWidth,
   setPanelExpanded,
   setPanelOpen,
   setPanelTab,
-  setPanelTree,
-  setPanelWidth,
+  useDrawsPanel,
   usePanelCheckpoint,
   usePanelReviewGuide,
   usePanelTab,
-  usePanelTree,
   useSelectedSubAgent,
   type PanelTab,
 } from '../../lib/panel'
@@ -45,20 +41,22 @@ import { useOverlayHistory } from '../../lib/overlay-history'
 import { usePanelTrail } from '../../lib/panel-trail'
 import { useSheetDrag } from '../../lib/use-sheet-drag'
 import { projectScope } from '../../lib/workspace-scope'
-import { RESIZE_HANDLE, resizeHandle } from '../../lib/resize-handle'
 import { usePhoneLayout } from '../../lib/viewport'
 import { PanelFocus } from '../PanelFocus'
 import { PanelStrip, PhonePanelProvider, type PanelStripItem } from '../phone/PanelPage'
-import { PanelToggle } from './PanelToggle'
 import type { SubAgent } from '../../lib/subagents'
 import { useRefreshTree } from '../../lib/tree'
 import { useProjects } from '../../lib/projects'
-import { IconButton, cx } from '../ui'
+import { modPressed } from '../../lib/keys'
+import { PageContext, cx } from '../ui'
 import { ActionsPane } from './ActionsPane'
 import { AgentsPane } from './AgentsPane'
 import { FolderSwitcher } from './FolderSwitcher'
 import { FilesPane, useFilesView } from './FilesPane'
 import { GitPane } from './GitPane'
+import { PanelEdge } from './PanelEdge'
+import { PanelFrameContext, usePanelRoom, type PanelFrame } from './panel-frame'
+import { PanelRail } from './PanelRail'
 import { HistoryPane } from './HistoryPane'
 import { CardPane } from './CardPane'
 import { McpPane } from './McpPane'
@@ -78,12 +76,20 @@ const NO_WORKFLOWS: ReadonlyMap<string, TaskState> = new Map()
 /** What one opens from a phone the most comes first: the last ones share a place in the strip. */
 const PHONE_ORDER: PanelTab[] = ['files', 'git', 'terminals', 'browser', 'card', 'agents', 'history', 'preview', 'actions', 'mcp']
 
+/** What the figure of a tool counts. */
+const TOOL_STATES: Partial<Record<PanelTab, MessageKey>> = {
+  actions: 'panel.badge.actions', preview: 'panel.badge.preview', browser: 'panel.badge.browser', mcp: 'panel.badge.mcp',
+}
+
 /**
- * Right-side panel beside the thread when space permits, with expanded editor view. Overlay content
- * on phones and boards. No backdrop or outside-click closure: live terminals and ongoing editing
- * must not disappear after a misplaced click. Conversations use their cwd including worktrees,
- * where agents write. Project views (Board, draft) have no conversation: Files, Git, and Terminals
- * use project workspace; omit session-only History, Agents, and MCP tabs.
+ * The tool panel at the right of a page: beside it when there is room for both, over it otherwise or
+ * when asked, the whole screen on demand. No backdrop and no closing from outside: live terminals and
+ * a text being written must not leave after a misplaced click. A conversation gives its tools its own
+ * folder, worktree included; a project's views have none, and lose with it the tools of a session:
+ * History, Agents, Browser and MCP.
+ *
+ * It stands in a row with the page, whose width `usePanelLayout` measures. The page has its final
+ * width from the first frame, both ways: what comes and goes is the panel alone.
  *
  * Memoized: the conversation page renders at each beat of a streamed reply, and the panel's props
  * stay the same unless the reply changes what it shows (an edit, a sub-agent, background work, the
@@ -107,7 +113,9 @@ export const SidePanel = memo(function SidePanel({
   canDock = false,
   workspaceName,
   worktreePath,
+  treeScope,
   cardId = null,
+  onSelectCard,
   cardActions,
 }: {
   projectId: string | null
@@ -129,12 +137,17 @@ export const SidePanel = memo(function SidePanel({
   mcpServers?: McpServerStatus[]
   /** False during exit: still mounted but leaving. */
   open: boolean
+  /** Beside the page rather than over it, and whether there is room for that: `usePanelLayout`. */
   docked?: boolean
   canDock?: boolean
   workspaceName?: string
   worktreePath?: string
-  /** Card the conversation handles, shown in its own tab. */
+  /** On the page of the worktrees: the folder of the tree looked at, in place of the project's. */
+  treeScope?: string
+  /** Card the conversation handles, or the one open on the board: shown in its own tool. */
   cardId?: string | null
+  /** What a card cited there opens, on a view that shows them itself. */
+  onSelectCard?: (number: number) => void
   /** Owner actions on the conversation's card link. */
   cardActions?: { change: () => void; detach: () => void; detaching: boolean }
 }) {
@@ -145,7 +158,7 @@ export const SidePanel = memo(function SidePanel({
   const proposedActions = (allActions ?? []).filter(
     (action) => action.projectId === projectId && action.status === 'proposed',
   ).length
-  const scope = conversationId ?? projectScope(projectId ?? '')
+  const scope = conversationId ?? treeScope ?? projectScope(projectId ?? '')
   const { data: projects } = useProjects()
   const project = projects?.find((entry) => entry.id === projectId)
   const projectFolders = useProjectFolders(projectId)
@@ -162,11 +175,13 @@ export const SidePanel = memo(function SidePanel({
   }
   // Tab selection survives view changes; project views fall back from session-only tabs to Files
   // rather than displaying nothing, and so does a tab switched off since.
+  const wide = !usePhoneLayout()
+  // A session has one card or none; a project's views have them all, one of which may be open.
+  const cardHere = Boolean(cardId) || (wide && Boolean(projectId) && !conversationId)
   const tab: PanelTab =
-    (!projectId && ['actions', 'terminals', 'preview'].includes(chosenTab)) || (chosenTab === 'card' && !(conversationId && cardId)) || off(chosenTab)
+    (!projectId && ['actions', 'terminals', 'preview'].includes(chosenTab)) || (chosenTab === 'card' && !cardHere) || off(chosenTab)
       ? 'files'
       : conversationId || !['history', 'agents', 'mcp', 'browser'].includes(chosenTab) ? chosenTab : 'files'
-  const treeOpen = usePanelTree()
   const selectedSubAgent = useSelectedSubAgent()
   // The Browser tab exists where agents may open one (the family is on for this project) or where
   // one is open anyway (turned off since, still running).
@@ -181,7 +196,7 @@ export const SidePanel = memo(function SidePanel({
   const browserTab = conversationId !== undefined && !off('browser') && (browserOpen || resolveAgentTools(appSettings?.agentTools ?? {}, project?.agentTools ?? null).browser)
   const browserBadge = browserOpen ? 1 : 0
 
-  /** The tabs there are here, in the order of the rail. */
+  /** The tools there are here, in the order of the rail. */
   const tabs = ([
     { tab: 'files', icon: <FileCode />, badge: 0, here: true },
     { tab: 'git', icon: <GitCompare />, badge: 0, here: true },
@@ -190,7 +205,7 @@ export const SidePanel = memo(function SidePanel({
     // Count only actions awaiting review because they need the user.
     { tab: 'actions', icon: <Zap />, badge: proposedActions, here: Boolean(projectId) },
     { tab: 'preview', icon: <MonitorPlay />, badge: previewCount, here: previewTab },
-    { tab: 'card', icon: <SquareKanban />, badge: 0, here: conversationId !== undefined && Boolean(cardId) },
+    { tab: 'card', icon: <SquareKanban />, badge: 0, here: cardHere },
     { tab: 'agents', icon: <Bot />, badge: subAgents.filter((agent) => agent.status === 'running').length + background.length, here: conversationId !== undefined },
     { tab: 'browser', icon: <Globe />, badge: browserBadge, here: browserTab },
     // Count only failing servers: badging a healthy inventory would constantly demand attention without reason.
@@ -209,7 +224,6 @@ export const SidePanel = memo(function SidePanel({
   const aside = useRef<HTMLElement>(null)
   const refresh = useRefreshTree(filesScope)
   const wasRunning = useRef(turnRunning)
-  const wide = !usePhoneLayout()
   const fullscreen = fullscreenAsked && wide
   const modal = !wide || fullscreen
   // On a phone the panel covers its conversation: Back and a finger to the right uncover it, and it
@@ -235,6 +249,7 @@ export const SidePanel = memo(function SidePanel({
   const openInFiles = (path: string) => openPanelFile(scope, path)
 
   useEffect(restorePanelWidth, [])
+  useDrawsPanel()
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setEntered(true))
@@ -250,26 +265,9 @@ export const SidePanel = memo(function SidePanel({
     wasRunning.current = turnRunning
   }, [turnRunning, refresh])
 
-  /**
-   * The panel hugs its right edge, the screen's on a page, so width is pointer distance from that
-   * edge without retaining a gesture-start offset.
-   */
-  const handle = resizeHandle({
-    widthAt: (clientX) => {
-      const width = (aside.current?.getBoundingClientRect().right ?? window.innerWidth) - clientX
-      // Docked, CSS caps the panel at its row minus 26rem for the thread, not at the window: clamp
-      // the same way, or a drag past the cap stores a width never displayed and the way back has a
-      // dead zone until the pointer reaches the displayed edge again.
-      const row = docked ? aside.current?.parentElement?.getBoundingClientRect().width : undefined
-      return row === undefined ? width : Math.min(width, row - 26 * 16)
-    },
-    current: () => aside.current?.getBoundingClientRect().width ?? null,
-    apply: docked ? setDockedPanelWidth : setPanelWidth,
-  })
-
   const earlier = history?.hasMore ? (
     <button type="button" disabled={history.loading} onClick={() => void history.load()}
-      className="shrink-0 border-b border-line p-2 text-xs text-ink-soft hover:text-ink phone:type-14 phone:min-h-11">
+      className="shrink-0 border-b border-line p-2 text-xs text-ink-soft hover:text-ink roomy:h-9 roomy:p-0 roomy:hover:bg-surface-high phone:type-14 phone:min-h-11">
       {t(history.loading ? 'journal.history.loading' : 'journal.history.earlier')}
     </button>
   ) : null
@@ -278,9 +276,28 @@ export const SidePanel = memo(function SidePanel({
     back: { label: t(trail.back ? 'common.back' : 'conversation.panel.close'), go: trail.back ?? close },
     earlier,
   }
+  usePanelRoom(aside, wide && open, fullscreen)
+  /** What the bar of every tool ends with. */
+  const place = fullscreen ? 'full' : !docked ? 'over' : open ? 'beside' : 'leaving'
+  const frame = useMemo((): PanelFrame => ({
+    place: fullscreen ? [project?.name, workspaceName].filter(Boolean).join(' · ') || null : null,
+    over: canDock && !fullscreen ? {
+      id: 'over', icon: docked ? <Layers2 size={18} /> : <Columns2 size={18} />, label: t(docked ? 'panel.expand' : 'panel.dock'), onSelect: () => setPanelExpanded(docked),
+    } : null,
+    full: {
+      id: 'full', icon: fullscreen ? <Minimize size={18} /> : <Maximize size={18} />, label: t(fullscreen ? 'panel.fullscreen.exit' : 'panel.fullscreen.enter'),
+      onSelect: () => setFullscreen((value) => !value),
+    },
+    fullscreen,
+    earlier,
+    // `earlier` is drawn anew at each render: what it shows is what counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [canDock, docked, fullscreen, project?.name, workspaceName, history, t])
 
   return (
-    <PanelFocus open={open} modal={modal} onClose={() => fullscreen ? setFullscreen(false) : setPanelOpen(false)} protectEditor>
+    <>
+    {wide && docked && open ? <span aria-hidden="true" className="tool-panel-ground" /> : null}
+    <PanelFocus open={open} modal={modal} onClose={() => fullscreen ? setFullscreen(false) : setPanelOpen(false)} takesFocus={wide ? panelJustOpened : undefined} fallbackFocus={wide ? '[data-panel-toggle]' : undefined} protectEditor>
     <aside
       ref={aside}
       inert={!open}
@@ -294,104 +311,42 @@ export const SidePanel = memo(function SidePanel({
       data-fullscreen={fullscreen || undefined}
       onKeyDownCapture={(event) => {
         if (!open || quickOpen || tab !== 'files' || event.defaultPrevented || event.altKey || event.shiftKey) return
-        if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'p') return
+        if (!modPressed(event) || event.key.toLowerCase() !== 'p') return
         if (!aside.current?.contains(event.target as Node)) return
         event.preventDefault()
         event.stopPropagation()
         setQuickOpen(true)
       }}
+      data-place={wide ? place : undefined}
+      // No hidden overflow: it would cut the edge one takes, half of which is over the page.
       className={cx(
-        // Do not hide overflow here or the left-edge resize handle is clipped; inner scrolling
-        // bounds content. Shadow conveys elevation, distinguishing the overlay from an extra column
-        // apparently clipping the thread.
-        'flex flex-col', wide ? 'surface border-l border-line shadow-pop' : 'bg-canvas',
-        // The whole page on a phone, adjustable width beyond. Absolute positioning references the shell
-        // layer and follows visual viewport. Clamp width in CSS as well as persistence so later
-        // window resizing cannot leave an oversized panel.
-        fullscreen ? 'app-layer z-40 pt-safe' : docked
-          ? 'relative z-20 h-full w-[clamp(20rem,var(--panel-docked-width,48%),calc(100%-26rem))] shrink-0'
-          : cx('absolute inset-0 z-20 roomy:left-auto roomy:w-[min(var(--panel-width,45rem),calc(100vw-10rem))] roomy:max-w-full', wide && 'pt-safe'),
-        'sg-side',
-        entered && open ? 'translate-x-0' : 'translate-x-full',
+        wide ? 'tool-panel' : 'absolute inset-0 z-20 flex flex-col bg-canvas',
+        fullscreen && 'app-layer', wide && place !== 'beside' && !fullscreen && 'shadow-pop',
+        'sg-side', entered && open ? 'translate-x-0' : 'translate-x-full',
       )}
     >
       <PhonePanelProvider value={phonePanel}>
       {/* A phone has a strip under the pane instead of the rail beside it, and each pane its own bar. */}
       <div tabIndex={wide ? undefined : -1} data-panel-initial-focus={wide ? undefined : ''} data-move={trail.move ?? undefined} className={cx('flex min-h-0 flex-1', !wide && 'panel-panes')}>
-        {/*
-         * The rail keeps all sections accessible without shrinking targets in narrow panels and
-         * scrolls on short screens.
-         */}
-        {wide ? <nav aria-label={t('panel.aria')} className="flex w-12 shrink-0 flex-col items-center overflow-y-auto border-r border-line bg-sunken py-1 pb-safe">
-          {tabs.map((entry) => <Tab key={entry.tab} icon={entry.icon} label={entry.label} badge={entry.badge} active={tab === entry.tab} onSelect={() => setPanelTab(entry.tab)} />)}
-        </nav> : null}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* `pr-1` puts the toggle 4px from the edge, where page headers put theirs. */}
-      {wide ? <header className="flex min-h-[var(--header-height)] shrink-0 flex-wrap items-center gap-y-1 border-b border-line py-1 pr-1 pl-1.5">
-        <div className="min-w-0 flex-1 pl-2">
-          <h2 className="truncate text-sm font-medium text-ink">{t(`panel.tab.${tab}`)}</h2>
-          {tab === 'files' ? folderSwitcher
-            : fullscreen ? <p title={workspaceLabel} className="hidden truncate text-xs text-ink-faint md:block">{workspaceLabel}</p> : null}
-        </div>
-
-        {/* The tab's own actions first, then how the panel sits in the window, then the way out. */}
-        <div className="flex shrink-0 items-center gap-0.5 pl-1">
-          {tab === 'files' ? (
-            <>
-              {/*
-               * The explorer carries its own search and refresh, so this bar repeats neither. Quick
-               * open only stands in while the explorer is put away, left of the toggle that hid it
-               * so that toggle does not move.
-               */}
-              {treeOpen ? null : (
-                <IconButton size="sm" label={t('editor.quickOpen.title')} aria-keyshortcuts="Control+P Meta+P" onClick={() => setQuickOpen(true)}><Search size={16} /></IconButton>
-              )}
-              <IconButton
-                label={treeOpen ? t('panel.tree.hide') : t('panel.tree.show')}
-                size="sm"
-                aria-pressed={treeOpen}
-                onClick={() => setPanelTree(!treeOpen)}
-              >
-                {/* Not a panel glyph: beside the panel toggle it read as a second one. */}
-                <FolderTree size={16} className={cx(treeOpen && 'text-accent')} />
-              </IconButton>
-              <span aria-hidden className="mx-1.5 h-4 w-px bg-line" />
-            </>
-          ) : null}
-          {/*
-           * Three glyph families for three different moves: panes for where the panel sits, corner
-           * brackets for full screen, and diagonal arrows left to the page's concentration mode.
-           */}
-          {canDock && !fullscreen ? (
-            <IconButton
-              label={t(docked ? 'panel.expand' : 'panel.dock')}
-              size="sm"
-              onClick={() => setPanelExpanded(docked)}
-            >
-              {docked ? <Layers2 size={16} /> : <Columns2 size={16} />}
-            </IconButton>
-          ) : null}
-          <IconButton size="sm" label={t(fullscreen ? 'panel.fullscreen.exit' : 'panel.fullscreen.enter')} onClick={() => setFullscreen((value) => !value)}>
-            {fullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
-          </IconButton>
-          <PanelToggle data-panel-initial-focus />
-        </div>
-      </header> : null}
-
+        {wide ? <PanelRail active={tab} onChoose={setPanelTab}
+          tools={tabs.map((entry) => ({ ...entry, state: t(TOOL_STATES[entry.tab] ?? 'panel.badge.running', { count: entry.badge }) }))} /> : null}
+        <div className={wide ? 'tool-panel-body' : 'flex min-h-0 min-w-0 flex-1 flex-col'}>
+      {/* The parts of a page inside would take the page's own strip and body for theirs. */}
+      <PageContext value={null}>
+      <PanelFrameContext value={wide ? frame : null}>
       {/*
        * Keep Files mounted behind other tabs to preserve tree expansion, scroll, and editor
        * contents without rereads.
        */}
       <div
         className={cx(
-          'min-h-0 min-w-0 flex-1 overflow-hidden pb-safe',
+          'min-h-0 min-w-0 flex-1 overflow-hidden',
+          wide ? 'flex-col' : 'pb-safe',
           tab === 'files' ? 'flex' : 'hidden',
         )}
       >
         <FilesPane key={filesScope} scope={filesScope} folder={folderSwitcher} onQuickOpen={() => setQuickOpen(true)} />
       </div>
-
-      {wide && ['history', 'agents', 'git'].includes(tab) ? earlier : null}
 
       {/* Mount these two views only when visible: log data or on-show Git rereads lose nothing. */}
       {tab === 'git' ? (
@@ -423,7 +378,7 @@ export const SidePanel = memo(function SidePanel({
           tab === 'terminals' ? 'flex' : 'hidden',
         )}
       >
-        <div className="min-h-0 min-w-0 flex-1">
+        <div className={cx('min-h-0 min-w-0 flex-1', wide && 'flex flex-col')}>
           {projectId ? <TerminalsPane
             projectId={projectId}
             conversationId={conversationId}
@@ -456,64 +411,19 @@ export const SidePanel = memo(function SidePanel({
 
       {tab === 'mcp' ? <McpPane servers={mcpServers} conversationId={conversationId} agent={agent} /> : null}
 
-      {tab === 'card' && projectId && cardId ? <CardPane projectId={projectId} cardId={cardId} onChange={cardActions?.change} onDetach={cardActions?.detach} detaching={cardActions?.detaching} conversationId={conversationId} /> : null}
+      {tab === 'card' && projectId ? <CardPane projectId={projectId} cardId={cardId} onSelectCard={onSelectCard} onChange={cardActions?.change} onDetach={cardActions?.detach} detaching={cardActions?.detaching} conversationId={conversationId} /> : null}
 
+      </PanelFrameContext>
+      </PageContext>
         </div>
       </div>
       </PhonePanelProvider>
       {wide ? null : <PanelStrip tabs={PHONE_ORDER.flatMap((wanted) => tabs.find((entry) => entry.tab === wanted) ?? [])} active={tab} onChoose={trail.choose} />}
 
-      {/* Left-edge resize handle on desktop only; a phone's panel has nothing to adjust. */}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={t('panel.resize.aria')}
-        tabIndex={0}
-        onPointerDown={handle.onPointerDown}
-        onKeyDown={handle.onKeyDown}
-        className={cx(RESIZE_HANDLE, 'absolute inset-y-0 -left-1 hidden', !fullscreen && 'roomy:block')}
-      />
+      {wide && !fullscreen ? <PanelEdge panel={aside} docked={docked} /> : null}
       <QuickOpen key={filesScope} scope={filesScope} workspaceLabel={folder?.path ?? workspaceLabel} open={open && quickOpen} onOpenChange={setQuickOpen} onSelect={(path) => openPanelFile(filesScope, path)} />
     </aside>
     </PanelFocus>
+    </>
   )
 })
-
-function Tab({
-  icon,
-  label,
-  active,
-  badge = 0,
-  onSelect,
-}: {
-  icon: ReactNode
-  label: string
-  active: boolean
-  /** Tab count; zero displays nothing. */
-  badge?: number
-  onSelect: () => void
-}) {
-  const t = useTranslate()
-  return (
-    <TooltipButton
-      type="button"
-      onClick={onSelect}
-      aria-pressed={active}
-      // Keep the button's accessible name when its visible label disappears: icons alone cannot
-      // explain their destination.
-      aria-label={badge > 0 ? t('panel.tab.badge', { label, count: badge }) : label}
-      title={label}
-      className={cx(
-        'relative flex size-11 shrink-0 items-center justify-center border-l-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent',
-        active ? 'border-accent bg-accent-wash text-accent' : 'border-transparent text-ink-faint hover:bg-surface-high hover:text-ink',
-      )}
-    >
-      <span className="shrink-0 [&>svg]:size-5">{icon}</span>
-      {badge > 0 ? (
-        <span className="absolute top-1 right-0.5 flex min-w-4 h-4 px-0.5 items-center justify-center rounded-full bg-accent text-[0.625rem] font-semibold text-accent-ink">
-          {badge > 99 ? '99+' : badge}
-        </span>
-      ) : null}
-    </TooltipButton>
-  )
-}

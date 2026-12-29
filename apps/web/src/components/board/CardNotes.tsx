@@ -1,126 +1,105 @@
-import { AlertTriangle, ExternalLink, Loader2, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ExternalLink, Loader2, Trash2 } from 'lucide-react'
+import { useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { conversationPath, type CardExternalDto, type CardNoteDto } from '@sillage/protocol'
+import { conversationPath, type CardDto, type CardExternalDto, type CardNoteDto } from '@sillage/protocol'
 import { useCardNotes } from '../../lib/cards'
-import { formatDateTime } from '../../lib/dates'
+import { formatDateTime, relativeDate } from '../../lib/dates'
 import { translateError, useTranslate } from '../../lib/i18n'
+import { modPressed } from '../../lib/keys'
 import { AgentIcon } from '../AgentIcon'
-import { Button, Hint, IconButton } from '../ui'
+import { Button, CheckBox, Hint, IconButton, InfoHint, PageState, RowCause, TextArea } from '../ui'
 import { GitHubMark } from './GitHubMark'
 import { noteText, useCardNoteForm, useRemoveCardNote } from './use-card-details'
 
 /**
- * Card thread holds session notes and human additions. Visible, attributed, dated,
- * one-click-deletable notes make agent writing accountable, unlike hidden memory stores whose
- * unchecked aging content can acquire misleading authority.
+ * What was said on a card and where it went, the latest first: its sessions' notes, those people add,
+ * its moves from a column to another. Attributed and dated, each can be taken away: a hidden memory
+ * of agents would grow old with an authority nobody checked. The field comes first, one line until
+ * there is something to say.
  */
-export function CardNotes({
-  projectId,
-  cardId,
-  issue = null,
-}: {
-  projectId: string
-  cardId: string
+export function CardActivity({ card, issue }: {
+  card: CardDto
   /** Tracked issue whose comments arrive here and can receive notes. */
-  issue?: CardExternalDto | null
+  issue: CardExternalDto | null
 }) {
   const t = useTranslate()
-  const { data: notes, isPending, isError, refetch } = useCardNotes(cardId, issue !== null)
-  const ordered = notes ? [...notes].sort((a, b) => b.createdAt - a.createdAt) : []
-  const { body, setBody, publish, setPublish, saving, failed, submit } = useCardNoteForm(projectId, cardId, issue)
-
+  const query = useCardNotes(card.id, issue !== null)
+  const notes = useMemo(() => [...query.data ?? []].sort((a, b) => b.createdAt - a.createdAt), [query.data])
+  const { body, setBody, publish, setPublish, saving, failed, submit } = useCardNoteForm(card.projectId, card.id, issue)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const written = body.trim() !== ''
+  const add = () => {
+    submit()
+    // Its button leaves with the text it sent.
+    field.current?.focus({ preventScroll: true })
+  }
   return (
-    <div className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-medium tracking-wide text-ink-faint uppercase">
-        {t('board.card.notes.title')}
-      </h3>
-
-      {isPending ? <p className="text-sm text-ink-faint">{t('board.card.notes.loading')}</p> : isError ? (
-        <div role="alert">
-          <p className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.notes.loadError')}</p>
-          <Button variant="ghost" size="sm" onClick={() => void refetch()}>{t('agent.install.retry')}</Button>
-        </div>
-      ) : ordered[0] ? (
-        <>
-          <ul><Note note={ordered[0]} projectId={projectId} cardId={cardId} /></ul>
-          {ordered.length > 1 ? (
-            <details className="text-sm text-ink-soft">
-              <summary className="cursor-pointer py-2">{t('board.card.notes.older', { count: ordered.length - 1 })}</summary>
-              <ul className="flex flex-col gap-2">
-                {ordered.slice(1).map((note) => <Note key={note.id} note={note} projectId={projectId} cardId={cardId} />)}
-              </ul>
-            </details>
-          ) : null}
-        </>
-      ) : (
-        <p className="text-sm text-ink-faint">{t('board.card.notes.none')}</p>
-      )}
-
-      <textarea
-        value={body}
-        rows={2}
-        aria-label={t('board.card.notes.add')}
-        placeholder={t('board.card.notes.placeholder')}
-        maxLength={8000}
-        onChange={(event) => setBody(event.target.value)}
-        className="mt-1 w-full resize-y rounded-md border border-line bg-sunken px-2.5 py-2 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-line-strong"
-      />
-      {issue ? (
-        <label className="flex items-start gap-2 text-xs text-ink-soft">
-          <input type="checkbox" className="mt-0.5" checked={publish} onChange={(event) => setPublish(event.target.checked)} />
-          <span>
-            <span className="inline-flex items-center gap-1"><GitHubMark size={11} />{t('board.github.notes.publish', { number: issue.number })}</span>
-            <span className="block text-ink-faint">{t('board.github.notes.publishHint')}</span>
-          </span>
-        </label>
-      ) : null}
-      {body.trim() ? (
-        <>
-          <Button size="sm" className="self-start" disabled={saving} onClick={submit}>
-            {t(saving ? 'board.card.saving' : issue && publish ? 'board.github.notes.addAndPublish' : 'board.card.notes.add')}
-          </Button>
-          <p className="text-xs text-ink-faint">{t('board.card.notes.draft')}</p>
-        </>
-      ) : null}
-      {failed ? <p role="alert" className="text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.notes.saveError')}</p> : null}
-    </div>
+    <>
+      <form className="board-write" onSubmit={(event) => { event.preventDefault(); add() }}>
+        <TextArea ref={field} data-kept rows={written ? 2 : 1} value={body} maxLength={8000} aria-label={t('board.card.notes.add')} placeholder={t('board.card.notes.placeholder')}
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !modPressed(event.nativeEvent)) return
+            // Not the card's own shortcut, which saves its text.
+            event.preventDefault()
+            event.stopPropagation()
+            add()
+          }} />
+        {written ? (
+          <div className="board-write-foot">
+            {issue ? (
+              <span className="flex min-w-0 items-center">
+                <CheckBox checked={publish} onChange={setPublish}>{t('board.github.notes.publish', { number: issue.number })}</CheckBox>
+                <InfoHint label={t('board.github.notes.publish', { number: issue.number })}>{t('board.github.notes.publishHint')}</InfoHint>
+              </span>
+            ) : <span />}
+            <Button type="submit" size="low" variant="secondary" busy={saving}>{t(issue && publish ? 'board.github.notes.addAndPublish' : 'board.card.notes.add')}</Button>
+          </div>
+        ) : null}
+        {failed ? <div className="mt-2"><RowCause tone="critical" live>{t('board.card.notes.saveError')}</RowCause></div> : null}
+      </form>
+      <PageState query={query} rows={3} tall failed={t('board.card.notes.loadError')}>
+        {notes.length === 0 ? <p className="board-none">{t('board.card.notes.noneYet')}</p> : (
+          <ul aria-label={t('board.card.notes.title')}>
+            {notes.map((note) => note.move ? <Moved key={note.id} note={note} /> : <Note key={note.id} note={note} card={card} />)}
+          </ul>
+        )}
+      </PageState>
+    </>
   )
 }
 
-function Note({
-  note,
-  projectId,
-  cardId,
-}: {
-  note: CardNoteDto
-  projectId: string
-  cardId: string
-}) {
-  const t = useTranslate()
-  const { remove, askRemove } = useRemoveCardNote(projectId, cardId)
+function When({ at }: { at: number }) {
+  return <time dateTime={new Date(at).toISOString()} title={formatDateTime(at, { dateStyle: 'medium', timeStyle: 'short' })}>{relativeDate(at)}</time>
+}
 
+function Moved({ note }: { note: CardNoteDto }) {
+  return <li className="board-moved"><ArrowRight size={14} aria-hidden="true" className="shrink-0" /><span>{noteText(note)}</span><When at={note.createdAt} /></li>
+}
+
+function Note({ note, card }: { note: CardNoteDto; card: CardDto }) {
+  const t = useTranslate()
+  const { remove, askRemove } = useRemoveCardNote(card.projectId, card.id)
+  const { author } = note
   return (
-    <li
-      className="group/note rounded-md border border-line bg-sunken px-2.5 py-2"
-    >
-      <div className="flex items-center gap-1.5 text-[0.6875rem] text-ink-faint">
-        <NoteByline note={note} projectId={projectId} />
-        <div className="flex-1" />
-        {/* Delete GitHub content there; local-only deletion would return on sync. */}
-        {note.externalUrl ? null : <IconButton
-          label={t('board.card.notes.remove')}
-          size="sm"
-          className="opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-          disabled={remove.isPending}
-          onClick={() => void askRemove(note.id)}
-        >
-          <Trash2 size={13} />
-        </IconButton>}
+    <li className="board-note">
+      <span className="board-note-mark">
+        {author.kind === 'github' ? <GitHubMark size={16} /> : author.kind === 'agent' ? <AgentIcon agent={author.agent} size={16} /> : <span aria-hidden="true" className="board-note-me">{author.name.trim().charAt(0).toLocaleUpperCase()}</span>}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="board-note-by">
+          {author.kind === 'github' ? note.externalUrl ? <a href={note.externalUrl} target="_blank" rel="noreferrer" className="hover:underline">@{author.login}</a> : <span>@{author.login}</span>
+            // Deleted conversations remove links but leave notes.
+            : author.kind === 'agent' ? author.conversationId ? <Link to={conversationPath({ projectId: card.projectId, id: author.conversationId })} className="min-w-0 truncate hover:underline">{author.conversationTitle}</Link> : <span>{t('board.card.notes.goneSession')}</span>
+              : <span>{author.name}</span>}
+          <When at={note.createdAt} />
+          <span className="text-xs font-normal"><Publication note={note} /></span>
+        </div>
+        <p data-selectable className="board-note-words">{noteText(note)}</p>
+        {remove.isError ? <div className="mt-1"><RowCause tone="critical" live>{t('board.card.notes.removeError')}</RowCause></div> : null}
       </div>
-      <p className="mt-1 text-sm leading-relaxed whitespace-pre-wrap text-ink-soft">
-        {noteText(note)}
-      </p>
-      {remove.isError ? <p role="alert" className="mt-1 text-sm sg-notice sg-notice-critical sg-notice-message">{t('board.card.notes.removeError')}</p> : null}
+      {/* Delete GitHub content there; local-only deletion would return on sync. */}
+      {note.externalUrl ? null : <IconButton size="sm" label={t('board.card.notes.remove')} disabled={remove.isPending} onClick={() => void askRemove(note.id)}><Trash2 size={14} /></IconButton>}
     </li>
   )
 }

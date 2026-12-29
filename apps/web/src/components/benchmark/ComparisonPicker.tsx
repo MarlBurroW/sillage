@@ -8,14 +8,12 @@ import {
   type BenchmarkComparison,
   type BenchmarkDto,
 } from '@sillage/protocol'
-import { useUpdateBenchmarkComparisons } from '../../lib/benchmarks'
+import { sameVariants, useUpdateBenchmarkComparisons } from '../../lib/benchmarks'
 import { useTranslate } from '../../lib/i18n'
 import { uuidv4 } from '../../lib/uuid'
 import { useMediaQuery } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
 import { Banner, Button, ConfirmDialog, Field, IconButton, Menu, MenuCheckboxItem, cx } from '../ui'
-
-const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id))
 
 /**
  * What to compare: the variants picked by hand (the first one is the baseline), and the
@@ -41,7 +39,7 @@ export function ComparisonPicker({ benchmark, selected, onChange, nameOf, pickab
   // and each must be reachable for renaming or deleting, not only the first that matches.
   const [chosen, setChosen] = useState<string | null>(null)
   const full = selected.length >= MAX_BENCHMARK_COMPARISON_VARIANTS
-  const matching = benchmark.comparisons.filter((comparison) => sameSet(comparison.variantIds, selected))
+  const matching = benchmark.comparisons.filter((comparison) => sameVariants(comparison.variantIds, selected))
   const active = matching.find((comparison) => comparison.id === chosen) ?? matching[0] ?? null
   const comparisonName = (comparison: BenchmarkComparison) =>
     comparison.title || comparison.variantIds.map((id) => nameOf(id).text).join(' vs ')
@@ -172,6 +170,7 @@ export function ComparisonPicker({ benchmark, selected, onChange, nameOf, pickab
         <div className="flex flex-col gap-4">
           <Field
             label={t('benchmark.compare.titleField')}
+            optional={t('common.optional')}
             value={editing?.title ?? ''}
             maxLength={MAX_BENCHMARK_COMPARISON_TITLE_CHARS}
             placeholder={(editing?.comparison?.variantIds ?? selected).map((id) => nameOf(id).text).join(' vs ')}

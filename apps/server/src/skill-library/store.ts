@@ -35,6 +35,7 @@ import {
   newSkillMarkdown,
   parseSkillMarkdown,
   updateSkillMarkdown,
+  rewriteSkillHeader,
   type SkillMarkdown,
 } from './frontmatter.js'
 import { SkillLibraryLayout } from './layout.js'
@@ -329,7 +330,11 @@ export class SkillLibrary {
       try {
         text = updateSkillMarkdown(readFileSync(path, 'utf8'), patch)
       } catch {
-        throw conflict('skill_unreadable', 'The SKILL.md of this skill cannot be read.')
+        // Only a whole new header repairs one that cannot be read.
+        if (patch.name === undefined || patch.description === undefined || !existsSync(path)) {
+          throw conflict('skill_unreadable', 'The SKILL.md of this skill cannot be read.')
+        }
+        text = rewriteSkillHeader(readFileSync(path, 'utf8'), { name: patch.name, description: patch.description, body: patch.body })
       }
       this.writeAtomic(path, text)
     }

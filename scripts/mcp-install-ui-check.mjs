@@ -121,7 +121,7 @@ try {
   await page.getByText('Modifier les paramètres').click()
   assert.equal(await page.getByRole('textbox', { name: 'Nom', exact: true }).inputValue(), 'gh_issues')
   assert.equal(await page.getByRole('textbox', { name: 'URL' }).inputValue(), 'https://api.githubcopilot.com/mcp/')
-  assert.equal(await page.getByLabel('Valeur du jeton', { exact: true }).inputValue(), '{{secret.GITHUB_TOKEN}}')
+  assert.equal(await page.getByRole('textbox', { name: 'Valeur du jeton', exact: true }).inputValue(), '{{secret.GITHUB_TOKEN}}')
   const secretField = page.getByLabel('GITHUB_TOKEN', { exact: true })
   assert.equal(await secretField.getAttribute('type'), 'password')
   await page.getByText('github.com/settings/tokens').waitFor()
@@ -149,6 +149,8 @@ try {
   const answer = await installed
   assert.ok(answer.ok(), await answer.text())
   await page.getByText('Installé', { exact: true }).waitFor()
+  // Answered, it is a line of the thread that opens on what was installed, and where.
+  await page.getByRole('button', { name: /^Serveur MCP gh_issues proposé par l’agent/ }).click()
   await page.getByText(`Portée projet : disponible dans toutes les conversations de ${project.name}.`).waitFor()
   await page.getByText('Serveur MCP gh_issues proposé par l’agent').scrollIntoViewIfNeeded()
   await page.screenshot({ path: join(shots, 'installed.png') })
@@ -180,8 +182,8 @@ try {
   const section = page.getByRole('region', { name: 'MCP', exact: true })
   await section.getByText('gh_issues', { exact: true }).waitFor()
   const globalCount = registry.servers.filter(entry => entry.projectId === null).length
-  await section.getByText(`Serveurs globaux proposés ici aussi, à cocher par conversation : ${globalCount}.`).waitFor()
-  await section.getByRole('button', { name: 'Déclarer un serveur' }).click()
+  await section.getByText(new RegExp(`^${globalCount} proposés? ici aussi, à cocher par conversation$`)).waitFor()
+  await section.getByRole('button', { name: 'Nouveau serveur' }).click()
   // The form opens in a window, outside the section.
   const declare = page.getByRole('dialog', { name: 'Nouveau serveur', exact: true })
   await declare.getByRole('textbox', { name: 'Nom', exact: true }).fill('local_tools')
@@ -252,12 +254,12 @@ try {
   await page.goto(`${base}/p/${project.id}?section=mcp`)
   const memberSection = page.getByRole('region', { name: 'MCP', exact: true })
   await memberSection.getByText('gh_issues', { exact: true }).waitFor()
-  assert.equal(await memberSection.getByRole('button', { name: 'Déclarer un serveur' }).count(), 0)
+  assert.equal(await memberSection.getByRole('button', { name: /^(Déclarer un|Nouveau) serveur$/ }).count(), 0)
   assert.equal(await memberSection.getByRole('switch').count(), 0)
   await page.screenshot({ path: join(shots, 'member-project-section.png'), fullPage: true })
   await page.goto(`${base}/settings/mcp`)
   await page.getByText('Seul un administrateur peut déclarer ou modifier un serveur global.').waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Déclarer un serveur' }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: /^(Déclarer un|Nouveau) serveur$/ }).count(), 0)
   await memberContext.close()
 
   assert.deepEqual(errors, [])

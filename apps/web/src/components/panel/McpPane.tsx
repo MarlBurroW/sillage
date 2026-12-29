@@ -1,14 +1,16 @@
 import { PanelEmptyState } from './PanelEmptyState'
 import { CircleAlert, KeyRound, Loader, PlugZap, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
 import type { AgentKind, McpServerStatus } from '@sillage/protocol'
-import { useAgentCapabilities } from '../../lib/agents'
-import { reconnectMcpServer, useConversation } from '../../lib/conversations'
+import { useConversation } from '../../lib/conversations'
 import { serversForProject, useMcpOAuth, useMcpServers, usesOAuth } from '../../lib/mcp'
+import { useMcpReconnect } from '../../lib/mcp-reconnect'
 import { useTranslate } from '../../lib/i18n'
+import { useRovingFocus } from '../../lib/roving-focus'
+import { usePhoneLayout } from '../../lib/viewport'
 import { MCP_STATE_ICONS, MCP_STATE_LABELS, MCP_STATE_TONES } from '../mcp-server-state'
 import { PanelPage } from '../phone/PanelPage'
-import { Badge, EmptyState, IconButton } from '../ui'
+import { Badge, Button, CutText, EmptyState, IconButton, StateTile, Tag, Tooltip } from '../ui'
+import { ToolLine } from './ToolLine'
 
 /**
  * CLI-reported MCP servers, not inferred configured ones: only this surface can reveal startup
@@ -26,12 +28,9 @@ export function McpPane({
   agent?: AgentKind
 }) {
   const t = useTranslate()
-  // Per-server attempt state; the outcome itself arrives through `mcp.updated`, which rewrites the
-  // row, so only the pending attempt and a rejected request need local memory.
-  const [attempts, setAttempts] = useState<Record<string, 'pending' | string>>({})
-  // Only a runner that can retry one server mid-session gets a button; the others need a restart.
-  const reconnectable = useAgentCapabilities(agent).mcpReconnect
-  const canReconnect = conversationId !== undefined && reconnectable
+  const phone = usePhoneLayout()
+  const list = useRovingFocus<HTMLDivElement>({ rows: '.tool-line' })
+  const { reconnect, pending, errorFor } = useMcpReconnect(conversationId, agent)
   const oauth = useMcpOAuth()
   const { data: conversation } = useConversation(conversationId)
   const registry = serversForProject(useMcpServers().data?.servers ?? [], conversation?.projectId ?? null)
@@ -40,14 +39,37 @@ export function McpPane({
     ? registry.find((server) => server.name === status.name && usesOAuth(server)) ?? null
     : null
 
-  const reconnect = (name: string) => {
-    if (!conversationId) return
-    setAttempts((prev) => ({ ...prev, [name]: 'pending' }))
-    reconnectMcpServer(conversationId, name)
-      .then(() => setAttempts(({ [name]: _done, ...rest }) => rest))
-      .catch((err: unknown) => {
-        setAttempts((prev) => ({ ...prev, [name]: err instanceof Error ? err.message : String(err) }))
-      })
+  if (!phone) {
+    return (
+      <PanelPage title={t('panel.tab.mcp')}>
+        {servers.length === 0 ? <StateTile icon={<PlugZap size={22} />} title={t('panel.mcp.empty.title')} text={t('panel.mcp.empty.description')} /> : (
+          <div ref={list} className="tool-scroll tool-list">
+            {servers.map((server) => {
+              const refused = errorFor(server.name)
+              const trying = pending(server.name)
+              const warned = server.state === 'connected' && Boolean(server.toolsError)
+              const state = trying ? t('panel.mcp.reconnecting') : t(MCP_STATE_LABELS[server.state])
+              // The reason matters more than « En échec », which its icon says already.
+              const reason = trying ? null : refused ?? server.error ?? (server.toolsError ? t('panel.mcp.toolsError', { error: server.toolsError }) : null)
+              const target = signInTarget(server)
+              return (
+                <ToolLine key={server.name} data-mcp-server={server.name}
+                  icon={<span className={warned ? 'text-caution' : MCP_STATE_TONES[server.state]}>{trying ? <Loader size={16} className="motion-safe:animate-spin" /> : warned ? <CircleAlert size={16} /> : MCP_STATE_ICONS[server.state]}</span>}
+                  name={<><span className="truncate">{server.name}</span>{server.external ? <Tag>{t('panel.mcp.external')}</Tag> : null}</>}
+                  detail={<>
+                    <span>{state}</span>
+                    {reason ? <CutText className={server.state === 'failed' || refused ? 'text-critical' : 'text-caution'} text={reason} /> : null}
+                    {server.tools.length > 0 ? <Tooltip label={<span className="block max-w-80">{server.tools.join(', ')}</span>}><span className="tabular-nums">{t(server.tools.length > 1 ? 'panel.mcp.tools.many' : 'panel.mcp.tools.one', { count: server.tools.length })}</span></Tooltip> : null}
+                  </>}
+                  // One way out per line: the button that leads there says it.
+                  ends={target ? <Button size="low" variant="secondary" busy={oauth.waitingFor === target.id} aria-label={t('composer.mcp.signIn', { name: target.name })} onClick={() => oauth.signIn(target.id)}>{t('panel.mcp.signIn')}</Button>
+                    : reconnect && (server.state === 'failed' || trying) ? <Button size="low" variant="secondary" busy={trying} aria-label={`${t('panel.mcp.reconnect')} : ${server.name}`} onClick={() => reconnect(server.name)}>{t('panel.mcp.reconnect')}</Button> : null} />
+              )
+            })}
+          </div>
+        )}
+      </PanelPage>
+    )
   }
 
   if (servers.length === 0) {
@@ -68,12 +90,12 @@ export function McpPane({
     <PanelPage title={t('panel.tab.mcp')}>
     <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2 phone:gap-2 phone:p-3">
       {servers.map((server) => {
-        const attempt = attempts[server.name]
+        const trying = pending(server.name)
         const discoveryWarning = server.state === 'connected' && !!server.toolsError
         const detail =
-          attempt === 'pending'
+          trying
             ? t('panel.mcp.reconnecting')
-            : attempt ?? server.error ?? t(MCP_STATE_LABELS[server.state])
+            : errorFor(server.name) ?? server.error ?? t(MCP_STATE_LABELS[server.state])
         return (
           <div
             key={server.name}
@@ -81,7 +103,7 @@ export function McpPane({
           >
             {/* Discovery warnings override a connected server's otherwise healthy tone. */}
             <span className={`shrink-0 ${discoveryWarning ? 'text-caution' : MCP_STATE_TONES[server.state]}`}>
-              {attempt === 'pending' ? <Loader size={13} /> : discoveryWarning ? <CircleAlert size={13} /> : MCP_STATE_ICONS[server.state]}
+              {trying ? <Loader size={13} /> : discoveryWarning ? <CircleAlert size={13} /> : MCP_STATE_ICONS[server.state]}
             </span>
 
             <span className="min-w-0 flex-1">
@@ -124,15 +146,15 @@ export function McpPane({
               ) : null
             })()}
 
-            {canReconnect && server.state === 'failed' ? (
+            {reconnect && server.state === 'failed' ? (
               <IconButton
                 label={t('panel.mcp.reconnect')}
                 size="sm"
                 className="-my-1 -mr-1"
-                disabled={attempt === 'pending'}
+                disabled={trying}
                 onClick={() => reconnect(server.name)}
               >
-                <RefreshCw size={13} className={attempt === 'pending' ? 'animate-spin' : undefined} />
+                <RefreshCw size={13} className={trying ? 'animate-spin' : undefined} />
               </IconButton>
             ) : null}
           </div>

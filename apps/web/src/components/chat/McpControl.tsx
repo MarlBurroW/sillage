@@ -1,13 +1,16 @@
-import { TooltipButton } from '../ui/Tooltip'
-import { KeyRound, PlugZap } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { ArrowUpRight, ChevronDown, KeyRound, LoaderCircle, PlugZap } from 'lucide-react'
+import { useContext, useRef, type ComponentPropsWithRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BUILTIN_MCP_SERVER_NAME, type McpServer, type McpServerStatus } from '@sillage/protocol'
+import { BUILTIN_MCP_SERVER_NAME, type AgentKind, type McpServer, type McpServerStatus } from '@sillage/protocol'
+import { formatCount } from '../../lib/format'
 import { translate, useTranslate } from '../../lib/i18n'
 import { useMcpOAuth, usesOAuth } from '../../lib/mcp'
+import { useMcpReconnect } from '../../lib/mcp-reconnect'
+import { usePhoneLayout } from '../../lib/viewport'
 import { MCP_STATE_ICONS, MCP_STATE_LABELS, MCP_STATE_TONES } from '../mcp-server-state'
-import { Menu, MenuCheckboxItem, MenuLabel, MenuSeparator, cx } from '../ui'
-import { toolButtonClass } from './composer-buttons'
+import { Button, CutText, FieldContext, IconButton, InfoHint, KeyTip, Menu, MenuCheckboxItem, MenuLabel, MenuSeparator, Switch, cx, inputClass } from '../ui'
+import { SettingsSurface } from './ComposerSettings'
+import { SettingsHeading, SettingsList } from './SettingsPanel'
 
 /**
  * Conversation MCP servers and Claude strict isolation. Together they answer which tools the agent
@@ -19,9 +22,11 @@ import { toolButtonClass } from './composer-buttons'
  */
 
 export interface McpControlProps {
-  presentation?: 'menu' | 'panel'
-  /** Phone composer: visually smaller button with unchanged touch target. */
-  narrow?: boolean
+  /** `field`: the same menu under a field, for a line of settings (`FieldRow`). */
+  presentation?: 'menu' | 'panel' | 'field'
+  /** The session whose failed servers can be tried again, and its CLI. Absent in a draft. */
+  conversationId?: string
+  agent?: AgentKind
   /** Sillage registry, the only servers this control can toggle. */
   servers: McpServer[]
   /**
@@ -61,9 +66,13 @@ export function McpControl({
   onStrictChange,
   unconfirmed = false,
   disabled = false,
-  narrow = false,
+  conversationId,
+  agent,
 }: McpControlProps) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const noField = useRef<HTMLTextAreaElement>(null)
+  const retry = useMcpReconnect(conversationId, agent)
   const CheckboxItem = presentation === 'panel' ? McpSwitch : MenuCheckboxItem
   const Separator = presentation === 'panel' ? McpDivider : MenuSeparator
   const active = new Set(selected)
@@ -166,7 +175,7 @@ export function McpControl({
               type="button"
               disabled={oauth.waitingFor === server.id}
               onClick={() => oauth.signIn(server.id)}
-              className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-caution hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+              className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-caution hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 roomy:disabled:opacity-45"
             >
               <KeyRound size={14} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">
@@ -226,33 +235,127 @@ export function McpControl({
   // Icon/count badge rather than named selector: inventory is glanceable and needs less space than
   // per-turn settings.
   const known = { selected, sillage, strict, inventory, unconfirmed }
-  const summary = mcpSummary(configuredServers(known), loadedServers(known))
+  const summary = mcpSaid(known)
   const count = mcpCount(known)
+  const fieldCount = {
+    on: global.filter((server) => active.has(server.id)).length + ofProject.filter((server) => server.enabled).length + (sillage === true && strict !== true ? 1 : 0),
+    all: servers.length + (sillage === null ? 0 : 1),
+  }
 
-  if (presentation === 'panel') return <div>{items}</div>
-
-  return (
-    <Menu
-      align="start"
-      trigger={
-        <TooltipButton
-          type="button"
-          disabled={disabled}
-          aria-label={t('composer.mcp.label', { summary })}
-          title={summary}
-          className={cx(toolButtonClass(narrow), 'relative tabular-nums')}
-        >
-          <PlugZap size={16} className="shrink-0" />
-          {/*
-           * Omit zero because it suggests failure, like tool counts before CLI response. Badge
-           * sizing keeps the trigger icon-sized.
-           */}
-          {count > 0 ? <span aria-hidden className="absolute top-0.5 right-0 min-w-3.5 rounded-full bg-accent-wash px-1 text-center text-[0.625rem] leading-3.5 text-ink">{count}</span> : null}
-        </TooltipButton>
-      }
-    >
+  if (phone) return presentation === 'panel' ? <div>{items}</div> : (
+    <Menu align="end" trigger={presentation === 'field' ? <McpField disabled={disabled} {...fieldCount} /> : <McpKey disabled={disabled} summary={summary} count={count} />}>
       {items}
     </Menu>
+  )
+
+  /** What the session says of a server: why it failed, else its tools, else its state. */
+  const reported = (name: string, on: boolean): { words: string; failed: boolean } | null => {
+    const status = inventory.find((server) => server.name === name)
+    if (!status) return null
+    const failed = on && status.state === 'failed'
+    if (failed || unconfirmed) return { words: status.error ?? t(MCP_STATE_LABELS[status.state]), failed }
+    const count = status.tools.length
+    if (count > 0) return { words: t(count > 1 ? 'composer.mcp.tools.many' : 'composer.mcp.tools.one', { count }), failed }
+    // That it was given to the session is what its switch says already.
+    return status.state === 'configured' ? null : { words: t(MCP_STATE_LABELS[status.state]), failed }
+  }
+  /** One server: its name, what is known of it, and what makes it answer when it does not. */
+  const row = ({ name, id, on = true, onChange, off = false }: { name: string; id?: string; on?: boolean; onChange?: (on: boolean) => void; off?: boolean }) => {
+    const status = reported(name, on)
+    const signIn = on && id !== undefined && signInNeeded.some((server) => server.id === id)
+    const waiting = retry.pending(name) || (id !== undefined && oauth.waitingFor === id)
+    const failed = status?.failed === true
+    const said = waiting ? t(retry.pending(name) ? 'panel.mcp.reconnecting' : 'mcp.oauth.waiting')
+      : (id !== undefined ? oauth.errorFor(id) : null) ?? retry.errorFor(name)
+        ?? (!on ? t('composer.mcp.off') : signIn ? t(MCP_STATE_LABELS['needs-auth']) : status?.words ?? null)
+    const tone = waiting || !on ? undefined : signIn ? 'caution' : failed || (id !== undefined && oauth.errorFor(id)) || retry.errorFor(name) ? 'critical' : undefined
+    return (
+      <div key={id ?? name} className="set-server">
+        <span className="set-name">
+          <CutText text={name} className={cx('font-medium', on ? 'text-ink' : 'text-ink-soft')} />
+          {said ? <CutText text={said} className={cx('set-hint', tone === 'caution' ? 'text-caution' : tone === 'critical' && 'text-critical')} /> : null}
+        </span>
+        {waiting ? <LoaderCircle size={14} aria-hidden="true" className="shrink-0 text-ink-faint motion-safe:animate-spin" />
+          : signIn ? <Button size="low" variant="secondary" aria-label={t('composer.mcp.signIn', { name })} onClick={() => oauth.signIn(id!)}>{t('composer.mcp.connect')}</Button>
+          : failed && retry.reconnect ? <Button size="low" variant="secondary" aria-label={t('composer.mcp.reconnect.name', { name })} onClick={() => retry.reconnect!(name)}>{t('panel.mcp.reconnect')}</Button>
+          : null}
+        {onChange ? <Switch label={name} checked={on} disabled={off} onCheckedChange={onChange} /> : null}
+      </div>
+    )
+  }
+  /** Said once in a list whose servers come from one place. */
+  const titled = (title: string, hint: string, rows: ReactNode) => (
+    <section>
+      <h3 className="set-title">{title}<InfoHint label={title}>{hint}</InfoHint></h3>
+      {rows}
+    </section>
+  )
+  const builtin = sillage === true && strict !== true ? reported(BUILTIN_MCP_SERVER_NAME, true) : null
+  const rows = (
+    <>
+      {sillage === null ? null : (
+        <div className="set-server">
+          <span className="set-name">
+            <span className="truncate font-medium text-ink">{t('composer.mcp.builtin')}</span>
+            {builtin ? <CutText text={builtin.words} className={cx('set-hint', builtin.failed && 'text-critical')} /> : null}
+          </span>
+          <InfoHint label={t('composer.mcp.builtin')}>{t('composer.mcp.builtin.hint')}</InfoHint>
+          <Switch label={t('composer.mcp.builtin')} checked={sillage && strict !== true} disabled={disabled || strict === true} onCheckedChange={onSillageChange} />
+        </div>
+      )}
+      {servers.length === 0 && external.length === 0 ? <p className="set-none">{t('composer.mcp.empty')}</p> : null}
+      {global.length > 0 ? titled(t('composer.mcp.global'), t('composer.mcp.global.hint'),
+        global.map((server) => row({ name: server.name, id: server.id, on: active.has(server.id), onChange: (on) => toggle(server.id, on), off: disabled || !server.enabled }))) : null}
+      {ofProject.length > 0 ? titled(t('composer.mcp.project'), t('composer.mcp.project.hint'), ofProject.map((server) => row({ name: server.name, id: server.id, on: server.enabled }))) : null}
+      {external.length > 0 ? titled(t('composer.mcp.fromCli'), t('composer.mcp.fromCli.hint'), external.map((server) => row({ name: server.name }))) : null}
+      {strict === null ? null : (
+        <div className="set-server">
+          <span className="set-name whitespace-normal! text-ink-soft">{t('composer.mcp.strict')}</span>
+          <InfoHint label={t('composer.mcp.strict')}>{t('composer.mcp.strict.hint')}</InfoHint>
+          <Switch label={t('composer.mcp.strict')} checked={strict} disabled={disabled} onCheckedChange={onStrictChange} />
+        </div>
+      )}
+    </>
+  )
+  if (presentation === 'panel') return rows
+  return (
+    <SettingsSurface label={t('cliDefaults.mcp.label')} inputRef={noField} disabled={disabled} size="list" side={presentation === 'field' ? 'bottom' : 'top'}
+      trigger={presentation === 'field' ? <McpField {...fieldCount} /> : <McpKey disabled={disabled} summary={summary} count={count} />}>
+      {(close) => (
+        <>
+          <SettingsHeading title={t('cliDefaults.mcp.label')} onClose={() => close()} action={<span className="set-meta pr-1.5">{count > 0 ? summary : null}</span>} />
+          <SettingsList rows=".set-server" tall>{rows}</SettingsList>
+          <footer className="set-foot">
+            <Link to="/settings/mcp" onClick={() => close()} className="set-opt"><ArrowUpRight size={16} className="set-icon" />{t('composer.mcp.manage')}</Link>
+          </footer>
+        </>
+      )}
+    </SettingsSurface>
+  )
+}
+
+/** The key under the composer: how many the session has, never none, which would look like a failure. */
+function McpKey({ summary, count, className, title: _title, ...props }: ComponentPropsWithRef<'button'> & { summary: string; count: number }) {
+  const t = useTranslate()
+  return (
+    <IconButton {...props} size="sm" label={t('composer.mcp.label', { summary })} title={<KeyTip label={t('cliDefaults.mcp.label')} detail={summary} />} data-mcp-key="" className={cx('relative tabular-nums', className)}>
+      <PlugZap size={16} aria-hidden="true" />
+      {count > 0 ? <span aria-hidden className="composer-count">{count}</span> : null}
+    </IconButton>
+  )
+}
+
+/** How many of the servers one could have are on, drawn as the selects of the lines around it. */
+function McpField({ on, all, ...props }: ComponentPropsWithRef<'button'> & { on: number; all: number }) {
+  const t = useTranslate()
+  const row = useContext(FieldContext)
+  const summary = t('composer.mcp.some', { on: formatCount(on), all: formatCount(all) })
+  return (
+    <button {...props} type="button" id={row?.id} aria-label={t('composer.mcp.label', { summary })}
+      className={cx(inputClass, 'flex w-full items-center justify-between gap-2 text-left tabular-nums data-[state=open]:border-accent data-[state=open]:shadow-(--sg-field-ring)')}>
+      {summary}
+      <ChevronDown size={16} aria-hidden="true" className="text-ink-faint" />
+    </button>
   )
 }
 
@@ -277,6 +380,11 @@ function loadedServers({ inventory, unconfirmed }: Counted): number {
 /** The figure beside the control: what the session loaded, or what it will load. */
 export function mcpCount(props: Counted): number {
   return loadedServers(props) || configuredServers(props)
+}
+
+/** The same in words, beside a name that says what is counted. */
+export function mcpSaid(props: Counted): string {
+  return mcpSummary(configuredServers(props), loadedServers(props))
 }
 
 /** Menu choices as ordinary controls within the panel. */

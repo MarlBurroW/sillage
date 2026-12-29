@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { usePhoneLayout } from '../../lib/viewport'
 import { CutText } from './CutText'
 import { cx } from './cx'
+import { FieldLabel } from './Field'
 import { ListRow } from './ListRow'
 
 export interface Choice<T extends string> {
@@ -24,6 +25,8 @@ export function ChoiceList<T extends string>({
   options,
   onChange,
   wrapHints = false,
+  across = false,
+  explain,
 }: {
   label: string
   value: T
@@ -31,6 +34,10 @@ export function ChoiceList<T extends string>({
   onChange: (value: T) => void
   /** Show hints whole where they carry the decision, such as in a narrow dialog. */
   wrapHints?: boolean
+  /** Side by side on larger screens: an either-or, or names that need no explaining. */
+  across?: boolean
+  /** What the choice changes, behind the info mark of its label, on larger screens. */
+  explain?: ReactNode
 }) {
   const phone = usePhoneLayout()
   if (phone) return (
@@ -48,8 +55,8 @@ export function ChoiceList<T extends string>({
   const current = options.findIndex((option) => option.value === value)
   return (
     <div>
-      <span className="desk-label">{label}</span>
-      <div role="radiogroup" aria-label={label} className="flex flex-col gap-2"
+      <FieldLabel hint={explain}>{label}</FieldLabel>
+      <div role="radiogroup" aria-label={label} className={across ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-2'}
         onKeyDown={(event) => {
           const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0
           const next = options[(current + step + options.length) % options.length]
@@ -62,7 +69,7 @@ export function ChoiceList<T extends string>({
           <button key={option.value} type="button" role="radio" aria-checked={index === current} tabIndex={index === Math.max(0, current) ? 0 : -1} onClick={() => onChange(option.value)} className="desk-choice">
             {option.icon ? <span className="desk-choice-icon">{option.icon}</span> : null}
             <span className="min-w-0 flex-1">
-              <CutText text={option.label} className="desk-choice-name" />
+              {across ? <span className="desk-choice-name">{option.label}</span> : <CutText text={option.label} className="desk-choice-name" />}
               {option.hint ? <span className={cx('desk-choice-hint', wrapHints ? 'break-words' : 'truncate')}>{option.hint}</span> : null}
             </span>
             {/* Always reserve checkmark space to prevent selection shifting labels. */}

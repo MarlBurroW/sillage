@@ -107,18 +107,22 @@ function keyOf(notification: ToastNotice, record?: NotificationRecordRef): strin
   return `cli:${notification.conversationId}`
 }
 
+/** A line that needs nothing from the reader is read, then goes: one left there covers the keys under it on every page. */
+const SAID_MS = 4000
+
 export function pushToast(notification: ToastNotice, options?: { ttlMs?: number; record?: NotificationRecordRef }): void {
+  const ttlMs = options?.ttlMs ?? (notification.kind === 'said' ? SAID_MS : undefined)
   const id = keyOf(notification, options?.record)
-  const toast: Toast = { id, notification, at: Date.now(), passing: Boolean(options?.ttlMs), ...(options?.record ? { record: options.record } : {}) }
+  const toast: Toast = { id, notification, at: Date.now(), passing: Boolean(ttlMs), ...(options?.record ? { record: options.record } : {}) }
   toasts = [...toasts.filter((existing) => existing.id !== id), toast]
   emit()
-  if (options?.ttlMs) {
+  if (ttlMs) {
     // Only this toast: a newer one under the same key keeps its own lifetime.
     setTimeout(() => {
       if (!toasts.includes(toast)) return
       toasts = toasts.filter((existing) => existing !== toast)
       emit()
-    }, options.ttlMs)
+    }, ttlMs)
   }
 }
 

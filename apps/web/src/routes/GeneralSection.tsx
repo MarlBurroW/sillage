@@ -1,26 +1,31 @@
 import { zoneOffset } from '@sillage/protocol'
 import { Clock, Earth, Languages, Loader } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { PickerButton, PickerDialog, Segmented, type PickerChoice } from '../components/ui'
+import { SettingsGroup, SettingsHeader, SettingsRow, SettingsStack, type SelfSave } from '../components/settings/SettingsKit'
+import { PageState, PickerButton, PickerDialog, Segmented, type PickerChoice } from '../components/ui'
 import { deviceTimeZone, formatDate, formatTime } from '../lib/dates'
 import { LOCALES, LOCALE_LABELS, setLocale, useLocale, usePendingLocale, useTranslate } from '../lib/i18n'
 import { useNow } from '../lib/now'
 import { usePatchUserSettings, useUserSettings } from '../lib/user-settings'
+import { usePhoneLayout } from '../lib/viewport'
 
 /** The interface's language, which each device keeps for itself, and how the account reads dates. */
 export function GeneralSection() {
   const t = useTranslate()
-  const { data: settings } = useUserSettings()
-  const { mutate: update } = usePatchUserSettings()
+  const phone = usePhoneLayout()
+  const account = useUserSettings()
+  const { data: settings } = account
+  const zone = usePatchUserSettings()
+  const clock = usePatchUserSettings()
   const active = useLocale()
   // A language whose texts are still downloading: the interface only changes once they are there.
   const pending = usePendingLocale()
-  if (!settings) return null
+  const header = <SettingsHeader title={t('settings.section.general')} description={t('settings.section.general.description')} />
+  if (!settings) return phone ? null : <SettingsStack>{header}<PageState query={account} rows={3} failed={t('settings.loadError')}>{null}</PageState></SettingsStack>
 
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsHeader title={t('settings.section.general')} description={t('settings.section.general.description')} />
+    <SettingsStack>
+      {header}
       <SettingsGroup>
         <SettingsRow fit icon={<Languages size={16} />} title={t('settings.language.title')} hint={t('settings.language.description')}>
           <Segmented
@@ -33,21 +38,21 @@ export function GeneralSection() {
               // Each one under its own name: people look for « Français » even in an English interface.
               label: LOCALE_LABELS[option],
               text: LOCALE_LABELS[option],
-              icon: pending === option ? <Loader size={13} className="animate-spin" aria-hidden /> : undefined,
+              icon: pending === option ? <Loader size={13} className="animate-spin roomy:size-3.5" aria-hidden /> : undefined,
             }))}
           />
         </SettingsRow>
-        <TimeZoneRow value={settings.timeZone} onChange={(timeZone) => update({ timeZone })} />
-        <SettingsRow icon={<Clock size={16} />} title={t('settings.clock.title')} status={<Now />}>
+        <TimeZoneRow value={settings.timeZone} save={zone} onChange={(timeZone) => zone.mutate({ timeZone })} />
+        <SettingsRow icon={<Clock size={16} />} title={t('settings.clock.title')} status={<Now />} save={clock}>
           <Segmented
             label={t('settings.clock.title')}
             value={settings.clock ?? 'auto'}
-            onChange={(clock) => update({ clock: clock === 'auto' ? null : clock })}
+            onChange={(chosen) => clock.mutate({ clock: chosen === 'auto' ? null : chosen })}
             options={(['auto', '24h', '12h'] as const).map((value) => ({ value, label: t(`settings.clock.${value}`), text: t(`settings.clock.${value}`) }))}
           />
         </SettingsRow>
       </SettingsGroup>
-    </div>
+    </SettingsStack>
   )
 }
 
@@ -55,11 +60,11 @@ export function GeneralSection() {
 function Now() {
   const now = useNow(1_000)
   useTranslate()
-  return <time dateTime={new Date(now).toISOString()}>{formatDate(now, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(now)}</time>
+  return <time className="@max-[40rem]/desk-body:hidden" dateTime={new Date(now).toISOString()}>{formatDate(now, { weekday: 'short', day: 'numeric', month: 'short' })}, {formatTime(now)}</time>
 }
 
 /** Follows the device unless told otherwise: someone travelling may want home's. */
-function TimeZoneRow({ value, onChange }: { value: string | null; onChange: (timeZone: string | null) => void }) {
+function TimeZoneRow({ value, save, onChange }: { value: string | null; save: SelfSave; onChange: (timeZone: string | null) => void }) {
   const t = useTranslate()
   const [picking, setPicking] = useState(false)
   const automatic = t('settings.timeZone.auto', { zone: cityOf(deviceTimeZone()) })
@@ -67,7 +72,7 @@ function TimeZoneRow({ value, onChange }: { value: string | null; onChange: (tim
   const zones = useMemo(() => (picking ? zoneChoices() : []), [picking])
 
   return (
-    <SettingsRow icon={<Earth size={16} />} title={t('settings.timeZone.title')} hint={t('settings.timeZone.hint')}>
+    <SettingsRow icon={<Earth size={16} />} title={t('settings.timeZone.title')} hint={t('settings.timeZone.hint')} save={save}>
       <PickerButton label={t('settings.timeZone.title')} value={value ? cityOf(value) : automatic} className="w-60 max-w-[70vw]" onClick={() => setPicking(true)} />
       <PickerDialog
         open={picking}

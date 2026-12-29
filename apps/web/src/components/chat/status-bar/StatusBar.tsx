@@ -1,5 +1,5 @@
 import { ChevronRight, SlidersHorizontal } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { Tooltip } from '../../ui/Tooltip'
 import { IconButton, Popover, cx } from '../../ui'
 import * as Sheet from '../../ui/Sheet'
@@ -7,14 +7,15 @@ import { useLocale, useTranslate } from '../../../lib/i18n'
 import type { StatusData } from '../../../lib/status-data'
 import type { StatusItem } from '../../../lib/status-bar'
 import { useNow } from '../../../lib/now'
-import { useMediaQuery } from '../../../lib/viewport'
+import { saidSignal, TurnNowContext } from '../../../lib/turn-now'
+import { useMediaQuery, usePhoneLayout } from '../../../lib/viewport'
 import { statusPieces, type StatusPiece, type StatusPlace } from './pieces'
 
 /** Matches `gap-3` between pieces. */
 const GAP = 12
 /** Room kept for "+N" and for the settings button, measured once rendered. */
 const MORE_WIDTH = 32
-const CONFIGURE_WIDTH = 32
+const CONFIGURE_WIDTH = 34
 
 /** Words a line needs for its own buttons and sheet. */
 interface StatusLineLabels {
@@ -52,13 +53,17 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const t = useTranslate()
   const locale = useLocale()
   const compact = useMediaQuery('(max-width: 639px)')
+  const phone = usePhoneLayout()
   const touch = useMediaQuery('(pointer: coarse)')
   // Resets move with time even when no figure does, as on the wall's band.
   const now = useNow(60_000)
-  const pieces = items.flatMap((item) => statusPieces(item, data, { compact, touch, t, locale, now }))
+  // At the left of the line, one sentence says the state (StateSentence): what it says is not said twice.
+  const said = saidSignal(useContext(TurnNowContext)?.signals ?? [])?.kind
+  const pieces = items.filter((item) => preview || (item.key !== 'cli' && !(item.key === 'agents' && (said === 'subagents' || said === 'background'))))
+    .flatMap((item) => statusPieces(item, data, { compact, phone, touch, t, locale, now }))
   return (
-    <StatusLine pieces={pieces} onOpen={onOpen} preview={preview} side="top"
-      className="px-1.5 pt-1" data-status-bar=""
+    <StatusLine pieces={pieces} onOpen={onOpen} preview={preview} side="top" ends={!preview}
+      className={preview ? 'px-1.5 pt-1' : 'min-w-0 flex-1'} data-status-bar=""
       labels={{ line: t('statusBar.label'), sheetTitle: t('statusBar.sheet.title') }}
       configure={{ label: t('statusBar.configure'), sheet: t('statusBar.sheet.customize'), open: onConfigure }} />
   )
@@ -68,7 +73,7 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
  * Lays pieces out on one line, whatever they describe: the composer's status line and the
  * Activity wall's indicator band. `P` is where a piece leads when chosen.
  */
-export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = false, side, className, ...rest }: {
+export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = false, side, ends = false, className, ...rest }: {
   pieces: StatusPiece<P>[]
   labels: StatusLineLabels
   configure?: StatusLineConfigure
@@ -76,6 +81,8 @@ export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = fal
   preview?: boolean
   /** Where the "+N" popover opens: away from the screen edge the line sits on. */
   side: 'top' | 'bottom'
+  /** The pieces stand against the end of the line, whose beginning is someone else's. */
+  ends?: boolean
   className?: string
   [data: `data-${string}`]: string | undefined
 }) {
@@ -122,7 +129,7 @@ export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = fal
   const open = (place: P | undefined) => { if (place !== undefined && !preview) onOpen(place) }
 
   const inline = (piece: StatusPiece<P>) => (touch || preview) ? (
-    <span key={piece.id} className={cx('flex shrink-0 items-center', piece.end && 'ml-auto')}>{piece.node}</span>
+    <span key={piece.id} className={cx('flex shrink-0 items-center', piece.end && !ends && 'ml-auto')}>{piece.node}</span>
   ) : (
     <Tooltip key={piece.id} label={(
       <span className="whitespace-pre-line">
@@ -134,7 +141,7 @@ export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = fal
         className={cx(
           'flex shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-accent',
           piece.opens !== undefined ? 'hover:text-ink' : 'cursor-default',
-          piece.end && 'ml-auto',
+          piece.end && !ends && 'ml-auto',
         )}>
         {piece.node}
       </button>
@@ -154,13 +161,13 @@ export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = fal
       {touch && !preview ? (
         <button ref={row as React.RefObject<HTMLButtonElement & HTMLDivElement>} type="button" onClick={() => setSheet(true)}
           aria-label={labels.line} aria-haspopup="dialog"
-          className="flex min-h-7 w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-sm text-left focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11">
+          className={cx('flex min-h-7 w-full min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap rounded-sm text-left focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11', ends && 'justify-end')}>
           {main.map(inline)}
           {moreBadge}
           {tail.map(inline)}
         </button>
       ) : (
-        <div ref={row} className="flex min-h-7 min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap">
+        <div ref={row} className={cx('flex min-h-7 min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap', ends && 'justify-end')}>
           {main.map(inline)}
           {hidden.length > 0 && !preview ? (
             <Popover open={more} onOpenChange={setMore} label={labels.line} side={side} align="end"
@@ -177,9 +184,9 @@ export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = fal
           ) : moreBadge}
           {tail.map(inline)}
           {inlineConfigure ? (
-            <span className={cx('flex shrink-0', tail.length === 0 && 'ml-auto')}>
+            <span className={cx('flex shrink-0', ends ? '-ml-1.5' : tail.length === 0 && 'ml-auto')}>
               <IconButton label={inlineConfigure.label} size="sm" onClick={inlineConfigure.open}>
-                <SlidersHorizontal size={12} />
+                <SlidersHorizontal size={ends ? 14 : 12} />
               </IconButton>
             </span>
           ) : null}
@@ -196,7 +203,7 @@ export function StatusLine<P>({ pieces, labels, configure, onOpen, preview = fal
           {configure ? <Sheet.Footer className="px-2 py-2 [--sheet-end:0.5rem]">
             <button type="button" onClick={() => { setSheet(false); configure.open() }}
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-sm text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
-              <SlidersHorizontal size={15} />{configure.sheet}
+              <SlidersHorizontal size={15} className="roomy:size-4" />{configure.sheet}
             </button>
           </Sheet.Footer> : null}
         </Sheet.Content>
@@ -220,7 +227,7 @@ export function PieceList<P>({ pieces, onOpen }: { pieces: StatusPiece<P>[]; onO
               </span>
               <span className="whitespace-pre-line text-xs leading-relaxed text-ink-faint">{piece.detail}</span>
             </span>
-            {piece.opens !== undefined ? <ChevronRight size={15} aria-hidden className="shrink-0 text-ink-faint" /> : <span aria-hidden className="w-[15px] shrink-0" />}
+            {piece.opens !== undefined ? <ChevronRight size={15} aria-hidden className="shrink-0 text-ink-faint roomy:size-4" /> : <span aria-hidden className="w-[15px] shrink-0" />}
           </>
         )
         return (

@@ -1,5 +1,5 @@
-import { ArrowUpRight, Bell, BellRing, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, GitPullRequest, Globe, Hourglass, KeyRound, MemoryStick, MessageSquareText, RotateCcw, ShieldQuestion, Zap, type LucideIcon } from 'lucide-react'
-import { NOTIFICATIONS_PATH, cliSettingsPath, conversationPath, notificationPath, schedulePath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto } from '@sillage/protocol'
+import { ArrowUpRight, Bell, BellRing, CalendarClock, CalendarX2, CircleArrowUp, CircleHelp, Database, ExternalLink, GitPullRequest, Globe, Hourglass, KeyRound, MemoryStick, MessageSquare, MessageSquareText, RotateCcw, ShieldQuestion, SquareKanban, SquareTerminal, Zap, type LucideIcon } from 'lucide-react'
+import { NOTIFICATIONS_PATH, SILLAGE_SENDER, cliSettingsPath, conversationPath, notificationPath, schedulePath, terminalPath, type CliRequestKind, type InAppNotification, type NotificationAction, type NotificationActionLabel, type NotificationActionResult, type NotificationDto, type NotificationSenderDto } from '@sillage/protocol'
 import { formatBytes } from '../../lib/format'
 import { browserError, browserProfilePath } from '../../lib/browsers'
 import { openDecision } from '../../lib/decisions'
@@ -227,7 +227,7 @@ export function actionIcon(action: NotificationAction): LucideIcon | null {
  * Who a notification comes from, as its page names it: the task, automation or board maintenance
  * that wrote it, the session or browser profile it is about, or Sillage itself.
  */
-export function senderOf(notification: NotificationDto): string {
+export function senderOf(notification: Pick<NotificationDto, 'data'>): string {
   const data = notification.data
   switch (data?.kind) {
     case 'notice':
@@ -247,6 +247,41 @@ export function senderOf(notification: NotificationDto): string {
     default:
       return 'Sillage'
   }
+}
+
+/**
+ * Who speaks, where messages are told apart by it. A session's memory names the session, and the
+ * bell of a terminal its place: `senderOf` gives both to Sillage or to the project, whose mark
+ * already stands on the line.
+ */
+export function speakerOf(notification: Pick<NotificationDto, 'data'>, t: typeof translate): string {
+  if (notification.data?.kind === 'sessionMemory') return notification.data.conversationTitle
+  return notification.data?.kind === 'terminal' ? t('panel.tab.terminals') : senderOf(notification)
+}
+
+/** Who speaks on a line or over a message. One that kept no facts is named by its source, as the column names it. */
+export function speakerName(notification: Pick<NotificationDto, 'data' | 'title'>, sender: NotificationSenderDto | undefined, t: typeof translate): string {
+  if (notification.data || !sender) return notification.data ? speakerOf(notification, t) : notification.title
+  return describeSender(sender, t).name
+}
+
+/** A sender as the column names it: what stands for it, its name. No icon for Sillage, which has its logo. */
+export function describeSender({ key, latest }: Pick<NotificationSenderDto, 'key' | 'latest'>, t: typeof translate): { name: string; icon: LucideIcon | null } {
+  if (key === SILLAGE_SENDER) return { name: 'Sillage', icon: null }
+  // The board speaks of an issue at a time, and is one sender.
+  if (latest.source.type === 'board') return { name: t('notifications.sender.board'), icon: SquareKanban }
+  const name = latest.data ? speakerOf(latest, t) : latest.title
+  switch (latest.data?.kind) {
+    case 'pullRequest': return { name, icon: GitPullRequest }
+    case 'browserSite': return { name, icon: Globe }
+    case 'terminal': return { name, icon: SquareTerminal }
+    default: return { name, icon: latest.source.type === 'schedule' ? CalendarClock : MessageSquare }
+  }
+}
+
+/** Deleting everything a sender sent, in a menu. */
+export function senderDeletion(sender: NotificationSenderDto, t: typeof translate): string {
+  return t(sender.key === SILLAGE_SENDER ? 'notifications.delete.source' : 'notifications.delete.sourceNamed', { count: sender.total, source: describeSender(sender, t).name })
 }
 
 /** What a button did, in place of the buttons. */

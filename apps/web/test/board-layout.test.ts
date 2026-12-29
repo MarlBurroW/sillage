@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { CardDto } from '@sillage/protocol'
-import { collisionDetection, columnOf, layoutOf, matchesCard, matchesTags, tabColumn, tabId, targetColumn } from '../src/components/board/board-layout'
+import type { BoardOrder, CardDto } from '@sillage/protocol'
+import { carryCard, changedColumns, collisionDetection, columnOf, layoutOf, matchesCard, matchesTags, moveOf, passes, putCard, standIn, standingOf, tabColumn, tabId, targetColumn } from '../src/components/board/board-layout'
 
 const card = (number: number, over: Partial<CardDto> = {}) => ({
   id: `c${number}`, number, title: `Card ${number}`, description: '', column: 'todo', position: number, columnEnteredAt: number, tags: [], external: null, ...over,
@@ -50,4 +50,70 @@ test('no tag chosen keeps every card, several keep those with any of them', () =
   assert.ok(matchesTags(card(2), new Set()))
   assert.ok(matchesTags(tagged, new Set(['a', 'b'])))
   assert.ok(!matchesTags(tagged, new Set(['b'])))
+})
+
+test('a search also reads the names of the tags', () => {
+  const tagged = card(3, { tags: [{ id: 't1', name: 'Radar', color: '#fff', description: '' }] as unknown as CardDto['tags'] })
+  assert.equal(matchesCard(tagged, 'radar'), true)
+  assert.equal(matchesCard(card(3), 'radar'), false)
+})
+
+test('a menu counts its choices among what the other filters keep', () => {
+  const cards = [card(1, { topicId: 'a' }), card(2, { topicId: 'a', external: { number: 9, detached: false } as unknown as CardDto['external'] }), card(3, { topicId: null })]
+  const filters = { search: '', source: 'local' as const, tags: new Set<string>(), topic: 'a' }
+  assert.deepEqual(cards.filter((entry) => passes(entry, filters)).map((entry) => entry.number), [1])
+  assert.deepEqual(cards.filter((entry) => passes(entry, filters, 'topic')).map((entry) => entry.number), [1, 3])
+  assert.deepEqual(cards.filter((entry) => passes(entry, filters, 'source')).map((entry) => entry.number), [1, 2])
+  assert.deepEqual(cards.filter((entry) => passes(entry, { ...filters, source: 'all', topic: 'none' })).map((entry) => entry.number), [3])
+})
+
+test('a card is put before another one, or at the end, wherever it comes from', () => {
+  const layout = layoutOf([card(1), card(2), card(3), card(4, { column: 'review' })], 'manual')
+  assert.deepEqual(putCard(layout, 'c3', 'todo', 'c1').get('todo'), ['c3', 'c1', 'c2'])
+  assert.deepEqual(putCard(layout, 'c1', 'todo', null).get('todo'), ['c2', 'c3', 'c1'])
+  const moved = putCard(layout, 'c2', 'review', 'c4')
+  assert.deepEqual([moved.get('todo'), moved.get('review')], [['c1', 'c3'], ['c2', 'c4']])
+  assert.deepEqual(layout.get('todo'), ['c1', 'c2', 'c3'], 'the layout one started from is kept for the way back')
+})
+
+test('the arrows carry a card along its lane and to the next one shown, never past an end', () => {
+  const layout = layoutOf([card(1), card(2), card(3), card(4, { column: 'review' }), card(5, { column: 'review' })], 'manual')
+  // « In progress » is not on the screen here: the card goes over it.
+  const lanes = ['todo', 'review', 'done'] as const
+  const to = (id: string, key: string, order: BoardOrder = 'manual') => carryCard(layout, id, key, { lanes, order })
+  assert.deepEqual(to('c1', 'ArrowDown')?.get('todo'), ['c2', 'c1', 'c3'])
+  assert.deepEqual(to('c2', 'ArrowDown')?.get('todo'), ['c1', 'c3', 'c2'])
+  assert.deepEqual(to('c3', 'ArrowUp')?.get('todo'), ['c1', 'c3', 'c2'])
+  assert.equal(to('c3', 'ArrowDown'), null)
+  assert.equal(to('c1', 'ArrowUp'), null)
+  assert.equal(to('c1', 'ArrowLeft'), null)
+  assert.deepEqual(to('c2', 'ArrowRight')?.get('review'), ['c4', 'c2', 'c5'], 'at the height it had')
+  assert.deepEqual(to('c3', 'ArrowRight')?.get('review'), ['c4', 'c5', 'c3'])
+  assert.equal(to('c1', 'ArrowDown', 'oldest'), null, 'an order by arrival is not the reader’s to change')
+  assert.deepEqual(to('c1', 'ArrowRight', 'oldest')?.get('review'), ['c4', 'c5', 'c1'])
+  assert.deepEqual(to('c1', 'ArrowRight', 'recent')?.get('review'), ['c1', 'c4', 'c5'], 'the latest one there')
+})
+
+test('a card in the hands of the keyboard keeps its place in the order as it is now', () => {
+  const lanes = ['todo', 'in_progress', 'review'] as const
+  const taken = layoutOf([card(1), card(2), card(3), card(4)], 'manual')
+  const at = standingOf(carryCard(taken, 'c1', 'ArrowDown', { lanes, order: 'manual' })!, 'c1')!
+  assert.deepEqual(at, { column: 'todo', after: ['c3', 'c4'] })
+  // Meanwhile an agent took #3 in hand and wrote #5.
+  const now = layoutOf([card(1), card(2), card(3, { column: 'in_progress' }), card(4), card(5)], 'manual')
+  const next = standIn(now, 'c1', at)
+  assert.deepEqual([next.get('todo'), next.get('in_progress')], [['c2', 'c1', 'c4', 'c5'], ['c3']])
+  assert.deepEqual(changedColumns(now, next), [{ column: 'todo', ids: ['c2', 'c1', 'c4', 'c5'] }], 'what the agent moved is not written again')
+  assert.deepEqual(standIn(taken, 'c4', standingOf(taken, 'c4')!), taken, 'taken and put down at once, nothing changes')
+  assert.equal(standingOf(taken, 'gone'), null)
+  // Written on the cards the server holds: the page may not have heard of the agent at all.
+  assert.deepEqual(moveOf('c1', at)([card(1), card(2), card(3, { column: 'in_progress' }), card(4), card(5)]), [{ column: 'todo', ids: ['c2', 'c1', 'c4', 'c5'] }])
+  assert.deepEqual(moveOf('c1', { column: 'review', after: [] })([card(1), card(2)]), [{ column: 'todo', ids: ['c2'] }, { column: 'review', ids: ['c1'] }])
+  assert.deepEqual(moveOf('gone', at)([card(1)]), [], 'deleted meanwhile, it is not brought back')
+})
+
+test('only the columns a move changed are written', () => {
+  const layout = layoutOf([card(1), card(2), card(4, { column: 'review' })], 'manual')
+  assert.deepEqual(changedColumns(layout, putCard(layout, 'c1', 'review', null)), [{ column: 'todo', ids: ['c2'] }, { column: 'review', ids: ['c4', 'c1'] }])
+  assert.deepEqual(changedColumns(layout, putCard(layout, 'c2', 'todo', null)), [])
 })

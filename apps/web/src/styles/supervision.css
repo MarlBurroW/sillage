@@ -1,0 +1,116 @@
+@layer components {
+  /* What runs under a session, tied to it by a line down the column of the logos. */
+  .desk-table[data-tall] .desk-tr[data-under] { height: 2.75rem; background: color-mix(in oklch, var(--sg-canvas) 45%, transparent); }
+  .desk-table[data-tall] .desk-tr[data-under] { @variant hover { background: color-mix(in oklch, var(--sg-surface-high) 55%, transparent); } }
+  .desk-tr[data-unfolded] { background: color-mix(in oklch, var(--sg-surface-high) 55%, transparent); }
+  .run-tie { position: relative; display: block; width: 100%; height: 100%; }
+  .run-tie::before { content: ''; position: absolute; top: 0; bottom: 50%; left: calc(0.5rem - 1px); width: 9px; border: solid var(--sg-line-strong); border-width: 0 0 1px 1px; }
+  .run-tie[data-more]::after { content: ''; position: absolute; top: 50%; bottom: -1px; left: calc(0.5rem - 1px); border-left: 1px solid var(--sg-line-strong); }
+
+  /* Words of a strip that says rather than filters: they are cut before they leave. */
+  .survey-say { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.75rem; line-height: 1rem; white-space: nowrap; color: var(--sg-ink-faint); }
+
+  .service-dot { width: 8px; height: 8px; margin: 0 auto; border-radius: 50%; }
+
+  /* A port one can open is a key; one that has no preview is only a number. */
+  .run-ports { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+  .run-port { height: 1.25rem; padding: 0 6px; border-radius: 4px; font-size: 0.75rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-soft); }
+  button.run-port { background: color-mix(in oklch, var(--sg-ink) 8%, transparent); }
+  button.run-port { @variant hover { background: color-mix(in oklch, var(--sg-accent) 20%, transparent); color: var(--sg-ink); } }
+  @media (pointer: coarse) { button.run-port { height: 1.75rem; padding: 0 8px; line-height: 1.75rem; } }
+
+  /* What a line unfolds: as many columns as the page holds. */
+  .desk-row-below:has(> .run-facts) { margin: 0; padding: 0; }
+  .run-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 32px; margin: 0; padding: 8px 19px 12px calc(1rem + 35px); border-top: 1px solid var(--sg-line); background: var(--sg-sunken); font-size: 0.75rem; line-height: 1rem; }
+  .desk-table:last-child > :last-child .run-facts { border-radius: 0 0 11px 11px; }
+  .run-facts > div { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 1.75rem; }
+  .run-facts dt { flex: 0 0 7.25rem; color: var(--sg-ink-faint); }
+  .run-facts dd { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; color: var(--sg-ink-soft); }
+  .run-facts code { min-width: 0; overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink); }
+}
+
+@layer components {
+  /* Figures of a page that surveys, and what is under them. */
+  .survey-page { display: flex; flex-direction: column; gap: 16px; }
+  .survey-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .survey-figure { display: flex; flex-direction: column; min-width: 0; container: survey-figure / inline-size; padding: 13px 19px; border: 1px solid var(--sg-line); border-radius: 12px; background: var(--sg-gradient-surface); background-color: var(--sg-surface); }
+  .survey-figure[data-tone='caution'] { border-color: color-mix(in oklch, var(--sg-caution) 50%, transparent); }
+  .survey-figure[data-tone='critical'] { border-color: color-mix(in oklch, var(--sg-critical) 50%, transparent); }
+  .survey-label { display: flex; align-items: center; gap: 8px; min-height: 1.25rem; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink-soft); }
+  .survey-label > svg { flex-shrink: 0; color: var(--sg-ink-faint); }
+  .survey-label > [data-info] { margin: calc((1.25rem - var(--desk-info)) / 2) calc((1rem - var(--desk-info)) / 2); }
+  .survey-label > .survey-act { margin: calc((1.25rem - var(--sg-control-low)) / 2) -8px calc((1.25rem - var(--sg-control-low)) / 2) auto; }
+  .survey-value { display: flex; align-items: baseline; gap: 6px; min-height: 1.75rem; margin-top: 6px; font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; white-space: nowrap; color: var(--sg-ink); font-variant-numeric: tabular-nums; }
+  .survey-value > small { overflow: hidden; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 400; text-overflow: ellipsis; color: var(--sg-ink-faint); }
+  .survey-foot { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 1rem; margin-top: 6px; font-size: 0.75rem; line-height: 1rem; white-space: nowrap; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
+  .survey-foot > [data-info] { margin: calc((1rem - var(--desk-info)) / 2) -6px; }
+  /* Two rates stand in two places: one that grows does not push the other. */
+  .survey-two { display: grid; grid-template-columns: 1fr 1fr; flex: 1; gap: 12px; }
+  .survey-two > span { display: flex; align-items: center; gap: 4px; min-width: 0; }
+
+  .survey-swatch { flex-shrink: 0; width: 8px; height: 8px; border-radius: 2px; }
+  .survey-key { display: inline-flex; align-items: center; gap: 6px; }
+  /* The figure above is that part already: its name goes first. */
+  @container survey-figure (max-width: 15.5rem) { .survey-foot > .survey-key:first-child { display: none; } }
+
+  /* Parts of a whole, 2 px apart, and the mark one should not go past. */
+  .survey-split { position: relative; display: flex; gap: 2px; height: 8px; border-radius: 4px; background: color-mix(in oklch, var(--sg-ink) 9%, transparent); }
+  .survey-split > span { height: 100%; min-width: 2px; transition: width var(--sg-t-move) var(--sg-ease); }
+  .survey-split > span:first-child { border-radius: 4px 0 0 4px; }
+  .survey-split > span:last-of-type { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+  .survey-split > i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--sg-ink); box-shadow: 0 0 0 1px var(--sg-surface); }
+  .survey-figure > .survey-split { margin: 28px 0 15px; }
+
+  /* A curve: read with the pointer, a finger or the arrows. */
+  .survey-curve { position: relative; height: 40px; margin-top: 10px; border-bottom: 1px solid var(--sg-line-strong); border-radius: 2px; touch-action: pan-y; }
+  .survey-curve > svg { width: 100%; height: 100%; overflow: visible; }
+  .survey-end { position: absolute; left: 100%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sg-surface); }
+  .survey-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--sg-ink-faint); pointer-events: none; }
+  .survey-read { position: absolute; z-index: 5; width: max-content; max-width: 20rem; padding: 7px 11px; border: 1px solid var(--sg-line-strong); border-radius: 8px; background: var(--sg-surface-high); box-shadow: var(--sg-shadow-md); font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); pointer-events: none; font-variant-numeric: tabular-nums; }
+  .survey-curve > .survey-read { bottom: calc(100% + 8px); }
+  .survey-read > p { margin: 0 0 4px; font-weight: 500; }
+  .survey-read > p::first-letter { text-transform: uppercase; }
+  .survey-read li { display: flex; align-items: center; gap: 8px; min-height: 1.25rem; }
+  .survey-read li > i { flex-shrink: 0; width: 12px; height: 3px; border-radius: 9999px; }
+  .survey-read li > b { margin-left: auto; padding-left: 12px; font-weight: 600; color: var(--sg-ink); }
+  .survey-read li[data-total] { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--sg-line); }
+
+  /* A card with its name in it, over what it holds. */
+  .survey-head { display: flex; align-items: center; gap: 12px; min-height: 3.25rem; padding: 0 15px 0 19px; }
+  .survey-head > h2 { margin: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; white-space: nowrap; color: var(--sg-ink); }
+  .survey-head > [data-info] { margin-inline: -8px; }
+  .survey-head > .desk-seg:first-child { margin-left: -4px; }
+  .survey-under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 2.75rem; padding: 6px 19px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+  .survey-under > [data-ghost]:first-child { margin-left: -8px; }
+  .survey-under > [data-ghost]:last-child { margin-right: -8px; }
+
+  .survey-halves { display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; gap: 16px; align-items: start; }
+
+  /* Who uses what */
+  .use-figure { position: relative; z-index: 1; display: grid; grid-template-columns: 3.75rem minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; color: var(--sg-ink); }
+  .use-figure[data-trace] { grid-template-columns: 2.75rem minmax(0, 1fr); }
+  .use-figure > b { font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; text-align: right; }
+  .use-figure > svg { width: 100%; height: 22px; overflow: visible; }
+
+  .use-limit { padding: 14px 19px 16px; }
+  .use-limits > .use-limit + .use-limit { border-top: 1px solid var(--sg-line); }
+  .use-limit > .survey-foot:empty { display: none; }
+  .use-limit > .survey-split { margin: 8px 0 10px; }
+  .use-limit > .survey-foot { flex-wrap: wrap; gap: 2px 14px; margin-top: 0; white-space: normal; }
+
+  /* What a measure of folders found, one line each. */
+  .use-folders > h3 { display: flex; justify-content: space-between; margin: 0 0 4px; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--sg-ink); }
+  .use-folders > ul > li { display: grid; grid-template-columns: minmax(0, 12.5rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: 16px; min-height: 1.75rem; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+
+  @container desk-body (max-width: 67.5rem) {
+    .survey-halves { grid-template-columns: minmax(0, 1fr); }
+    .use-limits { display: grid; grid-template-columns: 1fr 1fr; }
+    .use-limits > .use-limit + .use-limit { border-top: 0; border-left: 1px solid var(--sg-line); }
+  }
+  @container desk-body (max-width: 56.25rem) { .survey-figures { grid-template-columns: 1fr 1fr; } }
+
+  @media (forced-colors: active) {
+    .survey-swatch, .survey-split > *, .survey-end, .service-dot, .survey-read li > i { forced-color-adjust: none; }
+    .survey-split { outline: 1px solid CanvasText; }
+  }
+}

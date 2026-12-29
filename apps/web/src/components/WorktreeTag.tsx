@@ -21,22 +21,22 @@ const STATE_ICONS: Record<WorktreePreviewState, LucideIcon> = {
 }
 
 /** The row and its explanation share the same glyph, including unavailable Git state. */
-export function WorktreeStateIcon({ state, size = 15 }: { state: WorktreePreviewState; size?: number }) {
+export function WorktreeStateIcon({ state, size = 15, className }: { state: WorktreePreviewState; size?: number; className?: string }) {
   const Icon = STATE_ICONS[state]
-  return <Icon size={size} aria-hidden className={cx('shrink-0', WORKTREE_STATE_TEXT[state])} />
+  return <Icon size={size} aria-hidden className={cx('shrink-0', WORKTREE_STATE_TEXT[state], className)} />
 }
 
 /**
  * A tree as the session preview shows it: the session list's icon and label in the state color,
  * then the branch. For places that list several trees or must stay readable without hover.
  */
-export function WorktreeStateLine({ tree, className }: { tree: WorktreeStatusDto; className?: string }) {
+export function WorktreeStateLine({ tree }: { tree: WorktreeStatusDto }) {
   const t = useTranslate()
   const shown = worktreeDisplayState(tree)
   return (
-    <span className={cx('flex min-w-0 items-center gap-2', className)}>
+    <span className="flex min-w-0 items-center gap-2">
       <span className={cx('flex shrink-0 items-center gap-1.5 font-medium', WORKTREE_STATE_TEXT[shown])}>
-        <WorktreeStateIcon state={shown} size={13} />
+        <WorktreeStateIcon state={shown} size={13} className="roomy:size-3.5" />
         {t(`worktrees.state.${shown}`)}
       </span>
       <code className="min-w-0 truncate font-mono text-ink-faint" title={tree.path}>{tree.branch || tree.name}</code>

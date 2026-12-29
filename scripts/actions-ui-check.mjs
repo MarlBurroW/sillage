@@ -149,7 +149,7 @@ try {
   const actionsTab = page.locator('button[aria-pressed][aria-label^="Actions"]')
   await page.getByRole('button', { name: 'Ouvrir le panneau' }).first().click()
   await actionsTab.click()
-  const panel = page.locator('ul', { hasText: 'Dire bonjour' }).first()
+  const panel = page.locator('[data-panel="workspace"]').getByRole('list')
   await panel.getByText('À relire').waitFor()
   await page.screenshot({ path: join(shots, 'actions-desktop.png') })
 
@@ -175,18 +175,19 @@ try {
   assert.match(read.content[0].text, /\nhello-from-action\n/)
   await actionsTab.click()
 
-  // Header launcher: two launches in a row, the popover staying open. Success leaves by itself,
-  // failure stays until dismissed.
-  await page.locator('button:not([aria-pressed])[aria-label="Actions"]').click()
-  const launcherList = page.getByRole('dialog', { name: 'Actions' })
-  await launcherList.getByRole('button', { name: 'Lancer : Vérifier' }).click()
-  await launcherList.getByRole('button', { name: 'Lancer : Dire bonjour' }).click()
+  // The key of the bar: a menu that starts one of them, twice in a row. Success leaves by itself,
+  // failure stays until dismissed. Beside a panel, a narrower bar keeps it under « Plus ».
+  await page.setViewportSize({ width: 1920, height: 900 })
+  const launcher = page.locator('header button[aria-haspopup=menu][aria-label^="Actions"]').first()
+  for (const name of ['Vérifier', 'Dire bonjour']) {
+    await launcher.click()
+    await page.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click()
+    await page.getByRole('menu').waitFor({ state: 'detached' })
+  }
   const success = page.getByRole('status').filter({ hasText: 'Vérifier' })
   await success.getByText('Réussie').waitFor({ timeout: 15000 })
   await failure.getByText('Sortie en code 2').waitFor({ timeout: 15000 })
-  assert.ok(await launcherList.isVisible(), 'the launcher stays open while launching')
   await page.screenshot({ path: join(shots, 'actions-launcher-notices.png') })
-  await page.keyboard.press('Escape')
   await success.waitFor({ state: 'detached', timeout: 10000 })
   assert.equal(await failure.count(), 1)
   await failure.getByRole('button', { name: 'Fermer' }).click()
@@ -225,7 +226,7 @@ try {
 
   if (linuxServices) {
     await panel.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
-    const open = panel.getByRole('link', { name: `127.0.0.1:${httpPort}/` })
+    const open = panel.getByRole('link', { name: `Ouvrir 127.0.0.1:${httpPort}/`, exact: true })
     assert.equal(await open.getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
     const served = await fetch(`http://127.0.0.1:${httpPort}/`).then((response) => response.status)
     assert.equal(served, 200)
@@ -239,15 +240,13 @@ try {
     assert.match(journal, /GET \/ HTTP/)
     await page.screenshot({ path: join(shots, 'actions-service-running.png') })
 
-    // Header launcher counts running services and shows the same list.
-    const launcher = page.getByRole('button', { name: 'Actions, 1 en marche' })
-    await launcher.click()
-    const popover = page.getByRole('dialog', { name: 'Actions' })
-    await popover.getByRole('button', { name: 'Arrêter : Serveur statique' }).waitFor()
+    // The key of the bar counts running services, and its menu says which.
+    await page.locator('header').getByRole('button', { name: /^Actions, 1, En marche/ }).click()
+    await page.getByRole('menuitem', { name: /^Serveur statique.*En marche/ }).waitFor()
     await page.screenshot({ path: join(shots, 'actions-launcher.png') })
-    // Restart sits beside Stop: a new instance comes up without a separate launch.
-    await restartFrom(popover)
     await page.keyboard.press('Escape')
+    // Restart sits beside Stop: a new instance comes up without a separate launch.
+    await restartFrom(panel)
 
     // Palette follows state: running services stop rather than relaunch.
     await page.keyboard.press('Control+k')
@@ -263,7 +262,7 @@ try {
     await page.getByRole('combobox').fill('Lancer serveur')
     await page.getByRole('option', { name: /Lancer : Serveur statique/ }).click()
     await panel.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
-    await panel.locator('li', { hasText: 'Serveur statique' }).getByRole('button', { name: 'Plus' }).click()
+    await panel.getByRole('listitem').filter({ hasText: 'Serveur statique' }).getByRole('button', { name: 'Plus' }).click()
     await page.getByRole('menuitem', { name: 'Suivre le journal' }).click()
     await page.getByText('Serveur statique · logs').waitFor()
     await actionsTab.click()
@@ -272,7 +271,7 @@ try {
   } else {
     // Without user systemd (Windows, macOS), the service runs in a terminal: launching opens
     // nothing, the row offers Stop, and the agent reads it like a task.
-    const row = panel.locator('li', { hasText: 'Serveur statique' })
+    const row = panel.getByRole('listitem').filter({ hasText: 'Serveur statique' })
     await row.getByRole('button', { name: 'Arrêter : Serveur statique' }).waitFor({ timeout: 20000 })
     await row.getByText('En marche').waitFor()
     let output = ''
@@ -285,7 +284,7 @@ try {
     // Its port comes from the process tree: the `{port}` address resolves, in the row and in a
     // notice offering to open the app.
     await row.getByText(`Écoute sur :${httpPort}`).waitFor({ timeout: 20000 })
-    const open = row.getByRole('link', { name: `127.0.0.1:${httpPort}/` })
+    const open = row.getByRole('link', { name: `Ouvrir 127.0.0.1:${httpPort}/`, exact: true })
     assert.equal(await open.getAttribute('href'), `http://127.0.0.1:${httpPort}/`)
     const started = page.getByRole('status').filter({ hasText: 'Serveur statique' })
     await started.getByText('Service démarré').waitFor({ timeout: 15000 })
@@ -404,5 +403,5 @@ try {
 } finally {
   await browser?.close()
   for (const child of processes) child.kill()
-  await rm(data, { recursive: true, force: true })
+  await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

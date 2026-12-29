@@ -20,10 +20,9 @@ Les agents voient les consignes comme un fichier nommé SILLAGE.md, ce qui leur 
 CLAUDE.md ou d’un AGENTS.md. Ce fichier n’existe ni dans ton dépôt ni ailleurs sur le disque : le texte
 vit dans la base de données de Sillage, et rien n’est ajouté à ton dépôt.
 
-Il existe trois sortes de consignes, chacune présentée par une carte avec son icône partout où tu les
-modifies, dans l’ordre où les agents les reçoivent : **Tous les projets** (un globe),
-**Pour toi** (une silhouette) et celles du projet (un dossier). Chaque carte donne
-la longueur de son texte, ou **Vide**.
+Il existe trois sortes de consignes, que les agents reçoivent dans cet ordre :
+**Tous les projets**, **Pour toi** et celles du projet. Dans les réglages,
+chacune a son onglet (une carte avec son icône sur un téléphone et dans une conversation).
 
 ## Écrire tes consignes personnelles
 
@@ -31,7 +30,7 @@ Tes consignes personnelles suivent ton compte dans toutes les conversations que 
 les projets et avec tous les CLI : comment les agents doivent te parler, comment tu aimes travailler.
 Chaque compte a les siennes, et personne d’autre ne modifie les tiennes.
 
-1. Ouvre **Réglages › Consignes** : la carte **Pour toi** est sélectionnée.
+1. Ouvre **Réglages › Consignes** et choisis **Pour toi**.
 2. Écris dans l’éditeur (Markdown, jusqu’à 40 000 caractères), avec l’aperçu pour vérifier le résultat.
 3. Clique sur **Enregistrer**.
 
@@ -43,7 +42,7 @@ partagé, les sessions de chaque membre reçoivent les siennes.
 Les consignes globales atteignent toutes les sessions de tous les projets de l’instance, quel que soit
 le compte qui les ouvre.
 
-1. Ouvre **Réglages › Consignes** et choisis la carte **Tous les projets**.
+1. Ouvre **Réglages › Consignes** et choisis **Tous les projets**.
 2. Écris dans l’éditeur et clique sur **Enregistrer**.
 
 Seuls les administrateurs peuvent les modifier ; tous les autres les lisent
@@ -58,8 +57,10 @@ Les consignes d’un projet s’ajoutent aux globales, pour ce projet seulement.
    **Consignes** dans le menu **Plus** de l’en-tête d’une conversation,
    qui ouvre le même texte dans une boîte de dialogue avec les trois cartes :
    **Tous les projets**, **Pour toi** et **Ce projet**.
-   Dans les réglages, la troisième carte, **Chaque projet**, ne fait que renvoyer ici.
-2. Écris les consignes et clique sur **Enregistrer**.
+   Dans les réglages, l’onglet **Chaque projet** liste tes projets, avec l’endroit où
+   chacun garde son texte : un clic sur l’un d’eux mène ici.
+2. Écris les consignes et clique sur **Enregistrer**. Un texte pas encore enregistré t’attend
+   pendant que tu regardes une autre page, tant que tu ne recharges pas Sillage.
 
 Seul le propriétaire du projet peut les modifier. Les membres les lisent.
 

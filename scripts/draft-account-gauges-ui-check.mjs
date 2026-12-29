@@ -9,11 +9,11 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-// Account rows on the new-conversation page, with mocked accounts and usage (no CLI is probed):
-// each card shows its plan and one ring for its most loaded window, every window as a progress bar
-// in the tooltip (below the cards on touch screens), a clearly freer account is pointed out once the selected one runs high, and with the
-// CLI sign-in alone the row is a plain group rather than a choice. Screenshots go to SHOTS or the
-// temp dir.
+// Accounts on the new-conversation page, with mocked accounts and usage (no CLI is probed): each one
+// shows its plan, one ring for its most loaded window and every window in words, without pointing at
+// anything; each window is a progress bar in the tooltip (below the cards on touch screens), a clearly
+// freer account is pointed out once the selected one runs high, and with the CLI sign-in alone the row
+// is a plain group rather than a choice. Screenshots go to SHOTS or the temp dir.
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
@@ -83,9 +83,9 @@ try {
   const now = Date.now()
   const win = (id, label, u, h) => ({ id, label, utilization: u, resetsAt: now + h * 3600e3 })
   const USAGE = {
-    '': { plan: 'max', windows: [win('five', '5 h', 0.82, 2), win('week', '7 jours', 0.45, 70), win('fable', 'Fable', 0.93, 70)] },
-    perso: { plan: 'pro', windows: [win('five', '5 h', 0.12, 4), win('week', '7 jours', 0.31, 50)] },
-    pro: { plan: 'max', windows: [win('five', '5 h', 0.4, 1), win('week', '7 jours', 0.62, 30), win('fable', 'Fable', 0.58, 30)] },
+    '': { plan: 'max', windows: [win('five_hour', '5 h', 0.82, 2), win('seven_day', '7 jours', 0.45, 70), win('model:Fable', 'Fable', 0.93, 70)] },
+    perso: { plan: 'pro', windows: [win('five_hour', '5 h', 0.12, 4), win('seven_day', '7 jours', 0.31, 50)] },
+    pro: { plan: 'max', windows: [win('five_hour', '5 h', 0.4, 1), win('seven_day', '7 jours', 0.62, 30), win('model:Fable', 'Fable', 0.58, 30)] },
   }
   for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'phone', width: 390, height: 844 }]) {
     for (const mode of ['accounts', 'single']) {
@@ -115,10 +115,11 @@ try {
         await glance.tap()
       }
       // On a Monday the column's task says « dans 7 jours » too, in words kept hidden.
-      await page.getByText(/^7 jours/).filter({ visible: true }).first().waitFor()
+      if (viewport.name === 'phone') await page.getByText(/^7 jours/).filter({ visible: true }).first().waitFor()
+      else await page.locator('.start-accounts').getByText('7 j 45 %').waitFor()
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
       await page.waitForTimeout(400)
-      const group = viewport.name === 'phone' ? page.locator('[data-draft-sheet=account]') : page.getByText('Compte', { exact: true }).locator('..')
+      const group = viewport.name === 'phone' ? page.locator('[data-draft-sheet=account]') : page.locator('.start-accounts')
       await group.screenshot({ path: join(shots, `account-${mode}-${viewport.name}.png`) })
       if (mode === 'single') {
         assert.equal(await page.getByRole('radiogroup', { name: 'Compte' }).count(), 0, 'nothing to choose')
@@ -129,6 +130,13 @@ try {
         await cli.locator('[aria-hidden]').getByText('93', { exact: true }).waitFor()
         await cli.getByText('Fable 93 %').waitFor()
         if (viewport.name === 'desktop') {
+          // Every window of every account is on the page, in full, with nothing under the pointer.
+          const chips = await page.locator('.start-account').evaluateAll((nodes) => nodes.map((node) => {
+            const words = node.querySelector('.start-account-windows')
+            return { says: words.textContent.trim().replace(/\s+/g, ' '), whole: words.scrollWidth <= words.clientWidth }
+          }))
+          assert.deepEqual(chips.map((chip) => chip.says), ['Fable 93 % 5 h 82 % 7 j 45 %', '7 j 31 % 5 h 12 %', '7 j 62 % Fable 58 % 5 h 40 %', "Clé API · facturée à l'usage"].slice(0, chips.length))
+          assert.ok(chips.every((chip) => chip.whole), JSON.stringify(chips))
           // Every window as a progress bar in the tooltip, most loaded first.
           await cli.hover()
           const tip = page.getByRole('tooltip')

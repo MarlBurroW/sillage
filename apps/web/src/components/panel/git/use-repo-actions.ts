@@ -1,7 +1,8 @@
 import type { GitActionDto, GitRepoStatusDto } from '@sillage/protocol'
 import { useGitAction } from '../../../lib/git'
 import { useTranslate } from '../../../lib/i18n'
-import { failureNotice, useGitPane } from './context'
+import { usePhoneLayout } from '../../../lib/viewport'
+import { failureNotice, useGitPane, useGitSaid } from './context'
 
 /**
  * Fetch, pull, push and stash. Common rejection remedies appear in notices rather than menus:
@@ -11,6 +12,8 @@ import { failureNotice, useGitPane } from './context'
 export function useRepoActions(repo: GitRepoStatusDto) {
   const t = useTranslate()
   const { scope, notify } = useGitPane()
+  const said = useGitSaid()
+  const phone = usePhoneLayout()
   const fetch = useGitAction<void, GitActionDto>(scope, 'fetch')
   const pull = useGitAction<{ rebase?: boolean }, GitActionDto>(scope, 'pull')
   const push = useGitAction<{ force?: boolean }, GitActionDto>(scope, 'push')
@@ -20,16 +23,9 @@ export function useRepoActions(repo: GitRepoStatusDto) {
   const hasRemote = repo.remotes.length > 0
   const hasChanges = repo.staged.length + repo.unstaged.length > 0
 
-  const report = (result: GitActionDto) =>
-    notify(
-      result.conflicts
-        ? { tone: 'critical', text: t('git.notice.conflicts') }
-        : { tone: 'positive', text: result.summary ?? t('git.notice.done') },
-    )
-
   const doFetch = () =>
     fetch.mutate(undefined, {
-      onSuccess: (result) => notify({ tone: 'positive', text: result.summary ?? t('git.notice.fetched') }),
+      onSuccess: (result) => notify(said(result, t('git.notice.fetched'), { phoneDone: t('git.notice.fetched') })),
       onError: (error) => notify(failureNotice(error, t('git.action.failed'))),
     })
 
@@ -37,7 +33,7 @@ export function useRepoActions(repo: GitRepoStatusDto) {
     pull.mutate(
       { rebase },
       {
-        onSuccess: report,
+        onSuccess: (result) => notify(said(result, t('git.notice.pulled'), { idle: t('git.notice.upToDate') })),
         onError: (error) => {
           const notice = failureNotice(error, t('git.action.failed'))
           if (notice.code === 'git_pull_diverged') {
@@ -55,11 +51,15 @@ export function useRepoActions(repo: GitRepoStatusDto) {
     push.mutate(
       { force },
       {
-        onSuccess: report,
+        onSuccess: (result) => notify(said(result, t('git.notice.pushed'), { idle: t('git.notice.nothingToPush') })),
         onError: (error) => {
           const notice = failureNotice(error, t('git.action.failed'))
           if (notice.code === 'git_push_rejected' && !force) {
-            notice.actions = [{ label: t('git.action.pushForce'), run: () => doPush(true) }]
+            notice.actions = [
+              // The way out that loses nothing comes first. A phone's notice has room for one.
+              ...(phone ? [] : [{ label: t('git.action.pull'), run: () => doPull() }]),
+              { label: t('git.action.pushForce'), run: () => doPush(true) },
+            ]
           }
           notify(notice)
         },
@@ -70,7 +70,7 @@ export function useRepoActions(repo: GitRepoStatusDto) {
     stash.mutate(
       { includeUntracked: true },
       {
-        onSuccess: (result) => notify({ tone: 'positive', text: result.summary ?? t('git.notice.done') }),
+        onSuccess: (result) => notify(said(result, t('git.notice.stashed'), { idle: t('git.notice.nothingToStash') })),
         onError: (error) => notify(failureNotice(error, t('git.action.failed'))),
       },
     )

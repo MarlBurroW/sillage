@@ -10,6 +10,7 @@ import { dragSurface } from '../../lib/drag-sensors'
 import { edgeFade } from '../../lib/edge-fade'
 import { haptic } from '../../lib/haptics'
 import { useTranslate } from '../../lib/i18n'
+import { lessMotion } from '../../lib/less-motion'
 import { useOverlayHistory } from '../../lib/overlay-history'
 import { setPanelOpen, setPanelTab, type PanelTab } from '../../lib/panel'
 import { usePhoneBack, useWaitingElsewhere } from '../../lib/phone-nav'
@@ -268,7 +269,7 @@ function Pager({ ref, pages, page, onPage, children }: {
     // Already there, or on its way under the finger that chose it.
     if (Math.abs(node.scrollLeft - left) < node.clientWidth / 2) return
     bound.current = index
-    node.scrollTo({ left, behavior: step === 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' })
+    node.scrollTo({ left, behavior: step === 1 && !lessMotion() ? 'smooth' : 'instant' })
   }, [index, ref])
 
   useEffect(() => {

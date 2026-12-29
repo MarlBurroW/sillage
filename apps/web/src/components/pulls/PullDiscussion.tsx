@@ -1,25 +1,20 @@
-import type { PullRequestDetailDto, PullRequestEntryDto, PullRequestRef } from '@sillage/protocol'
+import type { PullRequestDetailDto, PullRequestRef } from '@sillage/protocol'
 import { Check, CircleCheck, CircleDashed, CircleSlash, CircleX, Clock, ExternalLink, FileDiff, MessageSquare, SendHorizontal } from 'lucide-react'
-import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { usePullCommentDraft } from '../../lib/card-drafts'
+import { useState, type ReactNode } from 'react'
 import { formatDayTime, relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import { remarksKeyOf, useCommentPullRequest } from '../../lib/pull-request-inbox'
-import { useCurrentUser } from '../../lib/session'
-import { returnPublishes, usePhoneLayout } from '../../lib/viewport'
+import { usePullComment, type PullThread } from '../../lib/pull-request-comment'
 import { Markdown } from '../chat/Markdown'
 import { Banner, Button, cx } from '../ui'
 
-export type PullThread = Extract<PullRequestEntryDto, { kind: 'thread' }>
-
-const VERDICTS = {
+export const VERDICTS = {
   commented: { icon: MessageSquare, tone: 'text-ink-faint' },
   approved: { icon: CircleCheck, tone: 'text-positive' },
   changesRequested: { icon: FileDiff, tone: 'text-caution' },
   dismissed: { icon: CircleSlash, tone: 'text-ink-faint' },
 } as const
 
-/** What was said, oldest first, and the field to answer. */
+/** What was said, oldest first, and the field to answer, on a phone. Larger screens have `PullTalk`. */
 export function PullDiscussion({ pull, refOf, onFile }: {
   pull: PullRequestDetailDto
   refOf: PullRequestRef
@@ -78,8 +73,8 @@ export function Thread({ thread, refOf, onFile }: { thread: PullThread; refOf: P
   const t = useTranslate()
   const [open, setOpen] = useState(!thread.resolved)
   // A reply left half-written comes back with its field, without the keyboard nobody asked for.
-  const { draft } = useCommentDraft(refOf, thread.replyTo)
-  const [answering, setAnswering] = useState<'asked' | 'kept' | null>(draft ? 'kept' : null)
+  const { kept } = usePullComment(refOf, thread.replyTo)
+  const [answering, setAnswering] = useState<'asked' | 'kept' | null>(kept ? 'kept' : null)
   const place = thread.line === null ? thread.path : `${thread.path}:${thread.line}`
   return (
     <section aria-label={place} data-pull-thread={thread.id} className="min-w-0 rounded-md border border-line bg-surface font-sans">
@@ -106,11 +101,7 @@ export function Thread({ thread, refOf, onFile }: { thread: PullThread; refOf: P
   )
 }
 
-function useCommentDraft(refOf: PullRequestRef, replyTo?: number | null) {
-  const { data: user } = useCurrentUser()
-  return usePullCommentDraft(user?.id ?? '', `${remarksKeyOf(refOf)}:${replyTo ?? ''}`)
-}
-
+/** One line until it is written in, its button inside: nothing of it can end up under the keyboard. */
 function CommentForm({ refOf, replyTo, label, submit, autoFocus, onDone }: {
   refOf: PullRequestRef
   replyTo?: number
@@ -119,48 +110,20 @@ function CommentForm({ refOf, replyTo, label, submit, autoFocus, onDone }: {
   autoFocus?: boolean
   onDone?: () => void
 }) {
-  const t = useTranslate()
-  const phone = usePhoneLayout()
-  const { draft, setDraft, acknowledge } = useCommentDraft(refOf, replyTo)
-  const text = draft?.body ?? ''
-  const setText = (body: string) => setDraft(body ? { body } : null)
-  const comment = useCommentPullRequest(refOf)
-  const send = () => {
-    if (!draft || !text.trim() || comment.isPending) return
-    void comment.mutateAsync({ body: text.trim(), ...(replyTo ? { replyTo } : {}) })
-      .then(() => { acknowledge(draft); onDone?.() })
-      .catch(() => { /* Said under the field. */ })
-  }
-  const field = {
-    value: text, autoFocus, 'aria-label': label, placeholder: label,
-    onChange: (event: ChangeEvent<HTMLTextAreaElement>) => setText(event.target.value),
-    onKeyDown: (event: KeyboardEvent) => { if (returnPublishes(event)) { event.preventDefault(); send() } },
-  }
-  // One line until it is written in, its button inside: nothing of it can end up under the keyboard.
-  if (phone) return (
-    <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); send() }}>
-      <div className="phone-note-field">
-        <textarea rows={1} {...field} onBlur={() => { if (!text.trim()) onDone?.() }} />
-        {text.trim() ? <button type="submit" disabled={comment.isPending} aria-label={submit} className="phone-note-send"><SendHorizontal aria-hidden size={18} /></button> : null}
-      </div>
-      {comment.error ? <Banner>{comment.error.message}</Banner> : null}
-    </form>
-  )
+  const { text, setText, send, busy, error, onKeyDown } = usePullComment(refOf, replyTo, onDone)
   return (
     <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); send() }}>
-      <textarea rows={replyTo ? 2 : 3} {...field} className={REVIEW_TEXTAREA} />
-      {comment.error ? <Banner>{comment.error.message}</Banner> : null}
-      <div className="flex justify-end gap-1.5">
-        {onDone ? <Button size="sm" variant="ghost" type="button" onClick={() => { setText(''); onDone() }}>{t('dialog.cancel')}</Button> : null}
-        <Button size="sm" variant="secondary" type="submit" busy={comment.isPending} disabled={!text.trim()}>{submit}</Button>
+      <div className="phone-note-field">
+        <textarea rows={1} value={text} autoFocus={autoFocus} aria-label={label} placeholder={label} onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown} onBlur={() => { if (!text.trim()) onDone?.() }} />
+        {text.trim() ? <button type="submit" disabled={busy} aria-label={submit} className="phone-note-send"><SendHorizontal aria-hidden size={18} /></button> : null}
       </div>
+      {error ? <Banner>{error.message}</Banner> : null}
     </form>
   )
 }
 
-export const REVIEW_TEXTAREA = 'block w-full resize-y rounded-md border border-line-strong bg-canvas px-3 py-2 text-base text-ink placeholder:text-ink-faint focus-visible:outline-2 focus-visible:outline-accent md:text-sm'
-
-const CHECKS = {
+export const CHECKS = {
   failure: { icon: CircleX, tone: 'text-critical' },
   pending: { icon: Clock, tone: 'text-caution' },
   success: { icon: CircleCheck, tone: 'text-positive' },

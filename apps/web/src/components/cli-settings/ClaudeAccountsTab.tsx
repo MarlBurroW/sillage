@@ -1,4 +1,4 @@
-import { Gauge, IdCard, KeyRound, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Ellipsis, Gauge, IdCard, KeyRound, LogIn, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { claudeLoginExpiry, type ClaudeAccount, type ClaudeLoginStatusDto } from '@sillage/protocol'
@@ -11,14 +11,22 @@ import {
   CardHeader,
   ChoiceList,
   ConfirmDialog,
+  ContextMenuItem,
   EmptyState,
   Field,
   IconButton,
+  ListRow,
+  Menu,
+  MenuItem,
+  PasswordField,
+  RowCause,
+  Tag,
 } from '../ui'
-import { FormDialog, GroupAction, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { SettingsList } from '../settings/SettingsList'
+import { FormDialog, GroupAction, SettingsGroup, SettingsRow, SettingsStack } from '../settings/SettingsKit'
 import { GuidedLogin, GuidedLoginDialog, HostSignInButton } from '../ClaudeGuidedLogin'
-import { ApiRequestError } from '../../lib/api'
-import { formatDateTime } from '../../lib/dates'
+import { refusalOf } from '../../lib/api'
+import { formatDate, formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import {
   useClaudeAccounts,
@@ -31,6 +39,7 @@ import {
 } from '../../lib/claude-accounts'
 import { busiestWindows, useAgentUsage } from '../../lib/usage'
 import { useCurrentUser } from '../../lib/session'
+import { usePhoneLayout } from '../../lib/viewport'
 
 /**
  * Additional Claude accounts for the Sillage account.
@@ -45,47 +54,67 @@ import { useCurrentUser } from '../../lib/session'
  * after a year.
  */
 
-const errorOf = (error: unknown): string | null =>
-  error instanceof ApiRequestError ? error.message : null
-
 type AddMode = 'guided' | 'paste'
 
 export function ClaudeAccountsTab() {
   const t = useTranslate()
-  const { data } = useClaudeAccounts()
+  const phone = usePhoneLayout()
+  const query = useClaudeAccounts()
   const [adding, setAdding] = useState(false)
-  // The guided sign-in follows the add form in a window of its own: the account exists only once it succeeds.
-  const [login, setLogin] = useState<ClaudeLoginStatusDto | null>(null)
+  // The guided sign-in follows the add form in a window of its own: the account exists only once it
+  // succeeds. The status is null while the CLI starts again.
+  const [login, setLogin] = useState<{ label: string; status: ClaudeLoginStatusDto | null } | null>(null)
+  const again = useStartClaudeLogin()
+  const startAgain = (label: string) => {
+    setLogin({ label, status: null })
+    again.reset()
+    again.mutate({ label }, { onSuccess: (status) => setLogin((now) => (now ? { label, status } : now)) })
+  }
 
-  const accounts = data?.accounts ?? []
+  const accounts = query.data?.accounts ?? []
+  const hint = <>{t('claudeAccounts.section.description')}<br /><br />{t('claudeAccounts.banner')}</>
+  const add = () => setAdding(true)
 
   return (
-    <div className="flex flex-col gap-4">
+    <SettingsStack>
       <HostLoginGroup />
 
-      {/* The heading stays when the list is empty: its hint and Add button are the way in. */}
+      {!phone ? (
+        <SettingsList query={query} title={t('claudeAccounts.existing.title')} count={accounts.length} hint={hint} failed={t('accounts.loadError')}
+          action={<Button size="low" variant="ghost" icon={<Plus size={14} />} onClick={add}>{t('claudeAccounts.create.open')}</Button>}
+          empty={accounts.length === 0 && { icon: <IdCard />, title: t('claudeAccounts.empty.title'), text: t('claudeAccounts.empty.description'), action: <Button size="sm" icon={<Plus size={16} />} onClick={add}>{t('claudeAccounts.create.open')}</Button> }}>
+          {() => accounts.map((account) => <AccountRow key={account.id} account={account} />)}
+        </SettingsList>
+      ) : (
+      /* The heading stays when the list is empty: its hint and Add button are the way in. */
       <SettingsGroup
         title={t('claudeAccounts.existing.title')}
         count={accounts.length}
-        hint={<>{t('claudeAccounts.section.description')}<br /><br />{t('claudeAccounts.banner')}</>}
-        action={<GroupAction icon={<Plus size={15} />} label={t('claudeAccounts.create.open')} onClick={() => setAdding(true)} />}
+        hint={hint}
+        action={<GroupAction icon={<Plus size={15} />} label={t('claudeAccounts.create.open')} onClick={add} />}
       >
         {accounts.length === 0 ? (
           <li><EmptyState icon={<IdCard size={22} />} title={t('claudeAccounts.empty.title')} description={t('claudeAccounts.empty.description')} /></li>
         ) : accounts.map((account) => <AccountRow key={account.id} account={account} />)}
       </SettingsGroup>
+      )}
 
       {adding ? (
-        <AddAccountDialog onClose={() => setAdding(false)} onGuided={(started) => { setAdding(false); setLogin(started) }} />
+        <AddAccountDialog onClose={() => setAdding(false)} onGuided={(status, label) => { setAdding(false); setLogin({ label, status }) }} />
       ) : null}
-      {login ? <GuidedLoginDialog title={t('claudeAccounts.guided.title')} login={login} onClose={() => setLogin(null)} /> : null}
-    </div>
+      {login ? (
+        <GuidedLoginDialog title={phone ? t('claudeAccounts.guided.title') : t('accounts.login.title', { label: login.label })} login={login.status}
+          failure={again.isError ? refusalOf(again.error) ?? t('claudeAccounts.hostLogin.failedToStart') : null} onRetry={() => startAgain(login.label)}
+          onClose={() => setLogin(null)} />
+      ) : null}
+    </SettingsStack>
   )
 }
 
 /** The shared host login stays distinct from secrets belonging to this account. */
 function HostLoginGroup() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: user } = useCurrentUser()
   const { data, isPending } = useClaudeHostLogin()
   const refresh = useRefreshClaudeHostLogin()
@@ -106,11 +135,39 @@ function HostLoginGroup() {
     data?.state === 'connected' && data.email ? <span key="email">{data.email}</span> : null,
     data?.loginExpiresAt ? <span key="expires">{t('claudeAccounts.host.expires', { date: formatDateTime(data.loginExpiresAt) })}</span> : null,
   ].filter((part) => part !== null)
+  const checking = isPending || refresh.isPending
+  const hint = <>{t('claudeAccounts.host.description')}<br /><br />{t('claudeAccounts.host.addHint')}</>
+  // The renewal leads when the sign-in is gone or ending.
+  const renew = <HostSignInButton variant={state === 'disconnected' || expiry ? 'primary' : 'secondary'} startNow={reconnect} onStarted={dropReconnect} />
+  const renewHint = <>
+    {t('claudeAccounts.host.renewHint')} <code>claude auth login</code>
+    {/* Without a date the row says nothing of expiry; the reason stays one tap away. */}
+    {state === 'connected' && !data?.loginExpiresAt ? <><br /><br />{t('claudeAccounts.host.noDate')}</> : null}
+  </>
+  if (!phone) return (
+    <SettingsGroup title={t('claudeAccounts.host.group')} hint={hint}>
+      <SettingsRow
+        icon={<KeyRound size={16} />}
+        title={t('claudeAccounts.host.title')}
+        tag={(
+          <Tag tone={expiry === 'expired' || state === 'disconnected' ? 'critical' : expiry ? 'caution' : state === 'connected' ? 'positive' : undefined}>
+            {t(isPending ? 'hostLogin.checking' : expiry === 'expired' ? 'claudeAccounts.host.tag.expired' : expiry ? 'claudeAccounts.host.tag.renew' : `claudeAccounts.host.${state}`)}
+          </Tag>
+        )}
+        hintLabel={t('claudeAccounts.host.renewInfo')}
+        hint={renewHint}
+        detail={identity.length > 0 ? identity.flatMap((part, index) => (index > 0 ? [' · ', part] : [part])) : t(isPending ? 'hostLogin.checking' : `hostLogin.none.${state}`)}
+        below={expiry ? <RowCause tone={expiry === 'expired' ? 'critical' : 'caution'}>{t(`claudeAccounts.host.${expiry}`)} {t('claudeAccounts.host.estimate')}</RowCause> : undefined}
+      >
+        <IconButton label={t('claudeAccounts.host.refresh')} size="sm" disabled={checking} onClick={() => refresh.mutate()}>
+          <RefreshCw size={16} className={checking ? 'motion-safe:animate-spin' : undefined} />
+        </IconButton>
+        {renew}
+      </SettingsRow>
+    </SettingsGroup>
+  )
   return (
-    <SettingsGroup
-      title={t('claudeAccounts.host.group')}
-      hint={<>{t('claudeAccounts.host.description')}<br /><br />{t('claudeAccounts.host.addHint')}</>}
-    >
+    <SettingsGroup title={t('claudeAccounts.host.group')} hint={hint}>
       <SettingsRow
         icon={<KeyRound size={16} />}
         title={<>
@@ -118,18 +175,13 @@ function HostLoginGroup() {
           <Badge tone={state === 'connected' ? 'positive' : 'neutral'}>{t(isPending ? 'claudeAccounts.host.checking' : `claudeAccounts.host.${state}`)}</Badge>
         </>}
         hintLabel={t('claudeAccounts.host.renewInfo')}
-        hint={<>
-          {t('claudeAccounts.host.renewHint')} <code>claude auth login</code>
-          {/* Without a date the row says nothing of expiry; the reason stays one tap away. */}
-          {state === 'connected' && !data?.loginExpiresAt ? <><br /><br />{t('claudeAccounts.host.noDate')}</> : null}
-        </>}
+        hint={renewHint}
         detail={identity.length > 0 ? identity.flatMap((part, index) => (index > 0 ? [' · ', part] : [part])) : undefined}
       >
-        <IconButton label={t('claudeAccounts.host.refresh')} size="sm" disabled={isPending || refresh.isPending} onClick={() => refresh.mutate()}>
+        <IconButton label={t('claudeAccounts.host.refresh')} size="sm" disabled={checking} onClick={() => refresh.mutate()}>
           <RefreshCw size={15} />
         </IconButton>
-        {/* The renewal leads when the sign-in is gone or ending. */}
-        <HostSignInButton variant={state === 'disconnected' || expiry ? 'primary' : 'secondary'} startNow={reconnect} onStarted={dropReconnect} />
+        {renew}
       </SettingsRow>
       {expiry ? (
         <li className="px-5 py-3">
@@ -144,7 +196,7 @@ function HostLoginGroup() {
  * The add form's state, shared by the settings dialog and the onboarding card: name, then method.
  * Guided login is driven by the server with visible steps; pasted secrets are submitted as-is.
  */
-function useAddAccountForm({ onCreated, onGuided }: { onCreated: () => void; onGuided: (login: ClaudeLoginStatusDto) => void }) {
+function useAddAccountForm({ onCreated, onGuided }: { onCreated: () => void; onGuided: (login: ClaudeLoginStatusDto, label: string) => void }) {
   const t = useTranslate()
   const create = useCreateClaudeAccount()
   const start = useStartClaudeLogin()
@@ -154,7 +206,7 @@ function useAddAccountForm({ onCreated, onGuided }: { onCreated: () => void; onG
 
   const submit = () => {
     if (mode === 'paste') create.mutate({ label: label.trim(), token: token.trim() }, { onSuccess: onCreated })
-    else start.mutate({ label: label.trim() }, { onSuccess: onGuided })
+    else start.mutate({ label: label.trim() }, { onSuccess: (login) => onGuided(login, label.trim()) })
   }
 
   const modes = [
@@ -162,7 +214,7 @@ function useAddAccountForm({ onCreated, onGuided }: { onCreated: () => void; onG
     { value: 'paste' as const, label: t('claudeAccounts.mode.paste'), hint: t('claudeAccounts.mode.paste.hint') },
   ]
   const pending = create.isPending || start.isPending
-  const failure = errorOf(create.error) ?? errorOf(start.error)
+  const failure = refusalOf(create.error) ?? refusalOf(start.error)
   const submitLabel = pending
     ? t('claudeAccounts.create.pending')
     : mode === 'paste'
@@ -207,33 +259,48 @@ function useAddAccountForm({ onCreated, onGuided }: { onCreated: () => void; onG
     </>
   )
 
-  return { submit, pending, submitLabel, fields, ready: Boolean(label.trim()) && (mode === 'guided' || Boolean(token.trim())) }
+  /** What a window of larger screens holds instead: the hints behind their icon, then what the chosen way asks for. */
+  const windowed = (
+    <>
+      <Field label={t('claudeAccounts.label.label')} explain={t('claudeAccounts.label.hint')} value={label} onChange={(event) => setLabel(event.target.value)} maxLength={60} autoFocus required />
+      <ChoiceList label={t('claudeAccounts.mode.label')} value={mode} onChange={setMode}
+        options={[{ value: 'guided', label: t('claudeAccounts.mode.guided'), icon: <LogIn size={16} /> }, { value: 'paste', label: t('claudeAccounts.mode.paste'), icon: <KeyRound size={16} /> }]} />
+      {mode === 'guided' ? <RowCause tone="info">{t('claudeAccounts.guided.explain')}</RowCause> : (
+        <>
+          <PasswordField label={t('claudeAccounts.token.label')} name="token" explain={t('claudeAccounts.token.hint')} value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" required />
+          <RowCause tone="info" command={{ code: 'claude setup-token', label: t('claudeAccounts.token.command') }}>{t('claudeAccounts.token.howto')}</RowCause>
+        </>
+      )}
+      {failure ? <RowCause live tone="critical">{failure}</RowCause> : null}
+    </>
+  )
+  const missing = !label.trim() ? { text: t('signIn.nameAccount') } : mode === 'paste' && !token.trim() ? { text: t('claudeAccounts.token.missing'), field: 'token' } : null
+
+  return { submit, pending, submitLabel, fields, windowed, missing, ready: Boolean(label.trim()) && (mode === 'guided' || Boolean(token.trim())) }
 }
 
 /** The add form in a window; a guided sign-in hands over to its own window. */
-function AddAccountDialog({ onClose, onGuided }: { onClose: () => void; onGuided: (login: ClaudeLoginStatusDto) => void }) {
+function AddAccountDialog({ onClose, onGuided }: { onClose: () => void; onGuided: (login: ClaudeLoginStatusDto, label: string) => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const form = useAddAccountForm({ onCreated: onClose, onGuided })
   return (
     <FormDialog
       open
       onOpenChange={(open) => { if (!open) onClose() }}
       title={t('claudeAccounts.create.title')}
-      hint={t('claudeAccounts.guided.explain')}
+      hint={phone ? t('claudeAccounts.guided.explain') : undefined}
       submitLabel={form.submitLabel}
       busy={form.pending}
       submitDisabled={!form.ready}
+      missing={form.missing}
       onSubmit={form.submit}
     >
-      {form.fields(false)}
+      {phone ? form.fields(false) : form.windowed}
     </FormDialog>
   )
 }
 
-/**
- * The guided sign-in of a new account. Only its own Cancel or Close ends it: Cancel also stops
- * the CLI, which a stray click outside would not.
- */
 /** The add form as a card, for onboarding: the guided sign-in follows in place. */
 export function AddAccountCard({ onClose }: { onClose: () => void }) {
   const t = useTranslate()
@@ -266,18 +333,26 @@ export function AddAccountCard({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** What is known of a subscription's usage, in words, and whether it answered. */
+function useUsageWords(accountId: string | null): { text: string; answers: boolean } {
+  const t = useTranslate()
+  const { data: usage, error, isPending } = useAgentUsage('claude', accountId !== null, accountId)
+  const windows = usage ? busiestWindows(usage) : []
+  return {
+    answers: usage !== undefined && !error,
+    text: error
+      ? t('claudeAccounts.usage.unreadable')
+      : isPending
+        ? t('claudeAccounts.usage.reading')
+        : windows.length > 0
+          ? windows.map((window) => `${window.label} ${Math.round(window.utilization * 100)} %`).join(' · ')
+          : t('claudeAccounts.usage.none'),
+  }
+}
+
 /** Subscription usage beside the account's date: the reason to keep several accounts. */
 function AccountUsage({ accountId }: { accountId: string }) {
-  const t = useTranslate()
-  const { data: usage, error, isPending } = useAgentUsage('claude', true, accountId)
-  const windows = usage ? busiestWindows(usage) : []
-  const text = error
-    ? t('claudeAccounts.usage.unreadable')
-    : isPending
-      ? t('claudeAccounts.usage.reading')
-      : windows.length > 0
-        ? windows.map((window) => `${window.label} ${Math.round(window.utilization * 100)} %`).join(' · ')
-        : t('claudeAccounts.usage.none')
+  const { text } = useUsageWords(accountId)
   return (
     <span className="text-ink-soft">
       <Gauge size={12} className="mr-1 inline align-[-2px]" />
@@ -315,25 +390,11 @@ function AccountRow({ account }: { account: ClaudeAccount }) {
     )
   }
 
-  return (
-    <SettingsRow
-      icon={<IdCard size={16} />}
-      title={<>
-        <span className="truncate">{account.label}</span>
-        <Badge icon={<KeyRound size={11} />}>
-          {account.kind === 'apiKey' ? t('claudeAccounts.kind.apiKey') : t('claudeAccounts.kind.oauth')}
-        </Badge>
-      </>}
-      detail={<>
-        <span>{t('claudeAccounts.updatedAt', { date: formatDateTime(account.updatedAt) })}</span>
-        {account.kind === 'oauth' ? <> · <AccountUsage accountId={account.id} /></> : null}
-      </>}
-    >
-      <IconButton label={t('claudeAccounts.action.edit')} onClick={openEdit}><Pencil size={15} /></IconButton>
-      <IconButton label={t('claudeAccounts.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">
-        <Trash2 size={15} />
-      </IconButton>
-
+  const subscription = account.kind === 'oauth'
+  const phone = usePhoneLayout()
+  const usage = useUsageWords(subscription && !phone ? account.id : null)
+  const dialogs = (
+    <>
       <FormDialog
         open={editing}
         onOpenChange={setEditing}
@@ -360,7 +421,7 @@ function AccountRow({ account }: { account: ClaudeAccount }) {
           onChange={(event) => setToken(event.target.value)}
           autoComplete="off"
         />
-        {errorOf(update.error) ? <Banner>{errorOf(update.error)}</Banner> : null}
+        {refusalOf(update.error) ? <Banner>{refusalOf(update.error)}</Banner> : null}
       </FormDialog>
 
       <ConfirmDialog
@@ -373,7 +434,52 @@ function AccountRow({ account }: { account: ClaudeAccount }) {
         onConfirm={() => remove.mutate(account.id)}
       >
         {t('claudeAccounts.delete.body')}
+        {!phone && refusalOf(remove.error) ? <RowCause live tone="critical">{refusalOf(remove.error)}</RowCause> : null}
       </ConfirmDialog>
+    </>
+  )
+
+  if (!phone) {
+    const actions = (Item: typeof MenuItem | typeof ContextMenuItem) => <>
+      <Item icon={<Pencil size={16} />} onSelect={openEdit}>{t('claudeAccounts.action.edit')}</Item>
+      <Item icon={<Trash2 size={16} />} tone="critical" onSelect={() => setConfirming(true)}>{t('claudeAccounts.action.delete')}</Item>
+    </>
+    return <>
+      <ListRow
+        icon={subscription ? <IdCard size={16} /> : <KeyRound size={16} />}
+        title={account.label}
+        tag={<>
+          <Tag>{t(`claudeAccounts.kind.${account.kind}`)}</Tag>
+          {/* Said of what answered just now: nothing tries a key before a conversation does. */}
+          {usage.answers ? <Tag tone="positive">{t('accounts.status.ready')}</Tag> : null}
+        </>}
+        detail={`${subscription ? usage.text : t('claudeAccounts.kind.apiKey.billed')} · ${t('claudeAccounts.updatedAt', { date: formatDate(account.updatedAt, { day: 'numeric', month: 'long', year: 'numeric' }) })}`}
+        menu={actions(ContextMenuItem)}
+        trailing={<Menu trigger={<IconButton size="sm" label={t('accounts.actions', { label: account.label })}><Ellipsis size={16} /></IconButton>}>{actions(MenuItem)}</Menu>}
+      />
+      {dialogs}
+    </>
+  }
+
+  return (
+    <SettingsRow
+      icon={<IdCard size={16} />}
+      title={<>
+        <span className="truncate">{account.label}</span>
+        <Badge icon={<KeyRound size={11} />}>
+          {account.kind === 'apiKey' ? t('claudeAccounts.kind.apiKey') : t('claudeAccounts.kind.oauth')}
+        </Badge>
+      </>}
+      detail={<>
+        <span>{t('claudeAccounts.updatedAt', { date: formatDateTime(account.updatedAt) })}</span>
+        {account.kind === 'oauth' ? <> · <AccountUsage accountId={account.id} /></> : null}
+      </>}
+    >
+      <IconButton label={t('claudeAccounts.action.edit')} onClick={openEdit}><Pencil size={15} /></IconButton>
+      <IconButton label={t('claudeAccounts.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">
+        <Trash2 size={15} />
+      </IconButton>
+      {dialogs}
     </SettingsRow>
   )
 }

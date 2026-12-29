@@ -30,7 +30,7 @@ export function Section({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className={cx('flex items-baseline gap-2', said && 'phone:hidden')}>
-        <span className="shrink-0 text-[0.6875rem] font-medium tracking-wide text-ink-faint uppercase">
+        <span className="shrink-0 text-[0.6875rem] font-medium tracking-wide text-ink-faint uppercase roomy:font-normal roomy:tracking-normal roomy:normal-case">
           {label}
         </span>
         {hint ? (

@@ -12,9 +12,9 @@ import { CLI_DEFAULT_CHOICE, contextMeta, type SettingsContext, type SettingsMod
  * it is safe: none carries a tone, and the mode never leaves the composer.
  */
 const NAMED: Record<Exclude<AcpOption['role'], 'other'>, { label: MessageKey; icon: ReactElement }> = {
-  model: { label: 'composer.setting.model', icon: <Sparkles size={15} /> },
-  effort: { label: 'composer.setting.effort', icon: <Brain size={15} /> },
-  mode: { label: 'composer.setting.mode', icon: <Compass size={15} /> },
+  model: { label: 'composer.setting.model', icon: <Sparkles size={15} className="roomy:size-4" /> },
+  effort: { label: 'composer.setting.effort', icon: <Brain size={15} className="roomy:size-4" /> },
+  mode: { label: 'composer.setting.mode', icon: <Compass size={15} className="roomy:size-4" /> },
 }
 
 type AcpSettingsContext =
@@ -73,7 +73,7 @@ function optionGroup(ctx: AcpSettingsContext, option: AcpOption): SettingGroup {
   const chosen = chosenValue(config, option)
   const value = typeof chosen === typeof option.current ? String(chosen) : CLI_DEFAULT
   const heading = option.role === 'other'
-    ? { key: `option:${option.id}`, label: option.name, icon: <Settings2 size={15} /> }
+    ? { key: `option:${option.id}`, label: option.name, icon: <Settings2 size={15} className="roomy:size-4" /> }
     : { key: option.role, label: t(NAMED[option.role].label), icon: NAMED[option.role].icon }
   return setting({
     ...heading,

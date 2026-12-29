@@ -14,7 +14,7 @@ The panel opens beside the conversation, with the panel button in the conversati
 
 ![The Files tab: explorer on the left, an open file in the editor, changed files marked](screenshot:panel-files)
 
-The panel can sit beside the thread or over it ({{ui:panel.dock}}, {{ui:panel.expand}}), take the full screen ({{ui:panel.fullscreen.enter}}), and be resized by dragging its edge.
+The panel can sit beside the thread or over it ({{ui:panel.dock}}, {{ui:panel.expand}}), take the full screen ({{ui:panel.fullscreen.enter}}), and be resized by dragging its edge: a double click on that edge switches between the standard and the large width, and the width you choose holds for every tab.
 
 ## Find and manage files
 
@@ -33,11 +33,11 @@ Symbolic links inside the working folder open normally; one that leads outside i
 
 ### Switch folder
 
-The folder name under the panel title opens a switcher. {{ui:panel.folder.session}} (or {{ui:panel.folder.project}} from a project view) is the default. It also lists {{ui:panel.folder.attached}} (see [projects](projects.md#folders-beyond-the-repository)) and {{ui:panel.folder.recent}}, and {{ui:panel.folder.open}} browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off {{ui:files.outside.title}} in {{ui:settings.title}} › {{ui:settings.section.files}}, only the project's folders remain: {{ui:panel.folder.open}} and {{ui:panel.folder.recent}} disappear.
+The folder name at the top of {{ui:panel.tab.files}} (under the title on a phone) opens a switcher. {{ui:panel.folder.session}} (or {{ui:panel.folder.project}} from a project view) is the default. It also lists {{ui:panel.folder.attached}} (see [projects](projects.md#folders-beyond-the-repository)) and {{ui:panel.folder.recent}}, and {{ui:panel.folder.open}} browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off {{ui:files.outside.title}} in {{ui:settings.title}} › {{ui:settings.section.files}}, only the project's folders remain: {{ui:panel.folder.open}} and {{ui:panel.folder.recent}} disappear.
 
 ### Find a file on your computer
 
-In the Desktop app, right-click a file in the tree or open {{ui:editor.tabs.actions}} for the active tab. Choose {{ui:native.revealExplorer}} on Windows or {{ui:openWith.revealFinder}} on macOS to select it. On Linux, {{ui:native.parent}} opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
+In the Desktop app, right-click a file in the tree or open {{ui:toolbar.more}} for the file shown. Choose {{ui:native.revealExplorer}} on Windows or {{ui:openWith.revealFinder}} on macOS to select it. On Linux, {{ui:native.parent}} opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
 
 For a folder, the action opens it directly. The folder menu at the top of {{ui:panel.tab.files}} follows the folder on display. The project settings, linked folders, worktree list and terminal tab menu each open their own location. Search results and Git changes can also show the file on disk. A Git snapshot may differ from that file.
 
@@ -46,7 +46,7 @@ For a folder, the action opens it directly. The folder menu at the top of {{ui:p
 Click a file to open it in a tab of the editor. {{ui:editor.tabs.open}} lists the open tabs; {{ui:editor.tabs.closeOthers}} and {{ui:editor.tabs.closeAll}} tidy them.
 
 - **Save** with {{ui:editor.save}} or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.
-- **Find and replace** with {{ui:editor.find}}; {{ui:editor.wrap}} wraps long lines; the position at the bottom opens {{ui:editor.goToLine}}.
+- **Find and replace** with {{ui:editor.find}}; {{ui:editor.wrap}} wraps long lines; {{ui:editor.goToLine}} takes you there. All are in the {{ui:toolbar.more}} menu, at the bottom of the editor on a computer, where the position also opens {{ui:editor.goToLine}}.
 - Markdown and SVG files toggle between {{ui:editor.view.preview}} and {{ui:editor.view.source}}. Images, PDFs, audio, video and 3D models open in a viewer.
 - Click or tap an image preview, including an SVG, to open it full screen. Zoom with the mouse wheel or by spreading two fingers, then drag to pan. On a computer, **1:1** shows the image at actual size.
 - A file that is not UTF-8 text opens read-only so its characters are not altered.
@@ -66,15 +66,15 @@ Drafts are kept on the device until saved, and a button lists the saved drafts o
 
 The {{ui:panel.tab.git}} tab works on the repository of the current folder. If the folder is not a repository, it offers {{ui:git.init.action}}.
 
-The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons {{ui:git.action.fetch}}, {{ui:git.action.pull}}, {{ui:git.action.push}} (or {{ui:git.action.publish}} for a new branch) and the menu {{ui:git.action.more}} (pull with merge or rebase, force push with lease, stash) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
+On a computer it sorts the repository into four tabs: {{ui:git.changes.title}}, {{ui:git.graph.title}}, {{ui:git.branches.title}} and {{ui:git.stash.title}}. The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons {{ui:git.action.fetch}}, {{ui:git.action.pull}}, {{ui:git.action.push}} (or {{ui:git.action.publish}} for a new branch) and the menu {{ui:git.action.more}} (pull with merge or rebase, stash, force push with lease) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
 
 ![The Git tab: changes, branches and stashes beside the commit graph and a diff](screenshot:panel-git)
 
 ### Commit changes
 
-1. Under {{ui:git.changes.title}}, open a file to read its diff. {{ui:git.changes.stage}} and {{ui:git.changes.unstage}} move files between {{ui:git.changes.unstaged}} and {{ui:git.changes.staged}}; {{ui:git.changes.discard}} throws a file's changes away, with confirmation.
-2. Write the {{ui:git.commit.message}}, then click {{ui:git.commit.submit}} (or {{ui:git.commit.submitAll}} when nothing is staged). <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
-3. {{ui:git.commit.amend}} rewrites the last commit instead.
+1. Under {{ui:git.changes.title}}, read the files: on a computer their lines follow one another under the list (beside it in a wide panel) and a click on a file takes you to its own; on a phone, a tap opens its diff. {{ui:git.changes.putIn}} chooses a file, and the list then tells {{ui:git.changes.in}} from {{ui:git.changes.out}}; {{ui:git.changes.takeOut}} removes it. {{ui:git.changes.discard}} throws a file's changes away, with confirmation.
+2. Write the {{ui:git.commit.message}}, then click the button beside it. It commits the files you chose, or all of them when you chose none. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
+3. {{ui:git.commit.amend}}, in {{ui:git.action.more}}, rewrites the last commit instead.
 
 During a merge, rebase, cherry-pick or revert, a banner lists the files in conflict. Fix them, mark each with {{ui:git.changes.resolve}}, then {{ui:git.operation.continue}} or {{ui:git.operation.abort}}.
 
@@ -84,7 +84,7 @@ During a merge, rebase, cherry-pick or revert, a banner lists the files in confl
 
 ### Read the history
 
-The commit graph draws branches and merges, for {{ui:git.graph.current}} or {{ui:git.graph.all}}. Search with {{ui:git.graph.search}}, select a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it ({{ui:git.commits.reset.soft}}, {{ui:git.commits.reset.mixed}} or {{ui:git.commits.reset.hard}}, the last discarding uncommitted work for good). On a narrow panel, {{ui:git.graph.title}} and {{ui:git.graph.work}} switch between the two halves.
+{{ui:git.graph.title}} ({{ui:panel.tab.history}} on a phone) draws branches and merges, for {{ui:git.graph.current}} or {{ui:git.graph.all}}. Search with {{ui:git.graph.search}}: commits that do not match fade. Click a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it ({{ui:git.commits.reset.soft}}, {{ui:git.commits.reset.mixed}} or {{ui:git.commits.reset.hard}}, the last discarding uncommitted work for good).
 
 ### What the agent wrote
 
@@ -103,7 +103,7 @@ Each citation waits above the composer with a field for an optional comment: sev
 
 A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository. For a colleague's work, see [Review GitHub pull requests](review-pull-requests.md).
 
-1. Click {{ui:review.title}} on the turn's line in the thread, or {{ui:review.launch.action}} in the worktree bar above it. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
+1. Click {{ui:review.title}} on the turn's line in the thread, or {{ui:review.launch.action}} in the conversation's header. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
 2. Choose who reads: CLI, model and account. The review uses that account's quota, so Sillage never starts one by itself.
 3. The guide opens in the {{ui:panel.tab.git}} tab when it is ready, and you get a notification if you left the conversation.
 

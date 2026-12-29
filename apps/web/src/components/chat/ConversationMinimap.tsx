@@ -83,8 +83,9 @@ export function ConversationMinimap({
       ref={nav}
       aria-label={t('minimap.nav.label')}
       className={cx(
-        'pointer-events-none absolute top-1/2 left-5 z-10 hidden -translate-y-1/2',
-        // Match the thread's reserved gutter breakpoint so the rail never overlaps text.
+        'pointer-events-none absolute top-1/2 left-5 z-10 hidden -translate-y-1/2 roomy:left-1 roomy:@min-[47.5rem]:left-5',
+        // Match the thread's reserved gutter breakpoint so the rail never overlaps text. On a wide
+        // screen it goes to the edge of that gutter until the prose has a margin of its own.
         '@min-[40rem]:flex',
       )}
       /**

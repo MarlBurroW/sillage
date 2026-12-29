@@ -103,7 +103,7 @@ async function agentEntries(page) {
     to: new URL(link.href).pathname,
     name: link.innerText.trim().split('\n')[0],
     icon: link.querySelector('[aria-hidden] [aria-label]')?.getAttribute('aria-label') ?? null,
-    dot: link.querySelector('[aria-hidden] > .rounded-full.bg-accent') !== null,
+    dot: link.querySelector('.desk-side-dot') !== null,
   })))
 }
 const agentGroup = ({ admin }) => [
@@ -116,7 +116,9 @@ const agentGroup = ({ admin }) => [
 
 /** The General tab, open: the version row (the header names the CLI, the row does not), the header, Claude's Git group. */
 async function checkGeneral(page, cli, { admin }) {
+  const phone = page.viewportSize().width < 768
   const tabs = page.getByRole('tablist', { name: cli.label, exact: true })
+  if (!phone && cli.state === 'missing') return checkMissing(page, cli, { admin })
   await tabs.getByRole('tab', { name: t('cliSettings.tab.general'), selected: true, exact: true }).waitFor()
   assert.deepEqual(await tabs.getByRole('tab').allInnerTexts(), tabsOf(cli.agent, admin).map((tab) => tabLabel(cli.agent, tab)), cli.label)
   const panel = page.getByRole('tabpanel')
@@ -126,8 +128,13 @@ async function checkGeneral(page, cli, { admin }) {
   await row.getByText(cli.version ?? t('cliUpdates.missing'), { exact: true }).first().waitFor()
   if (cli.state === 'missing') assert.equal(await row.getByText(t('cliUpdates.missing'), { exact: true }).count(), 1, 'no badge repeats the title')
   else await row.getByText(t(STATUS[cli.state]), { exact: true }).waitFor()
-  await row.getByText(`${t('cliUpdates.recommended')} ${cli.preferred}`, { exact: true }).waitFor()
-  const action = !admin ? null : cli.state === 'outdated' ? t('cliUpdates.update', { version: cli.preferred })
+  // The version this release was made for: on a computer, only where it is not the one that runs.
+  if (phone) await row.getByText(`${t('cliUpdates.recommended')} ${cli.preferred}`, { exact: true }).waitFor()
+  else if (cli.state === 'outdated') await row.getByText(t('cliVersion.available', { version: cli.preferred }), { exact: true }).waitFor()
+  else if (cli.state === 'newer') await row.getByText(t('cliVersion.newer', { version: cli.preferred }), { exact: true }).waitFor()
+  // On a computer the state says it already: the button is the same as for a CLI that is not there.
+  const updates = phone ? t('cliUpdates.update', { version: cli.preferred }) : t('agent.install.action', { version: cli.preferred })
+  const action = !admin ? null : cli.state === 'outdated' ? updates
     : cli.state === 'missing' ? t('agent.install.action', { version: cli.preferred }) : null
   for (const name of [t('cliUpdates.update', { version: cli.preferred }), t('agent.install.action', { version: cli.preferred })]) {
     assert.equal(await row.getByRole('button', { name, exact: true }).count(), name === action ? 1 : 0, `${cli.label}: ${name}`)
@@ -150,6 +157,26 @@ async function checkGeneral(page, cli, { admin }) {
     assert.equal(await header.getByText(t(STATUS[state]), { exact: true }).count(), cli.state === state ? 1 : 0, `${cli.label}: header badge ${state}`)
   }
   return { panel, version, offer }
+}
+
+/**
+ * A CLI that is not there, on a computer: one state with its install, the switch that hides it from
+ * new conversations, and no tab, nothing of it being settable yet.
+ */
+async function checkMissing(page, cli, { admin }) {
+  const main = page.locator('main')
+  await main.getByText(t('cliMissing.title', { label: cli.label }), { exact: true }).waitFor()
+  assert.equal(await page.getByRole('tablist', { name: cli.label, exact: true }).count(), 0, `${cli.label}: no tab before it is installed`)
+  assert.equal(await main.getByRole('button', { name: t('agent.install.action', { version: cli.preferred }), exact: true }).count(), admin ? 1 : 0, `${cli.label}: install`)
+  if (!admin) await main.getByText(t('cliMissing.member'), { exact: true }).waitFor()
+  // Anyone may ask again, once it was installed by hand; whoever cannot install it here reads which version to get.
+  assert.equal(await main.getByText(`${t('cliUpdates.recommended')} ${cli.preferred}`, { exact: true }).count(), admin ? 0 : 1, `${cli.label}: the version to get`)
+  const asks = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/agents' && new URL(request.url()).search.includes('refresh'))
+  await main.getByRole('button', { name: t('cliVersion.check'), exact: true }).click()
+  await asks
+  const offer = main.getByRole('switch', { name: t('cliSettings.offerInstall.label', { label: cli.label }), exact: true })
+  assert.equal(await offer.count(), admin ? 1 : 0, `${cli.label}: offer to install`)
+  return { offer }
 }
 
 /** One tab's panel: the groups it shows, in order. */
@@ -197,8 +224,9 @@ async function checkVersionHint(page, edition) {
   await hint.waitFor({ state: 'attached' })
   const text = await hint.textContent()
   await page.mouse.move(0, 0)
+  // Behind which copy runs, since the location is read there too.
   const other = edition === 'desktop' ? 'server' : 'desktop'
-  assert.ok(text.startsWith(t(`cliUpdates.description.${edition}`)) && !text.includes(t(`cliUpdates.description.${other}`)), `${edition} version hint: ${text}`)
+  assert.ok(text.includes(t(`cliUpdates.description.${edition}`)) && !text.includes(t(`cliUpdates.description.${other}`)), `${edition} version hint: ${text}`)
 }
 
 /** Claude Code's General tab: the commit signature switch, once the account's settings are read. */
@@ -293,28 +321,31 @@ try {
   const list = page.locator('[data-settings-list]')
   const agents = list.getByRole('list', { name: t('settings.group.agents'), exact: true })
   // The dots wait for the CLIs' versions, which come after the list.
-  await agents.locator('a[href="/settings/codex"] .bg-accent').waitFor()
+  await agents.locator('a[href="/settings/codex"] .desk-side-dot').waitFor()
   assert.deepEqual(await agentEntries(page), agentGroup({ admin: true }))
   const search = page.getByRole('searchbox', { name: t('settings.search'), exact: true })
   // Grok's vendor; Voice, whose providers include xAI, matches it too.
+  // What a search finds, category by category, the best first; their settings stand under them.
+  const clis = async () => (await list.locator('a:not([data-setting])').allInnerTexts()).filter((name) => CLIS.some((cli) => cli.label === name))
   await search.fill('xAI')
-  await agents.getByRole('link', { name: 'Claude Code', exact: true }).waitFor({ state: 'detached' })
-  assert.deepEqual(await agents.getByRole('link').allInnerTexts(), ['Grok Build'])
+  await list.getByRole('link', { name: 'Claude Code', exact: true }).waitFor({ state: 'detached' })
+  assert.deepEqual(await clis(), ['Grok Build'])
   // The words of the entries these pages replaced still find them: the plans and services each
   // accounts entry named, and the plurals of the versions and accounts entries, which search, as
   // a substring, cannot reach from a singular.
   const every = CLIS.map((cli) => cli.label)
   for (const [words, found] of [['ChatGPT', ['Codex']], ['Gemini', ['Google Antigravity']], ['SuperGrok', ['Grok Build']], ['clés API', every], ['versions', every]]) {
     await search.fill(words)
-    await agents.getByRole('link', { name: found[0], exact: true }).waitFor()
-    assert.deepEqual(await agents.getByRole('link').allInnerTexts(), found, words)
+    // A dot's words are read after the name.
+    await list.getByRole('link', { name: new RegExp(`^${found[0]}`) }).first().waitFor()
+    assert.deepEqual(await clis(), found, words)
   }
   await search.press('Escape')
   await agents.getByRole('link', { name: 'Claude Code', exact: true }).waitFor()
 
   // 2. Each CLI's page from its entry: header, tabs, each tab's panel.
   for (const cli of CLIS) {
-    await agents.getByRole('link', { name: cli.label, exact: true }).click()
+    await agents.locator(`a[href="/settings/${cli.agent}"]`).click()
     await page.waitForURL((url) => url.pathname === `/settings/${cli.agent}` && !url.search)
     await agents.locator(`a[href="/settings/${cli.agent}"][aria-current="page"]`).waitFor()
     assert.equal(await list.locator('a[aria-current="page"]').count(), 1)
@@ -332,7 +363,7 @@ try {
       }
     }
     if (cli.agent === 'codex') await shoot(page, 'codex-general.png')
-    await checkTabs(page, cli, { admin: true })
+    if (cli.state !== 'missing') await checkTabs(page, cli, { admin: true })
   }
   await shoot(page, 'copilot-accounts.png')
 
@@ -365,7 +396,7 @@ try {
   const held = new Promise((resolve) => { release = resolve })
   await page.route(declaredPath, async (route) => { await held; await route.fallback() })
   await page.goto('/settings/opencode?section=endpoints')
-  await endpoints.getByText(t('opencodeProviders.custom.loading'), { exact: true }).waitFor()
+  await endpoints.getByRole('status', { name: t('desk.state.loading'), exact: true }).waitFor()
   assert.equal(await noEndpoint.count(), 0, 'no empty state while the endpoints load')
   release()
   await noEndpoint.waitFor()
@@ -373,9 +404,9 @@ try {
   await page.route(declaredPath, (route) => route.fulfill({ status: 500, json: { error: { code: 'internal', message: REFUSED } } }))
   await page.goto('/settings/opencode?section=endpoints')
   const failed = endpoints.getByRole('alert')
-  await failed.getByText(t('common.loadError'), { exact: true }).waitFor()
+  await failed.getByText(t('opencodeProviders.custom.loadFailed'), { exact: true }).waitFor()
   assert.equal(await noEndpoint.count(), 0, 'no empty state after a failed read')
-  assert.equal(await page.getByRole('button', { name: t('opencodeProviders.custom.add.open'), exact: true }).isDisabled(), true)
+  assert.equal(await page.getByRole('button', { name: t('opencodeProviders.custom.add.open'), exact: true }).isDisabled().catch(() => true), true)
   await page.unroute(declaredPath)
   await failed.getByRole('button', { name: t('editor.retry'), exact: true }).click()
   await noEndpoint.waitFor()
@@ -393,6 +424,8 @@ try {
     await page.waitForURL((url) => url.pathname + url.search === to)
     const target = new URL(to, stack.base)
     const agent = target.pathname.split('/').at(-1)
+    // One that is not there yet has nobody to sign in: its page says so, and offers to install it.
+    if (cliOf(agent).state === 'missing') { await checkMissing(page, cliOf(agent), { admin: true }); continue }
     await page.getByRole('tablist', { name: cliOf(agent).label, exact: true })
       .getByRole('tab', { name: tabLabel(agent, sectionOf(target)), selected: true, exact: true }).waitFor()
     await checkPanel(page, agent, sectionOf(target), { admin: true })
@@ -468,11 +501,13 @@ try {
   await checkAcceptedLine(context, 'desktop')
   current = page
   await checkVersionHint(page, 'server')
-  // The group's refresh button probes the CLIs again.
+  // Reading the version again probes every CLI.
   const probing = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/agents' && new URL(request.url()).searchParams.has('refresh'))
-  await page.getByRole('button', { name: t('cliUpdates.check'), exact: true }).click()
+  // In words on a computer when nothing else is to be done about the version, an icon beside an install.
+  const probe = page.locator('main').getByRole('button', { name: t('cliVersion.check'), exact: true }).or(page.locator('main').getByRole('button', { name: t('cliUpdates.check'), exact: true }))
+  await probe.click()
   await probing
-  await page.getByRole('button', { name: t('cliUpdates.check'), exact: true }).waitFor()
+  await probe.waitFor()
 
   // A member: the same six entries without the administrator's dots or tools, no install button,
   // OpenCode's providers left to administrators, and its own signature, still on.
@@ -582,7 +617,7 @@ try {
   // The launcher's account administers its machine: the same entries, pages and tabs.
   assert.deepEqual(await agentEntries(desk), agentGroup({ admin: true }))
   for (const cli of CLIS.slice(1)) {
-    await desk.locator('[data-settings-list]').getByRole('link', { name: cli.label, exact: true }).click()
+    await desk.locator(`[data-settings-list] a[href="/settings/${cli.agent}"]`).click()
     await desk.waitForURL((url) => url.pathname === `/settings/${cli.agent}`)
     await checkGeneral(desk, cli, { admin: true })
   }

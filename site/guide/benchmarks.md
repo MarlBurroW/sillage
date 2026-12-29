@@ -19,14 +19,16 @@ no variant learns from another. Costs multiply: variants times runs per variant.
 ## Launch a benchmark
 
 1. Choose **Benchmarks** in the rail (in its **More** menu unless you keep it in
-   view), then **New benchmark**.
+   view). The page lists your benchmarks and finds them by name, prompt or variant.
+   Click **New benchmark**.
 2. Give it a **Name** and write the **Prompt**: the same request
    every variant receives. Say what to produce and where.
 3. Optionally add **Starting files**: files every run receives with the prompt, as
    attachments of its first message. Pictures, such as a reference image, show under the prompt
    on the benchmark's page.
-4. Under **Variants**, add one row per configuration to compare: the CLI, the
-   model and the effort. Vary one thing at a time to read the result.
+4. Under **Variants**, add one variant per configuration to compare: the CLI, the
+   model and the effort. Click a variant to set or name it. Vary one thing at a time to read the
+   result.
    **Add models** adds several models at once, and **Presets**
    loads or saves a lineup. Drag variants to order them, or sort them by price, effort or CLI. A
    launch takes up to 12 variants, a benchmark holds up to 24.
@@ -37,6 +39,9 @@ no variant learns from another. Costs multiply: variants times runs per variant.
    exit code 0 means it passed, anything else that it failed. The final answer is in the file named
    by `SILLAGE_RESPONSE_FILE`.
 7. Click **Launch the benchmark**.
+
+You can leave the form to read a session or another benchmark: what you wrote is there when you come
+back, until you reload Sillage. On a computer, **Start over** empties it.
 
 > [!NOTE]
 > Runs are unattended. A permission mode that asks blocks the run until you answer in its
@@ -56,31 +61,33 @@ comparisons, and optionally the prompt and the check script.
 
 ## Read the results
 
-The benchmark's page has tabs:
+On a computer, the benchmark's page opens on **Compare** as soon as one run is
+over. Its tabs:
 
 - **Measurements**: a table with, for each variant, the median over its successful
   runs of **Duration**, **First text**, tokens in and out,
   cache reads and writes, **Cost**, tool calls, tool errors and characters, and
   the check's pass rate. A dash means the CLI reported nothing, not zero. Cost is the API
   equivalent from public prices: on a subscription it is not a charge. Sort by any measure.
-- **Chart**: one measure at a time across the variants: bars for the median, dots
-  for the individual runs.
-- History, which appears after **Rerun**: the earlier runs of the same benchmark.
+- **Chart**: one chart per measure, with every variant: bars for the median, dots
+  for the individual runs. On a phone, one measure at a time.
+- **History**, which appears after **Rerun**: the earlier runs of the same benchmark.
   **Rerun** launches the benchmark again as it was, same prompt, files, script and
   variants, so you can see how a new CLI release changes the result.
 - **Compare**, once there are two variants or more: pick two to four variants and
-  compare them measure by measure against a baseline, with the winner of each measure. **Save the comparison** keeps a
-  comparison with the benchmark: the shared page features it and the slideshow gives it a slide.
-  A benchmark keeps up to 8.
+  compare them measure by measure against a baseline, with the winner of each measure. The keys
+  above the columns add or remove a variant, and a column's menu makes it the baseline.
+  **Save the comparison** keeps a comparison with the benchmark: the shared page features it
+  and the slideshow gives it a slide. A benchmark keeps up to 8.
 
-**Export the results** downloads the results, **Measurements as CSV** or
-**Everything as JSON**. **Add a variant, for a model that came out since** adds a variant to a benchmark that
+In **More**, **Measurements as CSV** and **Everything as JSON** download the
+results. **Add a variant, for a model that came out since** adds a variant to a benchmark that
 exists, for a model that came out since: its runs are marked with the date they were added, since
 they may have run on another CLI release. **New benchmark from this one** starts a new benchmark from
 this one.
 
-Under the prompt, one line sums up how the benchmark runs. Beside it, **Variants**
-reorders, renames or removes variants, and **Settings** changes the runs per
+**Prompt and settings** recalls what was asked and how the benchmark runs (on a phone, at the top of
+**Measurements**). From there, **Variants** reorders, renames or removes variants, and **Settings** changes the runs per
 variant, the parallel runs and the maximum duration: more runs per variant queue new ones, even on a
 finished benchmark.
 

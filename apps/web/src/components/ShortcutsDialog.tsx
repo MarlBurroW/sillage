@@ -1,16 +1,20 @@
 import { useTranslate, type MessageKey } from '../lib/i18n'
-import { capOf, SHORTCUTS, setShortcutHelpOpen, useShortcutHelpOpen, type Shortcut, type ShortcutPlace } from '../lib/shortcuts'
+import { capOf, SHORTCUTS, setShortcutHelpOpen, useShortcutHelpOpen, type Shortcut, type ShortcutId, type ShortcutPlace } from '../lib/shortcuts'
 import { usePhoneLayout } from '../lib/viewport'
 import * as Sheet from './ui/Sheet'
 
 const PLACES: Record<ShortcutPlace, MessageKey> = {
   everywhere: 'shortcuts.place.everywhere',
   conversation: 'shortcuts.place.conversation',
+  terminal: 'shortcuts.place.terminal',
   lists: 'shortcuts.place.lists',
   windows: 'shortcuts.place.windows',
 }
 /** Side by side, about as tall as each other. */
-const COLUMNS: ShortcutPlace[][] = [['everywhere'], ['conversation'], ['lists', 'windows']]
+const COLUMNS: ShortcutPlace[][] = [['everywhere'], ['conversation', 'terminal'], ['lists', 'windows']]
+
+/** What only the pages of larger screens answer to. */
+const LARGER_ONLY: ReadonlySet<ShortcutId> = new Set(['openAside', 'save'])
 
 /** Every keyboard shortcut in one window, by place. Opened with ?, which also closes it, or from the palette. */
 export function ShortcutsDialog() {
@@ -24,7 +28,7 @@ export function ShortcutsDialog() {
       <Sheet.Body className={phone ? 'py-2' : undefined}>
         {phone ? (
           <dl className="flex flex-col">
-            {SHORTCUTS.map((shortcut) => <div key={shortcut.id} className="flex items-center justify-between gap-4 border-t border-line py-2 first:border-t-0">
+            {SHORTCUTS.filter(({ id, place }) => place !== 'terminal' && !LARGER_ONLY.has(id)).map((shortcut) => <div key={shortcut.id} className="flex items-center justify-between gap-4 border-t border-line py-2 first:border-t-0">
               <dt className="text-sm text-ink-soft">{t(shortcut.label)}</dt>
               <dd className="flex shrink-0 gap-1"><Keys of={shortcut} className="min-w-6 rounded border border-line bg-surface-high px-1.5 py-0.5 text-center font-sans text-xs text-ink" /></dd>
             </div>)}

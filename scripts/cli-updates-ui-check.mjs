@@ -24,8 +24,17 @@ const AGENTS = ['claude', 'codex', 'opencode', 'grok', 'antigravity', 'copilot']
 const LABELS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', grok: 'Grok Build', antigravity: 'Google Antigravity', copilot: 'GitHub Copilot' }
 /** Every state a version row or a CLI page's header can name. */
 const STATES = ['À jour', 'Mise à jour disponible', 'Version plus récente', 'Version non vérifiée', 'Non installé', 'Désactivé']
-/** The update dot (`UpdateDot`) at the corner of a settings entry's icon. */
-const DOT = '.rounded-full.bg-accent'
+/** The update dot at the corner of a settings entry's icon: `UpdateDot` on a phone, the Side part's own on a computer. */
+const DOT = '.rounded-full.bg-accent, .desk-side-dot'
+/** What a computer's version line says under the version, where a phone names the recommended one. */
+const DETAILS = {
+  'À jour': () => 'À jour',
+  'Mise à jour disponible': (version) => `La ${version} est la version vérifiée avec Sillage`,
+  'Version plus récente': (version) => `Sillage est vérifié avec la ${version}`,
+  'Version non vérifiée': () => 'Version non vérifiée',
+  'Désactivé': () => 'Désactivé',
+}
+const isPhone = (page) => page.viewportSize().width < 768
 
 async function start(profile) {
   const socket = createServer().listen(0, '127.0.0.1')
@@ -81,7 +90,9 @@ async function openCli(page, agent) {
   await menu.getByRole('link', { name: new RegExp(`^${LABELS[agent]}`) }).click()
   await page.waitForURL((url) => url.pathname === `/settings/${agent}`)
   await page.getByRole('heading', { name: LABELS[agent], exact: true }).waitFor()
-  await page.getByRole('tab', { name: 'Général', exact: true, selected: true }).waitFor()
+  // On a computer a CLI that is not there is one state with its install: it has no tab yet.
+  if (agent === 'grok' && !isPhone(page)) await page.locator('main').getByText(`${LABELS[agent]} n’est pas installé`, { exact: true }).waitFor()
+  else await page.getByRole('tab', { name: 'Général', exact: true, selected: true }).waitFor()
 }
 
 /** Another tab of the CLI's page, kept in the address so a link or a reload opens it again. */
@@ -93,9 +104,13 @@ async function cliTab(page, name, section) {
 }
 
 const versionGroup = (page) => page.locator('main').getByRole('region', { name: 'Version', exact: true })
-/** The version row no longer names its CLI (the page's header does): it is the row giving the recommended version. */
-const versionRow = (page) => versionGroup(page).getByRole('listitem').filter({ hasText: 'Version recommandée' })
+/** The version row no longer names its CLI (the page's header does): it is the row giving the recommended version, the group's first. */
+const versionRow = (page) => isPhone(page) ? versionGroup(page).getByRole('listitem').filter({ hasText: 'Version recommandée' }) : versionGroup(page).getByRole('listitem').first()
+/** Where the row says why and what is under way: in itself on a phone, under itself on a computer. */
+const versionWords = (page) => isPhone(page) ? versionRow(page) : versionGroup(page)
 const pageHeader = (page, agent) => page.getByRole('heading', { name: LABELS[agent], exact: true }).locator('xpath=ancestor::header[1]')
+/** The button that installs: a computer's says the version alone, its line saying already that one waits. */
+const updateTo = (page, version) => isPhone(page) ? `Mettre à jour vers ${version}` : `Installer ${version}`
 
 /**
  * What a CLI's General tab says of its version. `title` is what the row leads with (the installed
@@ -106,6 +121,7 @@ const pageHeader = (page, agent) => page.getByRole('heading', { name: LABELS[age
 async function checkVersion(page, agent, { title, badge = null, recommended, header, attention = null, actions = [], member = false }) {
   const head = pageHeader(page, agent)
   await head.getByText(header, { exact: true }).waitFor()
+  if (!isPhone(page)) return checkDeskVersion(page, agent, { title, badge, recommended, attention, actions, member })
   for (const state of STATES) assert.equal(await head.getByText(state, { exact: true }).count(), state === attention ? 1 : 0, `${agent} header: ${state}`)
   const row = versionRow(page)
   await row.getByText(`Version recommandée ${recommended}`, { exact: true }).waitFor()
@@ -124,6 +140,35 @@ async function checkVersion(page, agent, { title, badge = null, recommended, hea
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${agent} page overflows`)
 }
 
+/**
+ * The same facts as a computer gives them: the installed version, what that means under it, a tag
+ * only where there is something to know, and the way to read it all again always there.
+ */
+async function checkDeskVersion(page, agent, { title, badge, recommended, attention, actions, member }) {
+  const main = page.locator('main')
+  const install = actions.find((action) => action.startsWith('Installer') || action.startsWith('Mettre à jour'))
+  if (attention === 'Non installé') {
+    await main.getByText(`${LABELS[agent]} n’est pas installé`, { exact: true }).waitFor()
+    assert.equal(await page.getByRole('tablist', { name: LABELS[agent], exact: true }).count(), 0, `${agent}: no tab before it is installed`)
+    assert.equal(await main.getByRole('button', { name: `Installer ${recommended}`, exact: true }).count(), install ? 1 : 0, `${agent}: install`)
+    assert.equal(await page.getByRole('switch', { name: /^Proposer d'installer/ }).count(), member ? 0 : 1)
+  } else {
+    const row = versionRow(page)
+    await row.getByText(title, { exact: true }).first().waitFor()
+    const state = badge ?? 'Version non vérifiée'
+    await row.getByText(DETAILS[state](recommended), { exact: true }).first().waitFor()
+    for (const other of ['Mise à jour disponible', 'Version plus récente']) assert.equal(await row.getByText(other, { exact: true }).count(), badge === other ? 1 : 0, `${agent} tag: ${other}`)
+    assert.equal(await row.getByText(LABELS[agent], { exact: true }).count(), 0, 'The header names the CLI, not its version row')
+    // The information button of the group is there too: only what acts is counted.
+    const buttons = (await row.getByRole('button').evaluateAll((all) => all.map((one) => one.innerText.trim() || one.getAttribute('aria-label')))).filter((name) => name !== 'Version')
+    assert.deepEqual(buttons, install ? ['Vérifier les versions', `Installer ${recommended}`] : ['Vérifier'], `${agent} actions`)
+    assert.equal(await main.getByRole('region', { name: 'Git', exact: true }).count(), agent === 'claude' ? 1 : 0)
+    assert.equal(await page.getByRole('switch', { name: /^Proposer d'installer/ }).count(), 0)
+    assert.equal(await row.getByText('Réservé aux administrateurs', { exact: true }).count(), member && attention === 'Mise à jour disponible' ? 1 : 0, `${agent}: administrators only`)
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${agent} page overflows`)
+}
+
 /** Waits until exactly these CLIs' entries carry the update dot in the settings list. */
 async function checkDots(page, expected) {
   const menu = await settingsList(page)
@@ -134,11 +179,13 @@ async function checkDots(page, expected) {
 }
 
 /** The version group's explanation: a tooltip under a mouse, a panel opened by a tap on a touch screen. */
-async function readVersionHint(page, touch, text) {
+async function readVersionHint(page, touch, ...texts) {
   const info = versionGroup(page).getByRole('button', { name: 'Version', exact: true })
+  // Away first: once dismissed, a tooltip waits for the pointer to come back.
+  if (!touch) await page.mouse.move(0, 0)
   await (touch ? info.click() : info.hover())
-  const hint = page.getByText(text).first()
-  await hint.waitFor()
+  const hint = page.getByText(texts[0]).first()
+  for (const text of texts) await page.getByText(text).first().waitFor()
   await page.keyboard.press('Escape')
   await hint.waitFor({ state: 'hidden' })
 }
@@ -244,9 +291,16 @@ try {
       await checkVersion(page, 'codex', { title: '0.146.0', badge: 'Mise à jour disponible', recommended: '0.163.0',
         header: 'OpenAI · version 0.146.0', attention: 'Mise à jour disponible', actions: ['Mettre à jour vers 0.163.0'] })
       // An older system copy: the update adds Sillage's own, which then runs.
-      await versionRow(page).getByText('Installation système · emplacement', { exact: true }).click()
-      await versionRow(page).getByText('L’installation ajoute une version gérée par Sillage, utilisée pour les prochaines sessions.', { exact: true }).waitFor()
-      assert.equal(await versionRow(page).getByText(/Plus récente que la copie/).count(), 0)
+      const added = 'L’installation ajoute une version gérée par Sillage, utilisée pour les prochaines sessions.'
+      if (touch) {
+        await versionRow(page).getByText('Installation système · emplacement', { exact: true }).click()
+        await versionRow(page).getByText(added, { exact: true }).waitFor()
+      } else {
+        // On a computer the place is a line of its own, and which copy it is stands with the explanation.
+        await versionGroup(page).getByRole('listitem').filter({ hasText: 'Emplacement' }).getByText(codex.path).first().waitFor()
+        await readVersionHint(page, touch, added, 'Installé par le système.')
+      }
+      assert.equal(await versionWords(page).getByText(/Plus récente que la copie/).count(), 0)
       // What the version group is for, said for this edition.
       await readVersionHint(page, touch, profile === 'desktop' ? 'Gère les CLI utilisés par Sillage sur ton ordinateur.' : 'Gère les CLI partagés par les utilisateurs de ce serveur.')
       await page.screenshot({ path: join(shots, `${profile}-${width}-codex.png`), fullPage: true, animations: 'disabled' })
@@ -267,9 +321,15 @@ try {
       // Never downgrade a newer version.
       await checkVersion(page, 'opencode', { title: '1.99.0', badge: 'Version plus récente', recommended: '1.19.3', header: 'Anomaly · version 1.99.0' })
       // Where it runs from says why: the set-aside copy, and no promise that installing would change it.
-      await versionRow(page).getByText('Installation système · emplacement', { exact: true }).click()
-      await versionRow(page).getByText('Plus récente que la copie installée par Sillage (1.19.3) : c’est elle qui est lancée.', { exact: true }).waitFor()
-      assert.equal(await versionRow(page).getByText(/L’installation ajoute/).count(), 0)
+      if (touch) await versionRow(page).getByText('Installation système · emplacement', { exact: true }).click()
+      await versionWords(page).getByText('Plus récente que la copie installée par Sillage (1.19.3) : c’est elle qui est lancée.', { exact: true }).waitFor()
+      assert.equal(await versionWords(page).getByText(/L’installation ajoute/).count(), 0)
+      if (!touch) {
+        await versionGroup(page).getByRole('button', { name: 'Version', exact: true }).hover()
+        await page.getByText('Installé par le système.').first().waitFor()
+        assert.equal(await page.getByText(/L’installation ajoute/).count(), 0)
+        await page.keyboard.press('Escape')
+      }
       await openCli(page, 'grok')
       await checkVersion(page, 'grok', { title: 'Non installé', recommended: '1.0.62', header: 'xAI', attention: 'Non installé', actions: ['Installer 1.0.62'] })
       // The new-conversation page's offer to install a missing CLI, withdrawn and offered again from here.
@@ -284,8 +344,8 @@ try {
 
       // The update itself, from Codex's General tab.
       await openCli(page, 'codex')
-      const row = versionRow(page)
-      const update = row.getByRole('button', { name: 'Mettre à jour vers 0.163.0' })
+      const row = versionWords(page)
+      const update = row.getByRole('button', { name: updateTo(page, '0.163.0'), exact: true })
       await update.click()
       await row.getByText('Test network unavailable').waitFor()
       await row.getByRole('button', { name: 'Réessayer', exact: true }).click()
@@ -295,7 +355,12 @@ try {
       await update.click()
       await row.getByText(/En attente de la fin des sessions/).waitFor()
       codex.install = { status: 'running', version: '0.163.0', startedAt: Date.now() - 10_000, fetched: 7, current: 'codex-0.163.0.tgz' }
-      await row.getByRole('progressbar').waitFor()
+      // A computer says what is being fetched and for how long, never a share nobody knows.
+      if (touch) await row.getByRole('progressbar').waitFor()
+      else {
+        await row.getByText(/codex-0\.163\.0\.tgz/).waitFor()
+        await row.getByText(/^1\d s$/).waitFor()
+      }
       codex.install = { status: 'failed', version: '0.163.0', error: 'Installation interrupted for test' }
       await row.getByText('Installation interrupted for test').waitFor()
       await row.getByRole('button', { name: 'Réessayer', exact: true }).click()
@@ -305,7 +370,7 @@ try {
       codex.install = { status: 'idle' }
       await checkVersion(page, 'codex', { title: '0.163.0', badge: 'À jour', recommended: '0.163.0', header: 'OpenAI · version 0.163.0' })
       assert.equal(installs, 3)
-      const check = versionGroup(page).getByRole('button', { name: 'Vérifier les versions', exact: true })
+      const check = versionGroup(page).getByRole('button', { name: touch ? 'Vérifier les versions' : 'Vérifier', exact: true })
       const reread = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/agents' && new URL(response.url()).searchParams.has('refresh'))
       await check.click()
       await reread

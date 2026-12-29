@@ -16,16 +16,17 @@ Chaque entrée du rail fait une seule chose : elle choisit un espace. Survole un
 
 | Entrée | Ce qu’elle ouvre |
 | --- | --- |
+| Le logo | **Accueil** : une nouvelle conversation, dans le projet que tu choisis ou sans projet. |
 | **Rechercher** | La palette de commandes (voir plus bas). |
 | **Activité** | Toutes les sessions en cours ou qui t’attendent, tous projets confondus. Une pastille chiffrée compte ce qui attend une réponse. Sur un écran large, la page à côté devient le mur des sessions ([session-wall](session-wall.md)). |
 | **Notifications** | Les messages de Sillage et de tes automatisations, lus ou non. |
 | **Discussions** | Les conversations tenues hors de tout projet. |
 | **Pull requests** | Les pull requests GitHub qui attendent ta revue, dans tous les dépôts : [review-pull-requests](review-pull-requests.md). Une pastille chiffrée les compte. |
-| Tes projets | Une pastille par projet. Clic droit sur une pastille pour **Réglages du projet** et **Retirer du rail**. Glisse les pastilles pour les réordonner. |
+| Tes projets | Une pastille par projet. Clic droit sur une pastille pour **Réglages du projet** et **Retirer du rail**. Glisse les pastilles pour les réordonner, ou choisis **Monter** et **Descendre** dans le même menu. |
 | **Ajouter au rail** | Choisir les projets que garde le rail, ou en créer un (**Nouveau projet**). Un projet ouvert ainsi sans être gardé reste dans le rail jusqu’à ce que tu choisisses un autre espace. |
 | **Plus** | Les entrées que tu gardes hors de vue (tableau ci-dessous). Un point signale du nouveau dedans, comme la radio qui joue ou un benchmark qui attend, et l’entrée est marquée comme courante quand une de ses pages est ouverte. |
-| **Paramètres** | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
-| Ton initiale | Sur Server, le menu du compte avec **Se déconnecter**. Desktop n’a pas de compte dont se déconnecter. |
+| **Réglages** | Tous les réglages (voir plus bas). Un point signale une mise à jour disponible. |
+| Ton initiale | Sur Server, le menu du compte : **Compte**, **Raccourcis clavier** et **Se déconnecter**. Desktop n’a pas de compte dont se déconnecter. |
 
 Par défaut, **Plus** contient ces entrées :
 
@@ -43,11 +44,11 @@ Sur un écran large, appuyer sur l’espace où tu es déjà replie sa colonne ;
 
 ## La colonne
 
-La colonne liste ce que contient l’espace choisi. **Supervision** et **Paramètres** n’en ont pas : ils prennent toute la largeur.
+La colonne liste ce que contient l’espace choisi. **Supervision**, **Benchmarks** et **Réglages** n’en ont pas : ils prennent toute la largeur.
 
 - ****Activité**** : ce qui t’attend, ce qui tourne, ce qui a changé sans que tu le voies, et tes sessions favorites. À côté d’une page large, choisir une ligne ouvre cette session par-dessus le mur ([session-wall](session-wall.md)). Les questions et les décisions en attente se traitent ici : voir [activity-and-notifications](activity-and-notifications.md).
-- ****Notifications**** : les messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
-- ****Discussions**** : les conversations personnelles, plus **Mémoire personnelle** et **Dossiers des discussions**.
+- ****Notifications**** : qui t’envoie des messages, Sillage puis tes tâches, sessions et profils de navigateur. La page liste leurs messages, avec des boutons pour tout marquer comme lu, supprimer les messages lus et ouvrir les réglages de notifications.
+- ****Discussions**** : les conversations personnelles, sous deux pages : **Mémoire** et **Dossiers**.
 - ****Pull requests**** : celles à relire, les tiennes et toutes celles ouvertes, groupées par projet ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks**** : tes comparaisons de modèles ([benchmarks](benchmarks.md)).
 - ****Automatisations**** : tes automatisations personnelles, puis celles de tous les projets, sous leur projet ([scheduled-tasks](scheduled-tasks.md#trouver-une-automatisation)).
@@ -86,7 +87,7 @@ Une conversation a trois parties.
 
 **Le fil** montre les messages, les appels d’outils et ce que l’agent a modifié. Les tours plus anciens se chargent tout seuls quand tu remontes. **Revenir en bas** ramène à la fin, avec un point quand du nouveau est arrivé entre-temps ; dans une conversation assez large, les flèches au-dessus vont d’un de tes messages à l’autre.
 
-**Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, tu choisis d’abord l’agent, sous **Agent**.
+**Le composeur** est en bas : écris ton message, et utilise les contrôles autour pour le modèle et l’effort, les permissions et les autres réglages de la conversation. Voir [composer-and-status-line](composer-and-status-line.md). Dans une nouvelle conversation, il est au milieu de la page, avec les agents au-dessus et les comptes dessous ; il rejoint sa place au premier message.
 
 ## Choisir ce qui reste visible
 
@@ -96,7 +97,7 @@ Le rail et la barre d’outils de la conversation ont chacun un menu **Plus**, e
 - Fais un clic droit sur un bouton visible pour **Ranger dans « Plus »** ou **Personnaliser…**. Les écrans tactiles n’ont pas de clic droit : passe par l’épingle ou par **Personnaliser…**.
 - **Personnaliser…**, à la fin de **Plus**, ouvre **Barre de la conversation** ou **Rail** : un interrupteur par bouton le garde visible ou non ; fais glisser les poignées pour changer l’ordre. **Rétablir les défauts** ramène les choix par défaut. Les changements s’appliquent tout de suite.
 
-Certains boutons ne bougent jamais : dans le rail, **Rechercher**, **Activité**, **Notifications**, tes projets, **Paramètres** et, sur Server, ton compte ; dans une conversation, le bouton du panneau. Un bouton que la conversation ne propose pas reste caché où que tu le ranges, comme la carte dans une discussion personnelle.
+Certains boutons ne bougent jamais : dans le rail, **Rechercher**, **Activité**, **Notifications**, tes projets, **Réglages** et, sur Server, ton compte ; dans une conversation, le bouton du panneau. Un bouton que la conversation ne propose pas reste caché où que tu le ranges, comme la carte dans une discussion personnelle.
 
 Un bouton qui a un état continue de le montrer depuis le menu : **Actions** avec une action en cours ou en attente de relecture met un point sur **Plus**. Dans une conversation étroite, comme sur un téléphone, les boutons visibles qui ne tiennent pas passent en tête de **Plus** au lieu de défiler. La palette de commandes liste les actions de la conversation, où que soit leur bouton.
 
@@ -127,7 +128,7 @@ Appuie sur <kbd>?</kbd> hors d’un champ de texte pour la liste des raccourcis 
 
 ## Les réglages
 
-**Paramètres** est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous **Personnel**, **Agents**, **Projets et outils** et **Administration**, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section **Compte**, **Notifications** ni **Comptes**, et seul Desktop a **Accès distant**. L’adresse de chaque section est `/settings/<section>`.
+**Réglages** est une page à part avec la liste des sections à gauche (une liste dans laquelle on entre, sur téléphone), regroupées sous **Personnel**, **Agents**, **Projets et outils** et **Administration**, plus un champ de recherche. Les administrateurs voient plus de sections que les autres comptes, et certaines dépendent de l’édition : Desktop n’a pas de section **Compte**, **Notifications** ni **Comptes**, et seul Desktop a **Accès distant**. L’adresse de chaque section est `/settings/<section>`.
 
 **Agents** commence par une page par CLI, listée sous son nom. Chacune a trois onglets : **Général** pour sa version, **Par défaut** pour ce avec quoi démarrent tes nouvelles conversations avec lui, et **Comptes** pour ses connexions (pour OpenCode, **Fournisseurs**, avec deux onglets de plus pour les administrateurs). Les autres onglets ajoutent `?section=` à l’adresse, comme `/settings/claude?section=accounts`. Voir [connect-agents](connect-agents.md#trouver-les-reglages-d-un-cli).
 

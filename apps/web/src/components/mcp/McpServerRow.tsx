@@ -1,11 +1,13 @@
 import { CircleCheck, LogOut, Pencil, Plug, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { McpServer } from '@sillage/protocol'
+import { useCarriedState } from '../../lib/carried-state'
 import { useTranslate } from '../../lib/i18n'
 import { describeTransport, useCreateMcpServer, useDeleteMcpServer, useMcpOAuth, useUpdateMcpServer, usesOAuth } from '../../lib/mcp'
-import { Badge, Banner, Button, ConfirmDialog, IconButton, Switch } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Badge, Banner, Button, ConfirmDialog, CutText, IconButton, RowCause, Switch, Tag } from '../ui'
 import { FormDialog, SettingsRow } from '../settings/SettingsKit'
-import { EMPTY_MCP_FORM, formToTransport, mcpErrorOf, serverToForm, TransportFields, type McpFormState } from './McpServerForm'
+import { EMPTY_MCP_FORM, formToTransport, mcpErrorOf, mcpFormLacks, serverToForm, TransportFields, type McpFormState } from './McpServerForm'
 
 /**
  * One registry entry, shared by the global settings and the project page. Each page lists a single
@@ -13,10 +15,11 @@ import { EMPTY_MCP_FORM, formToTransport, mcpErrorOf, serverToForm, TransportFie
  */
 export function McpServerRow({ server, canEdit }: { server: McpServer; canEdit: boolean }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const updateServer = useUpdateMcpServer()
   const deleteServer = useDeleteMcpServer()
-  const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState<McpFormState>(() => serverToForm(server))
+  const [editing, setEditing] = useCarriedState(`mcp.editing:${server.id}`, false)
+  const [form, setForm] = useCarriedState<McpFormState>(`mcp.form:${server.id}`, () => serverToForm(server))
   const [confirming, setConfirming] = useState(false)
   const oauth = useMcpOAuth()
   // Sign-in is personal: every account that sees the server gets it, editors or not.
@@ -33,6 +36,75 @@ export function McpServerRow({ server, canEdit }: { server: McpServer; canEdit: 
     setForm(serverToForm(server))
     updateServer.reset()
     setEditing(true)
+  }
+
+  const dialogs = (
+    <>
+      <FormDialog
+        open={editing}
+        onOpenChange={setEditing}
+        title={t('mcp.edit.title', { name: server.name })}
+        submitLabel={updateServer.isPending && phone ? t('mcp.action.saving') : t('mcp.action.save')}
+        busy={updateServer.isPending}
+        missing={phone ? null : missingOf(form, t)}
+        onSubmit={() => updateServer.mutate(
+          { id: server.id, name: form.name.trim(), transport: formToTransport(form) },
+          { onSuccess: () => setEditing(false) },
+        )}
+      >
+        <TransportFields form={form} onChange={setForm} />
+        <Refusal error={updateServer.error} />
+      </FormDialog>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('mcp.delete.title', { name: server.name })}
+        confirmLabel={t('mcp.delete.confirm')}
+        tone="critical"
+        busy={deleteServer.isPending}
+        onConfirm={() => deleteServer.mutate(server.id)}
+      >
+        {t('mcp.delete.body')}
+      </ConfirmDialog>
+    </>
+  )
+
+  if (!phone) {
+    const waiting = oauth.waitingFor === server.id
+    const expired = connection?.error && !signedIn
+    const { type } = server.transport
+    return (
+      <SettingsRow
+        icon={<Plug size={16} />}
+        title={server.name}
+        tag={<>
+          <Tag>{type === 'stdio' ? type : type.toUpperCase()}</Tag>
+          {signedIn ? <Tag tone="positive">{t('mcp.oauth.connected')}</Tag> : signsIn ? <Tag>OAuth</Tag> : null}
+          {/* The switch says it to whoever has one. */}
+          {server.enabled || canEdit ? null : <Tag>{t('mcp.state.disabled')}</Tag>}
+        </>}
+        detail={<CutText text={describeTransport(server.transport)} className="font-mono" />}
+        save={editing ? undefined : updateServer}
+        below={signInError || expired ? <>
+          {signInError ? <RowCause live tone="critical">{signInError}</RowCause> : null}
+          {expired ? <RowCause>{t('mcp.oauth.expired')}</RowCause> : null}
+        </> : undefined}
+      >
+        {signsIn && !signedIn ? (
+          <Button size="sm" variant="secondary" disabled={!server.enabled || waiting} onClick={() => oauth.signIn(server.id)}>
+            {t(waiting ? 'mcp.oauth.waiting' : connection?.error ? 'mcp.oauth.reconnect' : 'mcp.oauth.signIn')}
+          </Button>
+        ) : null}
+        {connection ? <IconButton size="sm" label={t('mcp.oauth.signOut')} onClick={() => oauth.signOut(server.id)}><LogOut size={16} /></IconButton> : null}
+        {canEdit ? <>
+          <Switch checked={server.enabled} disabled={updateServer.isPending} label={t('mcp.toggle.label', { name: server.name })} onCheckedChange={(enabled) => updateServer.mutate({ id: server.id, enabled })} />
+          <IconButton size="sm" label={t('mcp.action.edit')} onClick={startEditing}><Pencil size={16} /></IconButton>
+          <IconButton size="sm" label={t('mcp.action.delete')} onClick={() => setConfirming(true)}><Trash2 size={16} /></IconButton>
+        </> : null}
+        {dialogs}
+      </SettingsRow>
+    )
   }
 
   return (
@@ -84,32 +156,7 @@ export function McpServerRow({ server, canEdit }: { server: McpServer; canEdit: 
           </IconButton>
         </> : null}
 
-        <FormDialog
-          open={editing}
-          onOpenChange={setEditing}
-          title={t('mcp.edit.title', { name: server.name })}
-          submitLabel={updateServer.isPending ? t('mcp.action.saving') : t('mcp.action.save')}
-          busy={updateServer.isPending}
-          onSubmit={() => updateServer.mutate(
-            { id: server.id, name: form.name.trim(), transport: formToTransport(form) },
-            { onSuccess: () => setEditing(false) },
-          )}
-        >
-          <TransportFields form={form} onChange={setForm} />
-          {mcpErrorOf(updateServer.error) ? <Banner>{mcpErrorOf(updateServer.error)}</Banner> : null}
-        </FormDialog>
-
-        <ConfirmDialog
-          open={confirming}
-          onOpenChange={setConfirming}
-          title={t('mcp.delete.title', { name: server.name })}
-          confirmLabel={t('mcp.delete.confirm')}
-          tone="critical"
-          busy={deleteServer.isPending}
-          onConfirm={() => deleteServer.mutate(server.id)}
-        >
-          {t('mcp.delete.body')}
-        </ConfirmDialog>
+        {dialogs}
       </SettingsRow>
 
       {/* What went wrong stays readable in full under its row, rather than cut off in the detail line. */}
@@ -124,29 +171,43 @@ export function McpServerRow({ server, canEdit }: { server: McpServer; canEdit: 
   )
 }
 
+/** The refusal of what was sent, at the end of its form. */
+function Refusal({ error }: { error: unknown }) {
+  const phone = usePhoneLayout()
+  const message = mcpErrorOf(error)
+  return !message ? null : phone ? <Banner>{message}</Banner> : <RowCause live tone="critical">{message}</RowCause>
+}
+
+const missingOf = (form: McpFormState, t: ReturnType<typeof useTranslate>) => {
+  const lacks = mcpFormLacks(form)
+  return lacks ? { text: t(`mcp.missing.${lacks}`), field: `mcp-${lacks}` } : null
+}
+
 /**
  * Declaring a server, global or for one project: the scope is the page's, not a field. Mounted
  * only while open, so each opening starts from a blank form without the previous failure.
  */
 export function CreateMcpServerDialog({ projectId, onClose }: { projectId: string | null; onClose: () => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const createServer = useCreateMcpServer()
-  const [form, setForm] = useState<McpFormState>(EMPTY_MCP_FORM)
+  const [form, setForm] = useCarriedState<McpFormState>('mcp.new', EMPTY_MCP_FORM)
 
   return (
     <FormDialog
       open
       onOpenChange={(open) => { if (!open) onClose() }}
       title={t('mcp.create.title')}
-      submitLabel={createServer.isPending ? t('mcp.create.pending') : t('mcp.create.action')}
+      submitLabel={createServer.isPending && phone ? t('mcp.create.pending') : t('mcp.create.action')}
       busy={createServer.isPending}
+      missing={phone ? null : missingOf(form, t)}
       onSubmit={() => createServer.mutate(
         { name: form.name.trim(), enabled: true, transport: formToTransport(form), projectId },
         { onSuccess: onClose },
       )}
     >
       <TransportFields form={form} onChange={setForm} autoFocus />
-      {mcpErrorOf(createServer.error) ? <Banner>{mcpErrorOf(createServer.error)}</Banner> : null}
+      <Refusal error={createServer.error} />
     </FormDialog>
   )
 }

@@ -1,0 +1,63 @@
+/*
+ * Lines of a diff one remarks on, on larger screens: the files of a pull request and the steps of a
+ * guided review. Both numbers, the sign, then the code; what is said of a line stands under it, on
+ * the width of the page, while the code scrolls sideways above.
+ */
+@reference './index.css';
+
+.remark-lines {
+  /* 24 px of figures and 8 before the next column, wider past three digits. */
+  --remark-number: max(2rem, calc(var(--remark-digits, 3) * 1ch + 0.5rem));
+  width: max-content;
+  min-width: 100%;
+  padding: 8px 0;
+  font: 0.75rem/1.25rem var(--font-mono);
+  color: var(--sg-ink);
+}
+.remark-lines + .remark-lines { border-top: 1px solid var(--sg-line); }
+/* A quote of a few lines keeps closer to its frame than a whole file. */
+.remark-scroll { container: remark-lines / inline-size; overflow-x: auto; scrollbar-width: thin; }
+.remark-scroll > .remark-lines { padding: 4px 0; }
+.remark-scroll + .remark-scroll { border-top: 1px solid var(--sg-line); }
+
+.remark-line { position: relative; display: flex; min-height: 1.25rem; padding-right: 16px; white-space: pre; }
+.remark-line[data-kind='added'] { background: color-mix(in oklch, var(--sg-positive) 13%, transparent); }
+.remark-line[data-kind='removed'] { background: color-mix(in oklch, var(--sg-critical) 13%, transparent); }
+:root[data-theme='light'] .remark-line[data-kind='added'] { background: color-mix(in oklch, var(--sg-positive) 7%, transparent); }
+:root[data-theme='light'] .remark-line[data-kind='removed'] { background: color-mix(in oklch, var(--sg-critical) 7%, transparent); }
+:root[data-theme='light'] .remark-lines :is(.hljs-number, .hljs-symbol, .hljs-meta) { color: color-mix(in oklch, var(--sg-syn-number) 82%, black); }
+:root[data-theme='light'] .remark-lines :is(.hljs-type, .hljs-built_in) { color: color-mix(in oklch, var(--sg-syn-type) 82%, black); }
+.remark-line > [data-number] { flex-shrink: 0; width: var(--remark-number); padding-right: 8px; text-align: right; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; user-select: none; }
+.remark-line > [data-sign] { flex-shrink: 0; width: 1rem; color: var(--sg-ink-faint); }
+.remark-line[role='button'] { cursor: pointer; outline-offset: -2px; }
+.remark-line[role='button']:is([aria-expanded='true'], [data-target]) { background: color-mix(in oklch, var(--sg-accent-wash) 75%, transparent); }
+.remark-line[role='button'] { @variant hover { background: color-mix(in oklch, var(--sg-accent-wash) 75%, transparent); } }
+.remark-line[role='button']:focus-visible { outline: 2px solid var(--sg-accent); }
+.remark-plus { position: absolute; top: 1px; left: 4px; display: none; place-items: center; width: 1.125rem; height: 1.125rem; border-radius: 4px; background: var(--sg-accent); color: var(--sg-accent-ink); }
+.remark-line:focus-visible > .remark-plus { display: grid; }
+.remark-line { @variant hover { > .remark-plus { display: grid; } } }
+@media (pointer: coarse) { .remark-line { min-height: 1.5rem; line-height: 1.5rem; } }
+
+/* Under a line: as wide as what one sees of the code, its words where the code starts. */
+.remark-under {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100cqw;
+  padding: 8px 16px 8px calc(2 * var(--remark-number) + 1rem);
+  border-block: 1px solid var(--sg-line);
+  background: var(--sg-canvas);
+  font: 0.875rem/1.25rem var(--font-sans);
+  white-space: normal;
+}
+.remark-under + .remark-under { border-top: 0; }
+.remark-under > * { max-width: 42.5rem; }
+.remark-own { padding: 4px 0 4px 14px; border-left: 2px solid var(--sg-accent); }
+@container (max-width: 40rem) { .remark-under { padding-left: 16px; } }
+
+@media (forced-colors: active) {
+  .remark-line[data-kind] > [data-sign] { color: CanvasText; font-weight: 600; }
+  .remark-line[role='button'][aria-expanded='true'] { outline: 2px solid Highlight; }
+}

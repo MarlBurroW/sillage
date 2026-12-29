@@ -5,12 +5,12 @@ import type { MessageKey } from '../lib/i18n'
 
 /** An MCP server's state, drawn alike in the side panel and under the composer. */
 export const MCP_STATE_ICONS: Record<McpServerState, ReactNode> = {
-  pending: <Loader size={13} />,
-  configured: <Plug size={13} />,
-  connected: <CircleCheck size={13} />,
-  failed: <CircleAlert size={13} />,
-  'needs-auth': <KeyRound size={13} />,
-  disabled: <Plug size={13} />,
+  pending: <Loader size={13} className="roomy:size-3.5" />,
+  configured: <Plug size={13} className="roomy:size-3.5" />,
+  connected: <CircleCheck size={13} className="roomy:size-3.5" />,
+  failed: <CircleAlert size={13} className="roomy:size-3.5" />,
+  'needs-auth': <KeyRound size={13} className="roomy:size-3.5" />,
+  disabled: <Plug size={13} className="roomy:size-3.5" />,
 }
 
 export const MCP_STATE_LABELS: Record<McpServerState, MessageKey> = {

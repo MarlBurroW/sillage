@@ -16,7 +16,7 @@ Until you flip a switch, the profile you give in the [welcome conversation](gett
 ## Change your profile
 
 1. Open {{ui:settings.title > features.title}}.
-2. Choose another {{ui:features.profile}} at the top of the page.
+2. Choose another {{ui:features.profile}} in the page's bar (at the top of the page on a phone).
 
 The switches you never flipped follow it at once. {{ui:welcome.profile.nonTechnical}} also keeps new conversations and the composer simple, and shows [tool activity](tool-activity.md) and reasoning in their simplest form; a choice made in [appearance](appearance-and-preferences.md) stays.
 
@@ -32,7 +32,7 @@ When a feature your profile left out would help with what you ask, the agent can
 2. Pick a tab: {{ui:features.group.spaces}}, {{ui:features.group.conversation}}, {{ui:features.group.projects}} or {{ui:features.group.background}}.
 3. Flip the switch on the feature's line.
 
-The sliders icon on a line opens the feature's own settings, which stay in {{ui:settings.title}} while the feature is off. Where those settings are yours (voice, radio, news, Git access, your browser, notifications, usage limits), their page carries the same switch.
+The settings icon on a line opens the feature's own settings, which stay in {{ui:settings.title}} while the feature is off. Where those settings are yours (voice, radio, news, Git access, your browser, notifications, usage limits), their page carries the same switch.
 
 ## What a switch removes
 

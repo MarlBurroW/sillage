@@ -49,23 +49,24 @@ Keeping the figures current costs nothing. Claude Code and Codex sessions report
 account as they work, and the wall reads the CLIs' sign-ins and the Codex, Grok, Copilot and
 Antigravity accounts by itself, at most every few minutes while it is open. A Claude subscription
 added with a token is the exception: reading it takes a short model turn on that same quota, so the
-wall never reads it unasked. Its gauge shows a dash until a session runs on it, or until you click
-it.
+wall never reads it unasked. It says **Not read yet** (a dash on a phone) until a
+session runs on it, or until you click it.
 
 **Display › Indicators** chooses what the band shows and in which order:
 **Subscription quotas**, **Today**, and the machine's
 **Memory** and **Disk**, which lead to
 **Resources**. Gauges take the **Bar**, **Ring**
 or **Text** format, and quotas show the **Most used** window
-or **All**. On a phone the band shows what fits; tap it for the full list. With
-everything switched off, the band goes away.
+or **All**. The band shows what fits on its line: click the figure at its end
+(tap the band on a phone) for the rest. With everything switched off, the band goes away.
 
 ## Read a tile
 
 A tile is a small conversation: its project with its logo, its worktree, its CLI and title, the last
 thing you asked, the end of the answer and, at the bottom, what the session is doing and since when. A session that waits on
-you shows its request (**Waiting for you**); **Answer** opens a decision it asked
-for.
+you shows its request (**Waiting for you**). A decision it asked for shows its answers too: click
+one, and its window opens with that answer chosen; nothing is sent before
+**Send**. On a phone, **Answer** opens it.
 
 A line under the tile adds what you want to know of every session: at first its
 **Model**, **Account**, **Cost** and
@@ -94,8 +95,9 @@ question, write, change the model.
 - **Open as a full page** leaves the wall for the session's own page.
 - On a phone the session opens as a page of its own, and the arrow at the top left returns to the wall.
 
-Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, and in a saved view
-<kbd>/</kbd> goes to the query.
+Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, <kbd>Ctrl</kbd>
+<kbd>J</kbd> (<kbd>Cmd</kbd> <kbd>J</kbd> on a Mac) goes to the next one waiting for you, and in a
+saved view <kbd>/</kbd> goes to the query.
 
 ## Filter with a query
 

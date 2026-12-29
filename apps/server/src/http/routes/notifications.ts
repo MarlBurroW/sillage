@@ -4,11 +4,13 @@ import {
   deleteNotificationsBodySchema,
   markNotificationsReadBodySchema,
   muteNotificationsBodySchema,
+  notificationListFilterSchema,
   type DeleteNotificationsResult,
   type NotificationDetailDto,
   type NotificationDto,
   type NotificationInboxDto,
   type NotificationMutesDto,
+  type NotificationSendersDto,
 } from '@sillage/protocol'
 import type { NotificationActions } from '../../notifications/actions.js'
 import type { Notifications } from '../../notifications/dispatcher.js'
@@ -18,15 +20,25 @@ import { notFound } from '../errors.js'
 import { lenientQueryText, parseQuery } from '../query.js'
 import { requireUser } from '../require-user.js'
 
-/** A cursor the list cannot read, a repeated one included, starts from the first page. */
-const listQuerySchema = z.object({ cursor: lenientQueryText })
+/**
+ * A cursor the list cannot read, a repeated one included, starts from the first page. A sender
+ * with nothing left gives an empty list; a filter that does not exist is refused, since the answer
+ * would otherwise pass for it.
+ */
+const listQuerySchema = z.object({ cursor: lenientQueryText, sender: lenientQueryText, filter: notificationListFilterSchema.optional() })
 
 /** The account's messages, the rail's unread count and the buttons. Personal: each account reads, marks, deletes and acts only on its own. */
 export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext, notifications: Notifications, actions: NotificationActions): void {
   app.get('/api/notifications', async (request) => {
     const user = requireUser(request)
-    const { cursor } = parseQuery(listQuerySchema, request)
-    return notifications.list(user.id, cursor || null)
+    const { cursor, sender, filter } = parseQuery(listQuerySchema, request)
+    return notifications.list(user.id, cursor || null, { sender: sender || undefined, filter })
+  })
+
+  // The lines of the Notifications column, with what is left to read from each.
+  app.get('/api/notifications/senders', async (request): Promise<NotificationSendersDto> => {
+    const user = requireUser(request)
+    return { senders: notifications.senders(user.id) }
   })
 
   app.get('/api/notifications/inbox', async (request): Promise<NotificationInboxDto> => {
@@ -65,8 +77,7 @@ export function registerNotificationRoutes(app: FastifyInstance, ctx: AppContext
 
   app.post('/api/notifications/read', async (request, reply) => {
     const user = requireUser(request)
-    const body = markNotificationsReadBodySchema.parse(request.body)
-    notifications.markRead(user.id, 'all' in body ? 'all' : body.ids)
+    notifications.markRead(user.id, markNotificationsReadBodySchema.parse(request.body))
     return reply.code(204).send()
   })
 

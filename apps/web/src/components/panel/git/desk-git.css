@@ -1,0 +1,117 @@
+/*
+ * Git in the tool panel, on every screen but a phone's: what is shared with the other tools is in
+ * panel.css (lines of files, heads of groups, the foot), the lines of a diff in styles/diff-lines.css.
+ */
+@reference '../../../styles/index.css';
+
+/* 1. Its strip: the branch and what it follows, then what one asks of the remote. */
+.git-strip { gap: 2px; }
+.git-strip > svg { flex-shrink: 0; }
+.git-branch { flex-shrink: 1; min-width: 1.75rem; margin: 0 6px; overflow: hidden; color: var(--sg-ink); font: 0.75rem/1rem var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.git-branch-menu { display: flex; flex-shrink: 1; align-items: center; min-width: 4rem; height: var(--sg-control-low); margin: 0 2px; padding: 0 4px; border-radius: 6px; }
+.git-branch-menu { @variant hover { background: var(--sg-surface-high); } }
+.git-branch-menu[aria-expanded='true'] { background: var(--sg-surface-high); }
+.git-branch-menu > .git-branch { margin: 0 4px 0 0; }
+/* What is shown in place of the repository: one turn, a guided review. */
+.git-about { min-width: 0; margin-left: 4px; overflow: hidden; color: var(--sg-ink-soft); font-size: 0.75rem; line-height: 1rem; text-overflow: ellipsis; white-space: nowrap; }
+.git-far { display: inline-flex; flex-shrink: 0; align-items: center; gap: 1px; margin-right: 4px; font-size: 0.6875rem; line-height: 1rem; font-variant-numeric: tabular-nums; }
+/* Cut to a letter or two it says nothing: under 72 px its words go to a second line, which is not shown. */
+.git-follows { display: flex; flex: 1 1 0; flex-wrap: wrap; min-width: 0; height: 1rem; margin-left: 4px; overflow: hidden; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
+.git-follows::before { width: 0; height: 1rem; content: ''; }
+.git-follows > span { flex: 1 1 4.5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-panel .git-strip > [data-glyph][data-busy] > svg { @media (prefers-reduced-motion: no-preference) { animation: spin 1s linear infinite; } }
+/* 2. What changed: the files, and the lines of all of them in one scroll. */
+.git-body { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; container: git-body / size; }
+.git-review { display: grid; flex: 1; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+.git-files { min-height: 0; max-height: 40cqh; padding-bottom: 8px; border-bottom: 1px solid var(--sg-line); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.git-files > section + section { margin-top: 4px; }
+.git-files .tool-file-open { padding-right: 19px; }
+/* Cut at its start: what tells two folders apart is at their end. */
+.git-file-place { flex: 1 1 3rem; min-width: 3rem; overflow: hidden; color: var(--sg-ink-faint); direction: rtl; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.git-files .tool-file[data-moving] { opacity: 0.5; }
+.git-files .desk-search { margin: 0 12px 8px 16px; }
+.git-pages { display: flex; align-items: center; gap: 4px; height: 2.25rem; padding: 0 12px 0 16px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; font-variant-numeric: tabular-nums; }
+@container git-body (min-width: 47.5rem) {
+  .git-review { grid-template: minmax(0, 1fr) / 15.5rem minmax(0, 1fr); }
+  .git-files { max-height: none; border-right: 1px solid var(--sg-line); border-bottom: 0; }
+}
+
+.diff-scroll { position: relative; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; outline-offset: -2px; container: diff-scroll / inline-size; }
+.diff-scroll-in { width: max-content; min-width: 100%; }
+.diff-file + .diff-file > .diff-file-head { border-top: 1px solid var(--sg-line); }
+/* Its own scroll would hold a wheel that belongs to the whole change. */
+.diff-scroll .diff-hunk { overflow: visible; }
+.diff-file-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100cqw;
+  height: 2.25rem;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--sg-line);
+  background: var(--sg-surface);
+  color: var(--sg-ink);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  @media (pointer: coarse) { height: 2.75rem; padding-right: 8px; }
+}
+.diff-file-head > :last-child:not(button) { margin-right: 4px; }
+.diff-say { position: sticky; left: 0; width: 100cqw; }
+
+/* The message grows with what is written, up to six lines; its button stays on the last one. */
+.git-foot { display: flex; flex-shrink: 0; margin-top: auto; align-items: flex-end; gap: 8px; padding: 8px 16px; border-top: 1px solid var(--sg-line); background: var(--sg-surface); }
+.git-foot > .desk-text { flex: 1; min-width: 0; min-height: var(--sg-control); max-height: 8.5rem; padding: 7px 12px; field-sizing: content; resize: none; line-height: 1.25rem; @media (pointer: coarse) { padding-block: 11px; } @media not (pointer: coarse) { font-size: 0.8125rem; } }
+.git-foot > [data-glyph][aria-pressed='true'] { background: var(--sg-surface-high); color: var(--sg-accent-text); }
+
+/* 3. The graph, and the commit one opened: under it, beside it where there is room. */
+.git-head { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: var(--sg-strip); padding: 0 12px 0 16px; border-bottom: 1px solid var(--sg-line); }
+.git-head > .desk-search { flex: 0 1 15rem; min-width: 7.5rem; }
+.git-head > [data-ghost]:last-child { margin-right: -4px; }
+.git-graph { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+.git-graph[data-open] { grid-template-rows: minmax(0, 40%) minmax(0, 1fr); }
+.git-rows { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.git-commit { position: relative; display: flex; align-items: center; gap: 5px; height: 3.5rem; padding: 0 16px 0 3px; transition: opacity var(--sg-t-touch) ease-out; }
+.git-commit { @variant hover { background: color-mix(in oklch, var(--sg-surface-high) 60%, transparent); } }
+.git-commit[data-dim] { opacity: 0.35; }
+.git-commit[data-current] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); box-shadow: inset 2px 0 0 var(--sg-accent); }
+.git-commit-open { flex: 1; min-width: 0; text-align: left; outline: 0; }
+.git-commit-open::after { content: ''; position: absolute; inset: 0; }
+.git-commit-open:focus-visible::after { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
+.git-commit-title { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--sg-ink); font-size: 0.8125rem; line-height: 1.25rem; }
+.git-commit-about { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--sg-ink-faint); font-size: 0.6875rem; line-height: 1rem; }
+.git-commit-when { flex-shrink: 0; color: var(--sg-ink-faint); font-size: 0.6875rem; line-height: 1rem; }
+.git-commit-ref { display: inline-flex; flex-shrink: 1; align-items: center; gap: 3px; min-width: 3.5rem; max-width: 12.5rem; overflow: hidden; white-space: nowrap; }
+.git-commit-ref[data-short] { flex-shrink: 0; min-width: 0; }
+.git-commit-ref > svg { flex-shrink: 0; width: 12px; height: 12px; }
+.git-rows-end { display: flex; justify-content: center; padding: 8px 16px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; text-align: center; }
+.git-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-top: 1px solid var(--sg-line); }
+.git-detail > .tool-head { gap: 4px; padding-right: 12px; font-weight: 400; color: var(--sg-ink-faint); }
+.git-detail > .diff-scroll { flex: 1; }
+.git-hash { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 1.5rem; margin-left: -6px; padding: 0 6px; border-radius: 6px; color: var(--sg-ink-soft); font: 0.75rem/1rem var(--font-mono); }
+.git-hash { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+.git-detail-about { position: sticky; left: 0; width: 100cqw; padding: 4px 16px 12px; border-bottom: 1px solid var(--sg-line); }
+.git-detail-title { font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); overflow-wrap: anywhere; }
+.git-detail-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
+.git-detail-facts > [data-ghost] { margin: 0 -8px; }
+.git-detail-about + .diff-file > .diff-file-head { border-top: 0; }
+@container git-body (min-width: 47.5rem) {
+  .git-graph[data-open] { grid-template: minmax(0, 1fr) / minmax(20rem, 40%) minmax(0, 1fr); }
+  .git-detail { border-top: 0; border-left: 1px solid var(--sg-line); }
+}
+
+/* 4. Branches: 44 px a line, its mark, its name, where it stands; its keys come over the end of it. */
+.git-ref-line { height: 2.75rem; }
+.git-ref-line > .tool-file-open { font-size: 0.8125rem; }
+.git-ref-line .git-ref-name { flex: 1; min-width: 0; overflow: hidden; color: var(--sg-ink); font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.git-ref-line .git-ref-note { flex-shrink: 0; color: var(--sg-ink-faint); font-size: 0.75rem; line-height: 1rem; }
+.git-ref-line > .tool-file-keys { gap: 4px; }
+/* The name first: its age is in its tooltip where both do not fit. */
+@container git-body (max-width: 39.99875rem) { .git-ref-line .git-ref-when { display: none; } }
+.git-more { padding: 12px 8px; }
+.git-stash > .tool-line-ends { gap: 4px; }
+
+@media (forced-colors: active) { .git-commit[data-current] { outline: 2px solid Highlight; outline-offset: -2px; } }

@@ -1,5 +1,5 @@
 ---
-source: 38ef37140ccd
+source: e9677cd683f5
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -17,14 +17,14 @@ Une conversation est une session d'un agent : Claude Code, Codex, OpenCode, Grok
 
 ## Démarrer une conversation
 
-1. Ouvre un projet, puis clique sur {{ui:draft.title}} dans sa colonne (ou appuie sur <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>O</kbd> sur Mac). Pour une conversation hors de tout projet, vois les [discussions personnelles](personal-discussions.md).
-2. Sous {{ui:draft.cli.legend}}, choisis l'agent. Une tuile indique quand tu l'as utilisé pour la dernière fois dans ce projet. Pour un administrateur, si le CLI d'un agent manque, un bouton propose de l'installer ; {{ui:agent.install.dismiss}} le masque.
-3. Sous {{ui:draft.account.legend}}, choisis le compte avec lequel la session démarre, si tu en as plusieurs. Vois les [comptes des agents](agent-accounts.md).
-4. Sous {{ui:worktree.select.label}}, choisis où l'agent travaille (voir plus bas). Cette liste n'apparaît que si le projet est un dépôt Git.
-5. Facultatif : choisis un topic, ou détache la carte affichée quand tu viens du board.
+1. Ouvre un projet, puis clique sur {{ui:draft.title}} dans sa colonne (ou appuie sur <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Maj</kbd> <kbd>O</kbd> sur Mac). Pour une conversation hors de tout projet, vois les [discussions personnelles](personal-discussions.md). Le logo de Sillage, en haut du rail, ouvre {{ui:start.home}} : la même page pour n'importe lequel de tes projets, choisi au-dessus du champ.
+2. Au-dessus du champ, choisis l'agent, à la souris ou avec les flèches. Survole-le (sur un écran tactile, laisse le doigt dessus) pour lire sa version et quand tu l'as utilisé pour la dernière fois dans ce projet. Un agent dont le CLI manque porte une icône de téléchargement : un administrateur le choisit pour l'installer, ou pour ne plus le voir avec {{ui:agent.install.dismiss}}. Sur téléphone, le bouton au-dessus du champ, qui porte le nom de l'agent, ouvre la même liste.
+3. Sous le champ, lis ce qui est déjà consommé de chaque compte, et choisis celui avec lequel la session démarre si tu en as plusieurs. Vois les [comptes des agents](agent-accounts.md).
+4. Avec {{ui:worktree.select.label}}, le premier bouton sous le champ, choisis où l'agent travaille (voir plus bas). Il n'apparaît que si le projet est un dépôt Git.
+5. Facultatif : choisis un topic à côté, ou détache la carte affichée dans le champ quand tu viens du board.
 6. Règle le modèle, l'effort et les permissions depuis la pastille et les réglages du composeur, puis écris ta demande et envoie-la.
 
-Rien n'existe tant que tu n'as pas envoyé le premier message : quitter la page ne laisse aucune conversation vide. Le premier tour donne son titre à la conversation, ou le titre de la carte quand elle part d'une carte. La nouvelle conversation reprend le modèle et les permissions des valeurs par défaut du projet ({{ui:project.settings.title > project.section.agents}}) quand il en a pour cet agent, sinon des tiennes (l'onglet {{ui:cliSettings.tab.defaults}} de la page du CLI dans {{ui:settings.title}}).
+Rien n'existe tant que tu n'as pas envoyé le premier message : quitter la page ne laisse aucune conversation vide, et ton texte, l'agent, le compte et les options choisis t'attendent à ton retour. Le premier tour donne son titre à la conversation, ou le titre de la carte quand elle part d'une carte. La nouvelle conversation reprend le modèle et les permissions des valeurs par défaut du projet ({{ui:project.settings.title > project.section.agents}}) quand il en a pour cet agent, sinon des tiennes (l'onglet {{ui:cliSettings.tab.defaults}} de la page du CLI dans {{ui:settings.title}}).
 
 ### Choisir où l'agent travaille
 
@@ -34,11 +34,11 @@ Rien n'existe tant que tu n'as pas envoyé le premier message : quitter la page 
 - Un worktree existant, listé par son nom. Il est marqué {{ui:worktree.dirty}} quand il contient des changements.
 - {{ui:worktree.new}} : saisis un {{ui:worktree.branch.label}} (une branche existante est reprise telle quelle), éventuellement la branche de départ {{ui:worktree.branch.from}}, puis clique sur {{ui:worktree.create.action}}.
 
-Partir d'une carte du board suggère le worktree de la carte, ou une branche nommée d'après elle. Vois les [worktrees](worktrees.md).
+Partir d'une carte du board propose le worktree de la carte ou, si elle n'en a pas, un nouveau à son nom, créé au premier message. Vois les [worktrees](worktrees.md).
 
 ### Reprendre une session lancée dans un terminal
 
-Pour Claude Code, OpenCode (2.x), Antigravity, Copilot et les [agents ajoutés](added-agents.md) qui savent lister et rouvrir leurs sessions, un brouillon dans le dossier du projet liste les sessions antérieures de l'agent sous « Ou reprendre une session … ». Clique sur l'une d'elles pour l'adopter : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. La liste est masquée quand un worktree est sélectionné.
+Pour Claude Code, OpenCode (2.x), Antigravity, Copilot et les [agents ajoutés](added-agents.md) qui savent lister et rouvrir leurs sessions, une nouvelle conversation dans le dossier du projet propose {{ui:start.resume}} sous le champ. Cherche la session par son titre, son premier message ou sa branche, puis clique dessus pour l'adopter (sur téléphone, la liste est dans le panneau de l'agent) : Sillage ne copie rien et la conversation continue la même session. Évite de l'utiliser des deux côtés en même temps. Le bouton disparaît quand un worktree est choisi, ou quand l'agent n'a aucune session dans ce dossier.
 
 ## Envoyer, mettre en file et infléchir
 
@@ -47,7 +47,7 @@ Appuie sur <kbd>Entrée</kbd> pour envoyer, <kbd>Maj</kbd> <kbd>Entrée</kbd> po
 - **Mettre en file** : clique sur {{ui:composer.send.queue}} ou appuie sur <kbd>Entrée</kbd>. Le message est gardé sur le serveur avec ses pièces jointes et livré à la fin du tour, même après un redémarrage. Il apparaît sous {{ui:queued.title}}.
 - **Infléchir** : clique sur {{ui:composer.steer.aria}} pour envoyer ton message pendant le tour en cours. Ta consigne apparaît tout de suite dans le fil, au-dessus de l’activité de l’agent. Quand ce bouton est disponible, tu peux aussi utiliser <kbd>⌘</kbd> <kbd>Entrée</kbd> sur Mac ou <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ailleurs. Pour un message déjà en file, clique sur {{ui:queued.steer}}.
 - **Reprendre ou retirer** : sur un message en file, {{ui:queued.edit}} le remet dans le composeur, et {{ui:queued.remove}} l'enlève.
-- **Interrompre** : sous le champ de saisie, clique sur {{ui:composer.stop}} (le carré à gauche des boutons d’envoi). Tu gardes ton brouillon.
+- **Interrompre** : sous le champ de saisie, clique sur {{ui:composer.stop}} (le carré à gauche des boutons d’envoi), ou appuie deux fois sur <kbd>Échap</kbd> ; entre les deux, la ligne sous le champ dit ce que fera la seconde. Tu gardes ton brouillon.
 
 Tu peux infléchir un tour avec Claude Code, Codex, OpenCode et Grok Build. GitHub Copilot CLI le permet à partir de la version 1.0.125. Les versions antérieures gardent le message en file d'attente. Avec Google Antigravity, tu peux mettre un message en file ou interrompre le tour.
 
@@ -75,13 +75,15 @@ Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre
 Quand l'agent a besoin de toi, la conversation affiche {{ui:signal.awaiting}} et la même demande apparaît dans Activité. Vois [activité et notifications](activity-and-notifications.md).
 
 - **Permission** : une carte intitulée « … demande une autorisation » montre la commande ou le chemin. Clique sur {{ui:permission.allow}}, {{ui:permission.allowSession}} ou {{ui:permission.deny}}. {{ui:permission.allowSession}} n’apparaît que si le CLI sait garder cette autorisation pour le reste de la session. Quand le CLI donne une raison, la carte l’affiche sous le titre : Codex dit pourquoi il redemande à relancer une commande hors de son bac à sable, et GitHub Copilot CLI (1.0.128 ou plus récent, en mode {{ui:composer.copilotPermission.auto}}) résume ce que fera une commande shell longue ou enchaînée. Pour la modification d’un fichier, Claude Code propose plutôt d’accepter toutes les modifications, ce que cette carte n’applique pas : pour ne plus être sollicité, règle {{ui:composer.setting.permission}} sur {{ui:composer.permission.acceptEdits}} dans {{ui:composer.settings.title}}.
-- **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. {{ui:question.skip}} refuse de répondre.
+- **Question** : choisis une option ou écris ta propre réponse, puis envoie. Certaines questions ne suspendent pas le tour : tu réponds pendant que l'agent continue, et rien n'est choisi à ta place. Une réponse commencée t'attend pendant que tu regardes une autre session, tant que tu ne recharges pas Sillage. {{ui:question.skip}} refuse de répondre.
 - **Plan** : pour les CLI qui soumettent un plan (Claude Code et Grok Build), lis le plan, puis valide-le en choisissant la liberté laissée à l'agent ({{ui:plan.followUp.acceptEdits}} ou {{ui:plan.followUp.ask}}), ou {{ui:plan.review.continuePlanning}}.
 - **Saisie d'un service** : un serveur MCP peut demander une information ; réponds ou {{ui:request.decline}}.
 
 Avec la {{ui:composer.reviewer.autoReview}} de Codex (voir [le composeur](composer-and-status-line.md)), son vérificateur décide à ta place. Une action qu'il refuse apparaît dans le fil avec la commande et la raison donnée. {{ui:codex.autoReview.allowOnce}} autorise cette action précise, une fois : Codex enregistre ton autorisation et l'agent la retente, tout de suite si le tour est fini. Ce n'est pas une demande, le tour ne l'attend pas ; une fois utilisé, le bouton laisse place à {{ui:codex.autoReview.allowed}} ; il est désactivé quand la session est passée sur un autre fil Codex.
 
-Chaque demande est une carte construite de la même façon : ce qui est demandé et pourquoi, la réponse principale en premier, la sortie en dernier, les explications derrière l'icône d'information. Un liseré coloré autour d'une carte veut dire que ta réponse est attendue ; il disparaît dès que tu as répondu, et la carte se réduit à ce qui a été décidé.
+Chaque demande est une carte construite de la même façon : ce qui est demandé et pourquoi, la réponse principale en premier, la sortie en dernier, les explications derrière l'icône d'information. Un liseré coloré autour d'une carte veut dire que ta réponse est attendue ; il disparaît dès que tu as répondu, et ce qui a été décidé reste dans le fil, sur une ligne que tu peux ouvrir.
+
+Sans la souris : depuis un champ de message vide, <kbd>↑</kbd> va à la demande qui attend, <kbd>1</kbd>, <kbd>2</kbd> ou <kbd>3</kbd> choisit une réponse, et <kbd>Ctrl</kbd> <kbd>J</kbd> (<kbd>⌘</kbd> <kbd>J</kbd> sur Mac) ouvre la prochaine session qui t'attend.
 
 Seul le propriétaire d'une conversation peut décider. Les autres membres voient la demande sans le liseré, et {{ui:request.ownerOnly}}.
 
@@ -122,7 +124,7 @@ Un administrateur peut aussi faire archiver les conversations inactives selon un
 
 ## Ce que propose l'en-tête
 
-La barre en haut d'une conversation garde visibles {{ui:conversation.search}}, {{ui:conversation.aside.open}} (vois [plus haut](#poser-une-question-en-aparte)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose {{ui:discussions.project.create}} à la place des boutons du projet. Son menu {{ui:toolbar.more}} contient {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, les consignes, {{ui:conversation.compact.action}} pour les CLI qui le gèrent (seulement entre deux tours), {{ui:export.title}} pour le propriétaire (vois [exporter et partager](export-and-share.md)), {{ui:conversation.handoff.menu}} et {{ui:conversation.move.title}} (vois [changer d'agent](switch-agents.md)). C'est toi qui choisis les boutons qui restent visibles : vois [l'interface](interface-tour.md#choisir-ce-qui-reste-visible). Le bouton du panneau ouvre le panneau latéral à côté du fil.
+La barre en haut d'une conversation nomme son projet, sa branche et sa carte ; un clic sur l'un d'eux l'ouvre. Quand la session travaille dans un worktree, elle porte aussi {{ui:review.launch.action}}, {{ui:git.changes.title}} avec leur nombre, la pull request et, une fois la branche fusionnée, {{ui:worktrees.clean}} : vois [les worktrees](worktrees.md). Elle garde visibles {{ui:conversation.search}}, {{ui:conversation.aside.open}} (vois [plus haut](#poser-une-question-en-aparte)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose {{ui:discussions.project.create}} à la place des boutons du projet. Son menu {{ui:toolbar.more}} contient {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, les consignes, {{ui:conversation.compact.action}} pour les CLI qui le gèrent (seulement entre deux tours), {{ui:export.title}} pour le propriétaire (vois [exporter et partager](export-and-share.md)), {{ui:conversation.handoff.menu}} et {{ui:conversation.move.title}} (vois [changer d'agent](switch-agents.md)). C'est toi qui choisis les boutons qui restent visibles : vois [l'interface](interface-tour.md#choisir-ce-qui-reste-visible). Le bouton du panneau ouvre le panneau latéral à côté du fil.
 
 > [!NOTE]
 > Un réglage modifié pendant un tour et qui exige un redémarrage s'applique à la fin du tour ; la ligne {{ui:signal.pending}} l'indique.

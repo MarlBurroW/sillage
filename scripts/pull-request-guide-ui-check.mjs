@@ -104,7 +104,7 @@ async function run(profile) {
     const step = (name) => main.getByRole('button', { name })
     await step(words.core).waitFor()
     await main.getByText(words.eye).waitFor()
-    await button('review.remark.on', main, { line: 6 }).click()
+    await main.locator('.remark-line[data-line="6"]').click()
     await main.getByRole('textbox', { name: t('review.remark.label') }).fill(words.remark)
     await button('review.remark.add').click()
     await main.getByText(t('pulls.pending.one', { count: 1 })).waitFor()

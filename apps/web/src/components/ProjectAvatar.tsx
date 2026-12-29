@@ -25,7 +25,7 @@ export function ProjectAvatar({
   }
 
   return (
-    <span aria-hidden className={cx('flex shrink-0 items-center justify-center', className)}>
+    <span aria-hidden data-project-dot="" className={cx('flex shrink-0 items-center justify-center', className)}>
       <span
         className="size-1/2 rounded-full"
         style={{ background: project?.color ?? 'var(--sg-accent)' }}

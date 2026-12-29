@@ -7,7 +7,7 @@ import { StopPreviewButton } from './StopPreviewButton'
 import { useTranslate } from '../../lib/i18n'
 import { showPreview } from '../../lib/panel'
 import { Button, IconButton } from '../ui'
-import { PreviewShareDialog } from './PreviewShareDialog'
+import { PreviewShareDialog } from '../windows'
 
 /**
  * Thread-bottom shortcut to the dev servers this conversation's agent presented for the user to
@@ -57,7 +57,7 @@ function RunningCard({ target, proxy }: { target: PreviewTargetDto; proxy: boole
               openTab.open(target.port, target.path)
             }}>
             <span className="truncate font-mono">{address.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
-            <ExternalLink size={11} className="shrink-0" />
+            <ExternalLink size={11} className="shrink-0 roomy:size-3" />
           </a>
         ) : null}
         <p className="truncate text-xs text-ink-faint">:{target.port} · {target.label}</p>

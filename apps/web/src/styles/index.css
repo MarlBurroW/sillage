@@ -13,7 +13,11 @@
 @import './phone-tools.css';
 @import './phone-pages.css';
 @import './desk-frame.css';
+@import './desk-thread.css';
+@import './desk-lists.css';
+@import './desk-settings.css';
 @import './thread-content.css';
+@import './desk-steps.css';
 
 /*
  * Map tokens into Tailwind's namespace. Tailwind keys and source tokens must never share names or
@@ -490,8 +494,7 @@ input:-webkit-autofill {
     }
   }
   /* The comet is a masked ring over the border so it can run over the neutral track. */
-  .sg-primary[aria-busy='true']::after,
-  .sg-card-comet::after {
+  .sg-primary[aria-busy='true']::after {
     content: '';
     position: absolute;
     inset: -1.5px;
@@ -624,7 +627,6 @@ input:-webkit-autofill {
   .sg-primary, .sg-primary::before { animation: none; }
   .sg-request[data-awaiting] { animation: none; }
   .sg-primary[aria-busy='true']::after { animation-duration: 2.4s; }
-  .sg-card-comet::after { animation: none; }
 }
 
 @layer components {
@@ -791,6 +793,28 @@ input:-webkit-autofill {
     left: 0;
     top: 0.3em;
     accent-color: var(--sg-accent);
+  }
+  /* The box of `CheckBox`: the system's own is grey in every theme, and follows none of them. */
+  @variant roomy {
+    .sg-markdown li.sg-task-item { padding-left: 1.5rem; }
+    .sg-markdown li.sg-task-item > input[type='checkbox'] {
+      display: grid;
+      top: calc((1lh - 1rem) / 2);
+      place-items: center;
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      border: 1px solid var(--sg-line-strong);
+      border-radius: 4px;
+      background: var(--sg-field);
+      appearance: none;
+    }
+    .sg-markdown li.sg-task-item > input[type='checkbox']:checked {
+      border-color: var(--sg-accent);
+      background: var(--sg-accent);
+      &::before { content: ''; width: 9px; height: 5px; margin-top: -3px; border: solid var(--sg-accent-ink); border-width: 0 0 2px 2px; rotate: -45deg; }
+      @media (forced-colors: active) { border-color: Highlight; background: Highlight; forced-color-adjust: none; &::before { border-color: HighlightText; } }
+    }
   }
 
   .sg-markdown blockquote {
@@ -1137,8 +1161,6 @@ input:-webkit-autofill {
 :root[data-desktop-chrome] { --sg-window-bar: 36px; }
 :root[data-desktop-chrome] body { padding-top: var(--sg-window-bar); }
 :root[data-desktop-chrome] :is(.nav-column, .app-main) { border-top: 1px solid var(--sg-line); }
-/* The mark moved up into the bar, over the rail. macOS keeps it here: its lights take that corner. */
-:root[data-desktop-chrome]:not([data-desktop-chrome='darwin']) .nav-rail-brand { display: none; }
 .desktop-titlebar {
   position: fixed;
   inset: 0 0 auto;

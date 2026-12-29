@@ -16,15 +16,22 @@ import { ApiRequestError } from '../lib/api'
 import { breadcrumbSegments, readDirectory, useCreateDirectory, useDirectoryListing } from '../lib/fs'
 import { useTranslate } from '../lib/i18n'
 import { fieldAttributes } from '../lib/field-kind'
+import { bareFolder, splitPath } from '../lib/typed-path'
+import { usePhoneLayout } from '../lib/viewport'
+import { DeskPicker } from './DeskPicker'
 import { Badge, Banner, Button, IconButton, cx } from './ui'
 import * as Sheet from './ui/Sheet'
 
-interface DirectoryPickerProps {
+export interface DirectoryPickerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Initially open directory; empty or invalid falls back to home. */
   initialPath: string
   onConfirm: (path: string) => void
+  /** What the folder is for, where the page alone does not say it. */
+  title?: string
+  /** One that is not there yet will do, as typed: whoever asks for it makes it. */
+  mayCome?: boolean
 }
 
 export function DirectoryPicker(props: DirectoryPickerProps) {
@@ -52,12 +59,10 @@ function SystemPicker(props: DirectoryPickerProps & { choose: (initial: string) 
   return fallback ? <BrowserPicker {...props} /> : null
 }
 
-function BrowserPicker({
-  open,
-  onOpenChange,
-  initialPath,
-  onConfirm,
-}: DirectoryPickerProps) {
+const isAbsent = (error: unknown) => error instanceof ApiRequestError && error.code === 'directory_not_found'
+
+/** Where one is, what is there and what may be chosen, for the window of a phone and that of a desk. */
+function usePicker({ open, onOpenChange, initialPath, onConfirm, mayCome = false }: DirectoryPickerProps) {
   const t = useTranslate()
   // null lets the server choose the home directory.
   const [path, setPath] = useState<string | null>(initialPath || null)
@@ -96,13 +101,22 @@ function BrowserPicker({
     setCreating(false)
   }, [path])
 
+  // Its name stays in the field, and one looks around from the folder it will be in.
+  const absent = mayCome && isAbsent(listing.error) ? path : null
+  useEffect(() => {
+    if (!absent) return
+    const inside = bareFolder(splitPath(bareFolder(absent)).inside)
+    setPath(inside && inside !== absent ? inside : null)
+    setTypedPath((typed) => typed ?? absent)
+  }, [absent])
+
   const current = listing.data
   const error =
     createDir.error instanceof ApiRequestError
       ? createDir.error.message
       : createDir.error
         ? t('filetree.error.unreadable')
-        : listing.error instanceof ApiRequestError
+        : absent ? null : listing.error instanceof ApiRequestError
           ? listing.error.message
           : listing.error
             ? t('filetree.error.unreadable')
@@ -115,7 +129,7 @@ function BrowserPicker({
       onConfirm(directory)
       onOpenChange(false)
     }
-    if (typedPath !== null) checkPath.mutate(typedPath, { onSuccess: confirm })
+    if (typedPath !== null) checkPath.mutate(typedPath, { onSuccess: confirm, onError: (refused) => { if (mayCome && isAbsent(refused)) confirm(bareFolder(typedPath)) } })
     else if (current) confirm(current.path)
   }
 
@@ -128,6 +142,41 @@ function BrowserPicker({
     )
   }
 
+  return {
+    current,
+    error,
+    /** Nothing of this folder yet: the last one's lines are still there. */
+    reading: listing.isPending || listing.isPlaceholderData,
+    showHidden,
+    toggleHidden: () => setShowHidden((value) => !value),
+    creating,
+    setCreating,
+    createFolder: handleCreateFolder,
+    navigate,
+    typed: typedPath,
+    /** What the path field says: what one types, else where one is. */
+    shownPath: typedPath ?? (listing.isPlaceholderData ? path : current?.path ?? path) ?? '',
+    typePath: (value: string) => {
+      resetCheck()
+      setTypedPath(value)
+    },
+    refusal: mayCome && isAbsent(checkPath.error) ? null : checkPath.error?.message ?? null,
+    canChoose,
+    checking: checkPath.isPending,
+    choose,
+  }
+}
+export type Picker = ReturnType<typeof usePicker>
+
+function BrowserPicker(props: DirectoryPickerProps) {
+  const picker = usePicker(props)
+  const phone = usePhoneLayout()
+  return phone ? <PhonePicker {...props} picker={picker} /> : <DeskPicker {...props} picker={picker} />
+}
+
+function PhonePicker({ open, onOpenChange, picker }: DirectoryPickerProps & { picker: Picker }) {
+  const t = useTranslate()
+  const { current, error, showHidden, creating, navigate, typed, refusal, canChoose, choose } = picker
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
       <Sheet.Content width="34rem" size="full" dirty={false} className="h-[min(32rem,85dvh)]">
@@ -135,13 +184,13 @@ function BrowserPicker({
           <IconButton
             label={t('directoryPicker.newFolder')}
             disabled={!current}
-            onClick={() => setCreating(true)}
+            onClick={() => picker.setCreating(true)}
           >
             <FolderPlus size={18} />
           </IconButton>
           <IconButton
             label={showHidden ? t('directoryPicker.hidden.hide') : t('directoryPicker.hidden.show')}
-            onClick={() => setShowHidden((value) => !value)}
+            onClick={picker.toggleHidden}
           >
             {showHidden ? <Eye size={18} /> : <EyeOff size={18} />}
           </IconButton>
@@ -182,7 +231,7 @@ function BrowserPicker({
           ) : null}
 
           {creating ? (
-            <NewFolderInput onCommit={handleCreateFolder} onCancel={() => setCreating(false)} />
+            <NewFolderInput onCommit={picker.createFolder} onCancel={() => picker.setCreating(false)} />
           ) : null}
 
           {current?.parent ? (
@@ -235,8 +284,8 @@ function BrowserPicker({
               {...fieldAttributes('code')}
               aria-label={t('directoryPicker.path')}
               placeholder={t('directoryPicker.path')}
-              value={typedPath ?? (listing.isPlaceholderData ? path : current?.path ?? path) ?? ''}
-              onChange={event => { resetCheck(); setTypedPath(event.target.value) }}
+              value={picker.shownPath}
+              onChange={event => picker.typePath(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                   event.preventDefault()
@@ -245,13 +294,13 @@ function BrowserPicker({
               }} autoComplete="off"
               className="min-h-9 min-w-0 flex-1 rounded-md border border-line bg-sunken px-2 font-mono text-sm text-ink focus:border-accent focus:outline-none"
             />
-            {current?.isGitRepo && typedPath === null ? (
+            {current?.isGitRepo && typed === null ? (
               <Badge tone="accent" icon={<FolderGit2 size={11} />}>
                 {t('directoryPicker.gitRepo')}
               </Badge>
             ) : null}
           </div>
-          {checkPath.error ? <p role="alert" className="text-xs sg-notice sg-notice-critical sg-notice-message">{checkPath.error.message}</p> : null}
+          {refusal ? <p role="alert" className="text-xs sg-notice sg-notice-critical sg-notice-message">{refusal}</p> : null}
           <Button disabled={!canChoose} onClick={choose}>
             {t('directoryPicker.confirm')}
           </Button>
@@ -294,7 +343,7 @@ function Row({
   )
 }
 
-function NewFolderInput({
+export function NewFolderInput({
   onCommit,
   onCancel,
 }: {

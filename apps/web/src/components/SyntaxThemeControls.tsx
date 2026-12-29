@@ -24,7 +24,7 @@ export async function decrire(state: ContextState): Promise<string> {
 }`
 
 /** Swatch roles in the order they stand out in code. */
-const SWATCHES = ['keyword', 'string', 'function', 'number', 'comment'] as const
+export const SYNTAX_SWATCHES = ['keyword', 'string', 'function', 'number', 'comment'] as const
 
 export function SyntaxThemeControls() {
   const [theme] = useTheme()
@@ -59,7 +59,7 @@ export function SyntaxThemeControls() {
           >
             <span className="flex items-center justify-between gap-1">
               <span className="flex shrink-0 gap-1">
-                {SWATCHES.map((role) => (
+                {SYNTAX_SWATCHES.map((role) => (
                   <span
                     key={role}
                     aria-hidden

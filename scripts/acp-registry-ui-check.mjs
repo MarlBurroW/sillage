@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { disabledAgents, startStack, translator } from './checks/harness.mjs'
 import { draftAgent, openAs, scriptedAgents } from './checks/scripted-agents.mjs'
+import { agentPages } from './checks/settings-pages.mjs'
 
 /**
  * Settings › Other agents, from the ACP registry (docs/ACP-AGENTS.md): an administrator finds an
@@ -106,9 +107,10 @@ try {
     /** The server reads the registry again, which nobody told the page. */
     const refresh = async () => { assert.ok((await context.request.get('/api/acp-registry?refresh=1')).ok()) }
     const install = (version) => button('agent.install.action', dialog, { version })
+    const box = (name) => dialog.getByRole('checkbox', { name, exact: true })
     const accept = ({ from = 'downloads.example', version = '1.0.0' } = {}) =>
-      dialog.getByLabel(t('acp.install.unverified.accept', { agent: tour.program, version, publisher: 'Somebody', address: `https://${from}/${tour.program.toLowerCase()}-${version}` }), { exact: true })
-    const ready = () => said('acp.state.ready').first().waitFor()
+      box(t('acp.install.unverified.accept', { agent: tour.program, version, publisher: 'Somebody', address: `https://${from}/${tour.program.toLowerCase()}-${version}` }))
+    const { add, ready, asked } = agentPages(page, t, phone)
     const settled = async (version, of) => {
       await dialog.waitFor({ state: 'detached' })
       for (let tries = 0; ; tries++) {
@@ -118,7 +120,7 @@ try {
         await delay(200)
       }
       await page.getByRole('region', { name: t('cliSettings.version.title') }).getByText(version, { exact: true }).first().waitFor()
-      await ready()
+      await ready((await own(of)).name)
     }
 
     // Without an answer nor a copy, it says so and can be asked again.
@@ -126,7 +128,7 @@ try {
     if (index === 0) {
       await said('acp.list.empty.title').waitFor()
       await shot('empty')
-      await button('acp.list.registry').click()
+      await add('registry')
       await said('error.agent_registry_unavailable').waitFor()
       await shot('unreachable')
       answers()
@@ -134,7 +136,7 @@ try {
       await dialog.getByRole('listitem').first().waitFor()
       await page.keyboard.press('Escape')
     } else await refresh()
-    await button('acp.list.registry').click()
+    await add('registry')
 
     // The list: what can be installed, why the rest cannot, and the built-in CLIs last.
     const rows = dialog.getByRole('listitem')
@@ -147,7 +149,7 @@ try {
     const search = dialog.getByRole('searchbox')
     assert.equal(await search.evaluate((node) => node === document.activeElement), !phone, 'ready to search, unless a keyboard would cover the list')
     // Back up with the keyboard, no row stops under the search.
-    const bar = () => search.locator('../..').evaluate((node) => node.getBoundingClientRect().bottom)
+    const bar = () => (phone ? search.locator('../..') : dialog.locator('.desk-entries-head')).evaluate((node) => node.getBoundingClientRect().bottom)
     await rows.last().getByRole('link').focus()
     for (let row = await rows.count(); row > 2; row--) {
       await page.keyboard.press('Shift+Tab')
@@ -169,25 +171,27 @@ try {
       })
       assert.ok(holds(await around.boundingBox(), box) && holds(box, text), `${await action.textContent()} sticks out`)
     }
-    await dialog.getByLabel(t('acp.install.unverified.accept', { agent: 'Buoy-25', version: LONG, publisher: 'Somebody', address: `https://downloads.example/buoy-25-${LONG}` }), { exact: true }).waitFor()
+    await box(t('acp.install.unverified.accept', { agent: 'Buoy-25', version: LONG, publisher: 'Somebody', address: `https://downloads.example/buoy-25-${LONG}` })).waitFor()
     await within(install(LONG), dialog)
     await shot('confirm-long')
-    await button('common.cancel', dialog).click()
+    // Back to the list: « Cancel » leaves the window on a computer, whose arrow goes one step back.
+    const back = () => button(phone ? 'common.cancel' : 'common.back', dialog).click()
+    await back()
     await search.waitFor()
     await search.fill('nobody has this')
-    await said('common.picker.empty').waitFor()
+    await said(...(phone ? ['common.picker.empty'] : ['desk.state.noMatch', { text: 'nobody has this' }])).waitFor()
     await search.fill(tour.program)
     assert.equal(await rows.count(), 1)
     if (phone) await rows.getByRole('button').tap()
     else {
-      await search.press('Tab')
+      await search.press('ArrowDown')
       await page.keyboard.press('Enter')
     }
 
     // The confirmation, and the way back to the same row.
     await accept().waitFor()
     await shot('confirm')
-    await button('common.cancel', dialog).click()
+    await back()
     await search.waitFor()
     assert.equal(await search.inputValue(), tour.program)
     assert.ok((await page.evaluate(() => document.activeElement.textContent)).includes(tour.program), 'the keyboard is back on the row')
@@ -196,8 +200,15 @@ try {
     // Never ticked beforehand, and nothing goes on without it.
     await accept().waitFor()
     assert.equal(await accept().isChecked(), false)
-    await install('1.0.0').click()
-    assert.deepEqual([await accept().evaluate((node) => node.validity.valueMissing), (await agents()).filter((agent) => agent.key === key)], [true, []])
+    if (phone) {
+      await install('1.0.0').click()
+      assert.equal(await accept().evaluate((node) => node.validity.valueMissing), true)
+    } else {
+      assert.equal(await install('1.0.0').isDisabled(), true)
+      // By its role: the window just left still shows, out of reach, what it said.
+      await button('acp.install.missing', dialog).waitFor()
+    }
+    assert.deepEqual((await agents()).filter((agent) => agent.key === key), [])
     await accept().check()
     // The entry changed since it was read: what was ticked is not what would come.
     let release
@@ -214,13 +225,13 @@ try {
     const other = await newPage()
     const elsewhere = other.getByRole('dialog')
     await other.goto('/settings/other-agents')
-    await button('acp.list.registry', other).click()
+    await add('registry', other)
     await elsewhere.getByRole('listitem').filter({ hasText: tour.program }).getByRole('button').click()
     await elsewhere.getByRole('checkbox').check()
     // And one that only looks at the list.
     const looking = await newPage()
     await looking.goto('/settings/other-agents')
-    await button('acp.list.registry', looking).waitFor()
+    await button(phone ? 'acp.list.registry' : 'acp.form.add', looking).waitFor()
 
     // On its way, for whoever looks; the list does not come back in between. Cancelled, nothing is left of it.
     await accept({ from: 'mirror.example' }).check()
@@ -233,7 +244,9 @@ try {
     await watch(page, '[role="dialog"]', t('acp.registry.title'))
     await install('1.0.0').dblclick()
     await page.waitForURL(`**/settings/${key}`)
-    await said('acp.install.starting').waitFor()
+    // After the name of what installs, on a computer.
+    const starting = (on = page) => on.getByText(t('acp.install.starting'), { exact: phone }).first().waitFor()
+    await starting()
     assert.equal(await seen(page), 0, 'the list came back before the page of the agent')
     assert.equal(await button('acp.check.action').count(), 0, 'nothing is there to be checked')
     await shot('installing')
@@ -245,7 +258,7 @@ try {
     await watch(other, '[data-page-not-found]')
     await elsewhere.getByRole('link', { name: t('acp.install.page'), exact: true }).click()
     await other.waitForURL(`**/settings/${key}`)
-    await said('acp.install.starting', undefined, other).waitFor()
+    await starting(other)
     assert.equal(await seen(other), 0, 'an agent that is there was said not to exist')
     // The list is read again when its tab comes back, before the one everyone reads, which gives the page its name.
     await watch(looking, '[data-page-not-found]')
@@ -289,11 +302,14 @@ try {
     await page.locator('textarea').press('Enter')
     await page.getByText('Fixture reply.', { exact: true }).waitFor()
 
-    // An update, the way back, then the same version under another file.
+    // An update, the way back, then the same version under another file. On a computer the check has words
+    // while it is the only thing to do, and gives them to the update after.
+    const version = page.getByRole('region', { name: t('cliSettings.version.title'), exact: true })
+    const check = () => phone ? button('cliUpdates.check') : button('cliUpdates.check', version).or(button('cliVersion.check', version))
     const offer = async (version, what) => {
       list(programOf(tour.program, version, program, what))
       await page.goto(`/settings/${key}`)
-      await button('cliUpdates.check').click()
+      await check().click()
       await button('cliUpdates.update', page, { version }).waitFor()
     }
     const longer = `1.1.0-${'1'.repeat(58)}`
@@ -310,7 +326,7 @@ try {
     await settled('1.1.0')
     await button('acp.version.previous.action').click()
     await button('cliUpdates.update', page, { version: '1.1.0' }).waitFor()
-    await ready()
+    await ready(tour.program)
     await page.goto('/settings/other-agents')
     await said('cliUpdates.available').waitFor()
     await shot('list-update')
@@ -324,7 +340,7 @@ try {
     await dialog.getByText(former).waitFor()
     await dialog.getByText(now).waitFor()
     await shot('changed-confirm')
-    const acceptFile = dialog.getByLabel(t('acp.install.changed.accept'), { exact: true })
+    const acceptFile = box(t('acp.install.changed.accept'))
     assert.equal(await acceptFile.isChecked(), false)
     await acceptFile.check()
     await install('1.1.0').click()
@@ -353,7 +369,7 @@ try {
 
     // An npm package: a Node it does not take, then its install scripts, on demand.
     await page.goto('/settings/other-agents')
-    await button('acp.list.registry').click()
+    await add('registry')
     await rows.filter({ hasText: tour.packaged }).getByRole('button').click()
     await said('acp.install.node', { required: '>=99', present: process.versions.node }).waitFor()
     await shot('confirm-npm')
@@ -363,7 +379,7 @@ try {
     const packages = `${tour.packaged.toLowerCase()}@2.0.0`
     await said('acp.version.scripts.held', { packages }).waitFor()
     await button('acp.version.scripts.action').click()
-    await dialog.getByLabel(t('acp.install.scripts.accept', { packages }), { exact: true }).check()
+    await box(t('acp.install.scripts.accept', { packages })).check()
     await shot('scripts')
     await install('2.0.0').click()
     await said('acp.version.scripts.ran', { packages }).waitFor()
@@ -374,10 +390,10 @@ try {
     await page.goto(`/settings/${key}`)
     await button('acp.remove.action').click()
     await said('acp.remove.deleted.registry').waitFor()
-    await button('acp.remove.action', dialog).click()
+    await button('acp.remove.action', asked()).click()
     await page.waitForURL('**/settings/other-agents')
     if (phone) {
-      await button('acp.list.registry').click()
+      await add('registry')
       await rows.filter({ hasText: tour.program }).getByRole('button').click()
       await accept({ version: '1.2.0' }).check()
       await install('1.2.0').click()
@@ -385,7 +401,7 @@ try {
       await shot('restorable')
       await button('acp.list.restore', dialog).click()
     } else {
-      await page.getByRole('tab', { name: t('acp.list.removed'), exact: true }).click()
+      await page.getByRole('tab', { name: new RegExp(`^${t('acp.list.removed')}`) }).click()
       await button('acp.list.restore').click()
       await page.getByRole('dialog', { name: t('acp.form.restore', { agent: tour.program }) }).waitFor()
       await accept({ version: '1.2.0' }).check()
@@ -397,12 +413,12 @@ try {
 
     // The registry stops answering: the page keeps what it had, and says how old that is.
     sites.delete(REGISTRY)
-    await button('cliUpdates.check').click()
+    await check().click()
     await page.getByText(t('acp.registry.stale', { date: '' }).slice(0, 25)).waitFor()
     await shot('stale')
     answers()
     await page.goto('/settings/other-agents')
-    await button('acp.list.registry').click()
+    await add('registry')
     await rows.filter({ hasText: tour.program }).getByRole('link').click()
     await page.waitForURL(`**/settings/${key}`)
     await context.close()

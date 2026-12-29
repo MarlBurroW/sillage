@@ -1,24 +1,18 @@
 import { newConversationPath } from '@sillage/protocol'
-import { PanelLeftClose, Plus } from 'lucide-react'
-import { createContext, useCallback, useContext, useRef, type ReactNode, type RefCallback, type RefObject } from 'react'
+import { Archive, ChevronRight, PanelLeftClose, Plus } from 'lucide-react'
+import { createContext, useCallback, useContext, useRef, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useTranslate } from '../../lib/i18n'
 import { rove, useRovingFocus, useRovingIn } from '../../lib/roving-focus'
 import { useScrollMemory } from '../../lib/scroll-memory'
 import { ariaKeys, shortcutKeys } from '../../lib/shortcuts'
-import { buttonClass, IconButton } from '../ui'
-import { KeyTip, Tooltip } from '../ui/Tooltip'
+import { buttonClass, Count, IconButton, KeyTip, SideHead, SideList, Tooltip } from '../ui'
 
 /** What every column needs from the shell, without threading it through each list. */
 export const NavChromeContext = createContext<{ onFold: () => void }>({ onFold: () => {} })
 
 /** Lines of a column that hold several controls. What stands between them, a heading or « Nouvelle session », is a line too. */
-const LINES = { rows: '.sidebar-session, .nav-topic-head', others: true }
-
-/** The same single stop for a shorter list beside the main one: archives, a space's own links. */
-export function useColumnLines(): RefCallback<HTMLElement> {
-  return useRovingFocus(LINES)
-}
+const LINES = { rows: '.desk-side-row, .sidebar-session, .nav-topic-head', others: true }
 
 /**
  * For the list of a column, found again where it was left: a glance at another space unmounts it.
@@ -31,27 +25,21 @@ export function useColumnScroll(space: string): RefObject<HTMLDivElement | null>
   return list
 }
 
-/**
- * Column heading: the space's name, its own actions, then the control that puts the column away.
- * Same place in every space, so the way out never moves.
- */
-export function ColumnHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
+/** Puts the column away. Last in its head in every space, so the way out never moves. */
+export function FoldKey() {
   const t = useTranslate()
   const { onFold } = useContext(NavChromeContext)
-  const keys = useRovingFocus({ axis: 'x' })
   const fold = t('shell.column.fold')
   return (
-    <div ref={keys} className="nav-column-head">
-      {lead}
-      <h2>{title}</h2>
-      <span className="nav-column-actions">
-        {actions}
-        <Tooltip label={<KeyTip label={fold} shortcut={shortcutKeys('toggleColumn')} />} side="bottom">
-          <IconButton size="sm" label={fold} tooltipDisabled aria-keyshortcuts={ariaKeys('toggleColumn')} onClick={onFold} data-nav-fold=""><PanelLeftClose size={17} /></IconButton>
-        </Tooltip>
-      </span>
-    </div>
+    <Tooltip label={<KeyTip label={fold} shortcut={shortcutKeys('toggleColumn')} />} side="bottom">
+      <IconButton size="sm" label={fold} tooltipDisabled aria-keyshortcuts={ariaKeys('toggleColumn')} onClick={onFold} data-nav-fold=""><PanelLeftClose size={16} /></IconButton>
+    </Tooltip>
   )
+}
+
+/** The head of a list: its name, its own keys, then the fold key. A project has its banner instead. */
+export function ColumnHead({ title, lead, actions }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode }) {
+  return <SideHead title={title} lead={lead}>{actions}<FoldKey /></SideHead>
 }
 
 export function NewConversationLink({ projectId }: { projectId: string | null }) {
@@ -65,25 +53,49 @@ export function NewConversationLink({ projectId }: { projectId: string | null })
 }
 
 /**
- * List heading inside a column: a name, how many, and the list's own actions. With `link`, the
- * heading also opens its list as a page, and says when that page is the one shown.
+ * List heading inside a column: a name, how many, and the list's own actions. With `link`, the heading
+ * is a line that opens its list as a page, `link.hint` saying so, and shows when that page is there.
  */
 export function ColumnHeading({ label, count, tone, link, children }: {
   label: string
   count?: number
   tone?: 'caution'
-  link?: { to: string; current: boolean }
+  link?: { to: string; current: boolean; hint?: string }
   children?: ReactNode
 }) {
   // Among the lines of a list it is one of them; over the list, a group of its own.
   const keys = useCallback((node: HTMLElement | null) => node && !node.closest('.nav-column-scroll') ? rove(node, () => ({ axis: 'x' })) : undefined, [])
-  const content = <>{label}{count === undefined ? null : <span className={tone === 'caution' ? 'nav-count nav-count-caution' : 'nav-count'}>{count}</span>}</>
   return (
     <div ref={keys} className="sidebar-sessions-heading">
       {link
-        ? <Link to={link.to} aria-current={link.current ? 'page' : undefined} className="nav-heading-link">{content}</Link>
-        : <span>{content}</span>}
+        ? <Tooltip label={link.hint ?? label} disabled={!link.hint} side="right">
+          <Link to={link.to} aria-current={link.current ? 'page' : undefined} className="nav-heading-link">{label}{count === undefined ? null : <Count tone={tone}>{count}</Count>}</Link>
+        </Tooltip>
+        // Over the whole list, with its keys, it counts quietly; between two lists, as those that open.
+        : <span>{label}{count === undefined ? null : children ? <span className="nav-count">{count}</span> : <Count tone={tone}>{count}</Count>}</span>}
       {children}
+    </div>
+  )
+}
+
+/** Put away sessions at the foot of a list, folded behind how many they are. One Tab stop of its own. */
+export function ArchivesFoot({ space, count, open, disabled, onOpenChange, children }: {
+  space: string
+  count: number
+  open: boolean
+  /** Held open by a filter that reaches them too. */
+  disabled?: boolean
+  onOpenChange: (open: boolean) => void
+  children: ReactNode
+}) {
+  const t = useTranslate()
+  const id = `sidebar-archives-${space}`
+  return (
+    <div ref={useRovingFocus(LINES)} className="sidebar-archives">
+      <button type="button" onClick={() => onOpenChange(!open)} disabled={disabled} aria-expanded={open} aria-controls={id}>
+        <Archive size={16} /><span>{t('shell.conversations.archived', { count: String(count) })}</span><ChevronRight size={14} />
+      </button>
+      {open ? <SideList id={id}>{children}</SideList> : null}
     </div>
   )
 }

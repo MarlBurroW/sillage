@@ -7,7 +7,7 @@ import { useTranslate } from '../lib/i18n'
 import { RELEASE_NOTES_PATH } from '../lib/release-notes'
 import { useSilentUpdate } from '../lib/silent-update'
 import { usePhoneLayout } from '../lib/viewport'
-import { Button, cx } from './ui'
+import { Button, buttonClass, cx } from './ui'
 
 /**
  * Offer reload after installing a new version. Previously new service workers took control while
@@ -100,6 +100,8 @@ export function UpdatePrompt() {
   // A build identical to ours (a rebuild of the same commit) says nothing worth showing.
   const named = next && (next.label !== CURRENT.label || next.detail !== CURRENT.detail) ? next : null
 
+  if (!phone) return <DeskPrompt named={named} folded={folded} onFold={setFolded} updating={updating} onReload={reload} />
+
   const reloadButton = (
     <Button
       size="sm"
@@ -118,9 +120,9 @@ export function UpdatePrompt() {
       role="status"
       data-toast
       className={cx(
-        // Place at top: above the composer it covered ongoing writing. On a phone the tray it is in
-        // (Toaster) puts it under the header, whose buttons stay in reach.
-        'pointer-events-auto self-center roomy:fixed roomy:top-[calc(var(--sg-safe-top)+0.75rem)] roomy:left-1/2 roomy:-translate-x-1/2',
+        // Place at top: above the composer it covered ongoing writing. The tray it is in (Toaster)
+        // puts it under the header, whose buttons stay in reach.
+        'pointer-events-auto self-center',
         'sg-update-prompt',
       )}
     >
@@ -190,6 +192,57 @@ export function UpdatePrompt() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * On a computer, a message like the others that stay until they are answered: under the bar, at the
+ * right (Toaster). « Later » leaves a line of it, one press away from the reload.
+ */
+function DeskPrompt({ named, folded, onFold, updating, onReload }: {
+  named: BuildVersion | null
+  folded: boolean
+  onFold: (folded: boolean) => void
+  updating: boolean
+  onReload: () => void
+}) {
+  const t = useTranslate()
+  const reload = (
+    <Button size="low" onClick={onReload} busy={updating} icon={<RefreshCw size={14} aria-hidden="true" />}>
+      {updating ? t('update.reloading') : t('update.reload')}
+    </Button>
+  )
+  if (folded) return (
+    <div role="status" data-toast className="sg-toast desk-toast w-fit items-center self-end py-1 pr-1">
+      <button type="button" onClick={() => onFold(false)} className="flex h-(--sg-control-low) min-w-0 items-center gap-2 pr-1 text-13 hover:text-ink">
+        <span className="sg-update-dot size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+        <span className="truncate">{named ? t('update.folded.version', { version: named.label }) : t('update.folded')}</span>
+      </button>
+      {reload}
+    </div>
+  )
+  return (
+    <div role="status" data-toast className="sg-toast desk-toast">
+      <span className="desk-toast-icon text-accent"><Sparkles aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="desk-toast-kind">{t('update.title')}</p>
+        {named ? (
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 font-mono text-xs/5" title={__APP_VERSION__}>
+            <span className="text-ink-faint">{CURRENT.label}</span>
+            <ArrowRight size={12} className="text-ink-faint" aria-hidden="true" />
+            <span className="sr-only">{t('update.to')}</span>
+            <span className="font-medium text-ink">{named.label}</span>
+            {named.detail ? <span className="text-ink-faint">{named.detail}</span> : null}
+          </p>
+        ) : null}
+        <p className="mt-0.5 text-13 text-ink-soft">{t('update.description')}</p>
+        <div className="desk-toast-keys">
+          {reload}
+          {named?.release ? <Link to={RELEASE_NOTES_PATH} onClick={() => onFold(true)} className={buttonClass({ size: 'low', variant: 'secondary' })}>{t('update.notes')}</Link> : null}
+          <Button size="low" variant="ghost" onClick={() => onFold(true)} disabled={updating}>{t('update.later')}</Button>
+        </div>
+      </div>
     </div>
   )
 }

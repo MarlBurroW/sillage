@@ -42,6 +42,8 @@ async function mount(page) {
     const routerSource = await (await fetch('/src/routes/SettingsPage.tsx')).text()
     const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { ToolStyleControls } = await import('/src/components/ToolStyleControls.tsx')
+    const { DeskAppearance } = await import('/src/components/settings/DeskAppearance.tsx')
+    const { useAppearance } = await import('/src/lib/appearance.ts')
     const { ChatThread } = await import('/src/components/chat/ChatThread.tsx')
     const { useAppearanceSync } = await import('/src/lib/appearance-sync.ts')
     const { ThreadScrollContext, useThreadScroll } = await import('/src/lib/use-thread-scroll.ts')
@@ -118,8 +120,12 @@ async function mount(page) {
       window.setItems = setItems
       window.follow = () => thread.toEnd({ smooth: false })
       const rows = buildRows(items,null,true)
+      const appearance = useAppearance()
+      // The choice as each width has it: a grid over its preview on a phone, a list beside it on a computer.
+      const settings = innerWidth < 768 ? React.createElement(ToolStyleControls)
+        : React.createElement('div',{style:{maxHeight:'70dvh',overflowY:'auto'}},React.createElement(DeskAppearance,{tab:'tools',appearance,theme:'dark',setTheme:()=>{}}))
       return React.createElement('main',{className:'mx-auto flex max-w-4xl flex-col p-3',style:{height:'100dvh'}},
-        React.createElement('details',{id:'settings'},React.createElement('summary',null,'Apparence'),React.createElement(ToolStyleControls)),
+        React.createElement('details',{id:'settings'},React.createElement('summary',null,'Apparence'),settings),
         React.createElement('div',{id:'thread',ref:scroller,className:'min-h-0 flex-1 overflow-y-auto'},
           React.createElement(ThreadScrollContext.Provider,{value:thread},React.createElement('div',{className:'flex flex-col gap-3 p-3'},React.createElement(ChatThread,{rows,conversationId:'fixture',revealTools:reveal})))))
     }
@@ -156,7 +162,9 @@ try {
     const {page,context:ctx}=await context(width)
     await mount(page)
     await page.locator('#settings > summary').click()
-    const choices=page.getByRole('group',{name:'Outils dans les conversations'})
+    const phone=width<700
+    const choices=page.getByRole(phone?'group':'radiogroup',{name:'Outils dans les conversations'})
+    const look=(name)=>choices.getByRole(phone?'button':'radio',{name})
     assert.equal(await choices.locator('button').count(),7)
     let webBodyRequests = 0
     await page.route('**/api/conversations/fixture/events/321/body/output', route => {
@@ -165,7 +173,7 @@ try {
     })
     await page.evaluate(()=>window.setItems(window.presentationCases))
     for(const [label,variant] of [['Lignes discrètes','inline'],['Chronologie','timeline'],['Par intention','intent'],['Aperçus utiles','cards'],['Console compacte','console'],['Classique','classic']]){
-      await choices.getByRole('button',{name:new RegExp('^'+label)}).click()
+      await look(new RegExp('^'+label)).click()
       await page.locator('#thread .sg-tools-'+variant).first().waitFor()
       const heights=await page.locator('[data-tool-style-preview] .sg-tool-heading').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height))
       assert.equal(new Set(heights).size,1,variant+' same density')
@@ -232,10 +240,12 @@ try {
     // Metadata updates must refresh the row even when arguments do not change.
     await page.evaluate(()=>window.setItems(items=>items.map(item=>item.id==='harness-title'?{...item,presentation:{title:'Relire le résultat des tests'}}:item)))
     await page.waitForFunction(()=>document.querySelector('[data-tool-id="harness-title"] .sg-tool-heading').textContent.includes('Relire le résultat des tests'))
+    // Two ways to read a call: a pair of choices, which a phone draws as two buttons.
+    const raw=(row)=>row.getByRole(width<700?'button':'radio',{name:'Brut',exact:true})
     const described=page.locator('#thread [data-tool-id="claude-description"]')
     await described.locator('.sg-tool-heading').click()
     assert.match(await described.locator('.sg-tool-detail').innerText(),/tail -20 test.log/,'The actual command remains available behind the human description')
-    await described.getByRole('button',{name:'Brut',exact:true}).click()
+    await raw(described).click()
     assert.match(await described.locator('.sg-tool-detail').innerText(),/description/)
     await described.locator('.sg-tool-heading').click()
     // Details repeat the qualifiers beside the concrete target, and the raw arguments keep the field.
@@ -243,7 +253,7 @@ try {
       const row=page.locator(`#thread [data-tool-id="${id}"]`)
       await row.locator('.sg-tool-heading').click()
       assert.match(await row.locator('.sg-tool-detail').innerText(),hint)
-      await row.getByRole('button',{name:'Brut',exact:true}).click()
+      await raw(row).click()
       assert.match(await row.locator('.sg-tool-detail').innerText(),field)
       await row.locator('.sg-tool-heading').click()
     }
@@ -253,7 +263,7 @@ try {
       await row.locator('.sg-tool-heading').click()
       assert.match(await row.locator('.sg-tool-detail').innerText(),expected)
       await page.screenshot({path:`${output}/${id}-open-${width}.png`})
-      await row.getByRole('button',{name:'Brut',exact:true}).click()
+      await raw(row).click()
       assert.match(await row.locator('.sg-tool-detail').innerText(),/"status": "(redacted|advised)"/)
       await row.locator('.sg-tool-heading').click()
     }
@@ -263,7 +273,7 @@ try {
       await row.locator('.sg-tool-heading').click()
       await row.locator('.sg-tool-detail').getByText(result,{exact:false}).first().waitFor()
       assert.ok((await row.locator('.sg-tool-detail').innerText()).includes(query))
-      await row.getByRole('button',{name:'Brut',exact:true}).click()
+      await raw(row).click()
       const rawText=await row.locator('.sg-tool-detail').innerText()
       assert.ok(rawText.includes(query))
       assert.ok(!rawText.includes('"query": ""') || id==='web-multiple','Recovered raw input is no longer the empty start')
@@ -284,7 +294,7 @@ try {
     assert.equal(appearance.toolStyle,'classic','Preference sent to account')
     // Minimal: each sequence is one line from its first call, whatever the reader does, and the
     // activity line says what kind of work runs rather than which tool.
-    await choices.getByRole('button',{name:/^Sobre/}).click()
+    await look(/^Sobre/).click()
     await page.locator('[data-tool-style-preview] .sg-tools-sober[data-folded="true"]').waitFor()
     assert.match(await page.locator('[data-tool-style-preview]').innerText(),/3 actions[\s\S]*Contexte du projet · Explorer et lire[\s\S]*Lecture et exploration/)
     await page.screenshot({path:`${output}/sober-settings-${width}.png`})
@@ -299,7 +309,8 @@ try {
     const oneLine=await sequence.evaluate(e=>e.getBoundingClientRect().height)
     // Under a finger the line takes a press over 44 px, and no more room than it is drawn on.
     const room=await sequence.evaluate(e=>{const style=getComputedStyle(e);return e.getBoundingClientRect().height+parseFloat(style.marginTop)+parseFloat(style.marginBottom)})
-    assert.ok(room<=32,`One quiet line (${room}px)`)
+    // Elsewhere it is as high as any other step, and touches the next one.
+    assert.ok(room<=(width<700?32:36),`One quiet line (${room}px)`)
     const grow=(id,name,status)=>page.evaluate(([id,name,status])=>window.setItems(items=>[...items.map(item=>item.status==='running'?{...item,status:'done',durationMs:80}:item),{kind:'tool',id,name,ts:0,input:{command:'pnpm test'},output:null,outputBytes:null,status,durationMs:null,parentToolCallId:null}]),[id,name,status])
     await grow('more-1','Bash','running');await settle()
     await grow('more-2','Edit','running');await settle()
@@ -337,7 +348,7 @@ try {
     await delay(650)
     assert.equal(appearance.toolStyle,'sober','Minimal saved on the account')
     await page.locator('#settings > summary').click()
-    await choices.getByRole('button',{name:'Lignes discrètes Par défaut'}).click()
+    await look(/^Lignes discrètes/).click()
     await page.locator('#settings > summary').click()
     await page.evaluate(()=>window.setItems(window.makeItems('running')));await settle()
     await page.evaluate(()=>window.follow());await settle()

@@ -350,12 +350,12 @@ try {
       await page.goto(`${base}/notifications/${entries[0].id}`)
       const detail = page.locator('[data-notification-detail="browserSite"]')
       await detail.waitFor({ timeout: 15000 })
-      // The profile is the message's sender, named above it.
-      await page.getByRole('heading', { level: 1, name: profile.name, exact: true }).waitFor()
+      // The profile is the message's sender, named above it: in the message's own bar beside a list.
+      await page.getByRole('heading', { name: profile.name, exact: true }).waitFor()
       assert.match(await detail.innerText(), french ? /s'est arrêté au démarrage/ : /stopped as it started/)
       await shot('notification')
       await setEngine()
-      await detail.getByRole('link', { name: french ? 'Ouvrir le profil' : 'Open the profile' }).click()
+      await page.locator('main').getByRole('link', { name: french ? 'Ouvrir le profil' : 'Open the profile' }).click()
       await page.waitForURL(new RegExp(`/browser-profiles/${profile.id}`))
       await live.waitFor({ timeout: 60000 })
       await page.goto(`${base}/browser-profiles/${profile.id}?tab=sites`)

@@ -1,10 +1,9 @@
-import { conversationPath, newConversationPath, sessionReference } from '@sillage/protocol'
+import { useDraggable, useDroppable } from '@dnd-kit/core'
+import { conversationPath, newConversationPath, sessionReference, worktreeDisplayState } from '@sillage/protocol'
 import type { ConversationDto, ProjectDto } from '@sillage/protocol'
-import { useSortable } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
-import { Archive, ArchiveRestore, Check, FolderInput, FolderPlus, Info, Link2, Minus, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Check, FolderInput, FolderPlus, Info, Link2, Minus, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
 import { useContext, useState } from 'react'
-import { NavLink, useMatch, useNavigate } from 'react-router-dom'
+import { useMatch, useNavigate } from 'react-router-dom'
 import { opensHere } from '../../lib/activity'
 import { ask } from '../../lib/ask'
 import { useCopy } from '../../lib/clipboard'
@@ -14,19 +13,21 @@ import {
   useRenameConversation,
   type useToggleFavorite,
 } from '../../lib/conversations'
-import { compactRelativeDate, relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { projectViewPath, useProjectView } from '../../lib/project-view'
 import { isUnread } from '../../lib/reads'
-import { presentSignal } from '../../lib/signals'
+import { presentSignal, type SignalFamily } from '../../lib/signals'
 import { AgentIcon } from '../AgentIcon'
-import { SignalDot } from '../chat/Signals'
 import { ProjectAvatar } from '../ProjectAvatar'
-import { SessionPreview } from '../SessionPreview'
-import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub, cx } from '../ui'
-import { useMediaQuery } from '../../lib/viewport'
+import { useSessionDetails } from '../SessionPreview'
+import { ContextMenuItem, ContextMenuSeparator, ContextMenuSub, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub, SideDot, SideRow, type SideRowProps } from '../ui'
+import { useAfterMenu } from '../ui/Menu'
+import { useMediaQuery, usePhoneLayout } from '../../lib/viewport'
 import { useSetConversationTopic, useTopics } from '../../lib/topics'
+import { useConversationWorktree } from '../../lib/worktrees'
 import { TopicMark } from '../TopicMark'
+import { WorktreeStateIcon } from '../WorktreeTag'
+import { LandingContext } from './landing'
 import { useSessionState } from './session-state'
 import { RenameInput } from './shared'
 import { TopicCreationContext } from './topic-creation'
@@ -34,6 +35,65 @@ import { SESSION_ROW_FIELDS, sessionRowFields, sessionRowLines, sessionRows } fr
 import { SessionRowLines } from './SessionRowLines'
 
 export type FavoriteMutation = ReturnType<typeof useToggleFavorite>
+
+/** Up and down among the rows of its group, for who does not drag it; null at the end of them. */
+export interface SessionMoves { up: (() => void) | null; down: (() => void) | null }
+
+/** One meaning per colour, as everywhere a state is marked. */
+const STATE_COLORS: Record<SignalFamily, string> = {
+  working: 'var(--sg-accent)', scheduled: 'var(--sg-loop)', awaiting: 'var(--sg-caution)', broken: 'var(--sg-critical)',
+}
+
+/**
+ * What a row says of its session: on its first line the title and a tail packed in one order, under it
+ * what the reader's preset adds (Settings › Appearance). `project` names where it lives, in lists that
+ * span projects; `null` stands for a personal discussion.
+ */
+function useSessionLine(conversation: ConversationDto, project: ProjectDto | null | undefined, current: boolean) {
+  const t = useTranslate()
+  const { signals, metrics, pushedSeq } = useSessionState(conversation)
+  const preset = sessionRows.use()
+  const fields = sessionRowFields(preset)
+  const multiLine = sessionRowLines(SESSION_ROW_FIELDS[preset]) > 1
+  const worktree = useConversationWorktree(conversation)
+  const tree = worktree ? worktreeDisplayState(worktree) : conversation.worktreeId ? 'unknown' : null
+  const present = presentSignal(signals)
+  const loop = signals.find((signal) => signal.kind === 'loop') ?? null
+  // The open one is being read: its own read mark comes back from the server a moment later.
+  const unread = !current && isUnread(conversation, pushedSeq)
+  // State in words under the title replaces the dots.
+  const dots = !fields.has('state')
+  const { card } = conversation
+  const line = {
+    icon: <AgentIcon agent={conversation.agent} size={16} />,
+    title: conversation.title,
+    current,
+    unread,
+    faded: conversation.archivedAt !== null,
+    detail: project === undefined || multiLine ? undefined
+      : <>{project ? <ProjectAvatar project={project} className="size-3" /> : null}<span className="truncate" data-session-project="">{project?.name ?? t('discussions.title')}</span></>,
+    lines: multiLine ? <SessionRowLines conversation={conversation} fields={fields} signals={signals} metrics={metrics} unread={unread} /> : undefined,
+    star: fields.has('star') && conversation.favorite ? <Star size={10} role="img" aria-label={t('shell.favorites.heading')} /> : null,
+    card: <>
+      {/* Across projects, the mark of its own beside the title: the lines below are the session's. */}
+      {multiLine && project ? <span role="img" aria-label={project.name} data-session-project="" className="flex"><ProjectAvatar project={project} className="size-3" /></span> : null}
+      {/* The number says which work of the board a session carries; its details name it. */}
+      {fields.has('card') && card ? <span role="img" className="desk-side-card" aria-label={t('shell.conversation.card', { number: card.number, title: card.title })}>#{card.number}</span> : null}
+    </>,
+    state: dots && present ? <SideDot label={present.label} color={STATE_COLORS[present.family]} /> : null,
+    loop: dots && loop ? <SideDot label={loop.label} color={STATE_COLORS[loop.family]} /> : null,
+    // With its branch under the title, it is there already.
+    tree: tree && !fields.has('branch') ? <span role="img" aria-label={t(`worktrees.state.${tree}`)} className="flex"><WorktreeStateIcon state={tree} size={16} /></span> : null,
+    age: fields.has('age') ? conversation.updatedAt : undefined,
+  } satisfies Partial<SideRowProps>
+  return { line, signals, metrics, treeInRow: fields.has('branch'), preset }
+}
+
+/** The copy of a row that follows the pointer. */
+export function CarriedSession({ conversation }: { conversation: ConversationDto }) {
+  const { line } = useSessionLine(conversation, undefined, false)
+  return <SideRow {...line} unread={false} className="nav-carried" />
+}
 
 /**
  * One session, wherever it is listed. Lists spanning projects pass `project` so the row names where
@@ -43,6 +103,7 @@ export function SessionRow({
   conversation,
   toggleFavorite,
   draggable = true,
+  moves,
   project,
   to,
   onOpen,
@@ -52,11 +113,10 @@ export function SessionRow({
   toggleFavorite: FavoriteMutation
   /** Named under the title in lists that span projects; `null` stands for a personal discussion. */
   project?: ProjectDto | null
-  /**
-   * False in Favorites, outside drag contexts: order follows the list and a draggable row would
-   * have no drop container.
-   */
+  /** False in Favorites, whose order is not the reader's: nothing there says where a row would land. */
   draggable?: boolean
+  /** What dragging does, for its menu. */
+  moves?: SessionMoves
   /** Where the row leads when not to the conversation's own page: Activity opens it over its wall. */
   to?: string
   /** What a click does in place of following that link. */
@@ -66,123 +126,56 @@ export function SessionRow({
 }) {
   const t = useTranslate()
   const rename = useRenameConversation()
-  const isArchived = conversation.archivedAt !== null
   const projectMatch = useMatch('/p/:projectId/c/:conversationId')
   const personalMatch = useMatch('/discussions/:conversationId')
   const openMatch = projectMatch ?? personalMatch
-  const touch = useMediaQuery('(pointer: coarse)')
+  const isOpen = current ?? openMatch?.params.conversationId === conversation.id
+  const { line, signals, metrics, treeInRow, preset } = useSessionLine(conversation, project, isOpen)
   const [editing, setEditing] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [contextOpen, setContextOpen] = useState(false)
-  const [details, setDetails] = useState(false)
-  const { signals, metrics, pushedSeq } = useSessionState(conversation)
-  const present = presentSignal(signals)
-  const loop = signals.find((signal) => signal.kind === 'loop') ?? null
-  const sortable = draggable && !isArchived
-  // What the reader chose rows to say (Settings › Appearance): fields on the title's line, and the
-  // lines under it when the preset has any.
-  const preset = sessionRows.use()
-  const fields = sessionRowFields(preset)
-  const multiLine = sessionRowLines(SESSION_ROW_FIELDS[preset]) > 1
+  const { dragged, landing } = useContext(LandingContext)
+  const details = useSessionDetails({ conversation, metrics, signals, treeInRow, disabled: menuOpen || dragged !== null })
 
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: conversation.id,
-    // Renaming adds an input, so disable dragging to permit text selection. Archived and favorite
-    // rows are outside drag contexts and register nothing.
-    disabled: !sortable || editing,
-  })
+  // Renaming adds an input, whose text is selected with the mouse. Archived rows have no place to land.
+  const movable = draggable && conversation.archivedAt === null && !editing
+  const { listeners, setNodeRef: carry } = useDraggable({ id: conversation.id, disabled: !movable })
+  const { setNodeRef: receive } = useDroppable({ id: conversation.id, disabled: !movable })
+  const row = (node: HTMLElement | null) => { carry(node); receive(node) }
 
-  const commit = (draft: string) => {
-    setEditing(false)
-    const value = draft.trim()
-    if (value && value !== conversation.title) {
-      rename.mutate({ id: conversation.id, title: value })
-    }
-  }
-
-  const style = { transform: CSS.Transform.toString(transform), transition }
-
-  if (editing) {
-    return (
-      <li ref={setNodeRef} style={style}>
-        <RenameInput
-          value={conversation.title}
-          onCommit={commit}
-          onCancel={() => setEditing(false)}
-          className="h-9 w-full rounded-md border border-accent bg-sunken px-2 text-sm text-ink outline-none"
-        />
-      </li>
-    )
-  }
-
-  const isActive = current ?? openMatch?.params.conversationId === conversation.id
-  /*
-   * Convey unread through ink and weight rather than a third dot: rows hold at most two, and
-   * another would compete with current-state signals. New content simply promotes muted text to
-   * full ink. Exclude the open thread immediately without awaiting the server because its read
-   * cursor is sent later.
-   */
-  const unread = !isActive && isUnread(conversation, pushedSeq)
-  const title = <span className="sidebar-session-title">{conversation.title}</span>
-  const marks = (
-    <>
-      {/* The card number stays visible: it tells which board work a session carries. The preview names it. */}
-      {fields.has('card') && conversation.card && <span className="sidebar-session-card" aria-label={t('shell.conversation.card', { number: conversation.card.number, title: conversation.card.title })}>#{conversation.card.number}</span>}
-      {fields.has('star') && conversation.favorite && <Star size={10} aria-label={t('shell.favorites.heading')} className="shrink-0 text-ink-faint" />}
-      {/* State in words under the title replaces the dots. */}
-      {fields.has('state') ? null : <span className="sidebar-session-signals">{present && <SignalDot signal={present} />}{loop && <SignalDot signal={loop} />}</span>}
-    </>
+  const menu = (variant: 'context' | 'dropdown') => (
+    <ConversationMenuItems variant={variant} conversation={conversation} toggleFavorite={toggleFavorite} moves={moves} onRename={() => setEditing(true)} onDetails={details.open} />
   )
-
   return (
-    <ContextMenu onOpenChange={setContextOpen} trigger={
-      <li ref={setNodeRef} style={style} {...(sortable ? attributes : {})} {...(sortable ? listeners : {})}
-        data-sidebar-session={conversation.id}
-        data-session-rows={preset}
-        className={cx('group/row sidebar-session', project !== undefined && !multiLine && 'sidebar-session-wide', multiLine && 'sidebar-session-multiline', isDragging && 'relative z-10 bg-surface-high opacity-90 pointer-coarse:opacity-100 pointer-coarse:shadow-[var(--sg-shadow-md)]', isActive && 'sidebar-current', unread && 'sidebar-unread')}>
-        <SessionPreview conversation={conversation} metrics={metrics} signals={signals} disabled={menuOpen || contextOpen} treeInRow={fields.has('branch')} open={details} onOpenChange={setDetails} trigger={
-          <NavLink to={to ?? conversationPath(conversation)} onClick={(event) => {
-              if (!onOpen || !opensHere(event)) return
-              event.preventDefault()
-              onOpen()
-            }}
-            // The router compares paths only, and over the wall every row shares the same one.
-            aria-current={isActive ? 'page' : 'false'}
-            onDoubleClick={event => { event.preventDefault(); if (conversation.isOwner) setEditing(true) }}
-            className="sidebar-session-link">
-            <AgentIcon agent={conversation.agent} size={16} />
-            {multiLine ? (
-              <span className="sidebar-session-text">
-                <span className="sidebar-session-line">
-                  {title}
-                  {/* Across projects, the project's mark beside the title: the lines below are the session's. */}
-                  {project ? <span className="sidebar-session-place" aria-label={project.name}><ProjectAvatar project={project} className="size-3" /></span> : null}
-                  {marks}
-                </span>
-                <SessionRowLines conversation={conversation} fields={fields} signals={signals} metrics={metrics} unread={unread} />
-              </span>
-            ) : (
-              <>
-                {project === undefined ? title : (
-                  <span className="sidebar-session-text">
-                    {title}
-                    <span className="sidebar-session-project">{project ? <ProjectAvatar project={project} className="size-3" /> : null}<span>{project?.name ?? t('discussions.title')}</span></span>
-                  </span>
-                )}
-                {marks}
-              </>
-            )}
-          </NavLink>}>
-          <span className="sidebar-session-actions">
-            {fields.has('age') ? <time className="sidebar-session-age" dateTime={new Date(conversation.updatedAt).toISOString()} title={relativeDate(conversation.updatedAt)}>{compactRelativeDate(conversation.updatedAt)}</time> : null}
-            <Menu onOpenChange={setMenuOpen} trigger={<button type="button" aria-label={t('shell.conversation.actions')} className="sidebar-session-menu" onPointerDown={event => event.stopPropagation()}><MoreHorizontal size={15} /></button>}>
-              <ConversationMenuItems variant="dropdown" conversation={conversation} toggleFavorite={toggleFavorite} onRename={() => setEditing(true)} />
-            </Menu>
-          </span>
-        </SessionPreview>
-      </li>}>
-      <ConversationMenuItems variant="context" conversation={conversation} toggleFavorite={toggleFavorite} onRename={() => setEditing(true)} onDetails={touch ? () => setDetails(true) : undefined} />
-    </ContextMenu>
+    <SideRow {...line} {...(movable ? listeners : {})} ref={row}
+      to={to ?? conversationPath(conversation)}
+      onClick={(event) => {
+        if (!onOpen || !opensHere(event)) return
+        event.preventDefault()
+        onOpen()
+      }}
+      onDoubleClick={(event) => {
+        if (!conversation.isOwner || !(event.target as Element).closest('.desk-open')) return
+        event.preventDefault()
+        setEditing(true)
+      }}
+      naming={editing ? (
+        <RenameInput value={conversation.title} label={t('shell.rename')} onCancel={() => setEditing(false)} onCommit={(draft) => {
+          setEditing(false)
+          const title = draft.trim()
+          if (title && title !== conversation.title) rename.mutate({ id: conversation.id, title })
+        }} className="nav-rename" />
+      ) : undefined}
+      around={details.around}
+      actions={<>
+        {details.details}
+        <Menu onOpenChange={setMenuOpen} trigger={<IconButton size="sm" label={t('shell.conversation.actions')} data-session-menu=""><MoreHorizontal size={16} /></IconButton>}>
+          {menu('dropdown')}
+        </Menu>
+      </>}
+      menu={menu('context')} onMenuChange={setMenuOpen}
+      className="select-none"
+      data-sidebar-session={conversation.id} data-session-rows={preset} data-sortable={movable ? '' : undefined}
+      data-moving={dragged === conversation.id ? '' : undefined} data-land={landing?.id === conversation.id ? landing.side : undefined} />
   )
 }
 
@@ -194,17 +187,20 @@ export function ConversationMenuItems({
   variant,
   conversation,
   toggleFavorite,
+  moves,
   onRename,
   onDetails,
 }: {
   variant: 'context' | 'dropdown'
   conversation: ConversationDto
   toggleFavorite: FavoriteMutation
+  moves?: SessionMoves
   onRename: () => void
-  /** Where the row shows no button for them. */
   onDetails?: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const after = useAfterMenu()
   const { copy, state: copyState } = useCopy()
   const remove = useDeleteConversation()
   const setArchived = useArchiveConversation()
@@ -222,7 +218,8 @@ export function ConversationMenuItems({
 
   return (
     <>
-      {onDetails ? <Item icon={<Info size={14} />} onSelect={onDetails}>{t('shell.conversation.details')}</Item> : null}
+      {/* On larger screens a panel beside the row, which would take the focus coming back from the menu for a press outside. */}
+      {onDetails ? <Item icon={<Info size={14} />} onSelect={() => phone ? onDetails() : after(onDetails)}>{t('shell.conversation.details')}</Item> : null}
       <Item icon={<Star size={14} />} disabled={toggleFavorite.isPending} onSelect={() => toggleFavorite.mutate({ id: conversation.id, favorite: !conversation.favorite })}>
         {conversation.favorite ? t('shell.conversation.unfavorite') : t('shell.conversation.favorite')}
       </Item>
@@ -230,10 +227,14 @@ export function ConversationMenuItems({
         {t(copyState === 'copied' ? 'sessionRef.copied' : copyState === 'failed' ? 'sessionRef.copyFailed' : 'sessionRef.copy')}
       </Item>
       {flat ? null : topics}
+      {moves ? <>
+        <Item icon={<ArrowUp size={14} />} disabled={!moves.up} onSelect={() => moves.up?.()}>{t('shell.topics.up')}</Item>
+        <Item icon={<ArrowDown size={14} />} disabled={!moves.down} onSelect={() => moves.down?.()}>{t('shell.topics.down')}</Item>
+      </> : null}
       {conversation.isOwner ? (
         <>
           <Separator />
-          <Item icon={<Pencil size={14} />} onSelect={onRename}>
+          <Item icon={<Pencil size={14} />} opensField onSelect={onRename}>
             {t('shell.rename')}
           </Item>
           <Item
@@ -290,12 +291,12 @@ function TopicItems({ variant, conversation, flat }: { variant: 'context' | 'dro
       {topics.map((topic) => (
         <Item key={topic.id} icon={<span className="grid size-[14px] place-items-center"><TopicMark topic={topic} /></span>} onSelect={() => choose(topic.id)}>
           <span className="min-w-0 flex-1 truncate">{topic.name}</span>
-          {topic.id === current?.id ? <Check size={13} className="shrink-0 text-accent" aria-label={t('shell.topics.current')} /> : null}
+          {topic.id === current?.id ? <Check size={13} className="shrink-0 text-accent roomy:size-3.5" aria-label={t('shell.topics.current')} /> : null}
         </Item>
       ))}
       <Item icon={<Minus size={14} />} onSelect={() => choose(null)}>
         <span className="min-w-0 flex-1 truncate">{t('shell.topics.none')}</span>
-        {current === null ? <Check size={13} className="shrink-0 text-accent" aria-label={t('shell.topics.current')} /> : null}
+        {current === null ? <Check size={13} className="shrink-0 text-accent roomy:size-3.5" aria-label={t('shell.topics.current')} /> : null}
       </Item>
       {requestTopic ? (
         <>

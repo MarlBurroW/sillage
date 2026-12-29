@@ -57,6 +57,8 @@ try {
     GIT_AUTHOR_EMAIL: 'alex@example.test',
     GIT_COMMITTER_NAME: 'Alex Demo',
     GIT_COMMITTER_EMAIL: 'alex@example.test',
+    // The machine's own habits (`pull.rebase`…) would answer in place of the page.
+    GIT_CONFIG_GLOBAL: '/dev/null',
     SILLAGE_PORT: String(apiPort),
     SILLAGE_HOST: '127.0.0.1',
     SILLAGE_CONFIG: config,
@@ -108,81 +110,118 @@ try {
 
   // Header shows the worktree branch, not the project's branch.
   await panel.getByText('feat/offline-cache', { exact: true }).first().waitFor()
-  const stagedGroup = panel.getByText('Dans l’index', { exact: true })
-  const unstagedGroup = panel.getByText('Hors de l’index', { exact: true })
-  await panel.getByRole('button', { name: /^Espace de travail/ }).click()
+  const tab = (name) => panel.getByRole('tab', { name, exact: true }).click()
+  const group = (name) => panel.locator('[data-git-change-group]').filter({ has: page.getByText(name, { exact: true }) })
+  const stagedGroup = group('Dans le commit')
+  // Alone, there is no side to name: these are the files modified.
+  const unstagedGroup = group('Modifiés')
   await unstagedGroup.waitFor()
-  assert.equal(await stagedGroup.count(), 0, 'Rien dans l’index au départ')
+  assert.equal(await stagedGroup.count(), 0, 'Rien dans le commit au départ')
 
-  // Stage a file from its row.
-  const firstRow = panel.locator('.group\\/change').first()
-  const firstPath = await firstRow.getAttribute('data-path')
-  await firstRow.hover()
-  await firstRow.getByRole('button', { name: 'Ajouter à l’index', exact: true }).click()
+  // Take a file from its line: both sides then have their name.
+  const files = panel.locator('.tool-file[data-path]')
+  const firstPath = await files.first().getAttribute('data-path')
+  await files.first().hover()
+  await files.first().getByRole('button', { name: 'Mettre dans le commit', exact: true }).click()
   await stagedGroup.waitFor()
-  await panel.getByText('1 fichier dans l’index', { exact: true }).waitFor()
-  console.log(`OK : ${firstPath} ajouté à l’index.`)
+  await group('Hors du commit').waitFor()
+  assert.equal(await stagedGroup.locator('[data-path]').count(), 1)
+  await panel.getByRole('button', { name: 'Commiter 1 fichier', exact: true }).waitFor()
+  console.log(`OK : ${firstPath} mis dans le commit.`)
 
-  // File diff expands on demand.
-  const stagedRow = panel.locator(`.group\\/change[data-path="${firstPath}"]`).first()
-  await stagedRow.getByRole('button').first().click()
-  await panel.locator('table').first().waitFor()
+  // The same by right click or ⇧F10, and Escape closes the menu alone. Beside a file, the browser keeps its own.
+  const entries = () => page.getByRole('menu').getByRole('menuitem').allInnerTexts()
+  const reached = () => page.evaluate(() => document.activeElement?.closest('[data-path]')?.dataset.path)
+  await stagedGroup.locator('.tool-file-open').click({ button: 'right' })
+  assert.deepEqual(await entries(), ['Retirer du commit', 'Ouvrir dans l’éditeur'])
+  await page.keyboard.press('Escape')
+  await page.getByRole('menu').waitFor({ state: 'detached' })
+  assert.equal(await reached(), firstPath, 'Le focus revient au fichier')
+  await group('Hors du commit').locator('.tool-file-open').first().focus()
+  await page.keyboard.press('Shift+F10')
+  assert.deepEqual(await entries(), ['Mettre dans le commit', 'Ouvrir dans l’éditeur', 'Abandonner les changements'])
+  await page.keyboard.press('Escape')
+  await page.getByRole('menu').waitFor({ state: 'detached' })
+  assert.ok(await panel.isVisible(), 'Échap ne ferme que le menu')
+  await stagedGroup.locator('.tool-head').click({ button: 'right' })
+  assert.equal(await page.getByRole('menu').count(), 0)
 
-  // Commit staged content through keyboard.
+  // Its lines are in the scroll of all of them; pressing the file brings them up.
+  const lines = panel.getByRole('group', { name: 'Lignes changées', exact: true })
+  const last = files.last()
+  const lastPath = await last.getAttribute('data-path')
+  await last.getByRole('button').first().click()
+  await lines.locator(`[data-diff-file$=":${lastPath}"] table`).waitFor()
+  assert.equal(await last.getAttribute('data-current'), '')
+
+  // Commit what was taken, with the keyboard.
   const message = panel.getByRole('textbox', { name: 'Message du commit', exact: true })
   await message.fill('Vérifier le commit depuis Sillage\n\nDeuxième paragraphe conservé tel quel.')
   await message.press('Control+Enter')
   await panel.getByText(/^Commit [0-9a-f]{7,} créé\.$/).waitFor()
-  await panel.getByRole('button', { name: 'Graphe', exact: true }).click()
+  await tab('Graphe')
   await panel.getByText('Vérifier le commit depuis Sillage', { exact: true }).first().waitFor()
-  await panel.getByRole('button', { name: /^Espace de travail/ }).click()
+  await panel.getByRole('tab', { name: /^Changements/ }).click()
   assert.equal(await message.inputValue(), '', 'Le message est vidé après le commit')
-  assert.equal(await stagedGroup.count(), 0, 'L’index est vide après le commit')
+  assert.equal(await stagedGroup.count(), 0, 'Rien n’est plus dans le commit')
+  // A message begun waits while one looks elsewhere.
+  await message.fill('Message commencé')
+  await tab('Branches')
+  await panel.getByRole('tab', { name: /^Changements/ }).click()
+  assert.equal(await message.inputValue(), 'Message commencé', 'Un message commencé reste d’une vue à l’autre')
+  await message.fill('')
   console.log('OK : commit créé et listé.')
 
   // Branches: current, project branch occupied by another worktree, and a new one.
-  await panel.getByRole('button', { name: /^Branches/ }).click()
-  const currentRow = panel.locator('.group\\/branch').filter({ hasText: 'feat/offline-cache' }).first()
-  await currentRow.getByText('courante', { exact: true }).waitFor()
-  // By its exact name: the commit just made can read « maintenant », which also holds « main ».
-  const mainRow = panel.locator('.group\\/branch').filter({ has: page.getByText('main', { exact: true }) }).first()
-  await mainRow.getByText('dans un worktree', { exact: true }).waitFor()
-  await mainRow.hover()
-  assert.equal(await mainRow.getByRole('button', { name: 'Passer sur main', exact: true }).isDisabled(), true, 'Une branche d’un autre worktree ne se change pas ici')
+  await tab('Branches')
+  const branch = (name) => panel.locator(`[data-branch="${name}"]`)
+  await branch('feat/offline-cache').getByText('courante', { exact: true }).waitFor()
+  await branch('main').getByText('dans un worktree', { exact: true }).waitFor()
+  await branch('main').hover()
+  assert.equal(await branch('main').getByRole('button', { name: 'Passer sur main', exact: true }).count(), 0, 'Une branche d’un autre worktree ne se change pas ici')
+  await branch('main').getByRole('button', { name: 'Actions pour main', exact: true }).click()
+  assert.equal(await page.getByRole('menuitem', { name: 'Supprimer la branche', exact: true }).getAttribute('aria-disabled'), 'true')
+  await page.keyboard.press('Escape')
 
   await panel.getByRole('button', { name: 'Nouvelle branche', exact: true }).click()
-  await panel.getByRole('textbox', { name: 'Nom de la branche', exact: true }).fill('ui/check')
-  await panel.getByRole('button', { name: 'Créer', exact: true }).click()
-  await panel.locator('.group\\/branch').filter({ hasText: 'ui/check' }).getByText('courante', { exact: true }).waitFor()
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Nom de la branche', exact: true }).fill('ui/check')
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer', exact: true }).click()
+  await branch('ui/check').getByText('courante', { exact: true }).waitFor()
   console.log('OK : branche créée et extraite.')
 
   // Return, then delete the new branch.
-  await currentRow.hover()
-  await currentRow.getByRole('button', { name: 'Passer sur feat/offline-cache', exact: true }).click()
-  await currentRow.getByText('courante', { exact: true }).waitFor()
-  const checkRow = panel.locator('.group\\/branch').filter({ hasText: 'ui/check' }).first()
-  await checkRow.hover()
-  await checkRow.getByRole('button', { name: 'Actions pour ui/check', exact: true }).click()
+  await branch('feat/offline-cache').hover()
+  await branch('feat/offline-cache').getByRole('button', { name: 'Passer sur feat/offline-cache', exact: true }).click()
+  await branch('feat/offline-cache').getByText('courante', { exact: true }).waitFor()
+  await branch('ui/check').hover()
+  await branch('ui/check').getByRole('button', { name: 'Actions pour ui/check', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Supprimer la branche', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Supprimer la branche', exact: true }).click()
-  await checkRow.waitFor({ state: 'hidden' })
+  await branch('ui/check').waitFor({ state: 'hidden' })
   console.log('OK : branche supprimée après confirmation.')
 
   // Stash remaining changes, then pop.
-  await panel.getByRole('button', { name: 'Stasher les changements', exact: true }).click()
-  await panel.getByRole('textbox', { name: 'Message (facultatif)', exact: true }).fill('Mis de côté par la vérification')
+  await tab('Stashs')
+  await panel.getByRole('textbox', { name: 'Message du stash', exact: true }).fill('Mis de côté par la vérification')
   await panel.getByRole('button', { name: 'Stasher', exact: true }).click()
-  const stashRow = panel.locator('.group\\/stash').first()
-  await stashRow.getByText('Mis de côté par la vérification', { exact: true }).waitFor()
-  await panel.getByText('Rien à commiter, le répertoire de travail est propre.', { exact: true }).waitFor()
-  await stashRow.hover()
+  const stashRow = panel.locator('[data-stash]').first()
+  await stashRow.getByText('Mis de côté par la vérification', { exact: true }).click({ button: 'right' })
+  assert.deepEqual(await entries(), ['Appliquer, en gardant le stash', 'Pop : appliquer et retirer', 'Jeter'])
+  await page.keyboard.press('Escape')
+  await page.getByRole('menu').waitFor({ state: 'detached' })
+  await panel.getByRole('tab', { name: 'Changements', exact: true }).click()
+  await panel.getByText('Rien à commiter', { exact: true }).waitFor()
+  await panel.getByRole('tab', { name: /^Stashs/ }).click()
   await stashRow.getByRole('button', { name: 'Pop : appliquer et retirer', exact: true }).click()
-  await panel.getByText('Aucun stash.', { exact: true }).waitFor()
+  await panel.getByText('Aucun stash', { exact: true }).waitFor()
+  // What it came to is said in the app's words, not in git's.
+  await panel.locator('[data-git-notice="positive"]').filter({ hasText: 'Stash appliqué, puis retiré.' }).waitFor()
+  await panel.getByRole('tab', { name: /^Changements/ }).click()
   await unstagedGroup.waitFor()
   console.log('OK : stash puis pop, les changements sont revenus.')
 
   // Commit references: current branch sits on the head commit.
-  await panel.getByRole('button', { name: 'Graphe', exact: true }).click()
+  await tab('Graphe')
   await panel.locator('[data-git-rail]').first().waitFor()
   await panel.getByRole('button', { name: 'Charger des commits plus anciens', exact: true }).scrollIntoViewIfNeeded()
   const scrollBefore = await panel.locator('[data-git-scroll]').evaluate((node) => node.scrollTop)
@@ -194,12 +233,21 @@ try {
   assert.ok(await rows.count() > 1)
   await rows.first().getByRole('button').first().click()
   await panel.locator('[data-git-inspector]').waitFor()
+  // The arrows walk the commits, Enter opens the one reached under the list.
   await rows.first().locator('[data-git-select]').press('ArrowDown')
-  assert.equal(await rows.nth(1).locator('[data-git-select]').getAttribute('aria-pressed'), 'true')
+  await page.keyboard.press('Shift+F10')
+  assert.equal(await page.getByRole('menuitem', { name: 'Copier le hash', exact: true }).count(), 1, 'Un commit a son menu')
+  await page.keyboard.press('Escape')
+  await page.getByRole('menu').waitFor({ state: 'detached' })
+  await rows.nth(1).locator('[data-git-select]').press('Enter')
+  assert.equal(await rows.nth(1).locator('[data-git-select]').getAttribute('aria-current'), 'true')
   await panel.getByRole('searchbox').fill('Vérifier le commit')
-  assert.ok(await panel.locator('[data-git-commit].opacity-30').count() > 0)
+  await panel.locator('[data-git-commit][data-dim]').first().waitFor()
   await panel.getByRole('searchbox').fill('')
+  await panel.locator('[data-git-commit][data-dim]').first().waitFor({ state: 'detached' })
   await panel.getByRole('button', { name: 'Fermer les détails' }).click()
+  // Closed, the keyboard is back on the line it came from.
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-git-commit]')?.dataset.gitCommit), await rows.nth(1).getAttribute('data-git-commit'))
 
   // Branch from a commit (card:337): without a name, Create is only disabled, so Escape, Cancel
   // and an outside click still leave; each opening starts empty; the request runs once.
@@ -207,8 +255,8 @@ try {
   const branchName = branchDialog.getByRole('textbox', { name: 'Nom de la branche', exact: true })
   const branchCreate = branchDialog.getByRole('button', { name: 'Créer', exact: true })
   const openBranchDialog = async () => {
-    await rows.first().hover()
-    await rows.first().getByRole('button', { name: /^Actions pour le commit / }).click()
+    if (!await panel.locator('[data-git-inspector]').count()) await rows.first().getByRole('button').first().click()
+    await panel.locator('[data-git-inspector]').getByRole('button', { name: /^Actions pour le commit / }).click()
     await page.getByRole('menuitem', { name: 'Nouvelle branche depuis ici', exact: true }).click()
     await branchName.waitFor()
     assert.equal(await branchName.inputValue(), '', 'Chaque ouverture repart d’un nom vide')
@@ -266,20 +314,60 @@ try {
   git('branch', '-D', 'ui/from-commit')
   console.log('OK : nouvelle branche depuis un commit, abandon possible sans nom, une seule création.')
 
-  await panel.getByRole('combobox', { name: 'Portée de l’historique' }).selectOption('current')
+  const before = await rows.count()
+  for (const [from, to] of [['Toutes les branches', 'Branche courante'], ['Branche courante', 'Toutes les branches']]) {
+    await panel.getByRole('button', { name: `Portée de l’historique : ${from}`, exact: true }).click()
+    await page.getByRole('menuitemradio', { name: to, exact: true }).click()
+    await panel.getByRole('button', { name: `Portée de l’historique : ${to}`, exact: true }).waitFor()
+    await panel.locator('[data-git-rail]').first().waitFor()
+  }
+  assert.ok(before > 0)
+  // Full screen, a commit opens beside the graph rather than under it, and the same key comes back.
+  await panel.getByRole('button', { name: 'Autres actions git', exact: true }).click()
+  await page.getByRole('menuitem', { name: /plein écran/i }).click()
+  await panel.getByRole('button', { name: /^Quitter le plein écran/ }).waitFor()
   await panel.locator('[data-git-rail]').first().waitFor()
-  await panel.getByRole('combobox', { name: 'Portée de l’historique' }).selectOption('all')
-  await panel.getByRole('button', { name: 'Afficher l’IDE en plein écran' }).click()
-  await panel.getByRole('textbox', { name: 'Message du commit', exact: true }).waitFor()
-  await panel.locator('[data-git-rail]').first().waitFor()
+  if (!await panel.locator('[data-git-inspector]').count()) await rows.first().getByRole('button').first().click()
+  await page.waitForTimeout(300)
+  const [graphBox, detailBox] = await Promise.all(['[data-git-scroll]', '[data-git-inspector]'].map((selector) => panel.locator(selector).first().boundingBox()))
+  assert.ok(detailBox.x >= graphBox.x + graphBox.width - 1, 'En plein écran, le commit est à côté du graphe')
   await page.screenshot({ path: '/tmp/sillage-git-desktop.png' })
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
   await page.screenshot({ path: '/tmp/sillage-git-desktop-dark.png' })
   assert.deepEqual(errors, [])
+  await panel.getByRole('button', { name: /^Quitter le plein écran/ }).click()
+  await panel.getByRole('button', { name: /^Quitter le plein écran/ }).waitFor({ state: 'detached' })
+  await panel.getByRole('tab', { name: /^Changements/ }).click()
 
   // Repository really changed on disk: commit exists in the commits API.
   const commits = await (await page.context().request.get(`${base}/api/conversations/${hero.id}/commits?limit=5`)).json()
   assert.equal(commits.commits[0].subject, 'Vérifier le commit depuis Sillage')
+
+  // What the remote refuses is told under the strip with its ways out, the one that loses nothing first.
+  const { cwd: tree } = await (await page.context().request.get(`${base}/api/conversations/${hero.id}/git/status`)).json()
+  const inTree = (...args) => git('-C', tree, ...args).toString().trim()
+  const tip = inTree('rev-parse', 'HEAD')
+  const remote = join(data, 'origin.git')
+  git('init', '-q', '--bare', remote)
+  inTree('remote', 'add', 'origin', remote)
+  inTree('push', '-q', '-u', 'origin', 'feat/offline-cache')
+  // Given by its path, the remote moves on without this folder knowing.
+  inTree('push', '-q', remote, `${inTree('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Commit fait ailleurs')}:refs/heads/feat/offline-cache`)
+  inTree('commit', '-q', '--allow-empty', '-m', 'Commit fait ici')
+  const refresh = panel.getByRole('button', { name: 'Relire l’état du dépôt', exact: true })
+  await refresh.click()
+  await panel.getByRole('button', { name: 'Push', exact: true }).click()
+  const answer = panel.locator('[data-git-notice="critical"]')
+  await answer.getByRole('button', { name: 'Forcer le push (avec bail)', exact: true }).waitFor()
+  await answer.getByRole('button', { name: 'Pull', exact: true }).click()
+  await answer.getByRole('button', { name: 'Pull avec rebase', exact: true }).waitFor()
+  await answer.getByRole('button', { name: 'Pull avec merge', exact: true }).click()
+  await panel.locator('[data-git-notice="positive"]').filter({ hasText: 'Pull terminé.' }).waitFor()
+  assert.equal(inTree('log', '-1', '--format=%P').split(' ').length, 2, 'Le pull avec merge réunit les deux')
+  inTree('remote', 'remove', 'origin')
+  inTree('reset', '-q', '--soft', tip)
+  await refresh.click()
+  await panel.getByText('Aucun remote configuré', { exact: true }).waitFor()
 
   // Phone: everything fits 390 px, actions remain accessible without hover.
   const phone = await session({ width: 390, height: 844 }, true)
@@ -328,11 +416,13 @@ try {
     // On a phone, the actions on the whole repository are behind « ⋯ », and a diff takes a sheet.
     if (small) await testPanel.getByRole('button', { name: 'Autres actions git', exact: true }).click()
     await (small ? testPage.getByRole('dialog').getByRole('button', { name: 'Recharger', exact: true }) : testPanel.getByRole('button', { name: 'Relire l’état du dépôt', exact: true })).click()
-    const group = testPanel.locator('[data-git-change-group]').filter({ hasText: small ? 'Hors du commit' : 'Hors de l’index' })
+    const group = testPanel.locator('[data-git-change-group]').filter({ hasText: small ? 'Hors du commit' : 'Modifiés' })
     const search = group.getByRole('searchbox', { name: 'Rechercher un fichier modifié…' })
     await search.waitFor()
     assert.equal(await group.locator('[data-path]').count(), 100)
-    assert.equal(diffRequests, 0, 'Pas de diff chargé pour les lignes fermées')
+    if (small) assert.equal(diffRequests, 0, 'Pas de diff chargé pour les lignes fermées')
+    // On a large screen the lines are under the list, in one scroll: only those near it are read.
+    else assert.ok(diffRequests < 40, `${diffRequests} diffs lus pour 100 fichiers montrés`)
     const first = await group.locator('[data-path]').first().getAttribute('data-path')
     await group.getByRole('button', { name: 'Suivant', exact: true }).click()
     assert.notEqual(await group.locator('[data-path]').first().getAttribute('data-path'), first)
@@ -344,7 +434,7 @@ try {
     await target.waitFor()
     assert.equal(await group.locator('[data-path]').count(), 1)
     await (small ? target.locator('.git-file-open') : target.getByRole('button').first()).click()
-    await (small ? testPage.getByRole('dialog') : group).getByText('Contenu 6349', { exact: true }).waitFor()
+    await (small ? testPage.getByRole('dialog') : testPanel.getByRole('group', { name: 'Lignes changées', exact: true })).getByText('Contenu 6349', { exact: true }).waitFor()
     await testPage.screenshot({ path: `/var/tmp/sillage-git-large-${label}.png` })
     if (small) {
       await testPage.goBack()
@@ -358,16 +448,16 @@ try {
     assert.equal(await group.locator('[data-path]').count(), 100)
   }
   // Actions from search target the specified file, not its page.
-  const largeGroup = panel.locator('[data-git-change-group]').filter({ hasText: 'Hors de l’index' })
+  const largeGroup = panel.locator('[data-git-change-group]').filter({ hasText: /Modifiés|Hors du commit/ })
   await largeGroup.getByRole('searchbox').fill('sample-6349')
   const target = largeGroup.locator('[data-path="proposition-classifier/sample-6349.txt"]')
   await target.hover()
-  await target.getByRole('button', { name: 'Ajouter à l’index', exact: true }).click()
-  await panel.locator('[data-git-change-group]').filter({ hasText: 'Dans l’index' }).getByText('sample-6349.txt', { exact: true }).waitFor()
+  await target.getByRole('button', { name: 'Mettre dans le commit', exact: true }).click()
+  await panel.locator('[data-git-change-group]').filter({ hasText: 'Dans le commit' }).getByText('sample-6349.txt', { exact: true }).waitFor()
   const finalStatus = await (await page.context().request.get(statusUrl)).json()
   assert.deepEqual(finalStatus.repo.staged.map((change) => change.path), ['proposition-classifier/sample-6349.txt'])
-  // Even during search, “stage all” retains the entire group scope.
-  await largeGroup.getByRole('button', { name: 'Tout ajouter à l’index', exact: true }).click()
+  // Even during search, “put all in the commit” retains the entire group scope.
+  await largeGroup.getByRole('button', { name: 'Tout mettre dans le commit', exact: true }).click()
   await largeGroup.waitFor({ state: 'hidden', timeout: 60000 })
   const allStaged = await (await page.context().request.get(statusUrl)).json()
   assert.equal(allStaged.repo.unstaged.length, 0)

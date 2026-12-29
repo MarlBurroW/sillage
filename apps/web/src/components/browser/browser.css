@@ -1,0 +1,44 @@
+/*
+ * The live browser on larger screens: a tool of the panel, whose lines it takes, or with `data-page`
+ * the page a profile has to itself, which stands as a browser window.
+ */
+.browser-bar { position: relative; z-index: 3; display: flex; flex-shrink: 0; align-items: center; gap: 8px; min-height: var(--sg-strip); padding: 0 16px; border-bottom: 1px solid var(--sg-line); }
+.browser-bar[data-page] { background: var(--sg-surface); }
+.browser-address { position: relative; flex: 1; min-width: 0; }
+.browser-address > .desk-search { width: 100%; }
+@media not (pointer: coarse) { .browser-bar[data-page] .desk-search input { font-size: 0.8125rem; } }
+.browser-address input:read-only { cursor: default; }
+.browser-loading { position: absolute; inset: auto 0 -1px; height: 2px; background: var(--sg-accent); @media (prefers-reduced-motion: no-preference) { animation: browser-loading 1.6s ease-in-out infinite; } }
+@keyframes browser-loading { 50% { opacity: 0.4; } }
+.browser-suggestions {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  max-height: min(24rem, 60vh);
+  padding: 4px;
+  border: 1px solid var(--sg-line);
+  border-radius: 8px;
+  background: var(--sg-surface);
+  box-shadow: var(--sg-shadow-float);
+  overflow: hidden auto;
+}
+.browser-suggestions > .browser-suggestion { min-height: 2.25rem; padding: 0 8px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.25rem; }
+
+/* Tabs in a page of its own: a window's, with the icon of the site. */
+.browser-tabs[data-page] { height: 2.5rem; padding: 0 16px; border-bottom: 0; background: var(--sg-surface); @media (pointer: coarse) { height: 2.75rem; } }
+.browser-tabs[data-page] .tool-tab { flex: 0 1 13rem; min-width: 6rem; height: 2rem; border-radius: 8px; }
+.browser-tabs[data-page] .tool-tab[data-on] { background: var(--sg-surface-high); }
+.browser-tabs[data-page] .tool-tab-name { flex: 1; gap: 8px; min-width: 0; max-width: none; padding: 0 4px 0 10px; }
+.browser-tabs[data-page] .tool-tab-name > .truncate { flex: 1; text-align: left; }
+.browser-tabs .tool-tab-dot { margin-right: 2px; }
+
+.browser-sites { display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 2.25rem; padding: 0 12px 0 8px; border-bottom: 1px solid var(--sg-line); @media (pointer: coarse) { height: 2.75rem; } }
+.browser-sites-list { display: flex; flex: 1; gap: 4px; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+.browser-site-state { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--sg-ink-faint); }
+.browser-site-state[data-tone='positive'] { background: var(--sg-positive); }
+.browser-site-state[data-tone='caution'] { background: var(--sg-caution); }
+.browser-site-state[data-tone='critical'] { background: var(--sg-critical); }
+
+.browser-view { outline-offset: -2px; }
+/* The agent is at work in it: the page answers nobody else. */
+.browser-view[data-driven]::after { content: ''; position: absolute; inset: 0; border: 2px solid color-mix(in oklch, var(--sg-accent) 60%, transparent); pointer-events: none; }
+.browser-profile { max-width: 10rem; margin-left: -4px; }

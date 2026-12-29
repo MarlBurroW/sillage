@@ -2,9 +2,10 @@ import { Braces, ChevronRight, Filter } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { cx } from '../ui'
+import { childrenOf, valuePreview } from './payload'
 
 /**
- * Received call as a tree. Rows carry dotted paths with filter/reference actions, avoiding manually
+ * Received call as a tree, on a phone. Rows carry dotted paths with filter/reference actions, avoiding manually
  * typed paths and nesting mistakes.
  */
 export function PayloadTree({
@@ -25,20 +26,12 @@ export function PayloadTree({
   }
   return (
     <ul role="tree" className="font-mono text-xs">
-      {entries(value).map(([key, child]) => (
+      {childrenOf(value).map(([key, child]) => (
         <Node key={key} name={key} value={child} path={`${root}.${key}`} depth={0} onFilter={onFilter} onInsert={onInsert} />
       ))}
     </ul>
   )
 }
-
-function entries(value: unknown): [string, unknown][] {
-  if (Array.isArray(value)) return value.map((item, index) => [String(index), item])
-  if (value && typeof value === 'object') return Object.entries(value)
-  return []
-}
-
-const MAX_PREVIEW = 120
 
 function Node({
   name,
@@ -57,15 +50,11 @@ function Node({
 }) {
   const t = useTranslate()
   const branch = value !== null && typeof value === 'object'
-  const children = branch ? entries(value) : []
+  const children = branch ? childrenOf(value) : []
   // Expand the first two levels containing action, issue, and sender.
   const [open, setOpen] = useState(depth < 1)
 
-  const preview = (() => {
-    if (branch) return Array.isArray(value) ? `[${children.length}]` : `{${children.length}}`
-    if (typeof value === 'string') return JSON.stringify(value.length > MAX_PREVIEW ? `${value.slice(0, MAX_PREVIEW)}…` : value)
-    return String(value)
-  })()
+  const preview = valuePreview(value)
   const tone =
     typeof value === 'string' ? 'text-positive'
       : typeof value === 'number' ? 'text-accent'

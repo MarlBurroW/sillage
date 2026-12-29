@@ -34,7 +34,9 @@ the app.
 2. Click {{ui:apiTokens.new}}. The same token serves a script and an MCP client.
 3. Give it a {{ui:apiTokens.label.label}}: what uses it. The name is shown on the tasks it
    launches.
-4. Tick the {{ui:apiTokens.scopes.label}}. All but the project creation and the unattended scope
+4. Choose its {{ui:apiTokens.lifetime.label}}: {{ui:apiTokens.lifetime.none}}, or an expiry of 30,
+   90 or 365 days.
+5. Tick the {{ui:apiTokens.scopes.label}}. All but the project creation and the unattended scope
    are ticked at first:
 
    | Scope | Allows |
@@ -46,20 +48,18 @@ the app.
    | {{ui:apiTokens.scopeLabel.autonomous}} | Allow a configuration without guardrails |
    | {{ui:apiTokens.scopeLabel.tools}} | Project tools: history, board, memory, instructions, worktrees, scheduling, session launches, through REST and MCP |
 
-5. Under {{ui:apiTokens.projects.label}}, set {{ui:apiTokens.projects.access}} to
+6. Set {{ui:apiTokens.projects.access}} to
    {{ui:apiTokens.projects.all}} (every project you can see) or {{ui:apiTokens.projects.selected}}.
    A token restricted this way cannot create projects, and reaches less if it leaks.
-6. Choose its {{ui:apiTokens.lifetime.label}}: {{ui:apiTokens.lifetime.none}}, or an expiry of 30,
-   90 or 365 days.
-7. Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
-   per session (Claude only, {{ui:apiTokens.policy.budget}}), and, under
-   {{ui:apiTokens.defaults.title}}, the CLI, model, effort and {{ui:apiTokens.permission.label}} used
-   when the client omits a choice. The [agents an administrator added](added-agents.md) are apart,
-   under {{ui:acp.agents.others}}, and off at first.
-8. When the token can launch sessions, optionally open {{ui:apiTokens.webhook.label}}: the address is
-   called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
+7. Under {{ui:apiTokens.policy.title}}, set what sessions it launches may use. The
+   [agents an administrator added](added-agents.md) are apart, under {{ui:acp.agents.others}}, and off
+   at first.
+8. When the token can launch sessions, open {{ui:apiKeys.more}} for the rest: the CLI, model, effort
+   and {{ui:apiTokens.permission.label}} used when the client omits a choice, an optional budget cap per
+   session (Claude only, {{ui:apiTokens.policy.budget}}) and a {{ui:apiTokens.webhook.label}}. That
+   address is called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
    at creation.
-9. Click {{ui:apiTokens.create.action}} and copy the token now. Only its fingerprint is stored, so
+9. Click {{ui:apiKeys.create}} ({{ui:apiTokens.create.action}} on a phone) and copy the token now. Only its fingerprint is stored, so
    it cannot be shown again.
 
 {{ui:apiTokens.edit.action}} changes a token's permissions and defaults without replacing the
@@ -110,9 +110,9 @@ This is the reverse of [connecting MCP servers](mcp-servers.md): an agent elsewh
 its server. Tools are filtered by the token's scopes and restricted to its projects.
 
 **Over HTTP**, for a client on another machine. Under {{ui:settings.title > settings.section.api}},
-{{ui:apiTokens.mcpGuide.toggle}} shows the three settings any client needs: the transport
+{{ui:apiKeys.tab.client}} ({{ui:apiTokens.mcpGuide.toggle}} on a phone) shows the three settings any client needs: the transport
 (streamable HTTP, not stdio or SSE), the URL, `https://<your-address>/api/v1/mcp`, and the
-authentication, an `Authorization: Bearer <token>` header. For Claude Code:
+authentication, an `Authorization: Bearer <token>` header. On a computer, choose your client to get its lines ready to copy. For Claude Code:
 
 ```bash
 claude mcp add --transport http sillage https://<your-address>/api/v1/mcp \

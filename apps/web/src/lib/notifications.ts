@@ -1,9 +1,10 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { NavigateFunction } from 'react-router-dom'
-import { NOTIFICATIONS_PATH } from '@sillage/protocol'
-import type { DeleteNotificationsBody, DeleteNotificationsResult, MarkNotificationsReadBody, MuteNotificationsBody, NotificationDetailDto, NotificationDto, NotificationInboxDto, NotificationMutesDto, NotificationPageDto, NotificationSource } from '@sillage/protocol'
+import { NOTIFICATIONS_PATH, notificationPath, zoneDay } from '@sillage/protocol'
+import type { DeleteNotificationsBody, DeleteNotificationsResult, MarkNotificationsReadBody, MuteNotificationsBody, NotificationDetailDto, NotificationDto, NotificationInboxDto, NotificationListFilter, NotificationMutesDto, NotificationPageDto, NotificationSendersDto, NotificationSource } from '@sillage/protocol'
 import { api } from './api'
+import { homeTimeZone } from './dates'
 import { useCurrentUser } from './session'
 import { wsClient } from './ws-client'
 import { queryKeys } from './query-keys'
@@ -27,16 +28,119 @@ export function useNotificationInbox() {
   })
 }
 
+/** What a list keeps of the messages: one sender's, one sort of them. Both are in its address. */
+export interface NotificationScope {
+  sender: string | null
+  filter: NotificationListFilter | null
+}
+
+const EVERYTHING: NotificationScope = { sender: null, filter: null }
+
+/** The list with this scope, or one of its messages open beside it. */
+export function notificationsPath({ sender, filter }: NotificationScope, id?: string): string {
+  const params = new URLSearchParams()
+  if (sender) params.set('from', sender)
+  if (filter) params.set('show', filter)
+  const search = params.toString()
+  return `${id ? notificationPath(id) : NOTIFICATIONS_PATH}${search && `?${search}`}`
+}
+
 /** The account's messages, latest first, one page at a time. Questions stay in Activity. */
-export function useNotificationHistory() {
+export function useNotificationHistory({ sender, filter }: NotificationScope = EVERYTHING) {
   const { data: user } = useCurrentUser()
   return useInfiniteQuery({
-    queryKey: [...notificationsKey(user?.id), 'history'],
-    queryFn: ({ pageParam }) => api.get<NotificationPageDto>(`/api/notifications${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`),
+    queryKey: [...notificationsKey(user?.id), 'history', sender, filter],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams()
+      if (sender) params.set('sender', sender)
+      if (filter) params.set('filter', filter)
+      if (pageParam) params.set('cursor', pageParam)
+      const search = params.toString()
+      return api.get<NotificationPageDto>(`/api/notifications${search && `?${search}`}`)
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     enabled: Boolean(user),
   })
+}
+
+/**
+ * Its next page. The list is read again at each message that comes or is read, which calls off a page
+ * on its way without a word: it is asked for once that is over, or the press would be lost.
+ */
+export async function showOlder(history: ReturnType<typeof useNotificationHistory>): Promise<void> {
+  const shown = history.data?.pages.length ?? 0
+  for (let tries = 0; tries < 4; tries += 1) {
+    const { data, hasNextPage, isError } = await history.fetchNextPage({ cancelRefetch: false })
+    if (isError || !hasNextPage || (data?.pages.length ?? 0) > shown) return
+  }
+}
+
+/** Who the account's messages come from, with what is left of each, over the whole history. */
+export function useNotificationSenders() {
+  const { data: user } = useCurrentUser()
+  return useQuery({
+    queryKey: [...notificationsKey(user?.id), 'senders'],
+    queryFn: async () => (await api.get<NotificationSendersDto>('/api/notifications/senders')).senders,
+    enabled: Boolean(user),
+    staleTime: 15_000,
+  })
+}
+
+const NONE: NotificationDto[] = []
+
+/** What was shown and has been read since, in its place among what is still to read. */
+export function keepShown(shown: NotificationDto[], now: NotificationDto[]): NotificationDto[] {
+  const still = new Set(now.map(({ id }) => id))
+  const gone = shown.filter(({ id }) => !still.has(id)).map((entry) => (isUnread(entry) ? { ...entry, readAt: Date.now() } : entry))
+  return gone.length ? [...now, ...gone].sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1)) : now
+}
+
+/**
+ * The messages of a list as its page shows them. Among those to read, one that has just been read
+ * keeps its line as long as one stays in that list: opening a message would otherwise take away the
+ * line one opened it from, and move all the others.
+ */
+export function useShownNotifications(scope: NotificationScope) {
+  const history = useNotificationHistory(scope)
+  const { data } = history
+  const now = useMemo(() => data?.pages.flatMap((page) => page.notifications) ?? NONE, [data])
+  const view = `${scope.sender ?? ''} ${scope.filter ?? ''}`
+  const [held, setHeld] = useState({ view, now, rows: now })
+  let { rows } = held
+  if (held.view !== view || held.now !== now) {
+    rows = scope.filter === 'unread' && held.view === view ? keepShown(held.rows, now) : now
+    setHeld({ view, now, rows })
+  }
+  /** Deleted, or read all at once: their lines go now. */
+  const drop = useCallback((leaves: (entry: NotificationDto) => boolean) => {
+    setHeld((last) => ({ ...last, rows: last.rows.filter((entry) => !leaves(entry)) }))
+  }, [])
+  return { history, rows, drop }
+}
+
+export type DayGroup = 'today' | 'yesterday' | 'week' | 'older'
+
+/** Which part of the list a day belongs to. The week starts on Monday. */
+export function dayGroupOf(at: number, now = Date.now(), zone = homeTimeZone()): DayGroup {
+  const today = zoneDay(now, zone)
+  const day = zoneDay(at, zone)
+  if (day >= today) return 'today'
+  if (day === today - 1) return 'yesterday'
+  // Day 0, the first of January 1970, was a Thursday.
+  return day >= today - ((today + 3) % 7) ? 'week' : 'older'
+}
+
+/** A list already in order, cut where the day group changes. */
+export function groupByDay(notifications: NotificationDto[], now = Date.now()): { group: DayGroup; rows: NotificationDto[] }[] {
+  const groups: { group: DayGroup; rows: NotificationDto[] }[] = []
+  for (const entry of notifications) {
+    const group = dayGroupOf(entry.updatedAt, now)
+    const last = groups.at(-1)
+    if (last?.group === group) last.rows.push(entry)
+    else groups.push({ group, rows: [entry] })
+  }
+  return groups
 }
 
 /** Marks notifications read: they stop counting and stay in the list. */
@@ -80,12 +184,9 @@ export function useDeleteNotifications() {
   })
 }
 
-/**
- * Where a deletion leaves: the Notifications space with nothing opened. Entering it opens the newest
- * unread message, which would then be read without being chosen.
- */
+/** Where a deletion leaves on a phone: the list, with nothing opened. */
 export function leaveAfterDelete(navigate: NavigateFunction): void {
-  navigate(NOTIFICATIONS_PATH, { replace: true, state: { picked: false } })
+  navigate(NOTIFICATIONS_PATH, { replace: true })
 }
 
 /** Sources this account silenced: their notifications stay in the history and interrupt nothing. */
@@ -123,6 +224,16 @@ export function useSetNotificationMute() {
     // The rail's count follows the mutes too.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   })
+}
+
+/** Silences or restores the task behind a message. Null for a source that has no such switch: only tasks and automations do. */
+export function useSourceMute(source: NotificationSource | null): { muted: boolean; busy: boolean; toggle: () => void } | null {
+  const isMuted = useIsMuted()
+  const { data: known } = useNotificationMutes()
+  const setMute = useSetNotificationMute()
+  if (source?.type !== 'schedule' || !known) return null
+  const muted = isMuted(source)
+  return { muted, busy: setMute.isPending, toggle: () => setMute.mutate({ source: { type: 'schedule', id: source.id }, muted: !muted }) }
 }
 
 /** Follows server-pushed changes: a new notification, one read on another device, a source settled. */

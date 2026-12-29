@@ -112,8 +112,9 @@ try {
     await rail.waitFor()
     const modes = viewport.width === 1440 ? ['docked', 'expanded', 'fullscreen'] : ['default']
     for (const mode of modes) {
-      if (mode === 'expanded') await panel.getByRole('button', { name: 'Afficher par-dessus la conversation', exact: true }).click()
-      if (mode === 'fullscreen') await panel.getByRole('button', { name: 'Afficher l’IDE en plein écran', exact: true }).click()
+      if (mode === 'expanded') await panel.getByRole('button', { name: 'Passer par-dessus la page', exact: true }).click()
+      if (mode === 'fullscreen') await panel.getByRole('button', { name: 'Plein écran', exact: true }).click()
+      const tops = new Map()
       for (const tab of ['Fichiers', 'Git', 'Historique', 'Terminaux', 'Actions', 'Agents et tâches de fond', 'MCP']) {
         const slot = rail.getByRole('button', { name: tab, exact: true })
         if (viewport.width === 1440 || await slot.count() > 0) await slot.click()
@@ -125,6 +126,23 @@ try {
         // A phone never shows an editor with nothing in it: the tree is there instead.
         if (viewport.width !== 1440 && tab === 'Fichiers') {
           await panel.locator('[data-tree-path]:visible').first().waitFor()
+          continue
+        }
+        // A larger screen says it with the tile of every page, at the same height from tool to tool.
+        if (viewport.width === 1440) {
+          const tile = panel.locator('.desk-state:visible')
+          await tile.waitFor()
+          await page.waitForTimeout(250)
+          const place = await tile.evaluate((node) => {
+            const box = node.getBoundingClientRect()
+            const tool = node.closest('[data-panel="workspace"]').querySelector('[data-panel-rail]').getBoundingClientRect()
+            const panel = node.closest('[data-panel="workspace"]').getBoundingClientRect()
+            const glyph = node.firstElementChild.getBoundingClientRect()
+            return { dx: glyph.x + glyph.width / 2 - (tool.right + panel.right) / 2, top: glyph.y, fits: node.scrollWidth <= node.clientWidth && box.right <= panel.right + 0.5 }
+          })
+          assert.ok(Math.abs(place.dx) <= 1 && place.fits, `${tab}, ${mode}: ${JSON.stringify(place)}`)
+          tops.set(tab, place.top)
+          await page.screenshot({ path: `/var/tmp/sillage-empty-${viewport.width}-${mode}-${tab}.png` })
           continue
         }
         const empty = panel.locator('[data-panel-empty]:visible')
@@ -149,6 +167,8 @@ try {
         assert.ok(geometry.topVisible && geometry.noHorizontalOverflow, `${tab}: débordement ${JSON.stringify(geometry)}`)
         await page.screenshot({ path: `/var/tmp/sillage-empty-${viewport.width}-${mode}-${tab}.png` })
       }
+      // Under the bar, or under the row of keys of the tools that have one.
+      assert.ok(new Set([...tops.values()].map(Math.round)).size <= 2, `${mode}: ${JSON.stringify([...tops])}`)
     }
     assert.deepEqual(errors, [])
     await context.close()

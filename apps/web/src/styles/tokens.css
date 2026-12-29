@@ -53,6 +53,14 @@
   --sg-t-move: 200ms;
   --sg-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --sg-ease-touch: cubic-bezier(0.4, 0, 0.2, 1);
+  /* The one movement that crosses a page, the field of a first message going to its place; and what it leaves. */
+  --sg-t-cross: 360ms;
+  --sg-t-gone: 140ms;
+
+  /* The question of a page where something starts: the one line above the scale of sizes. */
+  --sg-question-size: 1.75rem;
+  --sg-question-leading: 2.25rem;
+  --sg-question-tracking: -0.02em;
 
   /* What « Brightness » adds in the light theme, where white is as far as it goes. */
   --sg-light-lift: var(--sg-lift);

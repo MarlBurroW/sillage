@@ -45,11 +45,11 @@ Les sections de réglages que seuls les administrateurs peuvent utiliser, comme 
 
 ## Modifier, promouvoir ou supprimer un compte
 
-La liste **Comptes de l'instance** montre le rôle de chaque compte, ainsi que son nombre de projets, de conversations et de sessions ouvertes.
+La liste **Comptes de l'instance** montre le rôle de chaque compte, ainsi que son nombre de projets, de conversations et de sessions ouvertes. Sur un ordinateur, les actions sont dans le menu au bout de sa ligne.
 
 - **Modifier** change le nom affiché, le nom d’utilisateur ou définit un nouveau mot de passe. Un nouveau mot de passe ferme toutes les sessions du compte.
-- **Nommer admin** ou **Retirer le rôle** change le rôle. Tu ne peux pas retirer ton propre rôle, et le dernier administrateur ne peut pas perdre le sien : retire-le depuis un autre compte administrateur.
-- **Supprimer** supprime un compte. C’est refusé tant que le compte possède encore des projets ou des conversations, et tu ne peux pas te supprimer toi-même.
+- Le même menu donne ou retire le rôle d’administrateur (**Nommer admin** et **Retirer le rôle** sur un téléphone). Tu ne peux pas retirer ton propre rôle, et le dernier administrateur ne peut pas perdre le sien : retire-le depuis un autre compte administrateur.
+- **Supprimer** supprime un compte. Tant que le compte possède encore des projets ou des conversations, Sillage dit lesquels à la place, et tu ne peux pas te supprimer toi-même.
 
 ## Changer ton profil et ton mot de passe
 

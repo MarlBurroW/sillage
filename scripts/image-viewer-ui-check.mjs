@@ -43,7 +43,7 @@ async function mount(page) {
     const { Markdown } = await import('/src/components/chat/Markdown.tsx')
     const { AttachmentTray } = await import('/src/components/chat/AttachmentTray.tsx')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
-    const { ImageGallery } = await import('/src/components/chat/ImageViewer.tsx')
+    const { ImageGallery } = await import('/src/components/chat/ImageGallery.tsx')
     const { MessageBubble } = await import('/src/components/chat/MessageBubble.tsx')
     const { readableView } = await import('/src/components/tools/registry.tsx')
     const canvas = document.createElement('canvas')

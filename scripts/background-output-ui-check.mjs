@@ -41,6 +41,9 @@ async function mount(page) {
     const source = await (await fetch('/src/lib/user-settings.ts')).text()
     const { QueryClient, QueryClientProvider } = await import(source.match(/from ["']([^"']*tanstack[^"']+)["']/)[1])
     const { AgentsPane } = await import('/src/components/panel/AgentsPane.tsx')
+    // A phone gives its panel to the panes: they are its pages there, lines beside a page elsewhere.
+    const { PhonePanelProvider } = await import('/src/components/phone/PanelPage.tsx')
+    const framed = (pane) => window.innerWidth >= 600 ? pane : React.createElement(PhonePanelProvider, { value: { back: { label: 'Retour', go: () => {} }, earlier: null } }, pane)
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
 
     const work = (id, kind, description, command = null) => ({
@@ -56,8 +59,8 @@ async function mount(page) {
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(TooltipProvider, null,
         React.createElement('main', { className: 'flex p-3', style: { height: '100dvh' } },
-          React.createElement('aside', { id: 'pane', className: 'flex min-h-0 shrink-0 flex-col border border-line', style: { width: wide ? 380 : '100%' } },
-            React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents: [], background, selectedId: null }))))))
+          React.createElement('aside', { id: 'pane', className: `flex min-h-0 shrink-0 flex-col border border-line${window.innerWidth >= 600 ? ' tool-panel' : ''}`, style: { width: wide ? 380 : '100%' } },
+            framed(React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents: [], background, selectedId: null })))))))
   })
   await page.locator('#pane button[aria-expanded]').first().waitFor()
 }

@@ -90,6 +90,10 @@ test('création : un parent qui est déjà un projet n’est pas mémorisé, et 
   assert.equal(browse.json().looksLikeProject, true)
   const plain = await app.inject({ url: `/api/fs/browse?path=${encodeURIComponent(dir)}` })
   assert.equal(plain.json().looksLikeProject, false)
+  // One that holds files alone lists no folder, and is not free for all that.
+  assert.deepEqual([browse.json().entries.length, browse.json().empty], [0, false])
+  await mkdir(join(dir, 'free'))
+  assert.equal((await app.inject({ url: `/api/fs/browse?path=${encodeURIComponent(join(dir, 'free'))}` })).json().empty, true)
 
   const response = await create({ name: 'devtools', parentDir: project, directory: 'devtools' })
   assert.equal(response.statusCode, 201, response.body)

@@ -1,13 +1,13 @@
 import * as Primitive from '@radix-ui/react-context-menu'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { ChevronRight } from 'lucide-react'
-import { createContext, useContext, useEffect, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { closeWhenCarried, fromLongPress, onlyCloses } from '../../lib/long-press'
 import { ClosesOnBack } from '../../lib/overlay-history'
 import { screenPadding } from '../../lib/screen-padding'
 import { cx } from './cx'
-import { MenuHint, MenuKeys, focusMovedOn, itemClass, menuClass, menuScrollClass, separatorClass, subContentClass, subTriggerClass, swatchClass } from './Menu'
+import { AfterMenu, MenuHint, MenuKeys, itemClass, leaveMenu, menuClass, opensFrom, menuScrollClass, separatorClass, subContentClass, subTriggerClass, swatchClass, useAfterMenu } from './Menu'
 
 /**
  * Which Radix menu the entries belong to. Both export the same parts, each tied to its own root:
@@ -51,6 +51,9 @@ export function ContextMenu({
   /** The held item and its box, kept once closed: the menu leaves from there. */
   const [held, setHeld] = useState<{ item: Element; box: DOMRect } | null>(null)
   const [heldOpen, setHeldOpen] = useState(false)
+  const after = useRef<(() => void) | null>(null)
+  // Pressed or walked to, the line has the focus by then: the menu has not taken it yet.
+  const from = useMemo(() => opensFrom(() => document.activeElement), [])
   // The item stays lit while its menu is open: the finger that hid it has left.
   useEffect(() => {
     if (!held || !heldOpen) return
@@ -77,12 +80,20 @@ export function ContextMenu({
           {trigger}
         </Primitive.Trigger>
         <Primitive.Portal>
-          <Primitive.Content collisionPadding={screenPadding(0)} className={cx(menuClass, menuScrollClass, 'min-w-48')}>{children}</Primitive.Content>
+          <Primitive.Content ref={from} collisionPadding={screenPadding(0)} onCloseAutoFocus={(event) => { leaveMenu(event, after) }} className={cx(menuClass, menuScrollClass, 'min-w-48')}>
+            <AfterMenu value={after}>{children}</AfterMenu>
+          </Primitive.Content>
         </Primitive.Portal>
       </Primitive.Root>
       {held ? <HeldMenu box={held.box} item={held.item} open={heldOpen} onOpenChange={openHeld} title={title}>{children}</HeldMenu> : null}
     </>
   )
+}
+
+/** What of a held item takes the focus. */
+const reachOf = (item: Element | undefined): Element | null => {
+  const reach = 'a[href], button, [tabindex]'
+  return item?.matches(reach) ? item : item?.querySelector(reach) ?? null
 }
 
 /** The menu itself, for what opens it without being its trigger: `box` is what it stands beside. */
@@ -95,11 +106,12 @@ export function HeldMenu({ box, item, open, onOpenChange, title, children }: {
   title?: string
   children: ReactNode
 }) {
+  const after = useRef<(() => void) | null>(null)
+  const from = useMemo(() => opensFrom(() => reachOf(item)), [item])
   const giveBack = (event: Event) => {
+    const free = leaveMenu(event, after)
     event.preventDefault()
-    if (!item || focusMovedOn()) return
-    const reach = 'a[href], button, [tabindex]'
-    const target = item.matches(reach) ? item : item.querySelector(reach)
+    const target = free ? reachOf(item) : null
     if (target instanceof HTMLElement) target.focus({ preventScroll: true })
   }
   // Moving on from the hold carries the item away: the menu leaves it to the finger.
@@ -115,11 +127,11 @@ export function HeldMenu({ box, item, open, onOpenChange, title, children }: {
         document.body,
       )}
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={6} collisionPadding={screenPadding()} onPointerDownOutside={onlyCloses} onCloseAutoFocus={giveBack}
+        <DropdownMenu.Content ref={from} align="start" sideOffset={6} collisionPadding={screenPadding()} onPointerDownOutside={onlyCloses} onCloseAutoFocus={giveBack}
           className={cx(menuClass, menuScrollClass, 'min-w-56')}>
           {/* As written: a file or a path in capitals would be another one. */}
           {title ? <p className="truncate px-2.5 pt-1.5 pb-1 text-xs font-medium text-ink-faint">{title}</p> : null}
-          <Kit.Provider value={HELD_KIT}>{children}</Kit.Provider>
+          <Kit.Provider value={HELD_KIT}><AfterMenu value={after}>{children}</AfterMenu></Kit.Provider>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -133,6 +145,7 @@ export function ContextMenuItem({
   disabled = false,
   hint,
   shortcut,
+  opensField = false,
   children,
 }: {
   icon?: ReactNode
@@ -144,11 +157,14 @@ export function ContextMenuItem({
   hint?: string
   /** The keys that do the same, as `shortcutKeys` gives them. */
   shortcut?: string
+  /** The entry opens a field: only once the menu is gone, which would take the focus back from it. */
+  opensField?: boolean
   children: ReactNode
 }) {
   const { Item } = useContext(Kit)
+  const afterMenu = useAfterMenu()
   return (
-    <Item onSelect={onSelect} disabled={disabled} className={itemClass(tone)}>
+    <Item onSelect={opensField ? (event) => afterMenu(() => onSelect(event)) : onSelect} disabled={disabled} className={itemClass(tone)}>
       {icon ? <span className="sg-menu-icon shrink-0">{icon}</span> : null}
       {children}
       {shortcut ? <MenuKeys keys={shortcut} /> : hint ? <MenuHint>{hint}</MenuHint> : null}
@@ -176,7 +192,7 @@ export function ContextMenuSwatch({
   const { Item } = useContext(Kit)
   return (
     <Item asChild onSelect={onSelect}>
-      <button type="button" aria-label={label} title={label} className={swatchClass(selected)} style={{ background: color ?? 'var(--sg-accent)' }} />
+      <button type="button" role="menuitemradio" aria-checked={selected} aria-label={label} title={label} className={swatchClass(selected)} style={{ background: color ?? 'var(--sg-accent)' }} />
     </Item>
   )
 }

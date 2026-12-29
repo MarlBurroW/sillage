@@ -1,5 +1,5 @@
 ---
-source: a5287e703d0c
+source: 9a0c04ddc9cf
 title: Suivre les pull requests GitHub
 nav: Pull requests
 summary: Laisse la session qui a ouvert une PR corriger un échec de CI, résoudre un conflit ou traiter une demande de changements, et choisis qui fusionne.
@@ -54,7 +54,7 @@ La fusion automatique exige une PR ouverte hors brouillon, une branche fusionnab
 ## Consulter ou suspendre un suivi
 
 - Clique sur le numéro de PR au-dessus de la conversation pour voir {{ui:pr.lastCheck}}, la branche, les contrôles et {{ui:pr.history}}. Chaque réveil indique sa cause et le lien dans le fil.
-- Ouvre {{ui:schedule.title > pr.watches}} pour retrouver tes suivis dans tous les projets. Filtre par état ou par projet puis choisis {{ui:pr.detail}}. Les alertes arrivent dans les [notifications](activity-and-notifications.md).
+- Ouvre {{ui:schedule.title > pr.watches}} pour retrouver tes suivis dans tous les projets, ou le même onglet dans les automatisations d’un projet. Filtre par état ou par projet puis choisis {{ui:pr.detail}} : la raison d’une pause y est, avec le moyen d’en sortir. Les alertes arrivent dans les [notifications](activity-and-notifications.md).
 - Utilise {{ui:pr.pause}} ou {{ui:pr.stop}} pour suspendre ou arrêter les interventions futures. Un tour déjà lancé ou une fusion déjà demandée à GitHub peut se terminer. La fermeture ou la fusion de la PR met fin au suivi.
 - Si Sillage suspend le suivi faute d’accès, après un changement de branche, des modifications locales ou des tentatives infructueuses, lis la raison, corrige le problème puis clique sur {{ui:pr.resume}}. Sillage s’arrête avant une quatrième correction automatique consécutive.
 - Pour mettre en pause tous tes suivis et empêcher les nouveaux, désactive {{ui:features.pullRequestWatch}} dans {{ui:settings.title > features.title}}. Réactive la fonction puis reprends les suivis de ton choix.

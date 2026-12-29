@@ -171,8 +171,8 @@ try {
     const listed = await json(await context.request.get(base + `/api/projects/${project.id}/copilot-sessions`))
     assert.deepEqual(listed.sessions.map((session) => session.title), ['Fix the login form', 'Older work'], 'Sessions of another directory are not offered')
     await page.goto(base + `/p/${project.id}/c/new?agent=copilot`)
-    await page.getByText(/reprendre une session.*Copilot/).click()
-    await page.getByRole('button', { name: /Fix the login form/ }).click()
+    await page.locator('main [data-start-resume]').click()
+    await page.getByRole('dialog').getByRole('button', { name: /Fix the login form/ }).click()
     await page.getByText('Second answer', { exact: true }).first().waitFor()
     await page.getByText('Earlier question', { exact: true }).first().waitFor()
     assert.ok(await hasToolbarAction(page, 'Compacter le contexte'), 'Copilot compacts through /compact')
@@ -201,7 +201,7 @@ try {
       chunk('Mint it is.', 'reply-2'),
     ] }))
     await page.getByText('Which flavor?', { exact: true }).first().waitFor()
-    await page.locator('button[aria-pressed]', { hasText: 'Fresh mint' }).click()
+    await page.locator('.sg-request :is([data-choice], [aria-pressed])', { hasText: 'Fresh mint' }).click()
     await page.screenshot({ path: `/var/tmp/sillage-copilot-${profile}-question.png` })
     await page.getByRole('button', { name: 'Envoyer', exact: true }).click()
     await page.getByText('Mint it is.', { exact: true }).first().waitFor()
@@ -232,13 +232,15 @@ try {
       { event: { type: 'session.schedule_cancelled', data: { id: 2 } } },
     ] }))
     await page.getByText('Scheduled both.', { exact: true }).first().waitFor()
-    const loops = page.locator('[title*="une fois, dans 30m"]').filter({ hasText: '2 boucles' }).first()
-    await loops.waitFor()
-    assert.match(await loops.getAttribute('title'), /^1h · 0 réveil · aucun réveil pour le moment\nCheck the build/)
+    // The sentence of the status row counts them; each is told in its tooltip.
+    await page.locator('[data-state-word]', { hasText: '2 boucles' }).hover()
+    const told = page.getByRole('tooltip').filter({ hasText: 'une fois, dans 30m' }).first()
+    await told.waitFor()
+    assert.match(await told.textContent(), /^1h · 0 réveil · aucun réveil pour le moment\nCheck the build/)
     await page.screenshot({ path: `/var/tmp/sillage-copilot-${profile}-loops.png` })
     await page.getByText('Hello from the schedule.', { exact: true }).first().waitFor()
     await page.getByText('[Scheduled prompt #2]', { exact: false }).first().waitFor()
-    await page.locator('[title*="Check the build"]').filter({ hasText: '1 boucle' }).first().waitFor()
+    await page.locator('[data-state-word]', { hasText: '1 boucle' }).waitFor()
 
     // 5c. The user's own Copilot hooks run under ACP: the thread says so, and says when one fails.
     await send(fixture({ steps: [
@@ -248,9 +250,9 @@ try {
     ] }))
     await page.getByText('Hooks noted.', { exact: true }).first().waitFor()
     // Folded with the other agent notices, information apart from warnings; opened on demand.
-    await page.locator('details[data-agent-notices="warning"]', { hasText: 'Un hook preToolUse de GitHub Copilot a échoué : exit 2' }).last().locator(':scope > summary').click()
+    await page.locator('[data-agent-notices="warning"]', { hasText: 'Un hook preToolUse de GitHub Copilot a échoué : exit 2' }).last().locator('.step-line').click()
     await page.getByText('Un hook preToolUse de GitHub Copilot a échoué : exit 2').first().waitFor()
-    await page.locator('details[data-agent-notices="info"]', { hasText: 'GitHub Copilot a exécuté un hook sessionStart de sa propre configuration.' }).last().locator(':scope > summary').click()
+    await page.locator('[data-agent-notices="info"]', { hasText: 'GitHub Copilot a exécuté un hook sessionStart de sa propre configuration.' }).last().locator('.step-line').click()
     await page.getByText('GitHub Copilot a exécuté un hook sessionStart de sa propre configuration.').first().waitFor()
 
     // 6. Manual compaction goes through Copilot's slash command.

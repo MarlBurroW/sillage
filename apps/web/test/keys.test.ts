@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { asksMenu, bare, digitOf, keyOf, modPressed, type PressedKey } from '../src/lib/keys'
+import { asksMenu, bare, digitOf, keyOf, modPressed, zoomOf, type PressedKey } from '../src/lib/keys'
 
 const press = (key: string, rest: Partial<PressedKey> = {}): PressedKey =>
   ({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...rest })
@@ -46,6 +46,19 @@ test('a digit is under the same finger with and without Shift', () => {
   assert.equal(digitOf(press('0', { code: 'Digit0' })), null)
   assert.equal(digitOf(press('à', { code: 'Digit0' })), null)
   assert.equal(digitOf(press('1', { code: 'Digit1', ctrlKey: true })), null, 'Ctrl 1 is a browser tab')
+})
+
+test('a size grows, shrinks and comes back on every layout', () => {
+  const ctrl = (key: string, code: string, shiftKey = false) => zoomOf(press(key, { code, ctrlKey: true, shiftKey }))
+  // QWERTY, where « + » is above « = ».
+  assert.deepEqual([ctrl('=', 'Equal'), ctrl('+', 'Equal', true), ctrl('-', 'Minus'), ctrl('0', 'Digit0')], [1, 1, -1, 0])
+  // AZERTY: digits take Shift, and « - » is on the key of 6.
+  assert.deepEqual([ctrl('+', 'Equal', true), ctrl('-', 'Digit6'), ctrl('à', 'Digit0'), ctrl('0', 'Digit0', true)], [1, -1, 0, 0])
+  // QWERTZ writes « = » above 0.
+  assert.equal(ctrl('=', 'Digit0', true), null)
+  assert.deepEqual([ctrl('+', 'NumpadAdd'), ctrl('-', 'NumpadSubtract'), ctrl('0', 'Numpad0')], [1, -1, 0])
+  assert.equal(ctrl('_', 'Minus', true), null, 'a shell reads ⌃_ as « undo »')
+  assert.equal(ctrl('6', 'Digit6', true), null)
 })
 
 test('the menu of what has the focus: its key, or ⇧F10', () => {

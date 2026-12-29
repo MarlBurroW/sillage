@@ -116,9 +116,9 @@ projet pour un skill de projet) et va dans l’onglet <span class="ui-path"><spa
 (<span class="ui-path"><span class="ui">Rechercher dans</span></span>) : <span class="ui-path"><span class="ui">Mes sources</span></span> (les sources déjà ajoutées) ou,
 pour un administrateur, <span class="ui-path"><span class="ui">Annuaire public · skills.sh</span></span> (l’annuaire public, y compris des dépôts
 pas encore ajoutés ; deux caractères au moins).</li>
-<li>Lis la description d’un résultat, puis clique sur <span class="ui-path"><span class="ui">Installer…</span></span>. La boîte de
-dialogue montre les fichiers du skill ; choisis la <span class="ui-path"><span class="ui">Destination</span></span> et clique sur
-<span class="ui-path"><span class="ui">Installer le skill</span></span>.</li>
+<li>Lis la description d’un résultat, puis clique sur <span class="ui-path"><span class="ui">Installer</span></span>. La boîte de
+dialogue donne la description entière, et les instructions du skill s’il vient d’une de tes
+sources ; choisis la <span class="ui-path"><span class="ui">Destination</span></span> et clique sur <span class="ui-path"><span class="ui">Installer le skill</span></span>.</li>
 </ol>
 <p>Installer depuis un dépôt l’ajoute comme source, pour que le skill puisse être mis à jour plus tard.
 Seul un administrateur peut ajouter une source, donc seul un administrateur installe depuis l’annuaire
@@ -131,11 +131,15 @@ le copie dans la bibliothèque, donc chaque CLI le reçoit, et l’original rest
 <h2 id="modifier-et-gerer-un-skill" data-alternate="edit-and-manage-a-skill">Modifier et gérer un skill<a class="anchor" href="#modifier-et-gerer-un-skill" aria-label="Lien vers cette section">#</a></h2>
 <p>Ouvre un skill depuis l’onglet <span class="ui-path"><span class="ui">Installés</span></span>. Tu modifies son <span class="ui-path"><span class="ui">Nom</span></span>
 (aussi le nom de son dossier et sa commande), sa <span class="ui-path"><span class="ui">Description</span></span> et ses instructions,
-puis <span class="ui-path"><span class="ui">Enregistrer</span></span> (<kbd>Ctrl</kbd>+<kbd>S</kbd> marche aussi). Les fichiers d’appui,
-scripts, références et ressources, sont listés sous <span class="ui-path"><span class="ui">Fichiers</span></span> : crée-les, envoie-les ou
-supprime-les. Les agents ne les lisent que quand ils en ont besoin.</p>
+puis <span class="ui-path"><span class="ui">Enregistrer</span></span> (<kbd>Ctrl</kbd>+<kbd>S</kbd> marche aussi, <kbd>⌘</kbd>+<kbd>S</kbd> sur Mac). Les
+fichiers d’appui, scripts, références et ressources, sont listés à côté des instructions (sous
+<span class="ui-path"><span class="ui">Fichiers</span></span> sur un téléphone) : crée-les, envoie-les ou supprime-les. Sur ordinateur, tu
+en modifies plusieurs et tu enregistres une fois, pour tous. Les agents ne les lisent que quand ils en
+ont besoin.</p>
+<p>Si le <code>SKILL.md</code> d’un skill est abîmé, ou si son nom ne correspond plus à son dossier, la liste et la
+page du skill le disent et proposent de le réparer.</p>
 <p>Le menu d’actions du skill propose <span class="ui-path"><span class="ui">Désactiver</span></span> (le skill reste dans la bibliothèque
-mais n’est pas livré), <span class="ui-path"><span class="ui">Exporter (.zip)</span></span>, <span class="ui-path"><span class="ui">Dupliquer…</span></span>,
+mais n’est pas livré ; sur ordinateur, l’interrupteur de sa ligne dans la liste le fait aussi), <span class="ui-path"><span class="ui">Exporter (.zip)</span></span>, <span class="ui-path"><span class="ui">Dupliquer…</span></span>,
 <span class="ui-path"><span class="ui">Déplacer…</span></span> (par exemple d’un projet vers la bibliothèque globale) et
 <span class="ui-path"><span class="ui">Supprimer</span></span>. Les sessions ouvertes suivent d’elles-mêmes les changements de la
 bibliothèque, sans que tu les redémarres : Antigravity et Copilot relancent leur processus avant le
@@ -147,7 +151,7 @@ ceux d’un projet par son propriétaire.</p>
 <h2 id="garder-les-skills-a-jour" data-alternate="keep-skills-up-to-date">Garder les skills à jour<a class="anchor" href="#garder-les-skills-a-jour" aria-label="Lien vers cette section">#</a></h2>
 <p>Un skill installé depuis une source se souvient d’où il vient. Dans l’onglet <span class="ui-path"><span class="ui">Mises à jour</span></span>,
 un administrateur clique sur <span class="ui-path"><span class="ui">Rechercher les mises à jour</span></span> : Sillage liste les skills dont la source a une version plus
-récente, et <span class="ui-path"><span class="ui">Mise à jour disponible</span></span> les marque dans la liste. Clique sur <span class="ui-path"><span class="ui">Voir les changements</span></span>
+récente, et une étiquette les marque dans la liste. Clique sur <span class="ui-path"><span class="ui">Voir les changements</span></span>
 pour comparer, puis <span class="ui-path"><span class="ui">Appliquer la mise à jour</span></span>, ou coche-en plusieurs et mets à jour la sélection. Un
 skill que tu as modifié ici (<span class="ui-path"><span class="ui">Modifié localement</span></span>) est exclu des mises à jour groupées :
 relis-le seul, car appliquer la mise à jour écrase tes changements. Les fichiers importés n’ont pas de

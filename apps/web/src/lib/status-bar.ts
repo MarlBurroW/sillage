@@ -83,7 +83,7 @@ export const DEFAULT_STATUS_BAR: StatusBarItem[] = [
   { key: 'quota', on: true, format: 'bar', windows: 'busiest' },
   { key: 'tokens', on: true },
   { key: 'agents', on: true },
-  { key: 'shortcuts', on: true },
+  { key: 'shortcuts', on: false },
 ]
 
 /**

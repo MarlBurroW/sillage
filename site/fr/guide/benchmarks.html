@@ -87,14 +87,16 @@ variantes fois exécutions par variante.</p>
 <h2 id="lancer-un-benchmark" data-alternate="launch-a-benchmark">Lancer un benchmark<a class="anchor" href="#lancer-un-benchmark" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>Choisis <span class="ui-path"><span class="ui">Benchmarks</span></span> dans le rail (dans son menu <span class="ui-path"><span class="ui">Plus</span></span> sauf si tu le gardes
-visible), puis <span class="ui-path"><span class="ui">Nouveau benchmark</span></span>.</li>
+visible). La page liste tes benchmarks et les retrouve par nom, prompt ou variante. Clique sur
+<span class="ui-path"><span class="ui">Nouveau benchmark</span></span>.</li>
 <li>Donne-lui un <span class="ui-path"><span class="ui">Nom</span></span> et écris le <span class="ui-path"><span class="ui">Prompt</span></span> : la même demande
 que reçoit chaque variante. Dis quoi produire et où.</li>
 <li>Ajoute si tu veux des <span class="ui-path"><span class="ui">Fichiers de départ</span></span> : des fichiers que chaque exécution reçoit
 avec le prompt, comme pièces jointes de son premier message. Les images, comme une image de
 référence, s’affichent sous le prompt sur la page du benchmark.</li>
-<li>Sous <span class="ui-path"><span class="ui">Variantes</span></span>, ajoute une ligne par configuration à comparer : le CLI, le
-modèle et l’effort. Ne fais varier qu’une chose à la fois pour lire le résultat.
+<li>Sous <span class="ui-path"><span class="ui">Variantes</span></span>, ajoute une variante par configuration à comparer : le CLI, le
+modèle et l’effort. Clique sur une variante pour la régler ou la nommer. Ne fais varier qu’une
+chose à la fois pour lire le résultat.
 <span class="ui-path"><span class="ui">Ajouter des modèles</span></span> ajoute plusieurs modèles d’un coup, et
 <span class="ui-path"><span class="ui">Presets</span></span> charge ou enregistre une composition. Glisse les variantes pour les
 ordonner, ou trie-les par prix, effort ou CLI. Un lancement prend 12 variantes au plus, un
@@ -108,6 +110,9 @@ tourne dans son dossier : le code de sortie 0 veut dire réussi, tout autre cod
 réponse finale se trouve dans le fichier nommé par <code>SILLAGE_RESPONSE_FILE</code>.</li>
 <li>Clique sur <span class="ui-path"><span class="ui">Lancer le benchmark</span></span>.</li>
 </ol>
+<p>Tu peux quitter le formulaire pour lire une session ou un autre benchmark : ce que tu as écrit est là
+à ton retour, tant que tu ne recharges pas Sillage. Sur un ordinateur, <span class="ui-path"><span class="ui">Repartir de zéro</span></span>
+le vide.</p>
 <aside class="callout callout-note" data-label="Note">
 <p>Les exécutions se font sans surveillance. Un mode de permission qui demande bloque l’exécution
 jusqu’à ce que tu répondes dans sa conversation, et l’Activité l’affiche en attendant. Le
@@ -127,7 +132,8 @@ de discussion. Une composition peut être enregistrée comme préréglage, qui g
 leurs noms, les réglages d’exécution et les comparaisons, et si tu veux le prompt et le script de
 vérification.</p>
 <h2 id="lire-les-resultats" data-alternate="read-the-results">Lire les résultats<a class="anchor" href="#lire-les-resultats" aria-label="Lien vers cette section">#</a></h2>
-<p>La page du benchmark a des onglets :</p>
+<p>Sur un ordinateur, la page du benchmark s’ouvre sur <span class="ui-path"><span class="ui">Comparer</span></span> dès qu’un run est
+terminé. Ses onglets :</p>
 <ul>
 <li><span class="ui-path"><span class="ui">Mesures</span></span> : un tableau avec, pour chaque variante, la médiane de ses
 exécutions réussies pour <span class="ui-path"><span class="ui">Durée</span></span>, <span class="ui-path"><span class="ui">Premier texte</span></span>, les
@@ -136,23 +142,25 @@ les appels d’outils, les erreurs d’outils et les caractères, ainsi que le t
 vérification. Un tiret veut dire que le CLI n’a rien rapporté, pas zéro. Le coût est
 l’équivalent API selon les prix publics : sur un abonnement, ce n’est pas une facture. Trie par
 n’importe quelle mesure.</li>
-<li><span class="ui-path"><span class="ui">Graphique</span></span> : une mesure à la fois sur toutes les variantes : des barres pour la
-médiane, des points pour les exécutions individuelles.</li>
-<li>Historique, qui apparaît après <span class="ui-path"><span class="ui">Relancer</span></span> : les exécutions précédentes du même
+<li><span class="ui-path"><span class="ui">Graphique</span></span> : un graphique par mesure, avec toutes les variantes : des barres pour
+la médiane, des points pour les exécutions individuelles. Sur un téléphone, une mesure à la fois.</li>
+<li><span class="ui-path"><span class="ui">Historique</span></span>, qui apparaît après <span class="ui-path"><span class="ui">Relancer</span></span> : les exécutions précédentes du même
 benchmark. <span class="ui-path"><span class="ui">Relancer</span></span> relance le benchmark tel qu’il était, mêmes prompt, fichiers,
 script et variantes, pour voir comment une nouvelle version d’un CLI change le résultat.</li>
 <li><span class="ui-path"><span class="ui">Comparer</span></span>, dès qu’il y a deux variantes ou plus : choisis deux à quatre
-variantes et compare-les mesure par mesure face à une référence, avec le gagnant de chaque mesure. <span class="ui-path"><span class="ui">Enregistrer la comparaison</span></span> garde une
-comparaison avec le benchmark : la page partagée la met en avant et le diaporama lui donne une
-diapositive. Un benchmark en garde 8 au plus.</li>
+variantes et compare-les mesure par mesure face à une référence, avec le gagnant de chaque mesure.
+Les touches au-dessus des colonnes ajoutent ou retirent une variante, et le menu d’une colonne la
+prend comme référence. <span class="ui-path"><span class="ui">Enregistrer la comparaison</span></span> garde une comparaison avec le benchmark : la
+page partagée la met en avant et le diaporama lui donne une diapositive. Un benchmark en garde 8 au
+plus.</li>
 </ul>
-<p><span class="ui-path"><span class="ui">Exporter les résultats</span></span> télécharge les résultats, <span class="ui-path"><span class="ui">Mesures en CSV</span></span> ou
-<span class="ui-path"><span class="ui">Tout en JSON</span></span>. <span class="ui-path"><span class="ui ui-long">Ajouter une variante, pour un modèle sorti depuis</span></span> ajoute une variante à un benchmark
+<p>Dans <span class="ui-path"><span class="ui">Plus</span></span>, <span class="ui-path"><span class="ui">Mesures en CSV</span></span> et <span class="ui-path"><span class="ui">Tout en JSON</span></span> téléchargent
+les résultats. <span class="ui-path"><span class="ui ui-long">Ajouter une variante, pour un modèle sorti depuis</span></span> ajoute une variante à un benchmark
 existant, pour un modèle sorti depuis : ses exécutions portent la date d’ajout, car elles ont pu
 tourner sur une autre version du CLI. <span class="ui-path"><span class="ui ui-long">Nouveau benchmark à partir de celui-ci</span></span> démarre un nouveau benchmark à
 partir de celui-ci.</p>
-<p>Sous le prompt, une ligne résume comment le benchmark s’exécute. À côté,
-<span class="ui-path"><span class="ui">Variantes</span></span> réordonne, renomme ou retire des variantes, et
+<p><span class="ui-path"><span class="ui">Prompt et réglages</span></span> rappelle ce qui a été demandé et comment le benchmark s’exécute (sur un
+téléphone, en haut de <span class="ui-path"><span class="ui">Mesures</span></span>). De là, <span class="ui-path"><span class="ui">Variantes</span></span> réordonne, renomme ou retire des variantes, et
 <span class="ui-path"><span class="ui">Réglages</span></span> change les runs par variante, les exécutions simultanées et la durée
 maximale : augmenter les runs par variante en met de nouveaux en file, même sur un benchmark terminé.</p>
 <h2 id="comparer-les-productions" data-alternate="compare-the-outputs">Comparer les productions<a class="anchor" href="#comparer-les-productions" aria-label="Lien vers cette section">#</a></h2>

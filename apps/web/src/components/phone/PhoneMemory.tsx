@@ -3,7 +3,7 @@ import { Brain, History, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import { memoryDescription, useDeleteMemoryFile, useMemoryBrowser, useProjectMemory, useSetMemoryMode, useWriteMemoryFile } from '../../lib/memory'
+import { memoryDescription, useDeleteMemoryFile, useMemoryBrowser, useNoteDraft, useOpenNote, useProjectMemory, useSetMemoryMode, useWriteMemoryFile } from '../../lib/memory'
 import { HowItWorks, MEMORY_HELP } from '../instructions/HowItWorks'
 import { MarkdownEditor } from '../instructions/Instructions'
 import { FormDialog } from '../settings/SettingsKit'
@@ -15,12 +15,10 @@ import { SearchField } from './SearchField'
 export function PhoneMemory({ projectId }: { projectId: string | null }) {
   const t = useTranslate()
   const { data, error } = useProjectMemory(projectId)
-  const browser = useMemoryBrowser(data?.files, Infinity)
+  const browser = useMemoryBrowser(data?.files)
   const write = useWriteMemoryFile(projectId)
   const remove = useDeleteMemoryFile(projectId)
-  const [open, setOpen] = useState<string | null>(null)
-  // A note leaves with its window: what was being written in it stays here, and its row says so.
-  const [drafts, setDrafts] = useState<Record<string, string | null>>({})
+  const { open, setOpen, drafts, setDraft, saved } = useOpenNote(projectId)
   const [deleting, setDeleting] = useState(false)
   const [more, setMore] = useState(false)
   const note = data?.files.find((file) => file.file === open)
@@ -56,8 +54,8 @@ export function PhoneMemory({ projectId }: { projectId: string | null }) {
             </Sheet.Header>
             <Sheet.Body>
               <MarkdownEditor value={note.content} canEdit={data.canEdit} maxLength={MAX_MEMORY_FILE_CHARS} placeholder="" saving={write.isPending} error={write.error}
-                kept={drafts[note.file] ?? undefined} onDraft={(draft) => setDrafts((all) => ({ ...all, [note.file]: draft }))}
-                onSave={(content) => write.mutate({ file: note.file, content }, { onSuccess: () => setDrafts((all) => all[note.file] === content ? { ...all, [note.file]: null } : all) })} />
+                kept={drafts[note.file] ?? undefined} onDraft={(draft) => setDraft(note.file, draft)}
+                onSave={(content) => write.mutate({ file: note.file, content }, { onSuccess: () => saved(note.file, content) })} />
             </Sheet.Body>
             <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t('memory.delete.title', { file: note.file })} confirmLabel={t('memory.delete.confirm')} tone="critical" busy={remove.isPending}
               onConfirm={() => remove.mutate(note.file, { onSuccess: () => { setDeleting(false); setOpen(null) } })}>
@@ -128,18 +126,18 @@ export function AddMemory({ open, onOpenChange }: { open: boolean; onOpenChange:
   const t = useTranslate()
   const { data } = useProjectMemory(null)
   const write = useWriteMemoryFile(null)
-  const [name, setName] = useState('')
-  const [content, setContent] = useState('')
+  const [draft, setDraft] = useNoteDraft(null)
+  const { name, text: content } = draft
   const file = name.endsWith('.md') ? name : `${name}.md`
   const taken = data?.files.some((entry) => entry.file === file)
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title={t('discussions.memory.add')} submitLabel={t('editor.save')} busy={write.isPending}
       submitDisabled={!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name) || !content.trim() || taken}
-      onSubmit={() => write.mutate({ file, content }, { onSuccess: () => { onOpenChange(false); setName(''); setContent('') } })}>
-      <Field label={t('discussions.memory.filename')} kind="code" value={name} onChange={(event) => setName(event.target.value)} />
+      onSubmit={() => write.mutate({ file, content }, { onSuccess: () => { onOpenChange(false); setDraft({ name: '', text: '' }) } })}>
+      <Field label={t('discussions.memory.filename')} kind="code" value={name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
       <label className="flex flex-col gap-1.5 text-sm font-medium text-ink-soft">
         {t('discussions.memory.content')}
-        <textarea className="min-h-28 rounded-md border border-line bg-sunken px-3 py-2 font-normal text-ink outline-none focus:border-accent" maxLength={MAX_MEMORY_FILE_CHARS} value={content} onChange={(event) => setContent(event.target.value)} />
+        <textarea className="min-h-28 rounded-md border border-line bg-sunken px-3 py-2 font-normal text-ink outline-none focus:border-accent" maxLength={MAX_MEMORY_FILE_CHARS} value={content} onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
       </label>
       {write.error ? <Banner>{write.error.message}</Banner> : null}
     </FormDialog>

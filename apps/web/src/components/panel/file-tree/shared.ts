@@ -1,8 +1,13 @@
+import type { CSSProperties } from 'react'
 import { parentOf } from '../../../lib/entries'
 import type { TreeDraft, TreeView } from '../../../lib/tree-view'
 
 /** Indent per level, tighter than the sidebar because file trees nest deeper. */
 export const INDENT_PX = 12
+
+/** How deep a line is, for its indent: as it is on a phone, and as a number for panel.css beside a page. */
+export const indentOf = (depth: number, px = 6) => ({ '--depth': depth, '--tree-indent': `${depth * INDENT_PX + px}px` }) as CSSProperties
+export const INDENT = 'phone:pl-(--tree-indent)'
 
 /** Shortcuts follow the operating system: Command and Option on Mac, Ctrl elsewhere. */
 export const IS_MAC = navigator.userAgent.includes('Mac')
@@ -57,7 +62,9 @@ export interface Actions {
   onPickFiles: (parent: string) => void
   /** Displayed rows in screen order, the basis for keyboard and Shift behavior. */
   rows: () => HTMLElement[]
+  /** Whether a line that has just come is the one whose name was typed, and the focus is its own to take. Asked once. */
+  isNamed: (path: string) => boolean
 }
 
 /** What changes from one render of the tree to the next, behind the stable `Actions`. */
-export type Callbacks = Omit<Actions, 'scope' | 'setDraft' | 'rows'>
+export type Callbacks = Omit<Actions, 'scope' | 'setDraft' | 'rows' | 'isNamed'>

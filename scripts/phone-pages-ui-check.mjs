@@ -252,12 +252,15 @@ try {
   assert.equal(await language.getByRole('button').count(), 2)
   assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 
-  // A computer keeps its own looks: tabs on their own ground, and a window that opens on its first field.
+  // A computer keeps its own looks: tabs in the bar of the page, and a window that opens on its first field.
   const desk = stack.page
   await desk.goto('/automations')
   const tabs = desk.locator('main [role=tablist]').first()
   await tabs.waitFor()
-  assert.notEqual(await tabs.locator('xpath=..').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)', 'The tabs of Automations stand on their ground')
+  assert.ok(await tabs.evaluate((node) => {
+    const bar = node.closest('.desk-bar')
+    return bar?.querySelector('h1') && Math.abs(bar.getBoundingClientRect().bottom - bar.closest('[data-page]').getBoundingClientRect().top - 53) < 1
+  }), 'The tabs of Automations stand in its bar, beside its title')
   assert.equal(await desk.locator('[data-screen-header]').count(), 0, 'No phone bar on a computer')
   await desk.goto('/benchmarks/new')
   await desk.getByRole('button', { name: t('benchmark.lineup.addModels'), exact: true }).click()

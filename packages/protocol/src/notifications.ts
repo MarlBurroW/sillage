@@ -269,6 +269,8 @@ export interface NotificationDto {
   id: string
   kind: NotificationKind
   source: NotificationSource
+  /** The `NotificationSenderDto` it belongs to. */
+  sender: string
   projectId: string | null
   /**
    * Facts for text composed in the reader's language, as in toasts. Null when the producer wrote
@@ -311,6 +313,38 @@ export interface NotificationInboxDto {
   notifications: NotificationDto[]
 }
 
+/**
+ * What the list keeps of the messages: `unread` neither read, settled nor silenced, as the rail
+ * counts them; `messages` what a task or a session wrote; `alerts` what Sillage noticed by itself.
+ */
+export const notificationListFilterSchema = z.enum(['unread', 'messages', 'alerts'])
+export type NotificationListFilter = z.infer<typeof notificationListFilterSchema>
+
+/** What Sillage says for itself (an update, a disk, a sign-in to renew) comes from one sender. */
+export const SILLAGE_SENDER = 'sillage'
+
+/**
+ * Who sends the account's messages, with what is left of each: the lines of the Notifications
+ * column. A sender gathers what the reader takes for one: a task, a session, a browser profile
+ * whatever the site, the terminals of a project, Sillage itself.
+ */
+export interface NotificationSenderDto {
+  /** Opaque to clients, `SILLAGE_SENDER` aside: names the sender in the list's address, a deletion or a reading. */
+  key: string
+  /** Its latest message, which says how to name it and where it stands. */
+  latest: Pick<NotificationDto, 'kind' | 'source' | 'projectId' | 'data' | 'title'>
+  total: number
+  /** Zero once silenced, as in the rail's count. */
+  unread: number
+  /** Read or settled: what « delete the read ones » takes. */
+  read: number
+  muted: boolean
+}
+
+export interface NotificationSendersDto {
+  senders: NotificationSenderDto[]
+}
+
 /** One notification for its page: with how many messages its source sent that are still listed, itself included. */
 export interface NotificationDetailDto extends NotificationDto {
   sameSource: number
@@ -336,21 +370,27 @@ export const muteNotificationsBodySchema = z.object({
 })
 export type MuteNotificationsBody = z.infer<typeof muteNotificationsBodySchema>
 
+const notificationSenderSchema = z.string().min(1).max(220)
+
 export const markNotificationsReadBodySchema = z.union([
   z.object({ ids: z.array(z.string()).min(1).max(200) }),
   z.object({ all: z.literal(true) }),
+  z.object({ sender: notificationSenderSchema }),
 ])
 export type MarkNotificationsReadBody = z.infer<typeof markNotificationsReadBodySchema>
 
 /**
  * Messages an account deletes from its own list, their files with them: some by ID, everything a
- * source sent (a task gone wrong), or everything read or settled, what the list shows without the
- * unread mark. Questions are never deleted this way: Activity settles them.
+ * source or a sender sent (a task gone wrong), or everything read or settled, what the list shows
+ * without the unread mark, of one sender when it is named. Questions are never deleted this way:
+ * Activity settles them.
  */
 export const deleteNotificationsBodySchema = z.union([
   z.object({ ids: z.array(z.string().min(1).max(100)).min(1).max(200) }),
   z.object({ source: z.object({ type: notificationSourceTypeSchema, id: z.string().min(1).max(200) }) }),
-  z.object({ read: z.literal(true) }),
+  // Before the sender alone, which would otherwise take the read ones of a sender for all of its own.
+  z.object({ read: z.literal(true), sender: notificationSenderSchema.optional() }),
+  z.object({ sender: notificationSenderSchema }),
 ])
 export type DeleteNotificationsBody = z.infer<typeof deleteNotificationsBodySchema>
 

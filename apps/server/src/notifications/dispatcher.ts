@@ -13,6 +13,7 @@ import {
   type DeleteNotificationsBody,
   type InterfaceLandmark,
   type InAppNotification,
+  type MarkNotificationsReadBody,
   type NotificationAction,
   type NotificationActionResult,
   type NotificationDetailDto,
@@ -20,6 +21,7 @@ import {
   type NotificationKind,
   type NotificationMuteDto,
   type NotificationPageDto,
+  type NotificationSenderDto,
   type NotificationSource,
   type PushPayload,
 } from '@sillage/protocol'
@@ -34,6 +36,7 @@ import {
   isMuted,
   listMutes,
   listNotifications,
+  listSenders,
   markNotificationsRead,
   notificationInbox,
   notificationsToDelete,
@@ -42,6 +45,7 @@ import {
   recordNotification,
   resolveNotifications,
   setMute,
+  type NotificationListScope,
 } from './store.js'
 import { Refusal } from '../errors.js'
 import { subsystemLogger, type Logger } from '../logging/logger.js'
@@ -190,8 +194,13 @@ export class Notifications {
     if (status === 'running') this.resolve(source, 'usageLimit')
   }
 
-  list(userId: string, cursor: string | null): NotificationPageDto {
-    return listNotifications(this.db, userId, cursor)
+  list(userId: string, cursor: string | null, scope?: NotificationListScope): NotificationPageDto {
+    return listNotifications(this.db, userId, cursor, scope)
+  }
+
+  /** Who the account's messages come from, with what is left of each. */
+  senders(userId: string): NotificationSenderDto[] {
+    return listSenders(this.db, userId)
   }
 
   inbox(userId: string): NotificationDto[] {
@@ -223,8 +232,8 @@ export class Notifications {
     this.presence.notificationsChanged?.(userId)
   }
 
-  markRead(userId: string, ids: string[] | 'all'): void {
-    if (markNotificationsRead(this.db, userId, ids)) this.presence.notificationsChanged?.(userId)
+  markRead(userId: string, target: MarkNotificationsReadBody): void {
+    if (markNotificationsRead(this.db, userId, target)) this.presence.notificationsChanged?.(userId)
   }
 
   purge(): number {

@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
+import { lessMotion } from '../../lib/less-motion'
 import { useMediaQuery } from '../../lib/viewport'
 import { cx } from './cx'
 import * as Sheet from './Sheet'
@@ -76,7 +77,7 @@ export function ClampedBlock({ max, title, tail = false, decisive = false, class
     const [from, to] = [node.clientHeight, node.scrollHeight]
     if (to > window.innerHeight * SHEET_SCREENS) return setSheet(true)
     flushSync(() => setOpen(true))
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (lessMotion()) return
     node.animate({ maxHeight: [`${from}px`, `${to}px`] }, { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' })
   }
 

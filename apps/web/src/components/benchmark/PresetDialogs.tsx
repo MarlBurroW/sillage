@@ -1,21 +1,23 @@
 import { Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { MAX_BENCHMARK_PRESET_NAME_CHARS, MAX_BENCHMARK_VARIANTS, type AgentKind, type BenchmarkPresetBody, type BenchmarkPresetDto } from '@sillage/protocol'
 import { comparisonsFromDrafts, presetBody, presetNamed, rowsFromPreset } from '../../lib/benchmark-lineup'
 import { useCreateBenchmarkPreset, useDeleteBenchmarkPreset, useUpdateBenchmarkPreset } from '../../lib/benchmarks'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
 import { RenameInput } from '../nav/shared'
-import { Banner, Button, ConfirmDialog, Field, IconButton, Switch } from '../ui'
+import { FormDialog } from '../settings/SettingsKit'
+import { Banner, Button, CheckBox, ConfirmDialog, Field, FieldLabel, IconButton, Input, PageNotice, Switch } from '../ui'
 import * as Sheet from '../ui/Sheet'
 
 /** "4 variants · 1 run each", the line that tells presets apart. */
-export function presetSummary(t: ReturnType<typeof useTranslate>, variants: number, repetitions: number): string {
+export function presetSummary(t: ReturnType<typeof useTranslate>, variants: number, repetitions: number, by = ' · '): string {
   return [
     t(variants === 1 ? 'benchmark.preset.variants.one' : 'benchmark.preset.variants', { count: variants }),
     t(repetitions === 1 ? 'benchmark.preset.runs.one' : 'benchmark.preset.runs', { count: repetitions }),
-  ].join(' · ')
+  ].join(by)
 }
 
 /**
@@ -40,6 +42,8 @@ export function SavePresetDialog({ open, onOpenChange, presets, defaultName, pro
   onSaved?: (preset: BenchmarkPresetDto) => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const field = useId()
   const [name, setName] = useState(defaultName)
   // Until toggled, the switches follow the preset a save would replace: replacing one that kept
   // its prompt must not silently strip it.
@@ -63,6 +67,23 @@ export function SavePresetDialog({ open, onOpenChange, presets, defaultName, pro
     else create.mutate(body, { onSuccess: done })
   }
 
+  if (!phone) return (
+    <FormDialog open={open} onOpenChange={onOpenChange} title={t('benchmark.preset.save.title')} submitLabel={existing ? t('benchmark.preset.save.replace', { name: existing.name }) : t('benchmark.preset.save.confirm')} busy={busy}
+      missing={!name.trim() ? { text: t('benchmark.preset.save.needsName'), field } : reason ? { text: reason } : null} onSubmit={save}>
+      <div className="flex flex-col" data-preset-save="">
+        <FieldLabel htmlFor={field} hint={t('benchmark.preset.save.contents')}>{t('benchmark.preset.save.name')}</FieldLabel>
+        <Input id={field} value={name} maxLength={MAX_BENCHMARK_PRESET_NAME_CHARS} autoComplete="off" autoFocus onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} />
+      </div>
+      {prompt !== null || checkScript !== null ? (
+        <div className="flex flex-col gap-1">
+          {prompt !== null ? <CheckBox checked={includePrompt} onChange={setIncludePrompt}>{t('benchmark.preset.save.prompt')}</CheckBox> : null}
+          {checkScript !== null ? <CheckBox checked={includeCheck} onChange={setIncludeCheck}>{t('benchmark.preset.save.check')}</CheckBox> : null}
+        </div>
+      ) : null}
+      {existing ? <PageNotice box>{t('benchmark.preset.save.exists')}</PageNotice> : null}
+      {error ? <PageNotice box tone="critical">{error.message}</PageNotice> : null}
+    </FormDialog>
+  )
   return (
     <ConfirmDialog
       open={open}
@@ -110,6 +131,7 @@ export function ManagePresetsDialog({ open, onOpenChange, presets, onLoad }: {
   onLoad: (preset: BenchmarkPresetDto) => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const update = useUpdateBenchmarkPreset()
   const remove = useDeleteBenchmarkPreset()
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -137,6 +159,47 @@ export function ManagePresetsDialog({ open, onOpenChange, presets, onLoad }: {
     }) })
   }
 
+  /** What one holds, beyond its name. */
+  const about = (preset: BenchmarkPresetDto) => [
+    presetSummary(t, preset.variants.length, preset.repetitions, phone ? undefined : ', '),
+    preset.comparisons.length ? t(preset.comparisons.length === 1 ? 'benchmark.preset.comparisons.one' : 'benchmark.preset.comparisons', { count: preset.comparisons.length }) : null,
+    preset.prompt ? t('benchmark.preset.manage.withPrompt') : null,
+    preset.checkScript ? t('benchmark.preset.manage.withCheck') : null,
+    preset.lastUsedAt ? t('benchmark.preset.manage.lastUsed', { date: relativeDate(preset.lastUsedAt) }) : null,
+  ].filter(Boolean).join(phone ? ' · ' : ', ')
+  if (!phone) return (
+    <FormDialog open={open} onOpenChange={onOpenChange} width="parts" title={t('benchmark.preset.manage.title')} hint={t('benchmark.preset.manage.description')} dirty={false}
+      footer={<Sheet.Footer><Sheet.Close asChild><Button type="button" size="sm" variant="secondary">{t('common.close')}</Button></Sheet.Close></Sheet.Footer>}>
+      {error ? <PageNotice box tone="critical">{error.message}</PageNotice> : null}
+      {presets?.length ? (
+        <ul className="bench-ways" data-presets-manage="">
+          {presets.map((preset) => {
+            const broken = preset.variants.filter((variant) => variant.problem).length
+            if (deleting?.id === preset.id) return (
+              <li key={preset.id} data-preset={preset.name}>
+                <span className="min-w-0 flex-1 text-13 text-ink-soft">{t('benchmark.preset.manage.deleteAsk', { name: preset.name })}</span>
+                <Button size="low" variant="ghost" onClick={() => setDeleting(null)}>{t('common.cancel')}</Button>
+                <Button autoFocus size="low" variant="danger" busy={remove.isPending} onClick={() => remove.mutate(preset.id, { onSuccess: () => setDeleting(null) })}>{t('shell.delete')}</Button>
+              </li>
+            )
+            return (
+              <li key={preset.id} data-preset={preset.name}>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  {renaming === preset.id
+                    ? <RenameInput value={preset.name} onCommit={(next) => rename(preset, next)} onCancel={() => setRenaming(null)} label={t('benchmark.preset.save.name')} className="bench-rename" />
+                    : <b className="truncate" onDoubleClick={() => setRenaming(preset.id)}>{preset.name}</b>}
+                  <span className="truncate text-xs text-ink-faint">{about(preset)}{broken ? <span className="text-critical">{`, ${t(broken === 1 ? 'benchmark.preset.manage.broken.one' : 'benchmark.preset.manage.broken', { count: broken })}`}</span> : null}</span>
+                </span>
+                <Button size="low" variant="secondary" onClick={() => { onLoad(preset); onOpenChange(false) }}>{t('benchmark.preset.manage.load')}</Button>
+                <IconButton size="sm" label={t('benchmark.preset.manage.rename', { name: preset.name })} onClick={() => setRenaming(preset.id)}><Pencil size={16} /></IconButton>
+                <IconButton size="sm" label={t('benchmark.preset.manage.delete', { name: preset.name })} onClick={() => setDeleting(preset)}><Trash2 size={16} /></IconButton>
+              </li>
+            )
+          })}
+        </ul>
+      ) : <p className="text-13 text-ink-soft">{t('benchmark.preset.none')}</p>}
+    </FormDialog>
+  )
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
       <Sheet.Content size="full" width="44rem" dirty={false} className="h-[80dvh]" data-presets-manage>

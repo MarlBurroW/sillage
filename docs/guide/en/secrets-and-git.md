@@ -27,8 +27,9 @@ administrator.
 4. Paste the {{ui:secrets.value.label}} and click {{ui:secrets.create.action}}.
 
 Each stored secret lists the MCP servers that use it ({{ui:secrets.usedBy.none}} when none does) and
-the date it was updated. A secret is write-only: to fix a typo, write the whole value again under the
-same name. Deleting one makes the servers that reference it refuse to start, naming the missing
+the date it was updated. A secret is write-only: to fix a typo, write the whole value again with
+{{ui:secrets.action.replace}} (on a phone, add a secret of the same name). {{ui:secrets.action.copy}}
+gives what to paste in a server. Deleting one makes the servers that reference it refuse to start, naming the missing
 secret.
 
 Values are encrypted at rest with a key stored next to the database, so a leaked copy of the database
@@ -58,7 +59,8 @@ You add one access per forge host.
 5. Paste the {{ui:gitCredentials.token.label}}, a personal access token with the `repo` scope, and
    click {{ui:gitCredentials.create.action}}.
 
-The token is encrypted at rest. Without one, only public repositories clone and no push goes
+The token is encrypted at rest. When it expires, {{ui:gitCredentials.action.replace}} puts a new one in
+its place; on a phone, add an access for the same host. Without one, only public repositories clone and no push goes
 through. Deleting an access ({{ui:gitCredentials.action.delete}}) leaves the repositories already
 cloned where they are, but their fetches and pushes stop authenticating.
 

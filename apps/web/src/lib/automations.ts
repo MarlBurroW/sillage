@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { renderTemplate } from '@sillage/protocol'
 import type {
   AutomationEvent,
   AutomationOperator,
@@ -193,4 +194,21 @@ export function benchEvent(call: WebhookCall): AutomationEvent {
     }
   }
   return { headers: call.headers, query: {}, payload, body: call.body }
+}
+
+/** What a call puts in a prompt, apart from what the prompt says by itself: the bench shows the difference. */
+export interface PromptPart {
+  text: string
+  /** The value of a variable, or the variable itself when the call has none. */
+  filled?: 'value' | 'missing'
+}
+
+/** The prompt as the server renders it, in pieces: joined, they are the same text. */
+export function promptParts(template: string, scope: Record<string, unknown>): PromptPart[] {
+  return template.split(/(\{\{\s*[\w.*-]+\s*\}\})/).flatMap((piece, index): PromptPart[] => {
+    if (piece === '') return []
+    if (index % 2 === 0) return [{ text: piece }]
+    const text = renderTemplate(piece, scope, { keepMissing: true })
+    return text === piece ? [{ text, filled: 'missing' }] : text === '' ? [] : [{ text, filled: 'value' }]
+  })
 }

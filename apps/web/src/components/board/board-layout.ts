@@ -1,5 +1,6 @@
 import { pointerWithin, rectIntersection, type CollisionDetection } from '@dnd-kit/core'
 import { CARD_COLUMNS, type BoardOrder, type CardColumn, type CardDto } from '@sillage/protocol'
+import type { CardColumnOrder } from '../../lib/cards'
 
 /** Which cards the board shows, in which order, and what a held one hovers. No rendering here. */
 
@@ -74,5 +75,95 @@ export function matchesCard(card: CardDto, query: string): boolean {
     const digits = query.slice(1)
     return String(card.number).startsWith(digits) || (card.external !== null && String(card.external.number).startsWith(digits))
   }
-  return `${card.number} ${card.title} ${card.description}`.toLocaleLowerCase().includes(query)
+  return `${card.number} ${card.title} ${card.description} ${card.tags.map((tag) => tag.name).join(' ')}`.toLocaleLowerCase().includes(query)
+}
+
+/** What a board is narrowed to. `topic` is an id, or `none` for the cards without one. */
+export interface BoardFilters {
+  /** Trimmed and in lower case. */
+  search: string
+  source: CardSource
+  tags: Set<string>
+  topic: string | null
+}
+
+export const isNarrowed = ({ search, source, tags, topic }: BoardFilters) => Boolean(search) || source !== 'all' || tags.size > 0 || topic !== null
+
+/** `but` leaves one filter out: a menu counts its choices among what the others keep. */
+export function passes(card: CardDto, { search, source, tags, topic }: BoardFilters, but?: 'source' | 'tags' | 'topic'): boolean {
+  return matchesCard(card, search)
+    && (but === 'source' || source === 'all' || (source === 'github') === isGitHubCard(card))
+    && (but === 'tags' || matchesTags(card, tags))
+    && (but === 'topic' || topic === null || (topic === 'none' ? card.topicId === null : card.topicId === topic))
+}
+
+/** The layout with a card taken from where it is and put in `column`, before another one or at the end. */
+export function putCard(layout: Layout, cardId: string, column: CardColumn, before: string | null): Layout {
+  const next: Layout = new Map(layout)
+  const from = columnOf(layout, cardId)
+  if (from) next.set(from, layout.get(from)!.filter((id) => id !== cardId))
+  const ids = [...(next.get(column) ?? [])]
+  const at = before === null ? -1 : ids.indexOf(before)
+  ids.splice(at === -1 ? ids.length : at, 0, cardId)
+  next.set(column, ids)
+  return next
+}
+
+/** The card a new arrival stands before, in an order the reader does not set: first or last, as its date says. */
+export const arrivesBefore = (layout: Layout, column: CardColumn, order: BoardOrder) => (order === 'recent' ? layout.get(column)?.[0] : undefined) ?? null
+
+/**
+ * Where an arrow carries a card: one place up or down, or to the next lane shown, at the height it
+ * had. Null when there is nothing on that side, or when the order is not the reader's to change.
+ */
+export function carryCard(layout: Layout, cardId: string, key: string, { lanes, order }: { lanes: readonly CardColumn[]; order: BoardOrder }): Layout | null {
+  const manual = order === 'manual'
+  const column = columnOf(layout, cardId)
+  if (!column) return null
+  const ids = layout.get(column)!
+  const at = ids.indexOf(cardId)
+  if (key === 'ArrowUp' || key === 'ArrowDown') {
+    const to = at + (key === 'ArrowUp' ? -1 : 1)
+    if (!manual || to < 0 || to >= ids.length) return null
+    // Going down, it is the one after next that it stands before.
+    return putCard(layout, cardId, column, ids[key === 'ArrowUp' ? to : to + 1] ?? null)
+  }
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return null
+  const target = lanes[lanes.indexOf(column) + (key === 'ArrowLeft' ? -1 : 1)]
+  if (!lanes.includes(column) || !target) return null
+  return putCard(layout, cardId, target, manual ? layout.get(target)?.[at] ?? null : arrivesBefore(layout, target, order))
+}
+
+/** Where a held card stands: its lane, and the cards that come after it there, nearest first. */
+export interface Standing { column: CardColumn; after: readonly string[] }
+
+export function standingOf(layout: Layout, cardId: string): Standing | null {
+  const column = columnOf(layout, cardId)
+  if (!column) return null
+  const ids = layout.get(column)!
+  return { column, after: ids.slice(ids.indexOf(cardId) + 1) }
+}
+
+/**
+ * The card put back where it stands, in the order as it is now: an agent may have moved others since
+ * it was taken, and the order of that moment would put them back. It stands before the nearest of
+ * those that followed it and are still there.
+ */
+export function standIn(layout: Layout, cardId: string, { column, after }: Standing): Layout {
+  const there = layout.get(column) ?? []
+  return putCard(layout, cardId, column, after.find((id) => id !== cardId && there.includes(id)) ?? null)
+}
+
+/** The columns a move changed, each in full: the server refuses a part of one, which would leave the others in no order. */
+export function changedColumns(before: Layout, after: Layout): CardColumnOrder[] {
+  return [...after].flatMap(([column, ids]) => {
+    const was = before.get(column) ?? []
+    return was.length !== ids.length || was.some((id, index) => id !== ids[index]) ? [{ column, ids }] : []
+  })
+}
+
+/** A move told from whatever the cards are when it is written (`useReorderCards`). Nothing for one deleted meanwhile. */
+export const moveOf = (cardId: string, at: Standing) => (cards: CardDto[]): CardColumnOrder[] => {
+  const now = layoutOf(cards, 'manual')
+  return columnOf(now, cardId) ? changedColumns(now, standIn(now, cardId, at)) : []
 }

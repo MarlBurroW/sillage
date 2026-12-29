@@ -24,8 +24,9 @@ administrator.
 4. Paste the **Value** and click **Save the secret**.
 
 Each stored secret lists the MCP servers that use it (**Not referenced by any MCP server** when none does) and
-the date it was updated. A secret is write-only: to fix a typo, write the whole value again under the
-same name. Deleting one makes the servers that reference it refuse to start, naming the missing
+the date it was updated. A secret is write-only: to fix a typo, write the whole value again with
+**Replace** (on a phone, add a secret of the same name). **Copy the reference**
+gives what to paste in a server. Deleting one makes the servers that reference it refuse to start, naming the missing
 secret.
 
 Values are encrypted at rest with a key stored next to the database, so a leaked copy of the database
@@ -55,7 +56,8 @@ You add one access per forge host.
 5. Paste the **Token**, a personal access token with the `repo` scope, and
    click **Save access**.
 
-The token is encrypted at rest. Without one, only public repositories clone and no push goes
+The token is encrypted at rest. When it expires, **Replace the token** puts a new one in
+its place; on a phone, add an access for the same host. Without one, only public repositories clone and no push goes
 through. Deleting an access (**Delete**) leaves the repositories already
 cloned where they are, but their fetches and pushes stop authenticating.
 

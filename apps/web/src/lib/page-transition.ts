@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom'
 import { depthOf, isRoot } from './back-target'
+import { lessMotion } from './less-motion'
 import { PHONE_LAYOUT } from './viewport'
 
 /**
@@ -42,7 +43,7 @@ function canSlide(): boolean {
   return 'startViewTransition' in document
     && document.visibilityState === 'visible'
     && window.matchMedia(PHONE_LAYOUT).matches
-    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    && !lessMotion()
     // A window or a menu on its way out would slide with the page it covers.
     && !document.querySelector('[role=dialog][data-state=open], [role=menu][data-state=open], [data-leaving]')
 }

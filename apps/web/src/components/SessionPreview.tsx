@@ -1,5 +1,5 @@
 import { Info, KeyRound, Star, X } from 'lucide-react'
-import { useRef, useState, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
+import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { worktreeDisplayState, type CardLinkDto, type ConversationDto, type ConversationMetrics, type ConversationStatsDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { useSessionAccountName } from '../lib/account-name'
@@ -16,69 +16,74 @@ import { useProjects } from '../lib/projects'
 import type { Signal } from '../lib/signals'
 import { formatBytes, formatCompactCount, formatTokens, formatUsd } from '../lib/format'
 import { useConversationWorktree } from '../lib/worktrees'
-import { useMediaQuery } from '../lib/viewport'
 import { AgentIcon } from './AgentIcon'
 import { SignalRow } from './chat/Signals'
-import { cx, IconButton, Popover } from './ui'
-import { Tooltip } from './ui/Tooltip'
+import { cx, IconButton, LineTooltip, Popover } from './ui'
 import { WORKTREE_STATE_TEXT, WorktreeStateIcon, type WorktreePreviewState } from './WorktreeTag'
 import { WorktreePullRequest } from './WorktreePullRequest'
 
-/** Keep Git details independent of navigation, including when opening them on a touch device. */
-export function SessionPreview({ conversation, metrics, signals, trigger, children, disabled = false, treeInRow = false, ...controlled }: {
+/** How long the pointer rests on a row before its details come. */
+const READ_MS = 400
+/** Between the column and the panel. */
+const BESIDE_PX = 8
+
+/** The end of the list a row stands in: its details open past it rather than over it. */
+const endOfList = (row: Element) => (row.closest('.nav-column') ?? row).getBoundingClientRect().right
+
+/**
+ * What a row of the navigation has to say of its session, beside the list: under the pointer after a
+ * while, and kept by a click on the key that wears the state of its worktree. Everything goes to the row:
+ * `around` it, `details` among its keys, `open` for its menu.
+ */
+export function useSessionDetails({ conversation, metrics, signals, disabled = false, treeInRow = false }: {
   conversation: ConversationDto
   metrics: ConversationMetrics
   signals: Signal[]
-  trigger: ReactElement
-  children?: ReactNode
+  /** While a menu of the row is open, or a row on its way elsewhere. */
   disabled?: boolean
-  /** The row already shows the worktree's glyph with its branch: the details button turns to ⓘ rather than repeat it. */
+  /** The row already shows the worktree's glyph with its branch: the key turns to ⓘ rather than repeat it. */
   treeInRow?: boolean
-  /** Lets the row's own menu open the details, where their button is out of sight. */
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
-}) {
+}): { details: ReactElement; around: (row: ReactElement) => ReactElement; open: () => void } {
   const t = useTranslate()
-  const narrow = useMediaQuery('(max-width: 767px)')
   const tree = useConversationWorktree(conversation)
   const git: WorktreePreviewState | null = tree ? worktreeDisplayState(tree) : conversation.worktreeId ? 'unknown' : null
-  const [own, setOwn] = useState(false)
-  const pinned = controlled.open ?? own
-  const setPinned = controlled.onOpenChange ?? setOwn
-  const detailsButton = useRef<HTMLButtonElement>(null)
-  const returningFocus = useRef(false)
+  const [pinned, setPinned] = useState(false)
+  const key = useRef<HTMLButtonElement>(null)
+  const place = useRef({
+    getBoundingClientRect: () => {
+      const row = key.current!.closest('li')!
+      const { left, top, height } = row.getBoundingClientRect()
+      return new DOMRect(left, top - BESIDE_PX, endOfList(row) - left, height + BESIDE_PX)
+    },
+  })
   const label = t('shell.preview.open', { title: conversation.title })
-  const details = <SessionDetails conversation={conversation} metrics={metrics} signals={signals} />
-  return <>
-    <Tooltip label={details} side="right" sideOffset={72} className="session-preview-tooltip" disabled={pinned || disabled}>{trigger}</Tooltip>
-    {children}
-    <Popover open={pinned} onOpenChange={setPinned} label={label} side={narrow ? 'bottom' : 'right'} align={narrow ? 'end' : 'start'}
-      className="session-preview-popover"
-      onEscapeKeyDown={(event) => event.stopPropagation()}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault()
-        returningFocus.current = true
-        detailsButton.current?.focus({ preventScroll: true })
-        returningFocus.current = false
-      }}
-      trigger={<DetailsTrigger details={details} pinned={pinned || disabled} type="button" data-session-details={conversation.id}
-        data-worktree-state={git ?? undefined}
-        ref={detailsButton}
-        onFocus={(event) => { if (returningFocus.current) event.preventDefault() }}
-        aria-label={git ? `${label}. ${t(`worktrees.state.${git}`)}` : label}
-        onPointerDown={(event) => event.stopPropagation()}
-        className={cx('sidebar-session-details', (!git || treeInRow) && 'sidebar-session-info')}>
-        {git && !treeInRow ? <WorktreeStateIcon state={git} /> : <Info size={15} />}
-      </DetailsTrigger>}>
-      <div className="session-preview-close"><IconButton label={t('common.close')} onClick={() => setPinned(false)}><X size={15} /></IconButton></div>
-      {details}
-    </Popover>
-  </>
-}
-
-/** Forward Radix's trigger handlers and ref through the optional hover preview. */
-function DetailsTrigger({ details, pinned, ...props }: ComponentPropsWithRef<'button'> & { details: ReactNode; pinned: boolean }) {
-  return <Tooltip label={details} side="right" className="session-preview-tooltip" disabled={pinned}><button {...props} /></Tooltip>
+  const content = <SessionDetails conversation={conversation} metrics={metrics} signals={signals} />
+  return {
+    around: (row) => (
+      <LineTooltip label={content} delay={READ_MS} side="right" away={(line) => endOfList(line) - line.getBoundingClientRect().right + BESIDE_PX} align="start" alignOffset={-BESIDE_PX}
+        className="session-preview-tooltip" disabled={pinned || disabled}>{row}</LineTooltip>
+    ),
+    details: (
+      <Popover open={pinned} onOpenChange={setPinned} label={label} side="right" align="start" place={place} className="session-preview-popover"
+        onEscapeKeyDown={(event) => event.stopPropagation()}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          // Where nothing hovers the key is not there, and the row has the menu that opened this.
+          const row = key.current?.closest('li')
+          const heir = key.current?.checkVisibility() ? key.current : row?.querySelector<HTMLElement>('.desk-open')
+          if (!heir || (document.activeElement !== document.body && !document.activeElement?.closest('.session-preview-popover'))) return
+          heir.focus({ preventScroll: true })
+        }}
+        trigger={<IconButton ref={key} size="sm" tooltipDisabled data-details="" data-session-details={conversation.id} data-worktree-state={git ?? undefined}
+          label={git ? `${label}. ${t(`worktrees.state.${git}`)}` : label}>
+          {git && !treeInRow ? <WorktreeStateIcon state={git} size={16} /> : <Info size={16} />}
+        </IconButton>}>
+        <div className="session-preview-close"><IconButton size="sm" label={t('common.close')} onClick={() => setPinned(false)}><X size={16} /></IconButton></div>
+        {content}
+      </Popover>
+    ),
+    open: () => setPinned(true),
+  }
 }
 
 export function SessionDetails({ conversation, metrics, signals }: {
@@ -106,7 +111,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
           {conversation.favorite && <Star size={12} className="ml-auto shrink-0 fill-current text-caution" aria-label={t('shell.favorites.heading')} />}
         </div>
         <h3>{conversation.title}</h3>
-        {account && <div className="session-preview-account" data-preview-account title={t('shell.preview.account')}><KeyRound size={11} aria-label={t('shell.preview.account')} /><span className="truncate">{account}</span></div>}
+        {account && <div className="session-preview-account" data-preview-account title={t('shell.preview.account')}><KeyRound size={11} className="roomy:size-3" aria-label={t('shell.preview.account')} /><span className="truncate">{account}</span></div>}
         <div className="session-preview-status">
           {signals.length ? <SignalRow signals={signals} /> : <span>{t('composer.status.cold.label')}</span>}
           <time dateTime={new Date(conversation.updatedAt).toISOString()} title={`${t('shell.preview.updated')} · ${timestamp}`}>{relativeDate(conversation.updatedAt)}</time>

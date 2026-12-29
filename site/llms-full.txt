@@ -111,16 +111,17 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 
 | Entry | What it opens |
 | --- | --- |
+| The logo | **Home**: a new conversation, in the project you pick or outside any. |
 | **Search** | The command palette (see below). |
 | **Activity** | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | **Notifications** | Messages from Sillage and from your automations, read or not. |
 | **Discussions** | Conversations held outside any project. |
 | **Pull requests** | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
-| Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
+| Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them, or use **Move up** and **Move down** in the same menu. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
 | **More** | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
 | **Settings** | All settings (see below). A dot shows an available update. |
-| Your initial | On Server, the account menu with **Log out**. Desktop has no account to sign out of. |
+| Your initial | On Server, the account menu: **Account**, **Keyboard shortcuts** and **Log out**. Desktop has no account to sign out of. |
 
 By default, **More** holds these entries:
 
@@ -138,11 +139,11 @@ On a wide screen, pressing the space you are already in folds its column; press 
 
 ### The column
 
-The column lists what the selected space holds. **Monitoring** and **Settings** have none: they use the full width.
+The column lists what the selected space holds. **Monitoring**, **Benchmarks** and **Settings** have none: they use the full width.
 
 - ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
-- ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
-- ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
+- ****Notifications****: who sends you messages, Sillage then your tasks, sessions and browser profiles. The page lists their messages, with buttons to mark all read, delete read ones and open the notification settings.
+- ****Discussions****: personal conversations, under two pages: **Memory** and **Folders**.
 - ****Pull requests****: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
 - ****Automations****: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
@@ -181,7 +182,7 @@ A conversation has three parts.
 
 **The thread** shows messages, tool calls and what the agent changed. Earlier turns load by themselves as you go up. **Back to bottom** returns to the end, with a dot when something new arrived meanwhile; on a wide enough conversation, the arrows above it go from one of your messages to the next.
 
-**The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under **Agent**.
+**The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, it is in the middle of the page, with the agents above and the accounts below; it goes to its place with the first message.
 
 ### Choose what stays in view
 
@@ -511,7 +512,7 @@ Desktop listens on `127.0.0.1` only. **Settings › Remote access** opens it to 
 
 1. Install [Tailscale](https://tailscale.com/download) on this computer and on your devices, and sign them into the same tailnet.
 2. Open **Settings › Remote access** and turn on **Reachable from my other devices**. The switch stays off while Tailscale is missing, not connected, or has HTTPS certificates disabled for the tailnet; the page says which.
-3. Open the address shown under **Open on your phone** on your phone, or scan its QR code. Use **Copy the address** to copy it.
+3. Open the address shown under **Open on your phone** on your phone, or scan its QR code. The icon beside the address copies it.
 
 Sillage accepts only the Tailscale account that owns the machine. A device signed into that account is signed into Sillage at once, with no password. Others on the tailnet, and visitors through Funnel, are refused; if the page warns that Funnel is on, turn it off.
 
@@ -560,7 +561,7 @@ Notifications are per device and need HTTPS.
 
 1. On the device, open the installed app (on iPhone, from the Home Screen icon).
 2. Go to **Settings › Notifications**, tab **Devices**.
-3. Click **Turn on on this device**.
+3. Click **Turn on on this device** (**Turn on** on a computer).
 4. Check it with **Test notifications**: choose a delay, click **Send a test notification**, and close Sillage to see it arrive.
 5. On the **Alerts** tab, the **Devices** column chooses what reaches your devices: decisions, agent requests, finished turns, usage limits, failing scheduled tasks and more. These choices apply to all your devices.
 
@@ -601,30 +602,32 @@ A CLI keeps one sign-in per machine: the **host sign-in**. Every conversation th
 
 ### Find a CLI's settings
 
-Each CLI has a page in **Settings**, listed by its name under **Agents**. Its address is `/settings/` followed by the CLI: `claude`, `codex`, `opencode`, `grok`, `antigravity` or `copilot`. The header gives the vendor and the installed version, with a badge when the CLI is missing, disabled or has an update. For administrators, a dot on a CLI's entry in the list marks an update.
+Each CLI has a page in **Settings**, listed by its name under **Agents**. Its address is `/settings/` followed by the CLI: `claude`, `codex`, `opencode`, `grok`, `antigravity` or `copilot`. The page's bar gives the vendor and the installed version, with a badge when the CLI is missing or has an update. For administrators, a dot on a CLI's entry in the list marks an update.
 
 | Tab | What it holds |
 | --- | --- |
-| **General** | The installed version against the recommended one, with the install or update button for administrators; other accounts read **Administrators only** in its place. While the CLI is missing, administrators also get a switch that shows or hides its install offer on the new-conversation page. For Claude Code, the [commit signature](#turn-off-claude-code-s-commit-signature). |
+| **General** | On a computer, whether the CLI is ready, meaning installed and signed in, with a button that starts a conversation. Then the installed version, with the install or update button for administrators; other accounts read **Administrators only** in its place. For Claude Code, the [commit signature](#turn-off-claude-code-s-commit-signature). |
 | **Defaults** | What your new conversations with this CLI start with: the composer's settings, such as model, effort, permissions and account, and the MCP servers. They apply to your account only: see [composer-and-status-line](composer-and-status-line.md). |
 | **Accounts** | The host sign-in, for administrators (Claude Code, Codex, Grok Build and Copilot), then your extra accounts: see [agent-accounts](agent-accounts.md). |
+
+While a CLI is missing, its page on a computer only offers to install it, and the tabs come with it. Administrators also get a switch there that shows or hides the install offer on the new-conversation page.
 
 The page opens on **General**; the other tabs have an address of their own, such as `/settings/claude?section=accounts`. For OpenCode, the third tab is **Providers**, its model providers. Administrators also get **Endpoints** and **Models**; for other accounts, **Providers** only says that an administrator manages them. See [agent-accounts](agent-accounts.md#connect-an-opencode-provider).
 
 ### Install a CLI from Settings
 
-1. Open the CLI's page in **Settings**. Its **General** tab reads **Not installed** when the CLI is not installed.
+1. Open the CLI's page in **Settings**. It says so when the CLI is not installed.
 2. Click **Install**, followed by the version Sillage recommends. A progress line shows what is downloaded. The package weighs several hundred megabytes, so it can take a few minutes. You can keep using Sillage meanwhile.
 3. If the install fails, click **Retry**.
 
-When a CLI is missing, the new-conversation page also shows administrators the same install button next to it, and a **Don't offer again** button that stops suggesting that CLI. While the CLI is missing, the **Offer to install it** switch of its **General** tab turns that suggestion back on, or off. Installing needs an administrator: other accounts get neither the button nor the switch. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.
+When a CLI is missing, the new-conversation page also offers administrators to install it once they pick it, and a **Don't offer again** button stops suggesting that CLI. While the CLI is missing, the **Offer to install it** switch of its page turns that suggestion back on, or off. Installing needs an administrator: other accounts get neither the button nor the switch. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.
 
 > [!NOTE]
 > Sillage does not install or update a CLI configured with a custom executable. Its row says: **This executable is configured separately. Update it with its original installer.**
 
 ### Keep versions in line
 
-Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. The **Version** group of the CLI's **General** tab shows the installed version, the **Recommended version** and a status:
+Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. The **Version** group of the CLI's **General** tab shows the installed version and a status, with the recommended version when it differs:
 
 | Status | Meaning |
 | --- | --- |
@@ -637,11 +640,11 @@ Sillage keeps a recommended version for each CLI and compares it with the instal
 
 To update:
 
-1. Open the CLI's page in **Settings**. The refresh button of the **Version** group, **Check versions**, reads the versions again.
-2. Click **Update to** the recommended version.
+1. Open the CLI's page in **Settings**. **Check**, in the **Version** group, reads the versions again; when an update waits, it is the round arrow beside the install button.
+2. Click **Install** followed by the recommended version (**Update to** on a phone).
 3. If sessions of that CLI are running, the update waits for its sessions, questions and background tasks to finish. **Cancel update** withdraws it.
 
-The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The details then show the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
+**Location** gives the path of the executable, and the information icon of the version row says whether it comes from Sillage or from the system. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The row then names the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
 
 Only an administrator can install or update. Other accounts see the versions without the buttons.
 
@@ -656,14 +659,14 @@ If you already use a CLI in a terminal on the same machine, it is signed in alre
 An administrator can sign the host CLI in without a terminal:
 
 1. Open the CLI's **Accounts** tab: **Settings › Claude Code › Accounts**, or the same tab of Codex, Grok Build or GitHub Copilot.
-2. In the **Host CLI** group, check the state: **Signed in**, **Signed out** or **Status unavailable**. The refresh button next to it reads it again.
+2. The first group of the tab is the sign-in of the machine. Check its state: **Signed in**, **Signed out** or **Status unavailable**. The refresh button next to it reads it again.
 3. Click **Sign in again**.
 4. Open the page Sillage shows, signed in to the account the instance should use.
    - For Codex, Grok and Copilot, enter the code displayed. It stays valid for fifteen minutes. Codex refuses device codes until the ChatGPT account allows them in its security settings.
    - For Claude, authorize Claude Code, then paste back the code the page shows and validate it.
-5. The dialog confirms when the CLI is signed in again. Conversations without their own account use it from their next turn.
+5. The window closes by itself once the CLI is signed in again, and a message says so. Conversations without their own account use it from their next turn.
 
-Closing the dialog before you confirm stops the attempt and leaves the current sign-in as it was.
+Closing the window before you confirm stops the attempt and leaves the current sign-in as it was.
 
 If an environment variable carrying a token is set for the server, the state reads **Token from the environment**: it answers ahead of the stored sign-in, so signing in again changes nothing until that variable is removed.
 
@@ -748,7 +751,7 @@ Use this when the agent is already installed on the machine, or is not in the re
 2. Type a **Name**: the one everyone will see.
 3. In **Command**, type the program alone, for example `goose`. Give its full path if Sillage does not find it.
 4. Click **Add an argument** for each word that follows it. For goose, there is one: `acp`. The agent's documentation says which words start it in ACP mode.
-5. Click **Check** to try it, then **Add**.
+5. Click **Check** to try it, then **Add an agent** (**Add** on a phone).
 
 ### Give it a key
 
@@ -915,14 +918,14 @@ Secrets are stored encrypted and never shown again. A subscription token expires
 ### Add a Codex, Grok or Copilot account
 
 1. Open the **Accounts** tab of the CLI's page in **Settings** and click **Add an account**, beside **Saved accounts** (the button is called the same way for each CLI).
-2. Enter a name and click **Create account**. The sign-in opens straight away: an account that is not signed in is of no use yet.
-3. Choose how to sign in:
-   - **Sign in with a device code**: open the page shown, signed in to the account you want, enter the code, and wait. The code stays valid for fifteen minutes.
-   - **Use an API key** (Codex and Grok): paste the key. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
+2. Enter a name and click **Create and sign in** (**Create account** on a phone). The sign-in opens straight away: an account that is not signed in is of no use yet.
+3. Sign in:
+   - With a device code: Sillage asks the CLI for one straight away (on a phone, click **Sign in with a device code**). Open the page shown, signed in to the account you want, enter the code, and wait: the window closes by itself. The code stays valid for fifteen minutes.
+   - With a key (Codex and Grok): click **Use an API key instead** (**Use an API key** on a phone) and paste it. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
 
 Copilot only has the device code. Codex refuses device codes until the ChatGPT account allows them in its security settings. An extra account gets a home of its own where only the sign-in differs: settings, skills and conversation history stay shared with the CLI's own, so a conversation can resume whichever account opened it.
 
-Each account row shows **Signed in** or **Not signed in**. Use **Sign in** on a pending account, **Sign out of this account** to sign it out, **Rename** to rename it and **Delete** to remove it.
+Each account row shows **Signed in** or **Not signed in**. Use **Sign in** on a pending account. The menu at the end of its row has the rest: **Rename**, **Sign out of this account** and **Delete**.
 
 ### Add an Antigravity account
 
@@ -950,7 +953,7 @@ OpenCode works with providers rather than accounts, and a provider serves every 
    - **External**: credentials already set up on the machine, such as an AWS profile or Google Cloud's Application Default Credentials.
 4. Optionally type a **Name** to tell several accounts apart, then confirm.
 
-A provider can hold several accounts. With more than one, the account OpenCode uses is marked **In use**: **Use this account** switches to another, for every conversation. **Rename** changes an account's name, and **Sign in again** marks a sign-in that expired: connect the provider again. A provider that OpenCode reads from an environment variable is listed as **Variable**, without actions.
+A provider can hold several accounts. With more than one, the account OpenCode uses is marked **In use**: **Use this account** switches to another, for every conversation. **Rename** changes an account's name, and **Sign in again** marks a sign-in that expired: **Reconnect** on its row signs in again. These actions are in the menu at the end of the row. A provider that OpenCode reads from an environment variable has a padlock instead, and names the variable: change it where it is set.
 
 OpenCode keeps each credential on the machine, for every conversation and for its own terminal interface; Sillage passes a key on once and does not keep it. **Disconnect** makes OpenCode forget an account: without another one, the provider's models disappear from every conversation. Without any provider, OpenCode only offers its free models.
 
@@ -970,7 +973,7 @@ The endpoint then shows in the **Providers** tab like any provider, and its mode
 
 Some providers bring hundreds of models at once (OpenRouter, NanoGPT): all of them would land in the model choice of OpenCode conversations. The **Models** tab of OpenCode's page lists every provider that brings models, connected or not (OpenCode's free models, a runtime on this machine), with how many are offered.
 
-1. Open the tab and click **Choose the models** on the provider's row.
+1. Open the tab and click **Choose** on the provider's row.
 2. To keep only a few, untick **All models**, then search for each model you want and tick it. The box above the list acts on what the search shows. To review the selection, switch the list from all models to the checked ones.
 3. Click **Save**.
 
@@ -978,7 +981,7 @@ The change applies at once, for every account: the model choice, and agents that
 
 ### Choose the account of a conversation
 
-When you start a conversation, the **Account** choice appears right below the agent choice as soon as you have an extra account for that agent; with none, a single card shows the quota of the CLI's own sign-in once it can be read. The CLI's own sign-in is listed first, then your accounts. Each shows a ring for its most loaded quota window, and a note when there is no gauge: **API key · billed per use**, **No plan limits**, or **Budget shown after its first turn**. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled **More room**.
+On the page of a new conversation, the agent's accounts always show below the field, with everything used of their quotas: nothing to open or hover (on a phone, the chosen account is in the middle of the page, and a tap shows the others). The CLI's own sign-in comes first, then your accounts; click an account to start on it. With no extra account, the CLI's sign-in stands alone, once its quota can be read. Each shows a ring for its most loaded window, then the percentage used of every window, and a note when there is no gauge: **API key · billed per use**, **No plan limits**, or **Budget shown after its first turn**. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled **More room**.
 
 To change it later, open **Conversation settings** and pick another **Account**. The change applies when the session next restarts, like the permission mode. Only accounts that are signed in are listed. A conversation set to an account you later deleted falls back to the CLI's sign-in on its next launch, with a notice in the thread.
 
@@ -1010,7 +1013,7 @@ Quotas show in three places:
 
 - **The status line of a conversation.** The quota item shows the usage windows the CLI reports, as a bar, a ring or text. It is on by default. Click it to open the usage panel: every window with its percentage and reset time, the plan, and when the figures were read. Use the refresh button there to read them again. Click **Customize the status line** to choose which windows show (**Most used** or **All**) and their **Bar**, **Ring** or **Text** format. See [composer-and-status-line](composer-and-status-line.md).
 - **The Activity wall.** A band above the sessions shows every subscription you can use at once, the CLIs' sign-ins and your own accounts: see [session-wall](session-wall.md).
-- **The new-conversation page.** When you have extra accounts, each one shows a ring for its most loaded window, so you can start on the freest: see [agent-accounts](agent-accounts.md). With only the CLI's own sign-in, a single card appears once its quota can be read. On a phone, the chosen account and its windows show in the middle of the page; tap them to see the other accounts and switch.
+- **The new-conversation page.** Below the field, each account of the agent shows what is used of every one of its windows, with a ring for the most loaded, so you can start on the freest: see [agent-accounts](agent-accounts.md). Hover an account for its reset times. With only the CLI's own sign-in, it shows once its quota can be read. On a phone, the chosen account and its windows show in the middle of the page; tap them to see the other accounts and switch.
 
 What is reported depends on the CLI and the account. An account with no plan limits, such as an API key billed per use, shows no gauge (**No plan limits**). Copilot reports its budget only after its first turn.
 
@@ -1038,8 +1041,8 @@ You can also write in the session yourself once the limit lifts, or switch the c
 Automatic resume is off by default: a resume nobody asked for spends quota behind your back. When a limit stops one of your sessions while it is off, the notice in the thread offers **Resume on its own next time**: one click turns it on with the default settings, for the next limit.
 
 1. Open **Settings › Usage limits**.
-2. Tick **Resume stopped sessions once the limit lifts**.
-3. Set **Do not resume if the limit lifts later than (hours)**. The default is 12 hours; the value goes from 0.25 to 168. A weekly limit lifted days later would restart work nobody wants anymore, so past this wait the session stays stopped.
+2. Switch on **Resume once the limit is lifted**.
+3. Under **Give up after**, set how far away the lift may be. The default is 12 hours; the value goes from 0.25 to 168. A weekly limit lifted days later would restart work nobody wants anymore, so past this wait the session stays stopped.
 4. Optionally write a **Resume message**. It is sent to the agent as a new message when the limit lifts. Leave it empty for the default text, which asks the agent to pick up exactly where it stopped.
 5. Save.
 
@@ -1067,14 +1070,14 @@ A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok B
 
 ### Start a conversation
 
-1. Open a project, then click **New conversation** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md).
-2. Under **Agent**, pick the agent. A tile shows when you last used it in this project. For an administrator, an agent whose CLI is missing offers an install button; **Don't offer again** hides it.
-3. Under **Account**, pick the account the session starts on, if you have several. See [agent accounts](agent-accounts.md).
-4. Under **Working directory**, choose where the agent works (see below). This list appears only when the project is a Git repository.
-5. Optional: pick a topic, or detach the card shown when you came from the board.
+1. Open a project, then click **New conversation** in its column (or press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd>, <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>O</kbd> on a Mac). For a conversation outside any project, see [personal discussions](personal-discussions.md). The Sillage logo, at the top of the rail, opens **Home**: the same page for any of your projects, picked above the field.
+2. Above the field, pick the agent, with the mouse or the arrow keys. Hover it (on a touch screen, rest a finger on it) for its version and when you last used it in this project. An agent whose CLI is missing carries a download icon: an administrator picks it to install it, or to stop seeing it with **Don't offer again**. On a phone, the button above the field that names the agent opens the same list.
+3. Below the field, read how much of each account is already used, and pick the one the session starts on if you have several. See [agent accounts](agent-accounts.md).
+4. With **Working directory**, the first button below the field, choose where the agent works (see below). It appears only when the project is a Git repository.
+5. Optional: pick a topic beside it, or detach the card shown in the field when you came from the board.
 6. Set the model, effort and permissions from the composer's chip and settings, then write your request and send it.
 
-Nothing exists until you send the first message: leaving the page creates no empty conversation. The first turn gives the conversation its title, or the card's title when it starts from a card. The new conversation takes its starting model and permissions from the project's defaults (**Project settings › Agents**) when it has some for that agent, otherwise from yours (the **Defaults** tab of the CLI's page in **Settings**).
+Nothing exists until you send the first message: leaving the page creates no empty conversation, and your text, the agent, the account and the options you chose are there when you come back. The first turn gives the conversation its title, or the card's title when it starts from a card. The new conversation takes its starting model and permissions from the project's defaults (**Project settings › Agents**) when it has some for that agent, otherwise from yours (the **Defaults** tab of the CLI's page in **Settings**).
 
 #### Choose where it works
 
@@ -1084,11 +1087,11 @@ Nothing exists until you send the first message: leaving the page creates no emp
 - An existing worktree, listed by name. It is marked **Uncommitted changes** when it holds changes.
 - **New worktree...**: type a **Branch name** (an existing branch is reused as is), optionally the branch to start **From**, then click **Create**.
 
-Starting from a board card suggests the card's worktree, or a branch named after the card. See [worktrees](worktrees.md).
+Starting from a board card proposes the card's worktree or, when it has none, a new one named after it, created with the first message. See [worktrees](worktrees.md).
 
 #### Resume a session started in a terminal
 
-For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](added-agents.md) that can list and reopen their sessions, a draft in the project folder lists the agent's own earlier sessions under "Or resume a … session". Click one to adopt it: Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The list is hidden when a worktree is selected.
+For Claude Code, OpenCode (2.x), Antigravity, Copilot and the [added agents](added-agents.md) that can list and reopen their sessions, a new conversation in the project folder offers **Resume a session** below the field. Search a session by its title, first message or branch, then click it to adopt it (on a phone, the list is in the agent's panel): Sillage copies nothing and the conversation continues the same session. Avoid using both at once. The button goes away when a worktree is chosen, or when the agent has no session in that folder.
 
 ### Send, queue and steer
 
@@ -1097,7 +1100,7 @@ Press <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line
 - **Queue**: click **After this turn** or press <kbd>Enter</kbd>. The message is kept on the server with its attachments and delivered once the turn ends, even after a restart. It appears under **Message queue**.
 - **Steer**: click **Now** to send a message during the current turn. Your message appears in the thread right away, above the agent’s activity. When this button is available, <kbd>⌘</kbd> <kbd>Enter</kbd> on Mac or <kbd>Ctrl</kbd> <kbd>Enter</kbd> elsewhere does the same. For a message already in the queue, click **Steer now, without waiting for the turn to end**.
 - **Take back or remove**: on a queued message, **Edit: take it back into the composer** puts it back in the composer, and **Remove this message from the queue** drops it.
-- **Interrupt**: click **Stop** (the square to the left of the send controls below the message field). Your draft stays in the field.
+- **Interrupt**: click **Stop** (the square to the left of the send controls below the message field), or press <kbd>Esc</kbd> twice; between the two, the line under the field says what the second one does. Your draft stays in the field.
 
 Claude Code, Codex, OpenCode and Grok Build accept instructions during a turn. GitHub Copilot CLI supports steering from version 1.0.125. Older versions keep the message in the queue. With Google Antigravity, you can queue a message or interrupt the turn.
 
@@ -1125,13 +1128,15 @@ To ask « where are you at? » or « why this choice? » without interrupting th
 When the agent needs you, the conversation shows **Waiting for you** and the same request appears in Activity. See [activity and notifications](activity-and-notifications.md).
 
 - **Permission**: a card titled "… is requesting a permission" shows the command or path. Click **Allow**, **Allow for the session** or **Deny**. **Allow for the session** appears only when the CLI can keep that approval for the rest of the session. When the CLI gives a reason, the card shows it under the title: Codex says why it asks again to rerun a command outside its sandbox, and GitHub Copilot CLI (1.0.128 or later, with **Assisted** permissions) sums up what a long or chained shell command will do. For a file edit, Claude Code offers instead to accept every edit, which this card does not apply: to stop being asked, set **Permissions** to **Edits accepted** in **Conversation settings**.
-- **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. **Don't answer** declines.
+- **Question**: choose an option or write your own answer, then send. Some questions do not pause the turn: you answer while the agent keeps working, and nothing is chosen for you. An answer you started waits while you look at another session, until you reload Sillage. **Don't answer** declines.
 - **Plan**: for CLIs that submit plans (Claude Code and Grok Build), read the plan, then approve it, choosing how freely the agent may act (**Approve and let it write** or **Approve and ask**), or **Keep planning**.
 - **Service input**: an MCP server may ask for information; answer or **Decline**.
 
 With Codex's **Automatic review** (see [the composer](composer-and-status-line.md)), its reviewer decides instead of you. An action it denies shows in the thread with the command and the reviewer's reason. **Allow once** allows that exact action, once: Codex records your approval and the agent retries it, right away if the turn has ended. It is not a request, so the turn does not wait for it; once used, the button gives way to **Allowed**; it is disabled when the session has moved to another Codex thread.
 
-Every request is a card built the same way: what is asked and why, the main answer first, the way out last, explanations behind the info icon. A coloured rim around a card means your answer is expected; it goes once you have answered, and the card shrinks to what was decided.
+Every request is a card built the same way: what is asked and why, the main answer first, the way out last, explanations behind the info icon. A coloured rim around a card means your answer is expected; it goes once you have answered, and what was decided stays in the thread as a line you can open.
+
+Without the mouse: from an empty message field, <kbd>↑</kbd> goes to the request that waits, <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> picks an answer, and <kbd>Ctrl</kbd> <kbd>J</kbd> (<kbd>⌘</kbd> <kbd>J</kbd> on a Mac) opens the next session that waits for you.
 
 Only the owner of a conversation can decide. Other members see the request without the rim, and **Only the conversation owner can answer.**.
 
@@ -1172,7 +1177,7 @@ An administrator can also have inactive conversations archived on a schedule, in
 
 ### What the header offers
 
-The bar at the top of a conversation keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
+The bar at the top of a conversation names its project, its branch and its card; a click on one opens it. When the session works in a worktree, it also carries **Start a guided review**, **Changes** with their number, the pull request and, once the branch is merged, **Clean up**: see [worktrees](worktrees.md). It keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
 
 > [!NOTE]
 > Settings changed during a turn that need a restart apply when the turn ends; the line **Setting not in force yet** says so.
@@ -1234,19 +1239,19 @@ A setting with two states (for example web search) becomes a switch you click. O
 
 ### Choose what the status line shows
 
-The status line is the strip under the composer. It shows only what the CLI reports, and an item the CLI does not report hides itself. Hover a figure for its detail, or click it to open its source (usage, details, the panel's agents tab). When the line is too narrow, a +N badge lists the rest; on a touch screen, tapping the line opens the full list.
+The status line is the strip under the composer. On a computer it starts with the MCP servers and the skills of the session, then says in one sentence what the session does: at rest, the step under way and for how long, or that it waits for your answer, in which case a click goes to the request. The items you choose are at the other end. It shows only what the CLI reports, and an item the CLI does not report hides itself. Hover a figure for its detail, or click it to open its source (usage, details, the panel's agents tab). When the line is too narrow, a +N badge lists the rest; on a touch screen, tapping the line opens the full list.
 
 1. Click the sliders icon at the end of the line (**Customize the status line**), or **Customize the line** on a phone.
 2. Switch items on or off, and drag them to reorder.
 3. For account quota and context, choose the format (**Bar**, **Ring** or **Text**). For quota, choose whether to show the **Most used** window or **All**.
-4. Use the preview agent picker to see what each CLI would report. A line tells which chosen items an agent does not report.
+4. On a computer, the line itself changes as you choose. On a phone, use the preview's agent picker to see what each CLI would report. A note tells which chosen items an agent does not report.
 5. **Restore defaults** brings the default line back.
 
 Changes apply at once, to your account and all your sessions. The items:
 
 | Item | Shows |
 | --- | --- |
-| **CLI and session state** | CLI logo, session loaded or idle |
+| **CLI and session state** | CLI logo, session loaded or idle. Always shown at the start of the line on a computer |
 | **Account quota** | Usage windows reported by the CLI (not for OpenCode) |
 | **Context** | How full the context window is |
 | **Session tokens** | Input, output and cache |
@@ -1260,11 +1265,11 @@ Changes apply at once, to your account and all your sessions. The items:
 | **Files changed** | By this session |
 | **Tool calls** | With errors |
 | **Active previews** | Dev servers started by the session |
-| **Shortcut reminder** | On computers only; first to go when space runs out |
+| **Shortcut reminder** | On computers only, off until you turn it on; first to go when space runs out |
 
 When the CLI says where it compacts on its own (Claude Code and OpenCode 2 do; OpenCode from its first answer on a model), the context gauge marks that point with a tick and its percentage counts up to it: 100 % means auto-compaction. Hover the gauge for the tokens used, the threshold and the window. The ring beside the composer, session rows and session previews give the same percentage.
 
-By default the line shows the CLI, quota, tokens, running agents and the shortcut reminder. For quotas and limits, see [usage limits](usage-limits.md) and [consumption](consumption.md).
+By default the line shows the CLI, quota, tokens and running agents. For quotas and limits, see [usage limits](usage-limits.md) and [consumption](consumption.md).
 
 ### Dictate a prompt
 
@@ -1371,7 +1376,7 @@ Over a loudspeaker, if the agent interrupts itself, turn off **Interrupt by spea
 
 **Hear the current settings** reads a sentence with your current settings. You can also try voices in **Settings › Voice** as soon as a text-to-speech provider is connected, even before setting up transcription.
 
-**All voice settings** leads to **Settings › Voice**, which adds the **Sound cues**, the transcription model and the providers. Your choices follow your account on every device.
+**All voice settings** leads to **Settings › Voice**, tab **Voice mode**. That page adds the **Sound cues**, the transcription model and the providers. Your choices follow your account on every device.
 
 ### Speak another language than the interface
 
@@ -1397,7 +1402,7 @@ The **Live** label means the text appears as you speak. All six providers that d
 
 **Correction** has a chat model set technical terms and punctuation right in a dictated text, once you are done. It shows when Mistral or Google is connected, or when the server that listens has a chat model.
 
-**Connections** is where you change a key, edit an address or disconnect a provider. What a disconnected provider did goes to another one, if one is connected.
+**Connections** is where you connect a provider, change its key or disconnect it: on a computer, the menu at the end of its line. What a disconnected provider did goes to another one, if one is connected.
 
 #### Choose the voice model
 
@@ -1423,7 +1428,7 @@ If your machine is too small, **Groq** listens with a [free quota](https://conso
 
 #### Use another server
 
-In **Who does what**, pick **Another server** to give a job to any server that speaks OpenAI's audio format. Give the **API address**, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
+Any server that speaks OpenAI's audio format can take a job. Add it with **Add**, under **Other servers** (on a phone, pick **Another server** in **Who does what**). Give the **API address**, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
 
 ### What leaves your server
 
@@ -1572,16 +1577,16 @@ Only the owner can move a conversation. Personal discussions, scheduled runs and
 
 Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> on a Mac), or click **Search** at the top of the rail. **Type to search projects, conversations, files, cards, skills and settings.**
 
-Before you type, the palette puts first what waits on you (**Waiting on you**): sessions asking for input, sessions that failed and you have not seen, and open decisions. Then your recent conversations and shortcuts.
+Before you type, the palette puts first what waits on you (**Waiting on you**): sessions asking for input, sessions that failed and you have not seen, and open decisions. Then your recent conversations, the commands of the open conversation, the project's actions and pages, and your other projects. On a computer, each group shows a few lines; click "Show … more", or press <kbd>→</kbd> on its last line, for the rest.
 
-Type to filter. Results are ranked by kind: named things (projects, conversations, cards, automations, skills, MCP servers, settings, actions, commands) first, then files, then excerpts of messages.
+Type to filter; Sillage's pages also answer to everyday words, such as "options" or "tasks". Results are ranked by kind: named things (projects, conversations, cards, automations, skills, MCP servers, settings, actions, commands) first, then files, then excerpts of messages.
 
 - **Messages**: from three characters, the palette searches the text of your conversations, with the last word matched as a prefix. Excerpts show the match; open one to jump into the thread. Search covers what you and the agents wrote, not conversation titles (those are filtered as you type), and leaves out archived conversations.
 - **Scope**: inside a project, the palette searches that project first and shows a token with its name. Press <kbd>Tab</kbd> when the typed text names a project to scope to it; otherwise <kbd>Tab</kbd> jumps from one group of results to the next. Press <kbd>Backspace</kbd> at the start of the field, or <kbd>Ctrl</kbd> <kbd>K</kbd> again, to search everywhere; **Search everywhere** lists results from the other projects when nothing matches here.
-- **Prefixes**: start with `>` for commands, `#` for cards and `/` for files.
+- **Prefixes**: start with `>` for commands, `#` for cards and `/` for files, or click these buttons at the foot of the palette. The foot also says what the keys do with the chosen line.
 - **Open aside**: <kbd>Ctrl</kbd> <kbd>Enter</kbd> opens the result in a new tab (a new window on Desktop).
-- **Create**: inside a project, typed text of three characters or more offers **New session** and **New card** from it.
-- **Actions on the open conversation**: with a conversation open, the palette lists its actions: rename it, archive it, link it to a card, move it to a topic, export it, open a panel tab, and more. It also runs project actions and applies a theme.
+- **Create**: inside a project, typed text of three characters or more offers **New session** and **New card** from it. When nothing is found, no line is chosen: <kbd>Enter</kbd> creates nothing by surprise.
+- **Actions on the open conversation**: with a conversation open, the palette lists its actions: rename it, archive it, link it to a card, move it to a topic, export it, open a panel tab, and more. It also runs project actions and applies a theme. <kbd>Escape</kbd> goes back one thing at a time: the step under way, then the text, then the palette.
 
 Message search sees only what you may open: your personal discussions, and the conversations of your own projects and of shared projects.
 
@@ -1606,6 +1611,7 @@ Press <kbd>?</kbd>, or search "**Keyboard shortcuts**" in the palette, for the w
 | <kbd>Shift</kbd> <kbd>F10</kbd> | **Menu of the focused item** |
 | <kbd>Ctrl</kbd> <kbd>,</kbd> | **Settings** |
 | <kbd>/</kbd> | **Write a message** |
+| <kbd>Ctrl</kbd> <kbd>Enter</kbd> | **Open in a new tab** (on a line of a list) |
 | <kbd>?</kbd> | **Show shortcuts** |
 
 <kbd>/</kbd> and <kbd>?</kbd> do nothing while you are typing in a field. Terminals and the code editor keep these keys for themselves, and nothing answers behind an open window. Changing session follows the column's order and filter.
@@ -1619,7 +1625,7 @@ Selecting a project in the rail lists its sessions in the column. Activity gathe
 
 In a project's column:
 
-1. Click **Filter sessions** (the magnifier next to the heading), then type in **Find a session…**. It matches titles, and worktree or branch names. **Clear the filter** empties it, <kbd>Esc</kbd> closes it.
+1. Click **Filter sessions** (the magnifier next to the heading), then type in the field that takes the heading's place. It matches titles, topics, and worktree or branch names. <kbd>Esc</kbd> or **Clear the filter** puts the whole list back.
 2. Sessions grouped under topics fold and unfold; the filter opens the groups that match. See [topics](topics.md).
 3. Archived sessions sit at the bottom under "Archived", folded. Open it to read them, and use **Unarchive** on a row to bring one back.
 4. **Refresh the list** reloads the list from the column's `…` menu.
@@ -1656,7 +1662,7 @@ The header shows **Personal discussion · no project**. A discussion has no proj
 
 ### Where its files live
 
-Each discussion receives its own managed folder on the host, where the agent works and writes files. Open **Discussion folders** in the column to browse them: each discussion has one, and a folder stays there after you delete its discussion (**Retained folder · discussion deleted**). It can be deleted separately with **Delete this folder** once no discussion uses it; this cannot be undone. Forks and CLI continuations of a discussion reuse its folder.
+Each discussion receives its own managed folder on the host, where the agent works and writes files. Open **Folders** at the top of the column to browse them: each folder bears the name of its discussion, and stays there after you delete that discussion. Clicking a folder opens its files on a page of their own. It can be deleted separately with **Delete this folder** once no discussion uses it; this cannot be undone. Forks and CLI continuations of a discussion reuse its folder.
 
 On Server these files live on the host; on Desktop, on your machine.
 
@@ -1664,7 +1670,7 @@ On Server these files live on the host; on Desktop, on your machine.
 
 All your discussions share one personal memory: notes where the agent keeps lasting preferences and decisions. It is separate from every project's memory.
 
-1. Open **Personal memory** in the column, or choose **Memory and instructions** in the **More** menu of a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
+1. Open **Memory** at the top of the column, or choose **Memory and instructions** in the **More** menu of a discussion's header (its **Personal memory** card, next to the cards of your personal and global instructions).
 2. Read and edit the notes. **Add a memory** creates one: give it a **Name of the note** and write **What to remember**.
 3. **Recent changes** lists the last 100 changes, agents' included, with the text **Before** and **After**.
 
@@ -1676,7 +1682,7 @@ When an idea needs a repository, a board or several sessions, create a project f
 
 1. In the discussion's header, click **Create a project**.
 2. Write the **Brief for the new session**: the idea, decisions and next steps to carry over. This is the only conversation content that crosses.
-3. Optionally tick files from the discussion's folder under **Files to copy (optional)**; type two characters or more to search subfolders. They are copied; the originals stay.
+3. Optionally tick files from the discussion's folder under **Files to copy**; type two characters or more to search subfolders. They are copied; the originals stay.
 4. Fill in the new project's name, parent folder and visibility, as when you create a project (see [projects](projects.md)).
 5. To launch the agent at once, tick **Start the agent after creating the project** and edit **First request in the project**; otherwise the session is prepared and waits for your message.
 
@@ -1703,31 +1709,33 @@ A project ties a folder on the host to everything Sillage keeps around it: conve
 ### Create a project
 
 1. Click **Add to the rail** (the plus under the project marks in the rail), then **New project**. In the palette, the command is **Add a project**.
-2. Under **Workspace origin**, choose where the folder comes from:
+2. Choose where the folder comes from:
    - **New folder** creates an empty folder.
    - **Existing directory** points at a folder already on the host.
    - **Clone a repository** fetches a remote repository, then creates the project on it.
    - **Sample project** writes a small repository with tests that fail on purpose, to try an agent without risk.
-3. Fill in the form, then click the button at its foot (**Create project** for a folder). Sillage opens a new conversation in the project; after a clone, **Open the project** takes you there.
+3. Answer the one question asked (a name, a folder or a repository), then click the button in the field (**Create project** for a folder). Sillage opens the project's first conversation. On a phone, the form is a page with its button at the foot; after a clone, **Open the project** takes you there.
 
-In the Desktop app, **Browse** opens your system’s folder picker. Select the parent for a new project or clone, or the project folder itself for an existing project. You can also type a path. Cancelling leaves the field unchanged. A browser, including one connected to Desktop remotely, browses folders on the host through Sillage.
+To use another folder than the one Sillage proposes, click the path shown, or **Browse** for an existing folder. In the Desktop app, your system’s folder picker opens. A browser, including one connected to Desktop remotely, browses the folders of the host, or takes a typed path. Cancelling changes nothing.
 
 #### New folder
 
-Give the **Name**. The **Folder name** follows it until you edit it, and goes inside the **Projects folder**, which Sillage remembers for the next project. The first time, it proposes `projects` in your home folder, and creates that folder if it does not exist yet. **Folder to create** shows the final path.
+Give the **Project name**. Below it, the final path writes itself as you type: the **Projects folder**, which Sillage remembers for the next project, then the **Folder name**, which follows the name until you edit it. The first time, Sillage proposes `projects` in your home folder; a projects folder that does not exist yet is created with the project. If a folder that is not empty already has that name, Sillage says so and offers to add it as is, or to open the project it already is.
 
 > [!WARNING]
 > If the projects folder is itself a project, or has the name of the new folder, Sillage warns that the folder would be nested inside it (**Add this folder as is** registers the folder as is).
 
 #### Existing folder
 
-Type the absolute **Main folder** or browse for it. Nothing is created or changed in the folder.
+Type the start of the **Main folder**: matching folders show below the field. <kbd>↓</kbd> goes into the list, <kbd>→</kbd> opens a folder, <kbd>←</kbd> goes up, <kbd>Enter</kbd> chooses; a double click opens a folder too. The list points out Git repositories and folders that already are a project. Nothing is created or changed in the folder.
 
 #### Clone a repository
 
-Paste the repository address, or pick one from your GitHub account when a Git access for GitHub is saved. Sillage proposes the name and folder from the address. A progress bar follows the clone. Private repositories need a saved Git access: see [secrets and Git access](secrets-and-git.md).
+Paste the repository address, or pick one from your GitHub account when a Git access for GitHub is saved. Sillage proposes the name and folder from the address. How far the clone is shows in the field, then the first conversation opens by itself. Private repositories need a saved Git access: see [secrets and Git access](secrets-and-git.md).
 
-#### Options in the forms
+#### Other choices
+
+They sit below the field (below the form, on a phone):
 
 - **Linked folders**: attach other folders from the start (see below).
 - **Visibility** (Server only): **Private** or **Shared**.
@@ -1739,7 +1747,7 @@ The rail shows the projects you keep there. **Add to the rail** lists the others
 
 ### Project settings
 
-Open **Project settings** from the project's mark in its column, or from the **Settings** view. The page has one section per topic: **General**, **Agents**, **Instructions**, **Memory**, **Skills**, **MCP**, **Browsers** and **Worktrees** (only for a Git repository). A GitHub origin adds **Pull requests** for [pull request monitoring](pull-requests.md). The address `/p/:project?section=<name>` opens one directly.
+Open **Project settings** from the project's mark in its column, or from the **Settings** view. The page has one section per topic: **General**, **Agents**, **Instructions**, **Memory**, **Skills**, **MCP** and **Browsers**. For a Git repository, [worktrees](worktrees.md) have their own page on a computer and a section here on a phone. A GitHub origin adds **Pull requests** for [pull request monitoring](pull-requests.md). The address `/p/:project?section=<name>` opens one directly.
 
 The owner sees them all and edits them. A member of a shared project sees them without changing anything, and does not see **Agents**; **General** shows the owner's name and the folder.
 
@@ -1761,8 +1769,8 @@ Under **Project image**, click **Choose an image** (PNG, JPEG, GIF, WebP or SVG)
 
 **Linked folders** lists extra folders, such as an experiment beside the repository.
 
-1. In **General**, click the **Linked folders** button.
-2. Click **Link a folder** and choose a folder on the host.
+1. In **General**, click the **Linked folders** field. On a phone, then tap **Link a folder**.
+2. Choose a folder on the host.
 3. To remove one, click the unlink button next to its path.
 
 Linked folders appear in the Files panel of every session in the project, on every device, and the folder switcher lists them under **Project folders**. The agent's working directory does not change. An agent working for the project's owner can also link a folder it created. Members see the list but cannot change it.
@@ -1805,7 +1813,7 @@ The panel opens beside the conversation, with the panel button in the conversati
 
 ![The Files tab: explorer on the left, an open file in the editor, changed files marked](https://usesillage.dev/screenshots/panel-files-light.webp)
 
-The panel can sit beside the thread or over it (**Show beside conversation**, **Show over conversation**), take the full screen (**Show IDE in full screen**), and be resized by dragging its edge.
+The panel can sit beside the thread or over it (**Back beside the page**, **Over the page**), take the full screen (**Full screen**), and be resized by dragging its edge: a double click on that edge switches between the standard and the large width, and the width you choose holds for every tab.
 
 ### Find and manage files
 
@@ -1824,11 +1832,11 @@ Symbolic links inside the working folder open normally; one that leads outside i
 
 #### Switch folder
 
-The folder name under the panel title opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off **Files outside projects** in **Settings** › **Files**, only the project's folders remain: **Open a folder…** and **Recently opened** disappear.
+The folder name at the top of **Files** (under the title on a phone) opens a switcher. **Session folder** (or **Project folder** from a project view) is the default. It also lists **Project folders** (see [projects](projects.md#folders-beyond-the-repository)) and **Recently opened**, and **Open a folder…** browses the host. This changes what Files shows, not the agent's working directory. When an admin turns off **Files outside projects** in **Settings** › **Files**, only the project's folders remain: **Open a folder…** and **Recently opened** disappear.
 
 #### Find a file on your computer
 
-In the Desktop app, right-click a file in the tree or open **Tab actions** for the active tab. Choose **Show in File Explorer** on Windows or **Show in Finder** on macOS to select it. On Linux, **Open containing folder** opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
+In the Desktop app, right-click a file in the tree or open **More** for the file shown. Choose **Show in File Explorer** on Windows or **Show in Finder** on macOS to select it. On Linux, **Open containing folder** opens its folder. A binary file without a preview offers the same action and a download. Save any edits first if you need them in another app.
 
 For a folder, the action opens it directly. The folder menu at the top of **Files** follows the folder on display. The project settings, linked folders, worktree list and terminal tab menu each open their own location. Search results and Git changes can also show the file on disk. A Git snapshot may differ from that file.
 
@@ -1837,7 +1845,7 @@ For a folder, the action opens it directly. The folder menu at the top of **File
 Click a file to open it in a tab of the editor. **Open files** lists the open tabs; **Close others** and **Close all** tidy them.
 
 - **Save** with **Save** or <kbd>Ctrl</kbd> + <kbd>S</kbd>. A dot on the tab marks unsaved changes.
-- **Find and replace** with **Find in file**; **Wrap long lines** wraps long lines; the position at the bottom opens **Go to line**.
+- **Find and replace** with **Find in file**; **Wrap long lines** wraps long lines; **Go to line** takes you there. All are in the **More** menu, at the bottom of the editor on a computer, where the position also opens **Go to line**.
 - Markdown and SVG files toggle between **Preview** and **Source**. Images, PDFs, audio, video and 3D models open in a viewer.
 - Click or tap an image preview, including an SVG, to open it full screen. Zoom with the mouse wheel or by spreading two fingers, then drag to pan. On a computer, **1:1** shows the image at actual size.
 - A file that is not UTF-8 text opens read-only so its characters are not altered.
@@ -1857,15 +1865,15 @@ Drafts are kept on the device until saved, and a button lists the saved drafts o
 
 The **Git** tab works on the repository of the current folder. If the folder is not a repository, it offers **Initialize a repository**.
 
-The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons **Fetch**, **Pull**, **Push** (or **Publish branch** for a new branch) and the menu **More git actions** (pull with merge or rebase, force push with lease, stash) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
+On a computer it sorts the repository into four tabs: **Changes**, **Graph**, **Branches** and **Stashes**. The header shows the branch, what it tracks, and how many commits are to push or pull. Its buttons **Fetch**, **Pull**, **Push** (or **Publish branch** for a new branch) and the menu **More git actions** (pull with merge or rebase, stash, force push with lease) talk to the remote with the credentials described in [secrets and Git access](secrets-and-git.md).
 
 ![The Git tab: changes, branches and stashes beside the commit graph and a diff](https://usesillage.dev/screenshots/panel-git-light.webp)
 
 #### Commit changes
 
-1. Under **Changes**, open a file to read its diff. **Stage** and **Unstage** move files between **Not staged** and **Staged**; **Discard changes** throws a file's changes away, with confirmation.
-2. Write the **Commit message**, then click **Commit** (or **Stage all and commit** when nothing is staged). <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
-3. **Amend the last commit** rewrites the last commit instead.
+1. Under **Changes**, read the files: on a computer their lines follow one another under the list (beside it in a wide panel) and a click on a file takes you to its own; on a phone, a tap opens its diff. **Put in the commit** chooses a file, and the list then tells **In the commit** from **Left out**; **Take out of the commit** removes it. **Discard changes** throws a file's changes away, with confirmation.
+2. Write the **Commit message**, then click the button beside it. It commits the files you chose, or all of them when you chose none. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> also commits.
+3. **Amend the last commit**, in **More git actions**, rewrites the last commit instead.
 
 During a merge, rebase, cherry-pick or revert, a banner lists the files in conflict. Fix them, mark each with **Mark as resolved**, then **Continue** or **Abort**.
 
@@ -1875,7 +1883,7 @@ During a merge, rebase, cherry-pick or revert, a banner lists the files in confl
 
 #### Read the history
 
-The commit graph draws branches and merges, for **Current branch** or **All branches**. Search with **Find a commit…**, select a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it (**Soft**, **Mixed** or **Hard**, the last discarding uncommitted work for good). On a narrow panel, **Graph** and **Working tree** switch between the two halves.
+**Graph** (**History** on a phone) draws branches and merges, for **Current branch** or **All branches**. Search with **Find a commit…**: commits that do not match fade. Click a commit to read its changes file by file. A commit's menu can create a branch from it, revert it with a new commit, or reset the branch to it (**Soft**, **Mixed** or **Hard**, the last discarding uncommitted work for good).
 
 #### What the agent wrote
 
@@ -1894,7 +1902,7 @@ Each citation waits above the composer with a field for an optional comment: sev
 
 A guided review has a second agent read a change and order it into steps, most important first, so that you start with what matters rather than with the first file in the list. It works for one turn and for a whole worktree, with any of the six CLIs, in project conversations inside a Git repository. For a colleague's work, see [Review GitHub pull requests](review-pull-requests.md).
 
-1. Click **Guided review** on the turn's line in the thread, or **Start a guided review** in the worktree bar above it. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
+1. Click **Guided review** on the turn's line in the thread, or **Start a guided review** in the conversation's header. For a worktree, the change is everything its branch adds to the default branch, uncommitted files included.
 2. Choose who reads: CLI, model and account. The review uses that account's quota, so Sillage never starts one by itself.
 3. The guide opens in the **Git** tab when it is ready, and you get a notification if you left the conversation.
 
@@ -1937,8 +1945,7 @@ Click the turn's line to open **Changes of the turn** in the **Git** tab: each f
 > Give each conversation its own folder and branch so several agents can work on one repository at once, see what remains to merge, and clean up what is delivered.
 
 - Where: **New conversation › Working directory** (address in Sillage `/p/:project/c/new`)
-- Where: **Project settings › Worktrees** (address in Sillage `/p/:project?section=worktrees`)
-- Where: **Worktrees** (address in Sillage `/p/:project?section=worktrees`)
+- Where: **Worktrees** (address in Sillage `/p/:project/worktrees`)
 - Who: Anyone who can open the project starts a conversation on a worktree. Cleaning up worktrees is for the project's owner.
 - Editions: Desktop and Server
 
@@ -1947,7 +1954,7 @@ A worktree is a copy of the repository on its own branch, in its own folder. A c
 ### Start a conversation on a worktree
 
 1. Open a new conversation in the project.
-2. In **Working directory**, choose:
+2. Below the field, in **Working directory**, choose:
    - **Project folder**: work in the project's own folder, with the other sessions that use it. The current branch is shown.
    - An existing worktree, marked **Worktree** (or **Uncommitted changes** when it holds uncommitted work).
    - **New worktree...**: type a **Branch name** (for example `feat/my-project`) and optionally the branch it starts **From** (the current branch by default), then click **Create**. An existing branch of that name is reused as is.
@@ -1955,7 +1962,7 @@ A worktree is a copy of the repository on its own branch, in its own folder. A c
 
 Letters, digits and `. _ - /` only are accepted in a branch name. The conversation's panel, terminals and actions then work in that folder.
 
-From the [board](board.md), a card works in its own worktree by default, and a card that already has one resumes it; under **Working directory**, the launch panel offers **Project directory** instead.
+From the [board](board.md), a card works in its own worktree by default, created with the first message, and a card that already has one resumes it; under **Working directory**, the launch panel offers **Project directory** instead.
 
 ### Read the state of a worktree
 
@@ -1974,18 +1981,18 @@ Each state has a colour and an icon, the same everywhere:
 You see them:
 
 - **In the session list**: a session that works in a worktree shows the state icon on its details button, in place of the information icon; hover or click it for **Worktree state**, with the branch and files. The **Git** and **Complete** row presets also show the branch with the same icon, commits ahead and behind, and the pull request. See [find your work](find-your-work.md#choose-what-each-row-shows).
-- **Under the conversation header**: a bar with the branch and state, a link to the Worktrees view, a button to open the **Git** tab, and the clean-up buttons for the project's owner.
+- **In the conversation's header**: the branch with its state, which opens the Worktrees view, **Changes** with their number, which opens the **Git** tab, and the clean-up buttons for the project's owner.
 - **On board cards**, and in the session wall.
 - **In the Worktrees view**.
 
 #### The Worktrees view
 
-Open **Worktrees** in the project's column, or **Worktrees** in the project settings. It lists every tree Git knows for the project, including trees created from a shell outside Sillage (**Created outside Sillage**), in two tabs:
+Open **Worktrees** in the project's column (on a phone, **Worktrees** in the project settings). The page lists every tree Git knows for the project, including trees created from a shell outside Sillage (**Created outside Sillage**), in two tabs:
 
-- In progress: trees still at work, including untouched ones.
-- Done: delivered trees, trees whose files were left behind, and missing ones.
+- **In progress**: trees still at work, including untouched ones.
+- **Done**: delivered trees, trees whose files were left behind, and missing ones.
 
-Each row gives the branch, the latest session working there (with the others behind a count), the changes (files to commit, commits ahead and behind, a warning when merging would conflict with the base) and the age of the last activity. Click the branch name for the details: counts of modified and untracked files, last edit or commit, the folder path, every linked session and its card, and the pull request.
+Each row gives the branch, the latest session working there (with the others behind a count), the changes (files to commit, commits ahead and behind, a warning when merging would conflict with the base) and the age of the last activity. Click the changes to read them in the Git panel, beside the list. Click the branch name for the details: counts of modified and untracked files, last edit or commit, the folder path, every linked session and its card, the pull request, **Copy the branch** and **Copy the folder's path**.
 
 ### Follow delivery
 
@@ -2004,13 +2011,13 @@ Only the project's owner cleans up worktrees, here or through an agent in one of
 
 #### One tree
 
-1. Click **Clean up** on the row in the Worktrees view (an icon on trees that are not yet done), or on the conversation bar when the tree is merged or missing.
+1. Click **Clean up** on the row in the Worktrees view (an icon on trees that are not yet done), or in the conversation's bar when the tree is merged or missing.
 2. Read the confirmation. It lists what is lost for good (**Lost for good**, such as commits the base lacks), the branch it deletes, the sessions it archives, services it stops, terminals it closes, and the board card it moves to Done.
 3. Click **Clean up**.
 
 #### Everything finished at once
 
-1. In the Done tab, click Clean up all, which shows the number of trees and appears when two or more qualify.
+1. In the **Done** tab, click Clean up all, which shows the number of trees and appears when two or more qualify.
 2. Untick the trees to keep. Choose what comes with them: deleting branches, archiving the sessions that worked there, stopping services started from them.
 3. Click the confirm button, which names the number of trees.
 
@@ -2046,7 +2053,7 @@ The panel has a shell for manual checks, and a list of project actions: named co
 2. Click **New terminal**. A shell opens in the conversation's working folder, or in the project folder from a project view.
 3. Type in it. The tab names where the shell is and follows your `cd`: **workspace** for the project folder, otherwise the directory's name (a worktree shows its own).
 
-A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. A ring around the dot marks output you have not seen yet, and a bell a terminal that rang while you looked elsewhere. Double-click a tab to rename it, drag it to move it, and close it with its cross. On a touch screen, hold a tab to rename or close it or copy its path, and move from there to drag it. The order is the project's, the same on every device.
+A terminal keeps running when you close the panel, switch tab or leave the page. A green dot on the tab means the shell is alive, grey that it ended, red that it ended with an error code. A ring around the dot marks output you have not seen yet, and a bell a terminal that rang while you looked elsewhere. Double-click a tab to rename it, drag it to move it, and close it with its cross (a project action still running asks first). On a touch screen, hold a tab to rename or close it or copy its path, and move from there to drag it. The order is the project's, the same on every device.
 
 - A project holds at most 6 terminals. They belong to the project: everyone who can open it sees them, and they are the same on every device.
 - Windows terminals open PowerShell, preferring PowerShell 7 when installed.
@@ -2056,7 +2063,7 @@ A terminal keeps running when you close the panel, switch tab or leave the page.
 
 ### Work in a terminal
 
-- Select text to copy it (or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>), paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> or right-click, interrupt with <kbd>Ctrl</kbd> + <kbd>C</kbd>. The **Terminal shortcuts** icon under the terminal recalls these keys.
+- Select text to copy it (or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>), paste with <kbd>Ctrl</kbd> + <kbd>V</kbd> or right-click, interrupt with <kbd>Ctrl</kbd> + <kbd>C</kbd>. **Terminal shortcuts**, in the **More** menu, recalls these keys. From the keyboard, <kbd>Shift</kbd> + <kbd>F6</kbd> leaves the terminal: <kbd>Tab</kbd> and <kbd>F6</kbd> go to the shell.
 - **Search** (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd>) searches the history: <kbd>Enter</kbd> goes to the next match, <kbd>Shift</kbd> + <kbd>Enter</kbd> to the previous one.
 - **Larger text** and **Smaller text** (<kbd>Ctrl</kbd> + <kbd>=</kbd> and <kbd>Ctrl</kbd> + <kbd>-</kbd>, <kbd>Ctrl</kbd> + <kbd>0</kbd> to reset) change the text size on this device.
 - Click a `localhost` address a dev server prints: it opens in the [Preview](previews.md) tab, on that port and page. <kbd>Ctrl</kbd> + click (<kbd>Cmd</kbd> on macOS) opens it in a browser tab instead. Other links open in a new tab. On Server without a preview domain, `localhost` links open in a browser tab.
@@ -2097,7 +2104,7 @@ Run from any of:
 - the panel's **Actions** tab;
 - the command palette (**The palette**).
 
-Each row has one main button that matches its state: **Run**, **Stop** for a running service, or a way to show the output of a running task. The row says where it stands: **Not run yet**, running with its listening ports, or how the last run ended. The footer tells where it runs: **Runs in this conversation’s worktree.** or **Runs at the project root.**.
+Each row has one main button that matches its state: **Run**, **Stop** for a running service, or a way to show the output of a running task. The row says where it stands: **Not run yet**, running with its listening ports, or how the last run ended. The list tells where it runs: **Runs in this conversation’s worktree.** or **Runs at the project root.**.
 
 A launch leaves you where you are. When the run ends, a notice reports it (for example **Succeeded**, or the exit code) with a button to show the output; for a service, its notice offers to open the app once it listens.
 
@@ -2143,7 +2150,7 @@ When the agent presents its dev server, the thread gets a card at its bottom wit
 
 The agent can point at a page, such as `/settings/profile`, and the card, the tab and the address all land on it. Servers the agent did not present get no card, since agents start many that are not meant for you (tests, fixtures, APIs); they stay in the tab's list. When a server the agent presented stops, its card turns into a line saying so, which you can dismiss.
 
-The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar offers:
+The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar, with its **More** menu, offers:
 
 - the port list: servers of this project, those of the current conversation first;
 - **Reload**;
@@ -2208,7 +2215,7 @@ An administrator sets this up once:
 1. Create a wildcard DNS record `*.<preview domain>` pointing at the server.
 2. Get a wildcard TLS certificate for the same name (Let's Encrypt issues them with a DNS challenge).
 3. Add a reverse proxy rule sending `pv-*` hosts to Sillage's preview port: the main port plus one (7318 by default), or `SILLAGE_PREVIEW_PORT`. Keep the original `Host` header and send `X-Forwarded-Proto`; WebSockets must pass for hot reload.
-4. Open **Settings › Previews** (administrators only, Server only), type the **Domain** and save. Sillage then checks it, and again each time you open the page or click **Check again**: it requests a preview host through your public address and names the link that fails: name not found, certificate refused, unreachable, proxy cannot reach Sillage, not routed to Sillage, or listener down.
+4. Open **Settings › Previews** (administrators only, Server only), type the **Domain** and save. Sillage then checks it, and again each time you open the page or click **Check**: it requests a preview host through your public address and names the link that fails: name not found, certificate refused, unreachable, proxy cannot reach Sillage, not routed to Sillage, or listener down.
 
 Leave the domain empty to turn previews off. Until it is set, members see a message saying an administrator must set it, and administrators get a link to the settings. Caddy, nginx, Docker Compose and Kubernetes examples are in the [setup guide](https://github.com/MarlBurroW/sillage/blob/main/docs/previews.md).
 
@@ -2237,7 +2244,7 @@ Open the **Services** tab of **Monitoring**. The page refreshes every five secon
 - ****Agents and terminals****: every agent and terminal Sillage runs, with the commands each started. A command is one entry with its whole process tree folded in (`npm run dev` and its ten workers make one line), with the number of processes, listening ports and memory. An agent's MCP servers are counted as tools, never listed as commands and never stopped here.
 - ****Detached processes****: commands whose launcher has ended but which the Sillage service still holds.
 
-An entry shows a shortened command line, the process ID, elapsed time, memory, ports, and a link to the project's conversation or terminal that started it (**Open conversation**). Command lines are reduced for reading: the CLI's wrapping is removed, and values that look like secrets (tokens, passwords, authorization headers) are masked.
+An entry shows a shortened command line, elapsed time, memory, ports, and a link to the project's conversation or terminal that started it (**Open conversation**). On a computer, click a line for the whole command, the process ID, the folder and the log. Command lines are reduced for reading: the CLI's wrapping is removed, and values that look like secrets (tokens, passwords, authorization headers) are masked.
 
 The **Browsers** tab lists the browsers agents have open, with their profile, tabs and conversation: **Watch live** shows one, **Close the browser** closes it. See [browsers](browsers.md).
 
@@ -2257,12 +2264,12 @@ The view follows process ancestry, not folders: only descendants of the Sillage 
 
 ### See what the machine is doing
 
-Open the **Resources** tab of **Monitoring**. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
+Open the **Resources** tab of **Monitoring**. The page says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
 
 - ****Machine****: gauges for **Processor**, **Memory** (used, cache, free, swap), disk and **Network** (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
 - ****Sessions and terminals****: what the CLIs, the terminals and everything they start hold together, against [their limit](#limit-the-memory-of-sessions). A banner warns when it is close. Without a user systemd, the server shares one memory envelope with them and the block is called **Sillage and its sessions**: near its ceiling, the system slows everything inside, the server included.
 - ****Sillage server****: the memory of the server itself, without the agents, against the limit that restarts it. If Sillage ran out of it, a banner tells administrators when, and **Raise the limit** gives the exact change for your installation, ready to copy. Desktop sets no limit of its own, so it only shows the figure.
-- ****Who uses what****: each session counts its CLI and everything it started (shells, tests, browsers), next to apps, terminals and Sillage itself. Filter by **Sessions**, **Apps** or **Outside Sillage**, and sort by clicking the **Memory** or **Processor** column.
+- ****Who uses what****: each session counts its CLI and everything it started (shells, tests, browsers), next to apps, terminals and Sillage itself. Filter by **Sessions**, **Apps** or **Outside Sillage**, and sort by clicking the **Memory** or **Processor** column. The order waits until the pointer leaves the list: **Sort again** puts it in order at once.
 
 A banner warns when the disk is almost full: keep room, since logs, backups and builds fail below the margin shown. Administrators get **See what fills it**, which measures what fills the disk (Sillage's database, worktrees, attachments, installed CLIs, the largest folders of the home) and links to storage management; see [storage and backup](storage-and-backup.md).
 
@@ -2296,22 +2303,25 @@ the next, or let an agent move them. Open it from the project's views bar, under
 ### Columns
 
 A card is always in one of five columns: **To do**, **In progress**,
-**To review**, **Done** and **Abandoned**. The last two
-are closed columns, shown by default; **Abandoned** appears only when it holds cards.
-Once they hold cards, **Closed** in the board header folds them away and brings them back.
-On a narrow screen the board shows one column at a time, with tabs.
+**To review**, **Done** and **Abandoned**.
+**Abandoned** appears only when it holds cards. **Fold the column**, at the top of a
+column, leaves a strip with its name and its count; click the strip to open it again. The columns you
+fold stay folded in that project, for you alone, and **Abandoned** starts folded. A
+folded column still takes a dropped card, and opens by itself when a search finds something in it. On
+a phone the board shows one column at a time, with tabs.
 
-Move a card by dragging it, or by choosing the column from the menu at the top of its panel. On a
-touch screen, hold the card, then move: over a column's tab, it goes to that column, which opens if
-you wait there, and above the tabs it returns to its place. Held without moving, a card opens a menu
-with **Open card**, **Select** and **Move to**.
+Move a card by dragging it, or with **Move to** in its menu (right click). From the
+keyboard, go to the card with the arrows, press <kbd>Space</kbd> to take it, carry it with the arrows
+and press <kbd>Space</kbd> again; <kbd>Esc</kbd> puts it back. On a touch screen, hold the card, then
+move. On a phone, over a column's tab, it goes to that column, which opens if you wait there, and
+above the tabs it returns to its place. Held without moving, a card opens its menu.
 
 Within a column, **Card order** chooses the order: **Manual order** (the order you drag cards into), **Latest arrivals first** or
 **Oldest arrivals first**. The choice is yours alone. Reordering inside a column works in the manual
 order; dragging a card to another column works in every order. Dragging is off while a search or a
-filter is active.
+filter is active. Filters go when you leave the board; the order stays.
 
-The search box finds cards by number, title or description; `#18` finds card 18, and on a board
+The search box finds cards by number, title, description or tag; `#18` finds card 18, and on a board
 linked to GitHub, issue 18 too.
 
 ### Create and edit a card
@@ -2323,9 +2333,12 @@ linked to GitHub, issue 18 too.
    between a local card and an issue.
 3. Click **Create card**. Files can be added once the card exists.
 
-Click a card to open it in a panel on the right, with three tabs: **Details**
+Click a card to open it in the panel beside the board, which stays usable: click another card and it
+takes its place. <kbd>Enter</kbd> does the same from the keyboard, and <kbd>Esc</kbd> closes the panel.
+The card has three tabs: **Details**
 (description, tags, relations, attachments), **Activity** (notes) and
-**Sessions**. Click **Edit card** to change the title or description,
+**Sessions**. **Copy link**, in its **More** menu, gives an
+address that opens the board with this card. Click **Edit card** to change the title or description,
 then **Save** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The description is Markdown.
 Write `card:12` to reference another card: the reference becomes a link, and the target lists the
 card under **Referenced by**.
@@ -2336,7 +2349,8 @@ you type without picking stays plain text, as it usually means a pull request.
 
 Notes in the **Activity** tab hold what the next session cannot rediscover alone: a
 decision, a constraint, a dead end. You and the agents add them with **Add a note**.
-Attachments take up to 20 MB per file and agents can read them.
+Attachments take up to 20 MB per file and agents can read them: drop files anywhere on the card, or
+paste them.
 
 Deleting a card keeps its conversations. The project owner can delete any card; other members
 delete the cards they created.
@@ -2352,7 +2366,7 @@ it applies. A card carries up to eight.
 1. Open a card and click **Add tags** (or **Edit tags**).
 2. Pick a tag, or type a new name and create it.
 
-To filter the board, open the tags menu in the toolbar (**Tags**) and tick one or more
+To filter the board, open **Tags** beside the search and tick one or more
 tags. **Board tags** in the same menu opens the catalogue: rename a tag, change its
 colour, merge it into another (**Merge into**) or delete it. Deleting removes it from
 its cards; the cards stay.
@@ -2362,8 +2376,8 @@ Agents tag the cards they create or edit. In **Board tags**, the project owner c
 
 ### Relate cards to each other
 
-Relations say how two cards depend on each other. Open a card, go to the
-**Relations** section of **Details**, click **Add a relation**,
+Relations say how two cards depend on each other. Open a card, go to
+**Relations** in **Details**, click **Add a relation**,
 choose the kind, find the other card by number or title and click **Add relation**.
 
 The kinds are: **Blocks** and **Is blocked by**,
@@ -2376,7 +2390,7 @@ issues, and they block nothing.
 
 ### Link GitHub pull requests
 
-When the project's repository is on GitHub, a card also has a **Pull requests** section. **Link a pull request** ties an open one to the card and shows its state. See [Review GitHub pull requests](review-pull-requests.md).
+When the project's repository is on GitHub, a card also has a **Pull requests** line. **Link a pull request** ties an open one to the card and shows its state. See [Review GitHub pull requests](review-pull-requests.md).
 
 ### Show a repository's GitHub issues
 
@@ -2400,8 +2414,8 @@ only knows open and closed. **Done** closes the issue, **Abandoned**
 closes it as not planned.
 
 Once linked, a filter (**Card origin**) shows **All**, 
-**Local** or **GitHub** cards. Click the repository
-button in the header to open the dialog again, **Sync now**, or (the owner)
+**Local** or **GitHub** cards. Click the name of the repository
+above the board to open the window again, **Sync now**, or (the owner)
 **Unlink**. Unlinking changes nothing on GitHub: GitHub cards without sessions, files
 or local notes leave the board, the others stay as local cards, and
 **Keep every GitHub card, as local cards** keeps them all.
@@ -2416,10 +2430,11 @@ sessions; it is covered in [webhooks and issues](webhooks-and-issues.md).
 
 ### Start a session from a card
 
-1. Click the play button on a card (or **Start a session** / **New session** in the
-   card's panel). Closed columns offer it in the panel only.
+1. Click the play button of a card, which shows when you point at it (or **Start a session** /
+   **New session** at the foot of the open card). **Done** and
+   **Abandoned** offer it on the open card only.
 2. Choose the **CLI** (when several are installed), then the model and effort. The
-   panel reopens on your last choices.
+   window reopens on your last choices.
 3. In a Git project, choose the **Working directory**: **Card's worktree** (the default: one
    [worktree](worktrees.md) per card, so parallel sessions do not share a directory; a card that
    already has one resumes it) or **Project directory**.
@@ -2437,7 +2452,8 @@ To start several cards at once, click **Select**, pick the cards (or
 refusal does not stop the others, and the failures are listed.
 
 A card shows when a session is working on it, how many sessions and linked cards it has, and the state
-of the worktrees they use. Save pending edits first: the launch button waits for them.
+of the worktrees they use. While you edit its text, **Save** takes the place of the
+launch buttons.
 
 ### Attach a session to a card
 
@@ -2451,9 +2467,10 @@ reopen linked issues; the project owner can turn this tool family off, see
 
 ### See the card beside the conversation
 
-An attached session shows the card's number and title in its header, and the
-**Card** tab of the side panel holds the full card: edit it, add notes, change its
-column. The card button in the header shows or hides it, and **Change** swaps it for another card.
+An attached session shows the card's number and title in its header, and
+**Card** in the side panel holds the full card: edit it, add notes, change its
+column. The card button in the header shows or hides it. To swap it for another card, use
+**Change the card** in the card's **More** menu (**Change** on a phone).
 
 
 ## Group sessions and cards under topics
@@ -2477,7 +2494,7 @@ members do not need to be the owner. Sessions without a topic stay at the top of
 2. Type a name and press <kbd>Enter</kbd>. Names are up to 60 characters.
 
 You can also create one where you place something: **New topic…** in the
-**Topic** choice of a new conversation, or in a session's **Move to** menu,
+**Topic** choice below the field of a new conversation, or in a session's **Move to** menu,
 which files that session under the new topic.
 
 ### Put a session in a topic
@@ -2492,8 +2509,8 @@ which files that session under the new topic.
 
 ### Manage a topic
 
-The plus at the right of a topic heading starts a conversation already filed under it. The menu
-beside it holds the rest:
+Point at a topic heading: the plus at its right starts a conversation already filed under it, and the
+menu beside it, which a right-click on the heading opens too, holds the rest:
 
 - **New session here** starts a conversation already filed under it.
 - **See its cards** opens the board filtered on this topic.
@@ -2634,10 +2651,9 @@ Agents see the instructions as a file named SILLAGE.md, which gives them the wei
 AGENTS.md. No such file exists in your repository or anywhere on disk: the text lives in Sillage's
 database, and nothing is added to your repository.
 
-Instructions come in three kinds, each shown as a card with its own icon wherever you edit them, in
-the order agents receive them: **All projects** (a globe), **For you**
-(a person) and the project's (a folder). Each card gives the length of its text, or
-**Empty**.
+Instructions come in three kinds, which agents receive in this order: **All projects**,
+**For you** and the project's. In the settings, each has its tab (a card with its
+icon on a phone and in a conversation).
 
 ### Write your personal instructions
 
@@ -2645,7 +2661,7 @@ Personal instructions follow your account into every conversation you open, on e
 with every CLI: how agents should talk to you, how you like to work. Each account has its own, and
 nobody else edits yours.
 
-1. Open **Settings › Instructions**: the **For you** card is selected.
+1. Open **Settings › Instructions** and choose **For you**.
 2. Write in the editor (Markdown, up to 40,000 characters), with the preview to check the result.
 3. Click **Save**.
 
@@ -2656,7 +2672,7 @@ sessions of each member receive that member's own.
 
 Global instructions reach every session of every project on the instance, whoever opens it.
 
-1. Open **Settings › Instructions** and select the **All projects** card.
+1. Open **Settings › Instructions** and choose **All projects**.
 2. Write in the editor and click **Save**.
 
 Only administrators can edit them; everyone else reads them
@@ -2670,9 +2686,11 @@ A project's instructions come on top of the global ones, for that project only.
 1. Open **Project settings › Instructions**, or choose
    **Instructions** in the **More** menu of a conversation's header, which
    opens the same text in a dialog with the three cards: **All projects**,
-   **For you** and **This project**. In settings, the third card,
-   **Each project**, only points here.
-2. Write the instructions and click **Save**.
+   **For you** and **This project**. In the settings, the
+   **Each project** tab lists your projects, with where each keeps its text: a click on
+   one leads here.
+2. Write the instructions and click **Save**. Text you have not saved waits while you
+   look at another page, until you reload Sillage.
 
 Only the project's owner can edit them. Members read them.
 
@@ -2805,8 +2823,9 @@ Sillage, do not have the library.
    (**Search in**): **My sources** (the sources already added) or,
    for an administrator, **Public directory · skills.sh** (the public directory, including
    repositories not added yet; at least two characters).
-3. Read a result's description, then click **Install…**. The dialog shows the
-   skill's files; choose the **Destination** and click **Install skill**.
+3. Read a result's description, then click **Install**. The dialog has the whole
+   description, and the skill's instructions when it comes from one of your sources; choose the
+   **Destination** and click **Install skill**.
 
 Installing from a repository adds it as a source, so the skill can be updated later. Only an
 administrator can add a source, so only an administrator installs from the public directory.
@@ -2821,12 +2840,16 @@ every CLI receives it, and the original stays where it is.
 
 Open a skill from the **Installed** tab. You edit its **Name** (also its
 folder name and its command), its **Description** and its instructions, then
-**Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too). Supporting files, such as scripts,
-references and assets, are listed under **Files**: create, upload or delete them.
-Agents read these only when they need them.
+**Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too, <kbd>⌘</kbd>+<kbd>S</kbd> on a Mac). Supporting
+files, such as scripts, references and assets, are listed beside the instructions (under
+**Files** on a phone): create, upload or delete them. On a computer you edit several of
+them and save once, for all. Agents read these only when they need them.
+
+If the `SKILL.md` of a skill is damaged, or its name no longer matches its folder, the list and the
+page of the skill say so and offer to repair it.
 
 The skill's actions menu offers **Disable** (the skill stays in the library but is not
-delivered), **Export (.zip)**, **Duplicate…**, **Move…**
+delivered; on a computer, the switch on its line in the list does it too), **Export (.zip)**, **Duplicate…**, **Move…**
 (for example from a project to the global library) and **Delete**. Open sessions
 follow changes to the library on their own, with no restart on your side: Antigravity and Copilot
 restart their process before the next turn, keeping the conversation. A note on the page warns when
@@ -2840,7 +2863,7 @@ skills by the project's owner.
 
 A skill installed from a source remembers where it came from. In the **Updates** tab,
 an administrator clicks **Check for updates**: Sillage lists the skills whose source has a newer version, and
-**Update available** marks them in the list. Click **Review** to compare, then
+a tag marks them in the list. Click **Review** to compare, then
 **Apply the update**, or tick several and update the selection. A skill you
 changed locally (**Modified locally**) is left out of bulk updates: review it on its own, since
 applying the update overwrites your changes. Imported files have no source and are updated by hand.
@@ -2911,7 +2934,7 @@ agent's context. A project's servers are on in all its conversations.
 
 1. Open **Settings › MCP servers** for a global server, or
    **Project settings › MCP** for a project server.
-2. Click **Declare a server**.
+2. Click **New server** (**Declare a server** on a phone).
 3. Give it a **Name**: letters, digits, hyphens and underscores. The CLI prefixes
    the server's tools with it.
 4. Choose the **Transport**:
@@ -3016,8 +3039,9 @@ administrator.
 4. Paste the **Value** and click **Save the secret**.
 
 Each stored secret lists the MCP servers that use it (**Not referenced by any MCP server** when none does) and
-the date it was updated. A secret is write-only: to fix a typo, write the whole value again under the
-same name. Deleting one makes the servers that reference it refuse to start, naming the missing
+the date it was updated. A secret is write-only: to fix a typo, write the whole value again with
+**Replace** (on a phone, add a secret of the same name). **Copy the reference**
+gives what to paste in a server. Deleting one makes the servers that reference it refuse to start, naming the missing
 secret.
 
 Values are encrypted at rest with a key stored next to the database, so a leaked copy of the database
@@ -3047,7 +3071,8 @@ You add one access per forge host.
 5. Paste the **Token**, a personal access token with the `repo` scope, and
    click **Save access**.
 
-The token is encrypted at rest. Without one, only public repositories clone and no push goes
+The token is encrypted at rest. When it expires, **Replace the token** puts a new one in
+its place; on a phone, add an access for the same host. Without one, only public repositories clone and no push goes
 through. Deleting an access (**Delete**) leaves the repositories already
 cloned where they are, but their fetches and pushes stop authenticating.
 
@@ -3144,7 +3169,7 @@ Cross-project reach is a related switch in the same project card, see
 
 1. Open **Settings › Agent tools** (administrators only).
 2. Turn each family on or off.
-3. For the browser family, the **Browser tools** group shows the engine found on the
+3. For the browser family, the **Agents’ browser** group (**Browser tools** on a phone) shows the engine found on the
    machine, with its version, and offers **Install** to download what is missing:
    Playwright MCP, and a Chromium of about 170 MB when no browser is found. When Sillage has a more
    recent Chromium to offer, or the browser found cannot run here, a button downloads one next to it:
@@ -3224,7 +3249,7 @@ do not need.
    **Your browser**.
 2. Sillage installs Playwright MCP (a few MB) by itself and reuses a Chrome, Chromium or Edge
    found on the machine. When there is none, an administrator downloads a Chromium (about 170 MB):
-   under **Browser tools** at the bottom of the same page, click
+   under **Agents’ browser** at the bottom of the same page, click
    **Install**, or click **Install Chromium (about 170 MB)** in a
    conversation's **Browser** tab. **Ready** appears once both
    parts are there. In a Docker container, the browser also needs
@@ -3253,7 +3278,7 @@ tab the agent works in carries its mark.
 1. Open **The panel › Browser**. While no browser is open, click
    **Open the browser**. The agent opens it itself when it first browses.
 2. Follow the agent. A tool call in the thread offers **Watch the browser**. While the agent
-   is at work, a line above the page says so and the page ignores your clicks.
+   is at work, a line under the page (above it on a phone) says so and the page ignores your clicks.
 3. To sign in, pass a bot check or fill something in, act on the page, or click
    **Take over** while the agent is at work. You have the hand: the agent's actions wait,
    and it is told why. It can still read the page.
@@ -3385,7 +3410,7 @@ needs fixing on the server, **Details** next to it names the version, the file o
 library at fault. The agent reads the same reason and can tell you. An administrator can fix these:
 
 - **The profile was last opened with a more recent browser.** An older one could erase its sign-ins,
-  so Sillage does not open it. Update the browser in **Browser tools**, under
+  so Sillage does not open it. Update the browser in **Agents’ browser**, under
   **Settings › Agent tools**.
 - **Another process uses the browser's data.** A browser was started on it outside Sillage: end that
   process on the server.
@@ -3465,32 +3490,30 @@ run. A check script can decide beforehand whether the run is needed at all.
 The host must be awake and Sillage running when a task is due. On Desktop, quitting the app or
 putting the computer to sleep means no runs.
 
-![The automations view of a project, with a weekly task and its run history](https://usesillage.dev/screenshots/schedule-light.webp)
+![The automations view of a project, with when each task runs, its last runs and the next one](https://usesillage.dev/screenshots/schedule-light.webp)
 
 ### Find an automation
 
 Open the project and choose **Automations** in its views bar. The page lists the
-project's tasks, with when each runs, its next and last run, and its limits. The sessions that
+project's tasks, with when each runs, its last five runs, its last and its next one. The sessions that
 runs open stay out of the project's session list: they are grouped under their task, in its run
 history.
 
 To see all your automations at once, open **Automations** in the rail: it waits in
 **More** until you pin it ([interface-tour](interface-tour.md#choose-what-stays-in-view)),
-and **All automations** on a project's page leads there too. Its column lists your
+and **All automations** on a project's page leads there too. The page lists your
 [personal automations](#personal-automations) under **Personal**, then every project's
-tasks under their project, with a dot for their state and when they run next; the page beside it
-shows their cards grouped the same way. A group's name, in the column or on the page, shows only
-its tasks, and the **All** filter brings the others back.
+tasks under their project. **Search automations**, keep those in one project, or only those that
+fail or are paused.
 
-Each task has its own page, with its run history open: choose it in the column, or search for its
-name in the command palette. Notifications about a task lead there as well.
+Each task has its own page, with its settings, its prompt and its runs: click its line, or search for
+its name in the command palette. Notifications about a task lead there as well.
 
 ### Create a task
 
 1. In **Automations**, click **New automation**. From the page of all your
-   automations, or the `+` of its column, first choose where it goes: a project, or
-   **Personal** for a task outside every project. The form names that place under
-   its title.
+   automations, first choose where it goes: a project, or
+   **Personal** for a task outside every project. The form names that place.
 2. Under **Starts**, choose **On a schedule**. The other
    choice, a webhook, is covered in [webhooks and issues](webhooks-and-issues.md).
 3. In the **Request** section, give it a **Name** and a
@@ -3505,20 +3528,20 @@ name in the command palette. Notifications about a task lead there as well.
      **Weekdays, 9:00**. It is read on the server's clock.
    - **Once**: a single date and time, which must be in the future.
 
-   A line shows the next run, so you can check it.
+   The next runs show below, so you can check them.
 5. In **Agent**, pick the CLI, model, effort and permission mode of the
    session.
-6. In **Safeguards**, set the **Maximum duration (min)** (30 minutes
-   by default, 24 hours at most) and what happens
-   **If the previous run is still going**: **skip** drops the run, and
-   **wait** starts it once the previous one is done.
-7. Click **Create the task**.
+6. In **Safeguards**, set how long a run may last (30 minutes
+   by default, 24 hours at most) and what happens when the previous run is still going: this one is
+   skipped, or starts once the previous one is done.
+7. Click **Create automation** (**Create the task** on a phone). While something is
+   missing, the foot of the form says what, and leads to it.
 
 > [!WARNING]
 > Nobody is there to answer a permission request: a run that asks waits until its maximum
 > duration. Pick a permission mode that fits what the task has to do on its own. An unattended
-> task can instead leave you a question to answer later, if you turn on
-> **The agent can ask you to decide** under **Safeguards**: see
+> task can instead leave you a question to answer later, if you let it
+> under **Safeguards**: see
 > [webhooks and issues](webhooks-and-issues.md#let-an-unattended-agent-ask-you).
 
 Sillage adds the run date and the previous run's date, link and last reply to each run, under
@@ -3536,8 +3559,8 @@ session, and selecting the task’s name shows the new cadence.
 ### Personal automations
 
 Some tasks belong to no project: a morning digest of your notes, a watch on a website, a reminder.
-Create them from **Automations** in the rail, with **New automation** or the `+` of its
-column, then **Personal**. A personal task works like any other, with these
+Create them from **Automations** in the rail, with **New automation**, then
+**Personal**. A personal task works like any other, with these
 differences:
 
 - It is yours alone. Nobody else sees it, administrators included, where a project's tasks are seen
@@ -3598,28 +3621,28 @@ failing test. A recurring watch then uses tokens only when it finds something.
    | 11 | Notify you with what the script prints (a title line, or JSON), no session |
    | Anything else | An error: nothing runs |
 
-4. Set the **Time limit (s)** (5 to 1800 seconds, 120 by default).
+4. Set its delay (5 to 1800 seconds, 120 by default).
 5. Click **Test**. It runs the script on the server, as written, without
    launching anything, on a copy of the saved state. The verdict is
    **Would wake the agent**, **Nothing to do**,
    **Would notify you, no session** or **Error: nothing would run**, with the output
    and errors.
 
-A task shows **· nothing to do** in its history for a run the check skipped, and
+A task's history says why the check skipped a run, and
 **Run without checking** starts one by hand regardless of the script.
 
 > [!NOTE]
-> A script an agent proposes does not run until you approve it. The task shows
-> **Awaiting approval**: click **Review and approve**, read the script, test it, then
+> A script an agent proposes does not run until you approve it. The task says
+> so in the list and on its page: click **Review and approve**, read the script, test it, then
 > click **Approve**. Until then runs are skipped, and if the agent changes the
 > script later, it needs your approval again. The script runs on the server with your account's
 > rights, outside any session.
 
 ### Follow a task and its runs
 
-Select a task’s name to see its schedule, limits and prompt. The strip shows up to 12 runs,
-with the newest on the right. Hover, focus or tap a segment to see the result and time of
-that run. Select the result to open the history.
+In the list, the bars show the last runs of a task, with the newest on the right. Point at one to see
+its result and its time; a failure also stands in words, with its date. Click the task to open its
+page: its settings, its prompt, and every run.
 
 The play button (**Run now**) starts a run by hand when none is in progress.
 Use the switch to pause or resume the task. Open **More** for the other actions.
@@ -3631,14 +3654,12 @@ Use the switch to pause or resume the task. Open **More** for the other actions.
 - For the task's creator, **Mute its notifications**, which keeps its runs going but stops
   what they send you (see [activity and notifications](activity-and-notifications.md)).
 
-Open the run history on a task card to see each run with its date, its state
-(**running**, **finished**, **failed**,
-**cut off**, **skipped**) and a link to the session it opened,
-where the result is. Runs started by hand are marked **· manual**.
+Each run of the history gives its date, how it went and why when it was skipped, cut or failed. Click
+one to open its session, where the result is. Runs started by hand are marked. The last twenty show
+first; **Show older ones** brings the others.
 
-If a model alias such as a CLI's default moves to a newer model between two runs, the history says
-so, because context size, effort levels and prices may differ. Edit the task to keep the earlier
-model.
+If a model alias such as a CLI's default moves to a newer model between two runs, the task says
+so, because context size, effort levels and prices may differ, and offers to keep the earlier model.
 
 > [!NOTE]
 > When a subscription limit stops a run, scheduled runs are reported rather than resumed
@@ -3675,7 +3696,7 @@ polls GitHub itself.
 2. Under **Starts**, choose **From a webhook**.
 3. Pick a **Template**: **Generic webhook**, or a preset for
    GitHub (an issue labelled "sillage", a "/sillage" comment, a new pull request, a failed CI run)
-   or GitLab. Give it a **Name** and a **Prompt**, then click
+   or GitLab. Give it a **Name**, then click
    **Create and configure**.
 4. On the automation page, under **Configuration**, open
    **Connection**. Give the service the **URL** and
@@ -3687,7 +3708,7 @@ polls GitHub itself.
    **Token in a header** (GitLab) or **None**. With none,
    anyone who gets the address can start sessions on the project: keep it for tests.
 
-**New address and secret** replaces the address and the secret; the old address stops working
+You can replace the address and the secret at any time in the same place; the old address stops working
 at once, so update the calling service.
 
 ### Decide which calls start a session
@@ -3704,9 +3725,8 @@ Under **Configuration**, the automation page has five sections:
 - **Prompt.** What each session receives. Quote the call with `{{payload.…}}` and the script's
   values with `{{vars.name}}`. Click a field in the test bench to insert it.
 - **Agent.** The CLI, model, effort and permissions of the session each call opens.
-- **Safeguards.** The session's **Maximum duration (min)**, what happens
-  **If the previous run is still going** (**skip** drops the call,
-  **wait** queues it, merging waiting calls about the same subject),
+- **Safeguards.** How long a session may last, what happens when one is still running (the call is
+  ignored, or waits its turn, and waiting calls about the same subject are merged),
   whether the agent may ask you a decision (see below), the **Subject** field,
   the **Delivery ID header** header (to ignore a call a service sends twice), and
   **Runs per hour before pausing** (10 by default). Past that limit the automation pauses itself and
@@ -3717,18 +3737,21 @@ Under **Configuration**, the automation page has five sections:
 
 ### Test before you rely on it
 
-Open the ****Test**** view of the automation. The
-**Test bench** takes an example call or a received one, and shows live what your
+The **Test bench** stands beside the settings on a wide screen, and under the
+****Test**** tab everywhere. It takes an example call or a received one, and shows live what your
 settings would do with it: the verdict, the first message the session would get, and the script's
 result. Nothing is launched. **Copy as curl** gives the command that sends the call for
 real, signature included, which may start a session.
 
-The ****History**** view is the **Log**: the last
+The ****Runs**** tab (**History** on a phone) keeps the last
 100 calls received, each with its verdict (**Launched**,
 **Filtered**, **Duplicate**,
 **Rejected**, **Circuit breaker** and others) and a link
 to the session it opened. **Run this call again for real** re-sends a received call, and
-**Try** loads it into the test bench.
+**Try it on the bench** loads it into the test bench.
+
+Changes are saved together, with **Save** at the top of the page or
+<kbd>Ctrl</kbd>+<kbd>S</kbd>.
 
 ### Maintain a GitHub repository's issues
 
@@ -3763,11 +3786,11 @@ A scheduled task, a webhook automation or GitHub maintenance runs with nobody wa
 allow it, the agent can request a decision: it asks without blocking, then resumes in its session
 once you answer. This is separate from a CLI's permission requests.
 
-1. Switch on **The agent can ask you to decide**: in the **Safeguards** section
-   of a scheduled task or of a webhook automation, or in the board's
-   **Maintenance** tab. Personal automations do not offer it: questions wait
-   in a project's Activity.
-2. Set the **Longest wait for an answer (hours)** (1 to 168). After that, the question's default choice
+1. Switch it on: **May ask you for a decision** (**The agent can ask you to decide** on a phone), in the
+   **Safeguards** section of a scheduled task or of a webhook automation, or
+   **The agent can ask you to decide** in the board's **Maintenance** tab. Personal
+   automations do not offer it: questions wait in a project's Activity.
+2. Set how long an answer is waited for (1 to 168 hours). After that, the question's default choice
    applies, or the agent is told nobody answered.
 
 The question reaches the account that owns the task or the board link, as a toast
@@ -3808,15 +3831,17 @@ Open **Settings › Git access** and add a github.com token. A classic token nee
 | **Mine** | Your open pull requests, with what holds each one back: conflicts, failed checks, requested changes. |
 | **All** | Every open pull request of your projects' repositories, and the two lists above. |
 
-Rows are grouped by project. **Search pull requests** finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; **Refresh from GitHub** asks again now.
+Rows are grouped by project; on a computer, the first two lists are grouped by what each pull request waits for. **Search pull requests** finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; **Refresh from GitHub** asks again now.
+
+On a computer, the column narrows the list to one project or repository. Once a pull request is open, it keeps the list beside it, to go on to the next one.
 
 A project whose `origin` is on GitHub also has a **Pull requests** view under its name, limited to its repository.
 
 ### Read and send a review
 
-1. Open a pull request. **Discussion** shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out at once.
+1. Open a pull request. **Discussion** shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out to GitHub at once, with their button or <kbd>Ctrl</kbd> <kbd>Enter</kbd> (<kbd>⌘</kbd> <kbd>Enter</kbd> on a Mac).
 2. Open **Files** and click a line to write a remark. Remarks others left on a line show under it.
-3. Your remarks stay on this device until you send them, even after a reload. The bottom bar counts them.
+3. Your remarks stay on this device until you send them, even after a reload. The **Finish my review** button counts them.
 4. Click **Finish my review**, add a message if you wish, then choose **Comment**, **Approve** or **Request changes**. GitHub wants a message for the last one.
 
 A review is attached to the commit you read. If new commits arrive meanwhile, Sillage refuses to approve them unread. A remark whose line has changed goes in the message instead.
@@ -3842,7 +3867,7 @@ To see the change run, or to have it corrected, click **Hand over to an agent** 
 
 1. Choose **Try it** to have the tests run and the change checked against its description, or **Prepare a fix** to have it corrected and committed on a local branch.
 2. Choose the CLI, model and permissions, and add an instruction if you like. A fix can take the remarks you have not sent yet; they stay in your review.
-3. Click **Start**. The session appears above the tabs and you can go on reading.
+3. Click **Start**. The session appears with the pull request's links (**In Sillage**, to the right of the discussion, on a computer; above the tabs on a phone) and you can go on reading.
 
 The agent works in a worktree on the pull request's commit, on a branch named `pr-482` for number 482, a fork's too. A later launch reuses that worktree if no session is working in it and it can hold the latest commit. The agent is told to publish nothing on GitHub without your agreement. All six CLIs and any agent your administrator added can do this. The repository must be a project in Sillage.
 
@@ -3851,7 +3876,7 @@ The agent works in a worktree on the pull request's commit, on a branch named `p
 
 ### Link it to a card
 
-**Link to a card**, above the tabs, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and **Link a pull request** does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.
+**Link to a card**, in the same place, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and **Link a pull request** does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.
 
 ### Merge your own
 
@@ -3918,7 +3943,7 @@ Automatic merging needs an open PR out of draft, a mergeable branch, all require
 ### Review a watch or pause it
 
 - Click the PR number above the conversation for **Last check**, the branch, checks and **Watch history**. Each wake shows the reason and a link in the thread.
-- Open **Automations › Watched PRs** for your watches across projects. Filter by state or project and choose **Watch details**. Alerts go to [Notifications](activity-and-notifications.md).
+- Open **Automations › Watched PRs** for your watches across projects, or the same tab in a project's automations. Filter by state or project and choose **Watch details**: the reason of a pause stands there with the way out. Alerts go to [Notifications](activity-and-notifications.md).
 - Use **Pause** or **Stop watching** to stop future interventions. An agent turn or GitHub merge already submitted can still finish. Closing or merging the PR ends the watch.
 - If Sillage pauses for missing access, changed branches, local edits or repeated unsuccessful attempts, check the reason, correct the problem, then click **Resume**. Sillage stops before a fourth consecutive automatic correction.
 - To pause every watch on your account and prevent new ones, turn off **Pull request monitoring** in **Settings › Features**. Turn it back on and resume the watches you want to keep.
@@ -3952,7 +3977,8 @@ projects:
 
 - **Needs input**: sessions blocked on a request, decisions to make, benchmark
   runs blocked on a request, and sessions a restart cut that you can resume. Answer from the conversation; the row leaves the list once handled.
-- **Running**: sessions that are working.
+- **Running**: sessions that are working. On a computer, the benchmarks at work have
+  their own heading right under it.
 - **Unread**: conversations that changed while you were elsewhere.
 - **Favorites** and your saved **Views**.
 
@@ -3968,15 +3994,23 @@ A scheduled task, a webhook automation or GitHub maintenance can ask you to deci
 unattended. The question shows as a toast (**Decision to make**) and as a row under
 **To decide** in Activity. Click **Answer**, pick a suggested
 answer or write your own, then **Send**. **Later** leaves it
-pending. The history icon of the Activity column (**All decisions**) opens the
+pending. Clicking an answer directly opens the same window with that answer already chosen: nothing
+leaves before **Send**. The history icon of the Activity column (**All decisions**) opens the
 **Decisions** page, with **Pending** and **All**
 (answered, expired, withdrawn). Setting them up is in [webhooks and issues](webhooks-and-issues.md#let-an-unattended-agent-ask-you).
 
 ### Read your notifications
 
 Choose **Notifications** in the rail. A notification is a message that needs no
-answer. Open one to read it, with its details, files the task attached and links to the session
-or the task (**Open the session**, **Open the task**). Some carry an
+answer. The page lists them day by day. On a computer, its tabs sort them
+(**All**, **Unread**,
+**Messages**, **Alerts**) and the column says who speaks:
+**Everything that comes in**, Sillage, then each task, session or browser profile. Choose one to keep
+its messages only.
+
+Nothing opens by itself. Open a notification to read it, with its details, files the task attached and
+links to the session or the task (**Open the session**,
+**Open the task**); it shows beside the list, and <kbd>Escape</kbd> closes it. Some carry an
 action button, such as **Update** or **Run again**.
 
 - **Mark all as read** clears the unread count.
@@ -4020,8 +4054,8 @@ no push: it keeps toasts and the sounds above.
 1. Open Sillage over HTTPS. On iPhone and iPad, add it to the Home Screen first, then open it
    from its icon.
 2. Open **Settings › Notifications**, tab
-   **Devices**, click **Turn on on this device**, then accept the browser's
-   permission request.
+   **Devices**, click **Turn on on this device** (**Turn on** on a computer), then
+   accept the browser's permission request.
 3. On the **Alerts** tab, each kind has two switches, for all your
    devices: **In Sillage** for a toast while Sillage is open in front of you, and
    **Devices** for a notification on your subscribed devices. For example
@@ -4070,7 +4104,9 @@ the app.
 2. Click **Create a key**. The same token serves a script and an MCP client.
 3. Give it a **Name**: what uses it. The name is shown on the tasks it
    launches.
-4. Tick the **Allowed actions**. All but the project creation and the unattended scope
+4. Choose its **Lifetime**: **Until revoked**, or an expiry of 30,
+   90 or 365 days.
+5. Tick the **Allowed actions**. All but the project creation and the unattended scope
    are ticked at first:
 
    | Scope | Allows |
@@ -4082,20 +4118,18 @@ the app.
    | **Run without approval** | Allow a configuration without guardrails |
    | **Project tools** | Project tools: history, board, memory, instructions, worktrees, scheduling, session launches, through REST and MCP |
 
-5. Under **Projects**, set **Project access** to
+6. Set **Project access** to
    **Every project** (every project you can see) or **Only selected projects**.
    A token restricted this way cannot create projects, and reaches less if it leaks.
-6. Choose its **Lifetime**: **Until revoked**, or an expiry of 30,
-   90 or 365 days.
-7. Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
-   per session (Claude only, **Maximum budget per session (USD)**), and, under
-   **Defaults for new sessions**, the CLI, model, effort and **Permissions** used
-   when the client omits a choice. The [agents an administrator added](added-agents.md) are apart,
-   under **Other agents**, and off at first.
-8. When the token can launch sessions, optionally open **Webhook URL**: the address is
-   called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
+7. Under **Allowed CLIs, models and effort**, set what sessions it launches may use. The
+   [agents an administrator added](added-agents.md) are apart, under **Other agents**, and off
+   at first.
+8. When the token can launch sessions, open **Permissions, defaults, budget, webhook** for the rest: the CLI, model, effort
+   and **Permissions** used when the client omits a choice, an optional budget cap per
+   session (Claude only, **Maximum budget per session (USD)**) and a **Webhook URL**. That
+   address is called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
    at creation.
-9. Click **Create the token** and copy the token now. Only its fingerprint is stored, so
+9. Click **Create the key** (**Create the token** on a phone) and copy the token now. Only its fingerprint is stored, so
    it cannot be shown again.
 
 **Edit permissions** changes a token's permissions and defaults without replacing the
@@ -4146,9 +4180,9 @@ This is the reverse of [connecting MCP servers](mcp-servers.md): an agent elsewh
 its server. Tools are filtered by the token's scopes and restricted to its projects.
 
 **Over HTTP**, for a client on another machine. Under **Settings › API & MCP**,
-**How to connect an MCP client** shows the three settings any client needs: the transport
+**Connect a client** (**How to connect an MCP client** on a phone) shows the three settings any client needs: the transport
 (streamable HTTP, not stdio or SSE), the URL, `https://<your-address>/api/v1/mcp`, and the
-authentication, an `Authorization: Bearer <token>` header. For Claude Code:
+authentication, an `Authorization: Bearer <token>` header. On a computer, choose your client to get its lines ready to copy. For Claude Code:
 
 ```bash
 claude mcp add --transport http sillage https://<your-address>/api/v1/mcp \
@@ -4227,23 +4261,24 @@ Keeping the figures current costs nothing. Claude Code and Codex sessions report
 account as they work, and the wall reads the CLIs' sign-ins and the Codex, Grok, Copilot and
 Antigravity accounts by itself, at most every few minutes while it is open. A Claude subscription
 added with a token is the exception: reading it takes a short model turn on that same quota, so the
-wall never reads it unasked. Its gauge shows a dash until a session runs on it, or until you click
-it.
+wall never reads it unasked. It says **Not read yet** (a dash on a phone) until a
+session runs on it, or until you click it.
 
 **Display › Indicators** chooses what the band shows and in which order:
 **Subscription quotas**, **Today**, and the machine's
 **Memory** and **Disk**, which lead to
 **Resources**. Gauges take the **Bar**, **Ring**
 or **Text** format, and quotas show the **Most used** window
-or **All**. On a phone the band shows what fits; tap it for the full list. With
-everything switched off, the band goes away.
+or **All**. The band shows what fits on its line: click the figure at its end
+(tap the band on a phone) for the rest. With everything switched off, the band goes away.
 
 ### Read a tile
 
 A tile is a small conversation: its project with its logo, its worktree, its CLI and title, the last
 thing you asked, the end of the answer and, at the bottom, what the session is doing and since when. A session that waits on
-you shows its request (**Waiting for you**); **Answer** opens a decision it asked
-for.
+you shows its request (**Waiting for you**). A decision it asked for shows its answers too: click
+one, and its window opens with that answer chosen; nothing is sent before
+**Send**. On a phone, **Answer** opens it.
 
 A line under the tile adds what you want to know of every session: at first its
 **Model**, **Account**, **Cost** and
@@ -4272,8 +4307,9 @@ question, write, change the model.
 - **Open as a full page** leaves the wall for the session's own page.
 - On a phone the session opens as a page of its own, and the arrow at the top left returns to the wall.
 
-Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, and in a saved view
-<kbd>/</kbd> goes to the query.
+Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, <kbd>Ctrl</kbd>
+<kbd>J</kbd> (<kbd>Cmd</kbd> <kbd>J</kbd> on a Mac) goes to the next one waiting for you, and in a
+saved view <kbd>/</kbd> goes to the query.
 
 ### Filter with a query
 
@@ -4405,14 +4441,16 @@ no variant learns from another. Costs multiply: variants times runs per variant.
 ### Launch a benchmark
 
 1. Choose **Benchmarks** in the rail (in its **More** menu unless you keep it in
-   view), then **New benchmark**.
+   view). The page lists your benchmarks and finds them by name, prompt or variant.
+   Click **New benchmark**.
 2. Give it a **Name** and write the **Prompt**: the same request
    every variant receives. Say what to produce and where.
 3. Optionally add **Starting files**: files every run receives with the prompt, as
    attachments of its first message. Pictures, such as a reference image, show under the prompt
    on the benchmark's page.
-4. Under **Variants**, add one row per configuration to compare: the CLI, the
-   model and the effort. Vary one thing at a time to read the result.
+4. Under **Variants**, add one variant per configuration to compare: the CLI, the
+   model and the effort. Click a variant to set or name it. Vary one thing at a time to read the
+   result.
    **Add models** adds several models at once, and **Presets**
    loads or saves a lineup. Drag variants to order them, or sort them by price, effort or CLI. A
    launch takes up to 12 variants, a benchmark holds up to 24.
@@ -4423,6 +4461,9 @@ no variant learns from another. Costs multiply: variants times runs per variant.
    exit code 0 means it passed, anything else that it failed. The final answer is in the file named
    by `SILLAGE_RESPONSE_FILE`.
 7. Click **Launch the benchmark**.
+
+You can leave the form to read a session or another benchmark: what you wrote is there when you come
+back, until you reload Sillage. On a computer, **Start over** empties it.
 
 > [!NOTE]
 > Runs are unattended. A permission mode that asks blocks the run until you answer in its
@@ -4442,31 +4483,33 @@ comparisons, and optionally the prompt and the check script.
 
 ### Read the results
 
-The benchmark's page has tabs:
+On a computer, the benchmark's page opens on **Compare** as soon as one run is
+over. Its tabs:
 
 - **Measurements**: a table with, for each variant, the median over its successful
   runs of **Duration**, **First text**, tokens in and out,
   cache reads and writes, **Cost**, tool calls, tool errors and characters, and
   the check's pass rate. A dash means the CLI reported nothing, not zero. Cost is the API
   equivalent from public prices: on a subscription it is not a charge. Sort by any measure.
-- **Chart**: one measure at a time across the variants: bars for the median, dots
-  for the individual runs.
-- History, which appears after **Rerun**: the earlier runs of the same benchmark.
+- **Chart**: one chart per measure, with every variant: bars for the median, dots
+  for the individual runs. On a phone, one measure at a time.
+- **History**, which appears after **Rerun**: the earlier runs of the same benchmark.
   **Rerun** launches the benchmark again as it was, same prompt, files, script and
   variants, so you can see how a new CLI release changes the result.
 - **Compare**, once there are two variants or more: pick two to four variants and
-  compare them measure by measure against a baseline, with the winner of each measure. **Save the comparison** keeps a
-  comparison with the benchmark: the shared page features it and the slideshow gives it a slide.
-  A benchmark keeps up to 8.
+  compare them measure by measure against a baseline, with the winner of each measure. The keys
+  above the columns add or remove a variant, and a column's menu makes it the baseline.
+  **Save the comparison** keeps a comparison with the benchmark: the shared page features it
+  and the slideshow gives it a slide. A benchmark keeps up to 8.
 
-**Export the results** downloads the results, **Measurements as CSV** or
-**Everything as JSON**. **Add a variant, for a model that came out since** adds a variant to a benchmark that
+In **More**, **Measurements as CSV** and **Everything as JSON** download the
+results. **Add a variant, for a model that came out since** adds a variant to a benchmark that
 exists, for a model that came out since: its runs are marked with the date they were added, since
 they may have run on another CLI release. **New benchmark from this one** starts a new benchmark from
 this one.
 
-Under the prompt, one line sums up how the benchmark runs. Beside it, **Variants**
-reorders, renames or removes variants, and **Settings** changes the runs per
+**Prompt and settings** recalls what was asked and how the benchmark runs (on a phone, at the top of
+**Measurements**). From there, **Variants** reorders, renames or removes variants, and **Settings** changes the runs per
 variant, the parallel runs and the maximum duration: more runs per variant queue new ones, even on a
 finished benchmark.
 
@@ -4629,11 +4672,11 @@ On first sign-in, the person goes through their own first run. It opens on **You
 
 ### Edit, promote or delete an account
 
-The list **Accounts on this instance** shows each account's role, how many projects, conversations and open sessions it has.
+The list **Accounts on this instance** shows each account's role, how many projects, conversations and open sessions it has. On a computer, the actions are in the menu at the end of its line.
 
 - **Edit** changes the display name, the username or sets a new password. A new password closes all the account's sessions.
-- **Make admin** or **Remove role** changes the role. You cannot remove your own role, and the last administrator cannot lose theirs: remove it from another administrator account.
-- **Delete** removes an account. It is refused while the account still owns projects or conversations, and you cannot delete yourself.
+- The same menu gives or removes the administrator role (**Make admin** and **Remove role** on a phone). You cannot remove your own role, and the last administrator cannot lose theirs: remove it from another administrator account.
+- **Delete** removes an account. While the account still owns projects or conversations, Sillage says what they are instead, and you cannot delete yourself.
 
 ### Change your own profile and password
 
@@ -4679,7 +4722,7 @@ Open **Settings › General**.
 
 ### Appearance
 
-Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Reading**, **Fonts**, **Animations**, **Code** and **Agent**. Your visual choices follow your account on all your devices.
+Open **Settings › Appearance**. Six tabs split the page: **Interface**, **Reading**, **Fonts**, **Animations**, **Code** and **Agent**. Your visual choices follow your account on all your devices. On a computer, one preview stays beside the settings, whichever tab you are in: the list of sessions and a short conversation, in your colours.
 
 #### From the rail
 
@@ -4689,12 +4732,12 @@ On a phone, the entry is in **More**, or in the bar at the bottom when you keep 
 
 #### Interface: theme and session list
 
-- **Theme.** **Theme and colors** offers **Light**, **Dark** and **High contrast dark**. For the light and dark themes, pick a colour preset, or open **Fine-tune colors** to set the **Hue** (it drives surfaces and the accent), the **Tint** and the **Brightness**. The high contrast theme is neutral by design: only brightness changes it.
-- **Session list.** **Session list** chooses what each session shows in the navigation column. Pick one of nine presets: **Minimal**, **Standard** (the default), **Status in words**, **Model and account**, **Git**, **Usage**, **Organization**, **Last message** and **Complete**. A preview shows your latest sessions as the list will display them.
+- **Theme.** **Theme and colors** offers **Light**, **Dark** and **High contrast dark**. For the light and dark themes, pick an **Ambience** under **Colours**, or set the **Hue** (it drives surfaces and the accent), the **Tint** and the **Brightness** yourself. On a phone, these three are under **Fine-tune colors**. The high contrast theme is neutral by design: only brightness changes it.
+- **Session list.** **Session list** chooses what each session shows in the navigation column. Pick one of nine presets: **Minimal**, **Standard** (the default), **Status in words**, **Model and account**, **Git**, **Usage**, **Organization**, **Last message** and **Complete**. The preview shows what each one gives.
 
 #### Reading: width and comfort
 
-**Reading comfort** sets the **Conversation width** (the maximum width of messages and the composer), the **Text size**, the **Line height**, the **Text softness** and the **Message contrast**. A live preview sits beside the controls.
+This tab sets the **Conversation width** (the maximum width of messages and the composer), the **Text size**, the **Line height**, the **Text softness** and the **Message contrast**. **Reset** appears once one of them has moved.
 
 Focus mode hides the navigation and secondary controls and keeps the conversation, the composer and temporary file panels. Use the **Enter focus mode** button at the right of a conversation's header, or the command palette. **Exit focus mode** restores the previous layout with your draft and reading position.
 
@@ -4731,9 +4774,9 @@ The radio switch of the rail, in its **More** menu unless you keep it in view, p
 
 News is off until you turn it on. Open **Settings › News**:
 
-1. Switch on **Show news during turns**. One headline shows every 12 seconds while a turn runs, and pauses when you hover it or focus it with the keyboard.
-2. Under **Add an RSS or Atom feed**, paste the public address of an RSS or Atom feed, check it with **Test feed**, then click **Add source**. You can have up to 20 sources, on any topic.
-3. Turn individual sources on or off, or remove them, in **Sources**.
+1. In the **Sources** tab, switch on **Show during turns**. One headline shows every 12 seconds while a turn runs, and pauses when you hover it or focus it with the keyboard.
+2. Click **Add a source**, paste the public address of an RSS or Atom feed, check it with **Test feed**, then add it with **Add source**. You can have up to 20 sources, on any topic.
+3. Turn a source on or off with its switch, or remove it, in the same tab.
 
 Enabled sources are checked hourly while news is on, and **Recent articles** lists articles from the last 30 days. On a headline, **Pause news** and **Next article** control the rotation, and **Hide for this turn** hides the news for the current turn.
 
@@ -4757,7 +4800,7 @@ Until you flip a switch, the profile you give in the [welcome conversation](gett
 ### Change your profile
 
 1. Open **Settings › Features**.
-2. Choose another **Profile** at the top of the page.
+2. Choose another **Profile** in the page's bar (at the top of the page on a phone).
 
 The switches you never flipped follow it at once. **I'm not technical** also keeps new conversations and the composer simple, and shows [tool activity](tool-activity.md) and reasoning in their simplest form; a choice made in [appearance](appearance-and-preferences.md) stays.
 
@@ -4773,7 +4816,7 @@ When a feature your profile left out would help with what you ask, the agent can
 2. Pick a tab: **Spaces**, **Conversations**, **Projects** or **Background**.
 3. Flip the switch on the feature's line.
 
-The sliders icon on a line opens the feature's own settings, which stay in **Settings** while the feature is off. Where those settings are yours (voice, radio, news, Git access, your browser, notifications, usage limits), their page carries the same switch.
+The settings icon on a line opens the feature's own settings, which stay in **Settings** while the feature is off. Where those settings are yours (voice, radio, news, Git access, your browser, notifications, usage limits), their page carries the same switch.
 
 ### What a switch removes
 
@@ -4833,7 +4876,7 @@ Both settings pages apply to the whole instance, so only administrators see them
 
 Open **Settings › Storage**.
 
-- **Database** shows the size of the database file, and the disk it lives on shows how much space is free. The figure turns red when free space falls below the margin Sillage keeps.
+- **Database** shows the size of the database file, beside the free space of the disk it lives on and what the **Archives** weigh once measured. A warning sign joins the free space when it falls below the margin Sillage keeps.
 - Click **Measure the content** to see what fills the database: **Images**, **CLI raw data**, **Tool results** and **Messages**. Hover a label for what it holds. Measuring can take a moment on a large database.
 - **Heaviest sessions** lists the five heaviest sessions, each a link to the conversation.
 
@@ -4842,11 +4885,11 @@ Open **Settings › Storage**.
 The page holds one line per action, each with the space it would give back.
 
 - ****Images out of the database**.** Automatic. Each image becomes a file, kept once even if several sessions show it, and threads look the same. It waits when the disk is short of space and starts again once enough is free.
-- ****Lighten archives**.** Choose a delay: **Never**, **When archived**, or after 30 or 90 days. Archived sessions keep their messages and the beginning of each tool result; the full results and the CLI's raw data are removed. Exact diffs and forks of those sessions are lost. Click **Apply now** to apply the rule to what is already archived. Off by default.
-- ****Delete archives**.** Choose **Never**, or after 90 days, 180 days or a year. Archived sessions are erased for good. Cards, worktrees and project files are kept. Off by default.
+- ****Lighten archives**.** Choose a delay: **Never**, **When archived**, or after 30 or 90 days. Archived sessions keep their messages and the beginning of each tool result; the full results and the CLI's raw data are removed. Exact diffs and forks of those sessions are lost. The row says how many sessions the next nightly pass touches; **Apply now** does it at once, after asking you. Off by default.
+- ****Delete archives**.** Choose **Never**, or after 90 days, 180 days or a year. Archived sessions are erased for good. When some are already that old, Sillage tells you how many and asks before it turns the rule on. Cards, worktrees and project files are kept. Off by default.
 - ****Compact the database**.** SQLite keeps freed space inside its file. Compacting once shrinks the file and switches it to automatic mode: from then on, freed space goes back to the disk every night (new installations start in this mode). In the dialog, choose where Sillage writes a temporary copy of the database, which needs room for the copy, and when to run it: **When calm** or **Now**. Sillage restarts, copies the database and replaces the original only once the copy checks out. Where Sillage cannot restart itself, as on Desktop, the compaction runs at the next launch instead. Keep a backup anyway if you pick a location marked **memory**: a machine stop during the copy would need it.
 
-Under **Alert: database size** and **Alert: disk almost full**, choose when administrators are notified, at most once a day: when the database passes a size, and when the disk nears full.
+Under **Alerts**, choose when administrators are notified, at most once a day: when the database passes a size, and when the disk nears full.
 
 ### Archive conversations
 
@@ -4854,9 +4897,9 @@ Archived conversations leave the main lists and keep their links. Anyone can arc
 
 Sillage can also archive idle conversations for the whole instance. Open **Settings › Archiving**:
 
-1. Set **Days of inactivity before filing**. The default is 14 days; 0 turns automatic archiving off (archiving by hand still works).
-2. Choose **When the pass runs**: a preset (**Every hour**, **Early morning**, **Midday**, **Monday morning**) or a cron expression. The default is every day at 04:45. The next runs show beneath, on your device's clock.
-3. Click **Run now** to run a pass immediately.
+1. **Archive inactive conversations** turns automatic archiving on or off (archiving by hand works either way). **After** sets how many days of inactivity it waits for: 14 by default.
+2. Choose **When the pass runs**: a preset (**Every hour**, **Early morning**, **Midday**, **Monday morning**) or a cron expression. The default is every day at 04:45. The next pass shows beneath, on your device's clock. Save your changes.
+3. **Archive now** runs a pass immediately, by the same rules.
 
 A conversation is only filed once its owner has read it through, and never while it is running, waiting on an answer, or still carrying background work. Favorites are archived like any other conversation and stay listed under the favorites in **Activity**.
 
@@ -4887,7 +4930,7 @@ Sillage tells you when a new version is out, updates itself where it can, and sh
 
 ### See your version and check for updates
 
-Open **Settings › About**. The **Version** group shows the **Installed** version, the **Latest released** one and the build date. Administrators can click **Check now**. When a newer release exists, **Update available** shows up, a dot marks **About** in the list of settings and, for administrators, **Settings** in the rail. On Desktop, the rail's dot waits until the new version is downloaded and ready.
+Open **Settings › About**. The top of the page gives your version, whether a newer one exists, and the build date. Administrators can click **Check now**. When a newer release exists, the page names it with the button that brings it, a dot marks **About** in the list of settings and, for administrators, **Settings** in the rail. On Desktop, the rail's dot waits until the new version is downloaded and ready.
 
 On Server, Sillage checks every hour. Administrators receive one notification per new version; for a script or macOS install, it has a button leading to the update.
 
@@ -4895,7 +4938,7 @@ On Server, Sillage checks every hour. Administrators receive one notification pe
 
 How you update depends on how Sillage was installed. **Settings › About** knows which, and shows the right action.
 
-- **Script or macOS install**: an administrator clicks the button named "Update to <version>" and confirms with **Update**. Sillage downloads and switches to the new version, then restarts; the page reloads itself once the new version answers. The dialog tells you how many sessions are working right now. Running conversations are interrupted, then [resume by themselves](#after-a-restart-or-a-crash), and the service is unavailable for a few seconds. If it fails, the page shows the log and **Retry**. Re-running the install script works too.
+- **Script or macOS install**: an administrator clicks **Update** (the button named "Update to <version>" on a phone) and confirms. Sillage downloads and switches to the new version, then restarts; the page reloads itself once the new version answers. The dialog tells you how many sessions are working right now. Running conversations are interrupted, then [resume by themselves](#after-a-restart-or-a-crash), and the service is unavailable for a few seconds. If it fails, the page shows the log and **Retry**. Re-running the install script works too.
 - **Docker**: the page shows the pull command, `docker pull ghcr.io/marlburrow/sillage:<version>`; pull the new image, then recreate the container.
 - **Kubernetes**: the chart runs the same image, so the page shows the Docker instructions. Upgrade the chart instead, with `helm upgrade sillage ./deploy/helm/sillage --reuse-values --set image.tag=<version>`. Migrations run at startup.
 - **Other installs** (a checkout, a manual layout): get the new version from GitHub. The page says so.
@@ -4934,11 +4977,11 @@ Scheduled runs, benchmark runs and tasks started through the API are not resumed
 
 ### Reload an open page
 
-On Server, after an update, a page you left open still runs the previous version. A card says **Sillage has been updated** with **Reload**; **Later** folds it to a pill. An unsent message survives the reload. On a phone or a tablet, the page switches to the new version by itself while Sillage is in the background and nothing is in progress; the card only shows if no such moment comes.
+On Server, after an update, a page you left open still runs the previous version. A card says **Sillage has been updated** with **Reload**; **Later** folds it to one line. An unsent message survives the reload. On a phone or a tablet, the page switches to the new version by itself while Sillage is in the background and nothing is in progress; the card only shows if no such moment comes.
 
 ### Read what a version brings
 
-**Settings › Release notes** lists recent versions, most recent first. Versions newer than yours and the installed one open in full; older ones fold to their first sentence. When a newer version exists, a card at the top has **Go to update**, leading to **Settings › About**. **Older versions on GitHub** leads to GitHub. The notes themselves are published in English.
+**Settings › Release notes** lists recent versions, most recent first. Versions newer than yours and the installed one open in full; older ones fold to their first sentence. When a newer version exists, a notice at the top has **Go to update**, leading to **Settings › About**. **Older versions on GitHub** leads to GitHub. The notes themselves are published in English.
 
 After an update, the first time you open the new version, Sillage shows a **What’s new** window with its highlights, in your language. A patch release without highlights only shows a toast, **Update installed**, with **See the notes**. On the release notes page you can reopen the window with the "See what's new in <version>" button and switch it off with **Show what’s new after an update**.
 

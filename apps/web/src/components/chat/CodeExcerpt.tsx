@@ -5,6 +5,7 @@ import { lineTarget, type RevealTarget } from '../../lib/editor-reveal'
 import { splitLines, useCurrentFileText, useMessageTurn, useTurnFileText } from '../../lib/file-excerpt'
 import { useTranslate } from '../../lib/i18n'
 import { decodeScope, type WorkspaceScope } from '../../lib/workspace-scope'
+import { cx } from '../ui/cx'
 import { Hint } from '../ui/InfoHint'
 import { ToolbarButton } from './CodeBlock'
 import { ExcerptLines, excerptHeight } from './ExcerptLines'
@@ -79,7 +80,7 @@ export function CodeExcerpt({ scope, path, spec, onOpen }: {
         ) : null}
         {range ? (
           <ToolbarButton label={copyState === 'failed' ? t('code.copy.failed') : t('code.copy')} onClick={() => copy(range.join('\n'))}>
-            {copyState === 'copied' ? <Check size={13} className="text-positive" /> : <Copy size={13} className={copyState === 'failed' ? 'text-critical' : undefined} />}
+            {copyState === 'copied' ? <Check size={13} className="text-positive roomy:size-3.5" /> : <Copy size={13} className={cx('roomy:size-3.5', copyState === 'failed' && 'text-critical')} />}
           </ToolbarButton>
         ) : null}
       </div>

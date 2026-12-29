@@ -1,7 +1,7 @@
 import { translator } from './harness.mjs'
 
 /**
- * Conversation actions wherever the account keeps them: a button in the toolbar, or a row of its
+ * Conversation actions wherever the account keeps them: a key of the page's bar, or a row of its
  * « More » menu; on a phone, a button of the session's line, or a tile of its sheet. Checks about an
  * action rather than about the toolbar go through here, so moving a button between the bar and the
  * menu breaks none of them. `toolbars-ui-check.mjs` checks the toolbar itself, and
@@ -10,7 +10,7 @@ import { translator } from './harness.mjs'
  *   await (await toolbarAction(page, t('export.title'))).click()
  */
 
-/** Under its picture a tile has a word where the toolbar has a sentence: both carry the tool's key. */
+/** A key of the bar, its row in « More » and a phone's tile name a tool each their own way, or by its state: all carry its key. */
 const TOOL_LABELS = {
   'find': 'conversation.search',
   'side-question': 'conversation.aside.open',
@@ -28,11 +28,13 @@ const TOOL_LABELS = {
   'move': 'conversation.move.title',
 }
 
-function toolNamed(name) {
+function keyNamed(name) {
   const key = Object.keys(TOOL_LABELS).find((key) => ['fr', 'en'].some((locale) => translator(locale)(TOOL_LABELS[key]) === name))
   if (!key) throw new Error(`No conversation tool is called « ${name} »`)
-  return `[data-tool="${key}"]`
+  return key
 }
+
+const toolNamed = (name) => `[data-tool="${keyNamed(name)}"]`
 
 /** The session's line of a phone, or null when the page has the toolbar of a larger screen. */
 async function sessionLine(page, within) {
@@ -48,6 +50,14 @@ async function openSessionSheet(page, line) {
   return sheet
 }
 
+async function moreEntry(page, bar, name) {
+  await bar.locator('[data-toolbar-more]').click()
+  const menu = page.getByRole('menu')
+  await menu.waitFor()
+  // A pinned key the bar had no room for is in there under its name alone.
+  return menu.locator(`[data-more-entry="${keyNamed(name)}"]`).or(menu.getByRole('menuitem', { name, exact: true }))
+}
+
 /** The action's button, or its menu row with the menu opened for it. `within` scopes to one header. */
 export async function toolbarAction(page, name, { within = page } = {}) {
   const line = await sessionLine(page, within)
@@ -56,12 +66,11 @@ export async function toolbarAction(page, name, { within = page } = {}) {
     return await shown.count() > 0 ? shown : (await openSessionSheet(page, line)).locator(toolNamed(name))
   }
   const bar = within.locator('[data-conversation-toolbar]').first()
-  const pinned = bar.locator(`button[aria-label="${name}"]`)
+  const pinned = bar.locator(`[data-key="${keyNamed(name)}"]:visible`)
   if (await pinned.count() > 0) return pinned.first()
-  await bar.locator('[data-toolbar-more]').click()
-  const menu = page.locator('[data-more-menu]')
-  await menu.waitFor()
-  return menu.getByRole('menuitem', { name, exact: true })
+  const entry = await moreEntry(page, bar, name)
+  await entry.waitFor()
+  return entry
 }
 
 /** Whether the conversation offers the action at all, pinned or in « More »; leaves the menu closed. */
@@ -76,13 +85,10 @@ export async function hasToolbarAction(page, name, { within = page } = {}) {
     return found
   }
   const bar = within.locator('[data-conversation-toolbar]').first()
-  if (await bar.locator(`button[aria-label="${name}"]`).count() > 0) return true
-  await bar.locator('[data-toolbar-more]').click()
-  const menu = page.locator('[data-more-menu]')
-  await menu.waitFor()
-  const found = await menu.getByRole('menuitem', { name, exact: true }).count() > 0
+  if (await bar.locator(`[data-key="${keyNamed(name)}"]:visible`).count() > 0) return true
+  const found = await (await moreEntry(page, bar, name)).count() > 0
   await page.keyboard.press('Escape')
-  await menu.waitFor({ state: 'hidden' })
+  await page.getByRole('menu').waitFor({ state: 'hidden' })
   return found
 }
 

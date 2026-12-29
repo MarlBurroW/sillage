@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowUp, Check, Copy, MessageCircleQuestion, Quote, Square, X } from 'lucide-react'
+import { ArrowUp, Check, Copy, Loader2, MessageCircleQuestion, Quote, Square, X } from 'lucide-react'
 import type { SideExchange } from '@sillage/protocol'
 import { askSideQuestion } from '../../lib/conversations'
 import { useCopy } from '../../lib/clipboard'
 import { prefillComposer } from '../../lib/composer-ref'
 import { useTranslate } from '../../lib/i18n'
-import { keepTyping, returnSends } from '../../lib/viewport'
-import { IconButton, cx } from '../ui'
+import { useKeptText } from '../../lib/kept-text'
+import { keepTyping, returnSends, usePhoneLayout } from '../../lib/viewport'
+import { Button, IconButton, cx } from '../ui'
 import { InfoHint } from '../ui/InfoHint'
 import { Markdown } from './Markdown'
 
@@ -22,12 +23,13 @@ interface Exchange {
  * A side question (the CLIs' `/btw`) asked above the composer, beside the thread rather than in
  * it: the answer never enters the conversation. Exchanges live only while the panel is open, like
  * the CLIs' own; each follow-up sends the earlier ones back, since no CLI keeps them. Closing
- * cancels a question still being answered.
+ * cancels a question still being answered, and keeps one not asked yet.
  */
 export function SideQuestionPanel({ conversationId, onClose }: { conversationId: string; onClose: () => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const [exchanges, setExchanges] = useState<Exchange[]>([])
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useKeptText(`aside:${conversationId}`)
   const pending = useRef<AbortController | null>(null)
   const nextId = useRef(0)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -85,6 +87,33 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
     }
   }
 
+  if (!phone) {
+    // Over the end of the thread and beside it, not a window: one reads what the question is about while it answers, and every key of the page still goes where it did.
+    return (
+      <section aria-label={t('conversation.aside.title')} data-side-question className="aside"
+        onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); onClose() } }}>
+        <header>
+          <h2>{t('conversation.aside.title')}</h2>
+          <InfoHint label={t('conversation.aside.title')}>{t('conversation.aside.hint')}</InfoHint>
+          <span className="flex-1" />
+          <IconButton label={t('conversation.aside.close')} size="sm" onClick={onClose}><X size={16} /></IconButton>
+        </header>
+        {exchanges.length > 0 ? (
+          <div ref={list} role="log" aria-live="polite" className="aside-said">
+            {exchanges.map((exchange) => <Answered key={exchange.id} exchange={exchange} />)}
+          </div>
+        ) : null}
+        <form onSubmit={ask}>
+          <textarea ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} rows={1} maxLength={4000}
+            placeholder={t('conversation.aside.placeholder')} aria-label={t('conversation.aside.placeholder')} />
+          {/* Distinct keys, as below. */}
+          {asking ? <Button key="stop" size="sm" onMouseDown={keepTyping} onClick={() => pending.current?.abort()}>{t('conversation.aside.stop')}</Button>
+            : <Button key="send" size="sm" type="submit" disabled={!draft.trim()} onMouseDown={keepTyping}>{t('conversation.aside.send')}</Button>}
+        </form>
+      </section>
+    )
+  }
+
   return (
     <section
       aria-label={t('conversation.aside.title')}
@@ -139,6 +168,26 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
         )}
       </form>
     </section>
+  )
+}
+
+function Answered({ exchange: { question, answer, error } }: { exchange: Exchange }) {
+  const t = useTranslate()
+  const { state, copy } = useCopy()
+  return (
+    <div className="aside-turn">
+      <p className="aside-asked">{question}</p>
+      {error ? <p role="alert" className="text-critical">{error}</p>
+        : answer === null ? <p role="status" className="flex items-center gap-1.5 text-ink-faint"><Loader2 size={13} className="animate-spin roomy:size-3.5" />{t('conversation.aside.thinking')}</p>
+        : answer.trim() === '' ? <p className="text-ink-faint">{t('conversation.aside.empty')}</p>
+        : <>
+          <Markdown text={answer} />
+          <div className="aside-keys">
+            <Button variant="ghost" size="low" onClick={() => copy(answer)} className={cx(state === 'failed' && 'text-critical')}>{state === 'copied' ? <Check size={14} /> : <Copy size={14} />}{t('conversation.aside.copy')}</Button>
+            <Button variant="ghost" size="low" onClick={() => prefillComposer(quoted(t('conversation.aside.quote', { question }), answer))}><Quote size={14} />{t('conversation.aside.toComposer')}</Button>
+          </div>
+        </>}
+    </div>
   )
 }
 

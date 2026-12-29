@@ -5,6 +5,8 @@ import { FeatureSwitch } from '../components/features/FeatureSwitch'
 import { Tabs } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
 import { useCapability } from '../lib/instance'
+import { usePhoneLayout } from '../lib/viewport'
+import { DeskNotifications } from '../components/settings/DeskNotifications'
 
 type Tab = 'alerts' | 'devices'
 
@@ -18,6 +20,7 @@ export function NotificationsSection() {
   const t = useTranslate()
   const webPush = useCapability('webPush')
   const [tab, setTab] = useState<Tab>('alerts')
+  if (!usePhoneLayout()) return <DeskNotifications />
   return (
     <div className="flex flex-col gap-4">
       <SettingsHeader

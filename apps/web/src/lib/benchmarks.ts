@@ -29,9 +29,10 @@ import { api } from './api'
 import { liveStatus, subscribeStatus } from './conversation-status'
 import { toCsv } from './download'
 import { formatDuration, formatUsd } from './format'
-import type { MessageKey } from './i18n'
+import type { MessageKey, useTranslate } from './i18n'
 import { queryKeys } from './query-keys'
 import { setUnreadable } from './unreadable'
+import { hasWords, typedWords } from './typed-words'
 
 /** Not settled yet: waiting, working, or under its check script. */
 export function isOpenRun(run: BenchmarkRunDto): boolean {
@@ -59,6 +60,12 @@ export function useBenchmarks() {
 export interface WaitingRun {
   benchmark: BenchmarkDto
   run: BenchmarkRunDto & { conversationId: string }
+}
+
+/** A run by its configuration, and which time it is run when there are several. */
+export function runLabel({ benchmark, run }: { benchmark: BenchmarkDto; run: Pick<BenchmarkRunDto, 'variantId' | 'repetition'> }): string {
+  const variant = benchmark.variants.find((entry) => entry.id === run.variantId)?.label ?? run.variantId
+  return benchmark.repetitions > 1 ? `${variant} · ${run.repetition}` : variant
 }
 
 /**
@@ -122,8 +129,7 @@ export function useDeleteBenchmark() {
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/api/benchmarks/${id}`),
     onSuccess: (_, id) => {
-      // The index opens the first benchmark of the list: drop this one before the refetch answers,
-      // or leaving the deleted page would lead straight back to it.
+      // Dropped before the refetch answers: the list one comes back to must not hold it for a moment more.
       queryClient.setQueryData<BenchmarkDto[]>(queryKeys.benchmarks.root(), (list) => list?.filter((benchmark) => benchmark.id !== id))
       invalidate()
     },
@@ -340,13 +346,6 @@ export const BENCHMARK_STATE_LABELS: Record<BenchmarkState, MessageKey> = {
   cancelled: 'benchmark.state.cancelled',
 }
 
-export const BENCHMARK_STATE_TONES: Record<BenchmarkState, 'neutral' | 'accent' | 'positive' | 'critical'> = {
-  running: 'accent',
-  done: 'positive',
-  failed: 'critical',
-  cancelled: 'neutral',
-}
-
 /** Beside its name in a list. */
 export const BENCHMARK_STATE_DOTS: Record<BenchmarkState, string> = {
   running: 'bg-accent animate-pulse',
@@ -355,14 +354,15 @@ export const BENCHMARK_STATE_DOTS: Record<BenchmarkState, string> = {
   cancelled: 'bg-line-strong',
 }
 
+/** Whether two comparisons are of the same variants, in whichever order each was built. */
+export const sameVariants = (one: readonly string[], other: readonly string[]) => one.length === other.length && one.every((id) => other.includes(id))
+
 /**
  * A benchmark is remembered by what it asked or whom it compared as often as by its name. Short
  * names and exact model ids both find a variant: "opus" and "claude-opus-5-5" alike.
  */
 export function benchmarkMatches(benchmark: BenchmarkDto, query: string): boolean {
-  const wanted = query.trim().toLocaleLowerCase()
-  return [benchmark.name, benchmark.prompt, ...benchmark.variants.flatMap((variant) => [variant.label, variant.technicalLabel])]
-    .some((text) => text.toLocaleLowerCase().includes(wanted))
+  return hasWords(typedWords(query), benchmark.name, benchmark.prompt, ...benchmark.variants.flatMap((variant) => [variant.label, variant.technicalLabel]))
 }
 
 export function benchmarkState(benchmark: BenchmarkDto): BenchmarkState {
@@ -377,6 +377,10 @@ export function benchmarkState(benchmark: BenchmarkDto): BenchmarkState {
 export function benchmarkProgress(benchmark: BenchmarkDto): { done: number; total: number } {
   const done = benchmark.runs.filter((run) => !isOpenRun(run)).length
   return { done, total: benchmark.runs.length }
+}
+
+export function progressText(t: ReturnType<typeof useTranslate>, done: number, total: number): string {
+  return t(done < 2 ? 'benchmark.progress.one' : 'benchmark.progress', { done, total })
 }
 
 export const RUN_STATUS_LABELS: Record<BenchmarkRunDto['status'], MessageKey> = {

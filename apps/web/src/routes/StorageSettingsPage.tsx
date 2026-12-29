@@ -1,4 +1,4 @@
-import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, conversationPath, type StorageDto, type StoragePlaceDto } from '@sillage/protocol'
+import { STORAGE_DELETE_DAYS, STORAGE_RETENTION_DAYS, conversationPath, type StorageDto } from '@sillage/protocol'
 import { ArrowUpRight, Bell, Check, HardDrive, Image as ImageIcon, Play, RefreshCw, Scissors, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -8,23 +8,17 @@ import * as Sheet from '../components/ui/Sheet'
 import { Tooltip } from '../components/ui/Tooltip'
 import { formatBytes } from '../lib/format'
 import { formatDate } from '../lib/dates'
-import { useTranslate, type MessageKey } from '../lib/i18n'
+import { useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
-import { useCancelCompaction, useScheduleCompaction, useStorage, useStorageTask, useUpdateStorageSettings } from '../lib/storage'
+import { ALERT_SIZES, delayOption, gainOf, STORAGE_PARTS, useCancelCompaction, useCompactionPlan, useStorage, useStorageTask, useUpdateStorageSettings } from '../lib/storage'
+import { usePhoneLayout } from '../lib/viewport'
+import { AdminOnly } from '../components/settings/AdminOnly'
+import { DeskStorage } from '../components/settings/DeskStorage'
 import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 
-type Translate = ReturnType<typeof useTranslate>
-type Parts = NonNullable<StorageDto['measure']['parts']>
-
-const PARTS: { key: keyof Parts; label: MessageKey; hint: MessageKey; className: string }[] = [
-  { key: 'images', label: 'storage.part.images', hint: 'storage.part.images.hint', className: 'bg-accent' },
-  { key: 'raw', label: 'storage.part.raw', hint: 'storage.part.raw.hint', className: 'bg-accent/60' },
-  { key: 'tools', label: 'storage.part.tools', hint: 'storage.part.tools.hint', className: 'bg-accent/35' },
-  { key: 'events', label: 'storage.part.events', hint: 'storage.part.events.hint', className: 'bg-ink-faint/50' },
-]
-
-/** Alert sizes offered, in the binary gigabytes formatBytes prints. */
-const ALERT_SIZES = [20, 50, 100, 200].map((size) => size * 1024 ** 3)
+/** Each part in its shade, on a phone. */
+const PART_CLASSES: Record<string, string> = { images: 'bg-accent', raw: 'bg-accent/60', tools: 'bg-accent/35', events: 'bg-ink-faint/50' }
+const PARTS = STORAGE_PARTS.map((part) => ({ ...part, className: PART_CLASSES[part.key] }))
 
 /**
  * Settings › Storage. Read at a glance: the database's size and what fills it, one line per
@@ -33,10 +27,17 @@ const ALERT_SIZES = [20, 50, 100, 200].map((size) => size * 1024 ** 3)
  */
 export function StorageSettingsPage() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: me } = useCurrentUser()
-  const query = useStorage(me?.isAdmin === true)
-  const [compactOpen, setCompactOpen] = useState(false)
+  if (!phone) return me?.isAdmin ? <DeskStorage /> : <AdminOnly page={t('storage.section.title')} text={t('storage.adminOnly.description')} />
   if (me && !me.isAdmin) return <EmptyState icon={<ShieldCheck size={22} />} title={t('storage.adminOnly.title')} description={t('storage.adminOnly.description')} />
+  return <PhoneStorage enabled={me?.isAdmin === true} />
+}
+
+function PhoneStorage({ enabled }: { enabled: boolean }) {
+  const t = useTranslate()
+  const query = useStorage(enabled)
+  const [compactOpen, setCompactOpen] = useState(false)
   const data = query.data
   return (
     <div className="flex flex-col gap-4">
@@ -119,9 +120,6 @@ function Figure({ label, value, critical, hint }: { label: string; value: string
 
 // ── Actions ───────────────────────────────────────────────────────────────────────────────────
 
-const delayOption = (t: Translate, days: number | null): string =>
-  days === null ? t('storage.never') : days === 0 ? t('storage.atArchive') : days >= 365 ? t('storage.afterYear') : t('storage.afterDays', { count: days })
-
 function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void }) {
   const t = useTranslate()
   const update = useUpdateStorageSettings()
@@ -129,11 +127,7 @@ function Actions({ data, onCompact }: { data: StorageDto; onCompact: () => void 
   const reclaim = useStorageTask('reclaim')
   const cancel = useCancelCompaction()
   const { settings, move, database, compaction } = data
-  const gain = (list: StorageDto['retention'], days: number | null) => {
-    const entry = days === null ? undefined : list.find((item) => item.days === days)
-    if (!entry || !entry.sessions) return null
-    return entry.bytes === null ? t('storage.sessions', { count: entry.sessions }) : `≈ ${formatBytes(entry.bytes)}`
-  }
+  const gain = (list: StorageDto['retention'], days: number | null) => gainOf(t, list, days)
   const retention = settings.retentionDays
   const retentionGain = gain(data.retention, retention)
   const lightenable = retention !== null && data.retention.find((entry) => entry.days === retention)?.sessions
@@ -240,14 +234,7 @@ function Heaviest({ data }: { data: StorageDto }) {
 
 function CompactDialog({ open, onOpenChange, data }: { open: boolean; onOpenChange: (open: boolean) => void; data: StorageDto }) {
   const t = useTranslate()
-  const schedule = useScheduleCompaction()
-  const needed = data.database.compactedBytes * 1.02
-  const fits = (place: StoragePlaceDto) => place.free >= needed
-  const [path, setPath] = useState<string | null>(null)
-  const [when, setWhen] = useState<'idle' | 'now'>('idle')
-  const [accepted, setAccepted] = useState(false)
-  const chosen = data.places.find((place) => place.path === path) ?? data.places.find((place) => fits(place) && !place.volatile) ?? data.places.find(fits) ?? null
-  const ready = !!chosen && fits(chosen) && (!chosen.volatile || accepted)
+  const { schedule, fits, chosen, choose, when, setWhen, accepted, accept, ready, start } = useCompactionPlan(data, () => onOpenChange(false))
   return (
     <Sheet.Root open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) schedule.reset() }}>
       <Sheet.Content width="30rem">
@@ -259,7 +246,7 @@ function CompactDialog({ open, onOpenChange, data }: { open: boolean; onOpenChan
               const enough = fits(place)
               return (
                 <label key={place.path} className={cx('flex items-center gap-3 rounded-md border px-3 py-2', chosen?.path === place.path ? 'border-accent bg-accent-wash' : 'border-line', enough ? 'cursor-pointer' : 'opacity-50')}>
-                  <input type="radio" name="storage-place" checked={chosen?.path === place.path} disabled={!enough} onChange={() => { setPath(place.path); setAccepted(false) }} className="accent-[var(--color-accent)]" />
+                  <input type="radio" name="storage-place" checked={chosen?.path === place.path} disabled={!enough} onChange={() => choose(place.path)} className="accent-[var(--color-accent)]" />
                   <code className="min-w-0 flex-1 truncate font-mono text-[0.8125rem]">{place.path}</code>
                   {place.volatile ? <span className="text-xs text-caution">{t('storage.compact.memory')}</span> : null}
                   <span className={cx('shrink-0 text-xs tabular-nums', enough ? 'text-ink-faint' : 'text-critical')}>{t('storage.free', { size: formatBytes(place.free) })}</span>
@@ -269,7 +256,7 @@ function CompactDialog({ open, onOpenChange, data }: { open: boolean; onOpenChan
             {!data.places.some(fits) ? <p className="text-xs text-critical">{t('storage.compact.noRoom')}</p> : null}
             {chosen?.volatile ? (
               <label className="mt-1 flex items-start gap-2 text-xs text-ink-soft">
-                <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                <input type="checkbox" checked={accepted} onChange={(event) => accept(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
                 {t('storage.compact.memoryRisk')}
               </label>
             ) : null}
@@ -283,7 +270,7 @@ function CompactDialog({ open, onOpenChange, data }: { open: boolean; onOpenChan
         <Sheet.Footer>
           <Sheet.Close asChild><Button size="sm" variant="ghost">{t('common.cancel')}</Button></Sheet.Close>
           <Button size="sm" disabled={!ready || schedule.isPending}
-            onClick={() => chosen && schedule.mutate({ workDir: chosen.path, when: data.canRestart ? when : 'idle' }, { onSuccess: () => onOpenChange(false) })}>
+            onClick={start}>
             {t('storage.compact.confirm')}
           </Button>
         </Sheet.Footer>

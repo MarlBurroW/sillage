@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { chooseProjectsFolder } from './checks/new-project.mjs'
 
 // "New folder" must warn when its parent is already the project, and offer "Existing folder".
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -77,31 +78,43 @@ try {
     const page = await context.newPage()
     await page.setViewportSize(viewport)
     await page.goto(`${base}/projects/new`)
-    await page.getByLabel('Nom', { exact: true }).fill('devtools')
-    await page.getByLabel('Dossier des projets').fill(devtools)
+    const desk = label === 'desktop'
+    const name = page.getByLabel(desk ? 'Nom du projet' : 'Nom', { exact: true })
+    // The folder projects go to: a field of the phone's form, a key and its window everywhere else.
+    const parent = async (path) => {
+      if (desk) return chooseProjectsFolder(page, path)
+      await page.getByLabel('Dossier des projets').fill(path)
+    }
+    await name.fill('devtools')
+    await parent(devtools)
     const warning = page.getByText('ressemble déjà à un projet')
     await warning.waitFor()
-    await page.getByText(join(devtools, 'devtools')).waitFor()
+    // Where it would go, in words on a phone; on a desk the folder and the name stand side by side.
+    if (desk) {
+      await page.getByRole('button', { name: `Dossier des projets, ${devtools}` }).waitFor()
+      assert.equal(await page.getByLabel('Nom du dossier').inputValue(), 'devtools')
+    } else await page.getByText(join(devtools, 'devtools')).waitFor()
     await warning.scrollIntoViewIfNeeded()
-    await page.locator('form').screenshot({ path: join(shots, `${label}-warning.png`) })
+    const form = desk ? page.locator('[data-new-project]') : page.locator('form')
+    await form.screenshot({ path: join(shots, `${label}-warning.png`) })
 
-    // Same name without project markers: still warned, by name.
-    await page.getByLabel('Dossier des projets').fill(join(data, 'devtools-copy'))
+    // Same name without project markers: still warned, by name, and before that folder even exists.
+    await parent(join(data, 'devtools-copy'))
     await page.getByLabel('Nom du dossier').fill('devtools-copy')
     await page.getByText('dans un dossier du même nom').waitFor()
     // A real parent folder: no warning.
-    await page.getByLabel('Dossier des projets').fill(data)
+    await parent(data)
     await page.getByLabel('Nom du dossier').fill('devtools2')
     await delay(600)
     assert.equal(await page.getByText('ressemble déjà à un projet').count(), 0)
     assert.equal(await page.getByText('dans un dossier du même nom').count(), 0)
 
-    await page.getByLabel('Dossier des projets').fill(devtools)
+    await parent(devtools)
     await page.getByLabel('Nom du dossier').fill('devtools')
     await page.getByRole('button', { name: 'Ajouter ce dossier tel quel' }).click()
     assert.equal(await page.getByLabel('Dossier principal').inputValue(), devtools)
-    assert.equal(await page.getByLabel('Nom', { exact: true }).inputValue(), 'devtools')
-    await page.locator('form').screenshot({ path: join(shots, `${label}-existing.png`) })
+    assert.equal(await name.inputValue(), 'devtools')
+    await form.screenshot({ path: join(shots, `${label}-existing.png`) })
     await page.close()
   }
   console.log(`new-project nested check ok — ${shots}`)

@@ -9,6 +9,9 @@ import type { NavSpace } from './nav-space'
 export const SUPERVISION_TABS = ['consumption', 'resources', 'services'] as const satisfies readonly (FeatureId & NavSpace)[]
 export type SupervisionTab = (typeof SUPERVISION_TABS)[number]
 
+/** On larger screens, in the order one looks: what runs, what it costs the machine, what it costs. */
+export const DESK_TABS: readonly SupervisionTab[] = ['services', 'resources', 'consumption']
+
 /** Per browser tab, like the place a space reopens: another window may watch another page. */
 const LAST_TAB_KEY = 'sillage.supervisionTab'
 

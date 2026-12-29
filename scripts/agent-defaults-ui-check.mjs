@@ -104,9 +104,11 @@ try {
     const pickPermission = async (label) => {
       await page.locator('[data-setting-row="permission"]').click()
       await page.getByRole('radio', { name: new RegExp(`^${label}`) }).click()
+      // On a computer the values stay open once one is chosen, and the arrow of their title goes back.
+      if (!phone) await page.getByRole('button', { name: 'Retour', exact: true }).click()
       await page.locator('[data-setting-row="permission"]').waitFor()
     }
-    const closePanel = () => page.getByRole('button', { name: 'Terminé', exact: true }).click()
+    const closePanel = () => phone ? page.getByRole('button', { name: 'Terminé', exact: true }).click() : page.keyboard.press('Escape')
 
     // 1. A fresh draft already runs on the defaults: the footer says so.
     await page.goto(`${base}/p/${project.id}/c/new?agent=claude`)

@@ -1,5 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, Crosshair, Maximize2, Monitor, Moon, Smartphone, Sun, X } from 'lucide-react'
 import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { MOCKUP_FIRST_HEIGHT } from '@sillage/protocol'
 import { prefillComposer, useComposerAvailable } from '../../lib/composer-ref'
 import { describePicked, useElementPicker } from '../../lib/element-picker'
 import { GlanceContext } from '../../lib/glance'
@@ -11,8 +12,6 @@ import { Button, IconButton, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { Hint } from '../ui/InfoHint'
 
-/** Height before the page has said its own, close to a single button's. */
-const FIRST_HEIGHT = 132
 /** Past this the frame scrolls: a mockup is an element, and a taller one has the enlarged view. */
 const MAX_HEIGHT = 640
 /** Width of the phone view, and the thread width under which offering it makes no sense. */
@@ -176,7 +175,7 @@ function MockupView({ fill, url, frameKey, label, scheme, ownBackdrop, phone, on
     return () => observer.disconnect()
   }, [])
 
-  const height = Math.min(info?.height || FIRST_HEIGHT, MAX_HEIGHT)
+  const height = Math.min(info?.height || MOCKUP_FIRST_HEIGHT, MAX_HEIGHT)
   const missing = info?.state === 'missing'
   return (
     <>

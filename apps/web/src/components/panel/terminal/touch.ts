@@ -1,5 +1,6 @@
 import type { Terminal } from '@xterm/xterm'
 import { haptic } from '../../../lib/haptics'
+import { lessMotion } from '../../../lib/less-motion'
 import { bindMomentumPan, rubberBand, springBack, type PanPoint } from '../../../lib/momentum-pan'
 
 /**
@@ -46,8 +47,6 @@ export interface TerminalTouch {
   toEnd: () => void
   dispose: () => void
 }
-
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function attachTerminalTouch(terminal: Terminal, host: HTMLElement, onOverlay: (overlay: TouchOverlay) => void): TerminalTouch {
   const screen = terminal.element!.querySelector<HTMLElement>('.xterm-screen')!
@@ -124,7 +123,7 @@ export function attachTerminalTouch(terminal: Terminal, host: HTMLElement, onOve
     const height = cellHeight()
     const end = buffer().baseY * height
     const inside = Math.max(0, Math.min(end, top))
-    if (still() || !height) {
+    if (lessMotion() || !height) {
       top = inside
       place()
       settled()
@@ -416,7 +415,7 @@ export function attachTerminalTouch(terminal: Terminal, host: HTMLElement, onOve
         moving = false
         terminal.scrollToBottom()
       }
-      if (still()) {
+      if (lessMotion()) {
         finish()
         settled()
         return

@@ -156,8 +156,10 @@ try {
   const answer = await installed
   assert.ok(answer.ok(), await answer.text())
   await page.getByText('Installé', { exact: true }).waitFor()
+  // Answered, it is a line of the thread that opens on what was installed, and where.
+  await page.getByRole('button', { name: /^Skill tax-forms proposé par l’agent/ }).click()
   await page.getByText(`Portée projet : disponible dans toutes les conversations de ${project.name}.`).waitFor()
-  await page.locator('.sg-request').filter({ hasText: 'Skill tax-forms proposé par l’agent' }).screenshot({ path: join(shots, 'installed.png') })
+  await page.screenshot({ path: join(shots, 'installed.png') })
   const library = await (await context.request.get(`${base}/api/skill-library?projectId=${project.id}`)).json()
   const skill = library.skills.find(entry => entry.name === 'tax-forms')
   assert.ok(skill)

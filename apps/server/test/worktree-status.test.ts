@@ -583,6 +583,7 @@ test('le service réconcilie git et la base, et rattache les sessions', async (t
   log.append('c-direct', { type: 'turn.completed', costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 } as never)
   const stale = await service.get(projectRow)
   assert.equal(stale.fresh, false)
+  assert.equal((await service.get(projectRow)).fresh, false, 'a second reader does not take the list being replaced for a fresh one')
   await new Promise((done) => setTimeout(done, 300))
   const next = await service.get(projectRow)
   assert.equal(next.fresh, true)

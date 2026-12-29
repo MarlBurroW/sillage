@@ -1,10 +1,13 @@
 import { useSearchParams } from 'react-router-dom'
+import { DeskInstructions } from '../components/instructions/DeskInstructions'
 import { HowItWorks, INSTRUCTIONS_HELP } from '../components/instructions/HowItWorks'
-import { GlobalInstructions, PersonalInstructions } from '../components/instructions/Instructions'
+import { GlobalInstructions, PersonalInstructions, type Drafts } from '../components/instructions/Instructions'
 import { LAYER_ICONS, LayerCard, LayerCards, linesLabel } from '../components/instructions/layers'
 import { SettingsGroup, SettingsHeader } from '../components/settings/SettingsKit'
 import { useTranslate } from '../lib/i18n'
 import { useGlobalInstructions, usePersonalInstructions } from '../lib/instructions'
+import { keptTexts } from '../lib/kept-text'
+import { usePhoneLayout } from '../lib/viewport'
 
 type Section = 'personal' | 'global'
 const SECTIONS: Section[] = ['personal', 'global']
@@ -16,6 +19,12 @@ const SECTIONS: Section[] = ['personal', 'global']
  * seen together here too.
  */
 export function InstructionsSettingsPage() {
+  // Kept above the page: going to read another layer, or any other page, loses nothing of what is being written.
+  const drafts = keptTexts('instructions')
+  return usePhoneLayout() ? <PhoneInstructions drafts={drafts} /> : <DeskInstructions drafts={drafts} />
+}
+
+function PhoneInstructions({ drafts }: { drafts: Drafts }) {
   const t = useTranslate()
   const [params, setParams] = useSearchParams()
   const { data: global } = useGlobalInstructions()
@@ -35,7 +44,7 @@ export function InstructionsSettingsPage() {
         </LayerCards>
         {/* Under the cards, as on the project page: seven points are too many for a tooltip. */}
         <HowItWorks items={INSTRUCTIONS_HELP} />
-        {section === 'personal' ? <PersonalInstructions /> : <GlobalInstructions />}
+        {section === 'personal' ? <PersonalInstructions drafts={drafts} /> : <GlobalInstructions drafts={drafts} />}
       </SettingsGroup>
     </div>
   )

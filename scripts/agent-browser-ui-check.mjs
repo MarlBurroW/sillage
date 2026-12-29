@@ -333,7 +333,7 @@ try {
           await page.locator('[data-keep-signins-name]').fill('Spark')
           await page.screenshot({ path: join(shots, `keep-dialog-${name}-${theme}.png`) })
           await page.getByRole('button', { name: 'Garder', exact: true }).click()
-          await page.locator('[data-browser-profile-badge]').filter({ hasText: 'Profil Spark' }).waitFor({ timeout: 60000 })
+          await page.locator('[data-browser-profile-badge]').filter({ hasText: 'Spark' }).waitFor({ timeout: 60000 })
           await page.waitForTimeout(800)
           await page.screenshot({ path: join(shots, `kept-${name}-${theme}.png`) })
           // Closed when no longer needed; then opened in the profile chosen beside the button.
@@ -343,7 +343,7 @@ try {
           await page.getByRole('option', { name: /Démo/ }).click()
           await page.screenshot({ path: join(shots, `open-choice-${name}-${theme}.png`) })
           await page.locator('[data-browser-open]').click()
-          await page.locator('[data-browser-profile-badge]').filter({ hasText: 'Profil Démo' }).waitFor({ timeout: 60000 })
+          await page.locator('[data-browser-profile-badge]').filter({ hasText: 'Démo' }).waitFor({ timeout: 60000 })
           // Opened on the profile's home page, the test site.
           await page.waitForFunction(() => document.querySelector('[data-browser-address]')?.value.startsWith('http://127.0.0.1:'), null, { timeout: 30000 })
           await page.waitForTimeout(800)
@@ -351,6 +351,8 @@ try {
           // A local address typed without its scheme opens over plain HTTP (card #234 audit, n°3).
           await page.locator('[data-browser-address]').fill(`localhost:${site.address().port}/`)
           await page.locator('[data-browser-address]').press('Enter')
+          // The hand is on the page that opens, not lost with the field.
+          if (!mobile) await page.waitForFunction(() => document.activeElement?.closest('[data-browser-view]'))
           await page.waitForFunction(() => document.querySelector('[data-browser-address]')?.value.startsWith('http://localhost:'), null, { timeout: 30000 })
           await page.locator('[data-browser-close]').click()
           await page.locator('[data-browser-open]').waitFor({ timeout: 30000 })

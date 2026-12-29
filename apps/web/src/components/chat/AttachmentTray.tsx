@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FileText, Loader, TextCursorInput, X } from 'lucide-react'
 import type { AttachmentDto } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
-import { ImageViewer } from './ImageViewer'
+import { ImageViewer } from '../windows'
 import { formatBytes } from '../../lib/format'
 import { IconButton, cx } from '../ui'
 
@@ -77,7 +77,7 @@ export function AttachmentTray({
                 size="sm"
                 onClick={() => onInline(attachment.id)}
               >
-                <TextCursorInput size={13} />
+                <TextCursorInput size={13} className="roomy:size-3.5" />
               </IconButton>
             ) : null}
 
@@ -87,14 +87,14 @@ export function AttachmentTray({
               size="sm"
               onClick={() => onRemove(attachment.id)}
             >
-              <X size={13} />
+              <X size={13} className="roomy:size-3.5" />
             </IconButton>
           </div>
         ))}
 
         {uploading > 0 ? (
           <span data-holds-page className="flex items-center gap-1.5 rounded-md border border-line bg-surface-high px-2 py-2 text-xs text-ink-faint">
-            <Loader size={13} className="animate-spin" />
+            <Loader size={13} className="animate-spin roomy:size-3.5" />
             {t('composer.attachments.uploading', { count: uploading })}
           </span>
         ) : null}

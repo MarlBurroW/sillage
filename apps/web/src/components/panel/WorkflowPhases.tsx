@@ -1,11 +1,13 @@
 import type { WorkflowAgent, WorkflowAgentState, WorkflowProgress } from '@sillage/protocol'
-import { ChevronRight, Circle, CircleCheck, CircleDot, CircleX } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Bot, ChevronRight, Circle, CircleCheck, CircleDot, CircleX } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { formatTokens } from '../../lib/format'
 import { workflowPhaseGroups } from '../../lib/workflows'
+import { usePhoneLayout } from '../../lib/viewport'
 import { Tooltip } from '../ui/Tooltip'
-import { cx } from '../ui'
+import { Count, CutText, cx } from '../ui'
+import { ToolHead, ToolLine } from './ToolLine'
 
 /**
  * `stopped` is the panel's own: a workflow that ended leaves its last snapshot, where agents cut
@@ -38,13 +40,26 @@ const STATE_LABELS: Record<ShownState, MessageKey> = {
  * they answer "what is left", which the CLI's single rotating description cannot. With
  * `onOpenAgent`, agents whose transcript is known open their thread.
  */
-export function WorkflowPhases({ progress, ended = false, onOpenAgent }: {
+export function WorkflowPhases({ progress, ended = false, depth = 0, onOpenAgent }: {
   progress: WorkflowProgress
+  /** On larger screens, how far in its lines stand. */
+  depth?: number
   /** The workflow is over: agents its snapshot still shows working were stopped. */
   ended?: boolean
   onOpenAgent?: (agentId: string) => void
 }) {
   const t = useTranslate()
+  if (!usePhoneLayout()) {
+    return workflowPhaseGroups(progress).map((group) => (
+      <section key={group.index ?? 'loose'} style={{ '--depth': depth } as CSSProperties}>
+        <ToolHead className="workflow-phase" data-upcoming={group.agents.length === 0 ? '' : undefined}>
+          <h4 className="truncate">{group.title ?? t('panel.workflow.loose')}</h4>
+          {group.agents.length === 0 ? <span className="shrink-0 font-normal text-ink-faint">{t('panel.workflow.upcoming')}</span> : <Count>{group.agents.length}</Count>}
+        </ToolHead>
+        {group.agents.map((agent) => <PhaseLine key={agent.index} agent={agent} ended={ended} onOpen={onOpenAgent && agent.agentId && agent.state !== 'queued' ? () => onOpenAgent(agent.agentId!) : undefined} />)}
+      </section>
+    ))
+  }
   return (
     <div className="flex flex-col gap-1.5">
       {workflowPhaseGroups(progress).map((group) => (
@@ -85,6 +100,29 @@ export function workflowAgentDetails(agent: WorkflowAgent, t: ReturnType<typeof 
     agent.tokens > 0 ? t('panel.workflow.agent.tokens', { count: formatTokens(agent.tokens) }) : null,
   ].filter(Boolean).join(' · ')
   return { doing, details }
+}
+
+const STATE_TONES: Record<ShownState, string> = { stopped: 'text-ink-faint', queued: 'text-ink-faint', running: 'text-accent', done: 'text-positive', error: 'text-critical' }
+
+/** Beside a page: the line of the tool every agent has, its state in a word. */
+function PhaseLine({ agent, ended, onOpen }: { agent: WorkflowAgent; ended: boolean; onOpen?: () => void }) {
+  const t = useTranslate()
+  const shown = shownState(agent, ended)
+  const { doing } = workflowAgentDetails(agent, t, ended)
+  return (
+    <ToolLine data-agent-line={agent.agentId ? `workflow-agent:${agent.agentId}` : undefined} icon={<Bot />} onOpen={onOpen} name={<span className={cx('truncate', agent.state === 'queued' && 'text-ink-faint')}>{agent.label}</span>}
+      detail={<>
+        {agent.model ? <span>{agent.model}</span> : null}
+        {doing ? <CutText className={agent.state === 'error' ? 'text-critical' : 'font-mono'} text={doing} /> : null}
+        {agent.attempt > 1 ? <span className="text-caution">{t('panel.workflow.attempt', { count: agent.attempt })}</span> : null}
+        {agent.toolCalls > 0 ? <span className="tabular-nums">{t('panel.workflow.agent.calls', { count: agent.toolCalls })}</span> : null}
+        {agent.tokens > 0 ? <span className="tabular-nums">{t('panel.workflow.agent.tokens', { count: formatTokens(agent.tokens) })}</span> : null}
+      </>}
+      ends={<>
+        <span className={cx('tool-line-state', STATE_TONES[shown])}>{STATE_ICONS[shown]}{t(STATE_LABELS[shown])}</span>
+        {onOpen ? <ChevronRight size={14} aria-hidden="true" /> : null}
+      </>} />
+  )
 }
 
 function AgentLine({ agent, ended, onOpen }: { agent: WorkflowAgent; ended: boolean; onOpen?: () => void }) {

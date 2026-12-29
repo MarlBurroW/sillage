@@ -1,5 +1,5 @@
 import * as RadixTooltip from '@radix-ui/react-tooltip'
-import { cloneElement, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithRef, type FocusEvent, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithRef, type FocusEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { getHeldName, subscribeHeldName, type HeldName } from '../../lib/long-press'
 import { isStepping } from '../../lib/roving-focus'
@@ -29,15 +29,30 @@ export const closeTooltips = () => flushSync(() => document.dispatchEvent(new Cu
 /** The bubble, for a tooltip and for an explanation kept open by a click (`InfoHint`): one drawing. */
 export const tipClass = 'desk-tip z-[100]'
 
-/** Portals prevent clipping within panels and scrolling lists. */
-export function Tooltip({ label, children, side = 'top', sideOffset = 6, className, disabled }: {
+/** When the details of a line last closed: from one line to the next, they show at once. */
+let lineClosedAt = -Infinity
+const AT_ONCE_MS = 300
+
+/**
+ * A key whose menu is open. The mouse opens a menu as it goes down, before the delay of the tooltip has
+ * run: it would come over the menu, and use up the Escape that closes it.
+ */
+const OPENED = '[aria-haspopup][aria-expanded="true"]'
+
+interface TooltipProps {
   label: ReactNode
   children: ReactElement
   side?: 'top' | 'bottom' | 'left' | 'right'
   sideOffset?: number
+  /** Against the first edge of the control rather than its middle, for a panel taller than it. */
+  align?: 'start' | 'center'
+  alignOffset?: number
   className?: string
   disabled?: boolean
-}) {
+}
+
+/** Portals prevent clipping within panels and scrolling lists. */
+export function Tooltip({ label, children, className, disabled, ...place }: TooltipProps) {
   const enabled = useContext(TooltipEnabled)
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -55,8 +70,8 @@ export function Tooltip({ label, children, side = 'top', sideOffset = 6, classNa
     if (!value) setOpen(false)
     const node = trigger.current
     const carried = !value && window.event?.type === 'scroll'
-    if (disabled || !node || !(value || carried)) return
-    waiting.current = whenStill(node, () => { if (value || node.matches(':hover')) setOpen(true) })
+    if (disabled || !node || (value && held) || !(value || carried)) return
+    waiting.current = whenStill(node, () => { if ((value || node.matches(':hover')) && !node.matches(OPENED)) setOpen(true) })
   }
   /**
    * Dialogs move focus to their Close button after a click: only keyboard-visible focus opens a tooltip.
@@ -71,15 +86,131 @@ export function Tooltip({ label, children, side = 'top', sideOffset = 6, classNa
     }
     event.preventDefault()
   }
+  /** Radix closes the one it knows to be open: not the one this very move of the pointer has just asked for. */
+  const press = () => {
+    go()
+    setOpen(false)
+  }
   return (
     <RadixTooltip.Root open={!disabled && open} onOpenChange={change}>
-      <RadixTooltip.Trigger ref={trigger} asChild onFocus={onFocus} onBlur={go} onClick={go} onPointerLeave={go}>{children}</RadixTooltip.Trigger>
-      <RadixTooltip.Portal>
-        <RadixTooltip.Content side={side} sideOffset={sideOffset} collisionPadding={8}
-          className={cx(tipClass, className)}>
-          {label}
-        </RadixTooltip.Content>
-      </RadixTooltip.Portal>
+      <RadixTooltip.Trigger ref={trigger} asChild onFocus={onFocus} onBlur={go} onClick={go} onPointerDown={press} onPointerLeave={go}>{children}</RadixTooltip.Trigger>
+      <Tip {...place} className={className}>{label}</Tip>
+    </RadixTooltip.Root>
+  )
+}
+
+function Tip({ side = 'top', sideOffset = 6, align, alignOffset, className, children }: Omit<TooltipProps, 'label' | 'children' | 'disabled'> & { children: ReactNode }) {
+  return (
+    <RadixTooltip.Portal>
+      <RadixTooltip.Content side={side} sideOffset={sideOffset} align={align} alignOffset={alignOffset} collisionPadding={8} className={cx(tipClass, className)}>
+        {children}
+      </RadixTooltip.Content>
+    </RadixTooltip.Portal>
+  )
+}
+
+/** A key of a line, less the one that shows its details: it has a tooltip of its own. */
+const onOwnKey = (target: EventTarget) => target instanceof Element && target.closest('.desk-side-actions') !== null && !target.closest('[data-details]')
+
+/**
+ * Where the pointer last went by itself. A menu that closes or a list that scrolls puts it over a line
+ * nobody pointed at: the browser says it came there, from the very place it already was.
+ */
+const last = { x: -1, y: -1 }
+/** Whether a button of the mouse is down: what is carried over a line, or a selection drawn through it, asks nothing of it. */
+let held = false
+if (typeof window !== 'undefined') {
+  const options = { capture: true, passive: true }
+  window.addEventListener('pointermove', ({ clientX, clientY, buttons }) => { last.x = clientX; last.y = clientY; held = buttons !== 0 }, options)
+  for (const over of ['pointerup', 'pointercancel']) window.addEventListener(over, () => { held = false }, options)
+}
+
+/**
+ * The details of a whole line, read at one's own pace: once the pointer has rested on it for `delay`, or
+ * the focus on its name, then at once from one line to the next. The key marked `data-details` shows them
+ * after the usual delay. A line just pressed stays quiet until the pointer has left it.
+ */
+export function LineTooltip({ label, delay, away, children, disabled, ...place }: Omit<TooltipProps, 'sideOffset'> & {
+  delay: number
+  /** How far from the line it opens, read as it does: a line may end well before the list it stands in. */
+  away: (line: Element) => number
+}) {
+  const enabled = useContext(TooltipEnabled)
+  const [open, setOpen] = useState(false)
+  const [distance, setDistance] = useState(0)
+  const line = useRef<HTMLButtonElement>(null)
+  /** Gives up what is about to open. */
+  const waiting = useRef<() => void>(undefined)
+  const pressed = useRef(false)
+  /** Under a pointer that has not moved: its next move counts as its arrival. */
+  const brought = useRef(false)
+  /** Its menu or its kept details had the focus: given back by them, that one is not there to read. */
+  const lent = useRef(false)
+  useEffect(() => { if (disabled) lent.current = true }, [disabled])
+  const go = () => waiting.current?.()
+  useEffect(() => go, [])
+  if (!enabled) return children
+  const show = () => {
+    go()
+    if (pressed.current || held || !line.current) return
+    waiting.current = whenStill(line.current, () => {
+      // One at a time, whoever opened the other.
+      document.dispatchEvent(new CustomEvent('tooltip.open'))
+      setDistance(Math.round(away(line.current!)))
+      setOpen(true)
+    })
+  }
+  const showIn = (ms: number) => {
+    go()
+    const timer = setTimeout(show, ms)
+    waiting.current = () => clearTimeout(timer)
+  }
+  const hide = () => {
+    go()
+    if (open) lineClosedAt = performance.now()
+    setOpen(false)
+  }
+  const waitOn = (target: EventTarget) => showIn((target as Element).closest('[data-details]') ? DELAY_MS : delay)
+  return (
+    // Radix says when to close: not while the pointer is on its way to the panel.
+    <RadixTooltip.Root open={!disabled && open} onOpenChange={(value) => { if (!value) hide() }}>
+      <RadixTooltip.Trigger ref={line} asChild
+        onPointerOver={({ target, pointerType, clientX, clientY }: PointerEvent<HTMLElement>) => {
+          if (pointerType !== 'mouse') return
+          brought.current = clientX === last.x && clientY === last.y
+          if (brought.current) return
+          if (onOwnKey(target)) hide()
+          else if (!open) waitOn(target)
+        }}
+        // Its own ways in know neither the keys of a line nor its delay: prevented, they are skipped.
+        onPointerMove={(event) => {
+          event.preventDefault()
+          const arrived = brought.current && (event.movementX !== 0 || event.movementY !== 0)
+          if (arrived) brought.current = false
+          if (arrived && !onOwnKey(event.target)) waitOn(event.target)
+          if (!open && event.pointerType === 'mouse' && !onOwnKey(event.target) && performance.now() - lineClosedAt < AT_ONCE_MS) show()
+        }}
+        onPointerLeave={() => {
+          go()
+          pressed.current = false
+        }}
+        onPointerDown={() => {
+          go()
+          setOpen(false)
+          pressed.current = true
+        }}
+        onFocus={(event) => {
+          event.preventDefault()
+          const back = lent.current
+          lent.current = false
+          if (back || onOwnKey(event.target) || !event.target.matches(':focus-visible')) return
+          pressed.current = false
+          waitOn(event.target)
+        }}
+        onBlur={hide}>
+        {children}
+      </RadixTooltip.Trigger>
+      <Tip {...place} sideOffset={distance}>{label}</Tip>
     </RadixTooltip.Root>
   )
 }
@@ -105,7 +236,7 @@ export function Caps({ keys, className }: { keys: string; className?: string }) 
 }
 
 /** Preserve button styles and refs, especially Radix menu triggers. */
-export function TooltipButton({ title, tooltipDisabled, ...props }: ComponentPropsWithRef<'button'> & { tooltipDisabled?: boolean }) {
+export function TooltipButton({ title, tooltipDisabled, ...props }: Omit<ComponentPropsWithRef<'button'>, 'title'> & { title?: ReactNode; tooltipDisabled?: boolean }) {
   const label = title ?? props['aria-label']
   const button = <button {...props} />
   return label ? <Tooltip label={label} disabled={tooltipDisabled}>{button}</Tooltip> : button

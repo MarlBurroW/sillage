@@ -1,11 +1,12 @@
 import { Ellipsis, PanelRight } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
 import { Link, useNavigate, type To } from 'react-router-dom'
+import type { CountValue } from '../../lib/awaited-count'
 import { useBarFit } from '../../lib/bar-fit'
 import { useTranslate } from '../../lib/i18n'
 import { useNamePage } from '../../lib/page-title'
-import { setPanelOpen, usePanelOpen } from '../../lib/panel'
-import { useRovingFocus } from '../../lib/roving-focus'
+import { panelAhead, setPanelOpen, usePanelInPlace, usePanelOpen } from '../../lib/panel'
+import { useRovingIn } from '../../lib/roving-focus'
 import { shortcutKeys } from '../../lib/shortcuts'
 import { NavColumnUnfoldButton } from '../NavColumnUnfoldButton'
 import { tourAnchor } from '../tour/anchors'
@@ -49,6 +50,8 @@ export interface BarKey {
   onSelect?: () => void
   /** Its address: the key is a link. */
   to?: To
+  /** An address outside the app, opened in a tab of its own. */
+  href?: string
   /** What the menu it opens holds: `MenuItem`s. */
   menu?: ReactNode
   /** Its own menu, on a right click or ⇧F10: `ContextMenuItem`s. */
@@ -64,7 +67,8 @@ export interface BarKey {
 
 /** The page's one main action, in words. */
 export interface BarPrimary {
-  icon: ReactNode
+  /** What is left of it on a narrow page. None for « Save », which then keeps its word. */
+  icon: ReactNode | null
   label: string
   onSelect?: () => void
   to?: To
@@ -73,6 +77,12 @@ export interface BarPrimary {
   count?: number
   busy?: boolean
   disabled?: boolean
+  /** It cannot be done for now, and why: said in its tooltip, so the button still answers the pointer and the keyboard. */
+  reason?: string
+  /** What is worth knowing before pressing it: these words in its tooltip, and a dot at its corner when it is `secondary` (the other one is cut along its rim). */
+  state?: string
+  /** What pressing it does, where its words alone do not tell. */
+  hint?: string
   /** `secondary`: something to do here, but not what the page is for (« Relancer », a preset). */
   variant?: 'primary' | 'secondary'
   data?: DataAttributes
@@ -89,8 +99,8 @@ export interface PageBarProps<T extends string = string> extends Omit<ComponentP
   title: string
   /** Drawn in place of the title: a field while it is renamed, a bone while it loads. */
   heading?: ReactNode
-  /** How many there are of what the page lists. */
-  count?: number
+  /** How many there are of what the page lists; `useAwaitedCount` where the page asks for it first. */
+  count?: CountValue
   /** What it is for, behind an information icon. */
   hint?: ReactNode
   /** After the title: a state of the whole page. */
@@ -115,8 +125,8 @@ export interface PageBarProps<T extends string = string> extends Omit<ComponentP
   moreTone?: KeyTone
   moreState?: string
   primary?: BarPrimary | null
-  /** The page has a panel on its right: its toggle, always last. */
-  panel?: boolean
+  /** There is a panel on its right: its toggle, always last, in a page as in a window over one. `own`: this is that panel's bar, whose key closes it. */
+  panel?: boolean | 'own'
   /** Between the keys and the main action: rarely, what is neither (a run's progress). */
   children?: ReactNode
   /** The bar of a window over the page, or of a part of it: its title is no `h1` and does not name the page. */
@@ -136,9 +146,11 @@ export function PageBar<T extends string = string>({
 }: PageBarProps<T>) {
   const t = useTranslate()
   const bar = useRef<HTMLDivElement>(null)
-  const toolbar = useRovingFocus({ axis: 'x' })
+  // All but its tabs is one Tab stop, entered by its keys: ← then goes back to the words before them (a place, the « ? »).
+  useRovingIn(bar, { axis: 'x', first: '.desk-bar-keys *' })
   const page = usePagePlace()
   const panelOpen = usePanelOpen()
+  const panelInPlace = usePanelInPlace()
   const pinned = keys.filter((key) => key.pinned)
   const fit = useBarFit(bar, { movable: pinned.length, more: Boolean(more) })
   const shown = pinned.slice(0, Math.min(fit.keys, pinned.length))
@@ -165,9 +177,11 @@ export function PageBar<T extends string = string>({
   }, [shows, shownBy, setPanel])
 
   const Title = within ? 'h2' : 'h1'
+  /** Its tabs stay beside its name however narrow it is: a line of their own is a page's, whose strip they take. */
+  const inPanel = panel === 'own'
   const tone = moreTone ?? spare.find((key) => key.tone)?.tone
   return (
-    <header {...props} data-window-top="" className={cx('desk-bar', hasTabs && 'desk-bar-tabbed', className)}>
+    <header {...props} data-window-top="" data-in-panel={inPanel ? '' : undefined} className={cx('desk-bar', hasTabs && 'desk-bar-tabbed', className)}>
       <div ref={bar} className="desk-bar-in" data-bare={fit.tabIcons ? undefined : ''} data-lean={fit.secondary ? undefined : ''} data-slim={fit.words ? undefined : ''} data-tight={fit.tight ? '' : undefined}>
         {within ? null : <NavColumnUnfoldButton />}
         {mark ? <span aria-hidden="true" className="desk-bar-mark">{mark}</span> : null}
@@ -186,7 +200,7 @@ export function PageBar<T extends string = string>({
         ) : tabsSlot ? <div ref={tabsSlot} data-fit="tabs" className="desk-bar-tabs desk-bar-slot" /> : null}
         {afterTabs ? <Key {...afterTabs} /> : null}
         <span className="flex-1" data-fit-space="" />
-        <div ref={toolbar} role="toolbar" aria-label={title} className="desk-bar-keys">
+        <div role="toolbar" aria-label={title} className="desk-bar-keys">
           {keys.filter((key) => !key.pinned).map((key) => <Key key={key.id} {...key} />)}
           {shown.map((key) => <Key key={key.id} {...key} fit />)}
           {more || spare.length > 0 ? (
@@ -200,9 +214,14 @@ export function PageBar<T extends string = string>({
           ) : null}
           {children}
           {primary ? <Primary {...primary} slim={!fit.words} /> : null}
-          {panel && !panelOpen ? (
-            <PageKey {...tourAnchor('panel')} icon={<PanelRight size={18} />} label={t('conversation.panel.open')} shortcut={shortcutKeys('togglePanel')}
-              onClick={() => setPanelOpen(true)} data-panel-toggle="" className="desk-key-apart" />
+          {inPanel ? (
+            <PageKey icon={<PanelRight size={18} />} label={t('conversation.panel.close')} shortcut={shortcutKeys('togglePanel')} aria-pressed
+              onClick={() => setPanelOpen(false)} data-panel-toggle="" data-panel-initial-focus="" className="desk-key-apart" />
+          ) : panel && !panelInPlace ? (
+            // Pressed before the panel can be drawn, it looks as the panel's own key will, in the same place.
+            <PageKey {...tourAnchor('panel')} icon={<PanelRight size={18} />} label={t(panelOpen ? 'conversation.panel.close' : 'conversation.panel.open')} shortcut={shortcutKeys('togglePanel')}
+              aria-pressed={panelOpen || undefined} aria-busy={panelOpen || undefined} onPointerEnter={panelAhead} onFocus={panelAhead}
+              onClick={() => setPanelOpen(!panelOpen)} data-panel-toggle="" className="desk-key-apart" />
           ) : null}
         </div>
       </div>
@@ -256,10 +275,10 @@ export function BarPiece({ icon, to, onSelect, label, secondary = false, wide = 
 }
 
 /** A key as a page gives it. */
-function Key({ fit = false, id, icon, label, shortcut, count, tone, state, pressed, disabled, busy, onSelect, to, menu, contextMenu, wrap, data }: BarKey & { fit?: boolean }) {
+function Key({ fit = false, id, icon, label, shortcut, count, tone, state, pressed, disabled, busy, onSelect, to, href, menu, contextMenu, wrap, data }: BarKey & { fit?: boolean }) {
   const key = (
     <PageKey {...data} icon={icon} label={label} shortcut={shortcut} count={count} tone={tone} state={state} aria-pressed={pressed} disabled={disabled}
-      aria-busy={busy || undefined} to={to} onClick={onSelect} data-fit={fit ? 'key' : undefined} data-key={id} />
+      aria-busy={busy || undefined} to={to} href={href} onClick={onSelect} data-fit={fit ? 'key' : undefined} data-key={id} />
   )
   const opening = menu ? <Menu align="end" trigger={key}>{menu}</Menu> : wrap ? wrap(key) : key
   if (!contextMenu) return opening
@@ -268,10 +287,10 @@ function Key({ fit = false, id, icon, label, shortcut, count, tone, state, press
 }
 
 /** The same key once « Plus » took it. */
-function SpareKey({ icon, label, shortcut, state, disabled, onSelect, to, menu, afterClose = false }: BarKey) {
+function SpareKey({ icon, label, shortcut, state, disabled, onSelect, to, href, menu, afterClose = false }: BarKey) {
   const navigate = useNavigate()
   const after = useAfterMenu()
-  const run = () => { if (to !== undefined) void navigate(to); else onSelect?.() }
+  const run = () => { if (to !== undefined) void navigate(to); else if (href !== undefined) window.open(href, '_blank', 'noreferrer'); else onSelect?.() }
   if (menu) return <MenuSub icon={icon} label={label}>{menu}</MenuSub>
   return <MenuItem icon={icon} shortcut={shortcut} disabled={disabled} onSelect={() => { if (afterClose) after(run); else run() }}>{label}{state ? <span className="text-ink-faint">{state}</span> : null}</MenuItem>
 }
@@ -280,7 +299,7 @@ function SpareKey({ icon, label, shortcut, state, disabled, onSelect, to, menu, 
  * The key itself: 36 px in a pitch of 44, for the mouse and the finger alike. Also what a panel's or
  * a window's own head is made of.
  */
-export function PageKey({ icon, label, shortcut, count, tone, state, to, className, ...props }: Omit<ComponentPropsWithRef<'button'>, 'children'> & {
+export function PageKey({ icon, label, shortcut, count, tone, state, to, href, className, ...props }: Omit<ComponentPropsWithRef<'button'>, 'children'> & {
   icon: ReactNode
   label: string
   shortcut?: string
@@ -288,6 +307,7 @@ export function PageKey({ icon, label, shortcut, count, tone, state, to, classNa
   tone?: KeyTone
   state?: string
   to?: To
+  href?: string
 }) {
   const content = <>
     {icon}
@@ -302,17 +322,18 @@ export function PageKey({ icon, label, shortcut, count, tone, state, to, classNa
     <Tooltip label={<KeyTip label={label} detail={state} shortcut={shortcut} />} side="bottom">
       {to !== undefined
         ? <Link {...(props as object)} {...shared} to={to}>{content}</Link>
+        : href !== undefined ? <a {...(props as object)} {...shared} href={href} target="_blank" rel="noreferrer">{content}</a>
         : <button type="button" {...props} {...shared}>{content}</button>}
     </Tooltip>
   )
 }
 
-function Primary({ icon, label, onSelect, to, menu, count, busy = false, disabled = false, variant = 'primary', data, slim }: BarPrimary & { slim: boolean }) {
-  const button = <PrimaryButton {...data} icon={icon} label={label} count={count} variant={variant} slim={slim} to={to} busy={busy} disabled={disabled} onClick={onSelect} />
-  return menu ? <Menu align="end" trigger={button}>{menu}</Menu> : button
+function Primary({ icon, label, onSelect, to, menu, count, busy = false, disabled = false, reason, state, hint, variant = 'primary', data, slim }: BarPrimary & { slim: boolean }) {
+  const button = <PrimaryButton {...data} icon={icon} label={label} count={count} variant={variant} slim={slim} to={to} busy={busy} disabled={disabled} reason={reason} state={state} hint={hint} onClick={reason ? undefined : onSelect} />
+  return menu && !reason ? <Menu align="end" trigger={button}>{menu}</Menu> : button
 }
 
-function PrimaryButton({ icon, label, count, variant, slim, busy, to, className, ...given }: Omit<ComponentPropsWithRef<'button'>, 'children'> & {
+function PrimaryButton({ icon, label, count, variant, slim, busy, to, reason, state, hint, className, ...given }: Omit<ComponentPropsWithRef<'button'>, 'children'> & {
   icon: ReactNode
   label: string
   count?: number
@@ -320,19 +341,26 @@ function PrimaryButton({ icon, label, count, variant, slim, busy, to, className,
   slim: boolean
   busy: boolean
   to?: To
+  reason?: string
+  state?: string
+  hint?: string
 }) {
   const props = useStandDown(given, busy)
+  const detail = reason ?? state ?? hint
+  // A sentence goes under the name, and stands alone where the name is read already.
+  const tip = reason ?? state ? <KeyTip label={label} detail={detail} /> : !hint ? label : slim ? <><b className="block font-medium">{label}</b>{hint}</> : hint
   const content = <>
-    <span className="flex shrink-0">{icon}</span>
-    <span data-fit="words" className="desk-primary-words">{label}</span>
+    {icon ? <span className="flex shrink-0">{icon}</span> : null}
+    {/* Without an icon its words are all it has: they never leave. */}
+    <span data-fit={icon ? 'words' : undefined} className={icon ? 'desk-primary-words' : undefined}>{label}</span>
     {count === undefined ? null : <Count>{count}</Count>}
   </>
-  const look = buttonClass({ variant, size: 'sm', className: cx('desk-primary', STANDS_DOWN, !busy && FADED, className) })
+  const look = buttonClass({ variant, size: 'sm', className: cx('desk-primary', reason ? 'opacity-45' : STANDS_DOWN, !busy && FADED, className) })
   return (
-    <Tooltip label={label} side="bottom" disabled={!slim}>
+    <Tooltip label={tip} side="bottom" disabled={!(slim && icon) && !detail}>
       {to !== undefined
         ? <Link {...(props as object)} to={to} className={look}>{content}</Link>
-        : <button type="button" {...props} className={look}>{content}</button>}
+        : <button type="button" {...props} {...(reason ? { 'aria-disabled': true } : null)} aria-description={detail} data-due={state && variant === 'secondary' ? '' : undefined} className={look}>{content}</button>}
     </Tooltip>
   )
 }

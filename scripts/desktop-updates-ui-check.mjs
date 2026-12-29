@@ -142,7 +142,9 @@ try {
         await page.evaluate(() => window.updateProbe.publish({ status: 'idle', checkedAt: new Date().toISOString() }))
         await page.getByText(/pas encore trouvé le paquet de la version 0\.25\.0/).waitFor()
         await page.screenshot({ path: join(scratch, `${profile}-${width}-not-found.png`), fullPage: true })
-        await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
+        // On a computer, checking again is the one thing to do about it: one button, not two.
+        if (width === 1440) assert.equal(await refresh.count(), 1)
+        await (width === 1440 ? refresh : page.getByRole('button', { name: 'Réessayer', exact: true })).click()
         assert.equal(await page.evaluate(() => window.updateProbe.checks), 2)
         await refresh.click()
         assert.equal(await page.evaluate(() => window.updateProbe.checks), 3)
@@ -162,7 +164,8 @@ try {
         await page.getByText(width === 1440 ? /fenêtre d'installation/ : /se rouvrir de lui-même/).waitFor()
         // Back on About with an update ready: no check while it is the latest release...
         await page.evaluate(() => window.updateProbe.publish({ status: 'ready', version: '0.25.0', installOnQuit: true }))
-        await page.getByRole('button', { name: 'Notes de version', exact: true }).click()
+        // A line of the page on a computer, beside the settings list that has one too.
+        await (width === 1440 ? page.locator('main').getByRole('link', { name: 'Notes de version', exact: true }) : page.getByRole('button', { name: 'Notes de version', exact: true })).click()
         // Wait for the page itself: going back while it loads keeps About mounted, same visit.
         await page.getByRole('heading', { name: 'Notes de version', exact: true }).waitFor()
         await page.goBack()

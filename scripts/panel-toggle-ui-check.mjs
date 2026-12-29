@@ -207,20 +207,11 @@ try {
           assert.ok(tip > opened.x, `${label}: a tooltip is left at x=${tip}, away from the toggle`)
         }
         if (view.name === 'conversation') {
-          // The explorer below has its own search: the header only offers quick open while the
-          // explorer is hidden, and the toggle that hides it stays put.
-          const quickOpen = panel.getByRole('button', { name: 'Ouvrir un fichier', exact: true })
-          const hide = panel.getByRole('button', { name: "Masquer l'arborescence", exact: true })
-          const show = panel.getByRole('button', { name: "Afficher l'arborescence", exact: true })
-          assert.equal(await quickOpen.count(), 0, `${label}: quick open beside the explorer's search`)
-          const tree = await hide.boundingBox()
-          await hide.click()
-          assert.deepEqual(await show.boundingBox(), tree, `${label}: the tree toggle moved`)
-          const quick = await quickOpen.boundingBox()
-          assert.ok(quick.x + quick.width <= tree.x, `${label}: quick open is not left of the tree toggle`)
-          if (shots) await page.screenshot({ path: join(shots, `${view.name}-${layout.name}-tree-hidden.png`) })
-          await show.click()
-          await hide.waitFor()
+          // Its keys come before the toggle, which closes the bar.
+          for (const key of await panel.getByRole('button', { name: /^(Plein écran|Passer par-dessus la page|Remettre à côté de la page)$/ }).all()) {
+            const box = await key.boundingBox()
+            assert.ok(box.x + box.width <= opened.x && Math.abs(box.y - opened.y) < 1, `${label}: a key is not in line at the left of the toggle`)
+          }
         }
         await (mobile ? page.touchscreen.tap(spot.x, spot.y) : page.mouse.click(spot.x, spot.y))
         await panel.waitFor({ state: 'detached' })

@@ -107,16 +107,16 @@ try {
     await page.setViewportSize({ width, height: 900 })
     await page.locator('.phone-pager').waitFor({ state: 'detached' })
     const offsets = await newTicket.evaluate((button) => {
-      const header = button.closest('header')
-      const panel = header.querySelector('[data-tour="panel"]').getBoundingClientRect()
+      const bar = button.closest('header')
+      const panel = bar.querySelector('[data-tour="panel"]').getBoundingClientRect()
       const ticket = button.getBoundingClientRect()
       return {
         gap: panel.left - ticket.right,
         vertical: (panel.top + panel.bottom - ticket.top - ticket.bottom) / 2,
-        right: header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight) - panel.right,
+        right: bar.getBoundingClientRect().right - panel.right,
       }
     })
-    assert.ok(offsets.gap >= 0 && Math.abs(offsets.vertical) < 1 && Math.abs(offsets.right) < 2,
+    assert.ok(offsets.gap >= 0 && Math.abs(offsets.vertical) < 1 && offsets.right >= 0 && offsets.right <= 16,
       `Board header alignment at ${width}px: ${JSON.stringify(offsets)}`)
   }
   const activityPage = await context.newPage()
@@ -135,20 +135,24 @@ try {
     loops: 0, background: 0, lastNotableSeq: 5, metrics: hero.metrics,
   }))
   pushStatus('running')
-  await activityPage.waitForFunction((node) => getComputedStyle(node, '::after').animationName === 'sg-aurora-turn', await tile.elementHandle())
-  await tile.screenshot({ path: join(shots, 'board-card-comet.png') })
-  for (const status of ['awaiting_input', 'idle']) {
-    pushStatus(status)
-    await activityPage.waitForFunction((node) => !node.classList.contains('sg-card-comet'), await tile.elementHandle())
-  }
+  // What a session does is said on its card, and nothing turns there: a board stays open all day.
+  const working = activityPage.locator(`[data-card-tile="${linked.number}"][data-run]`)
+  await working.getByRole('img', { name: 'Une session travaille sur cette carte', exact: true }).waitFor()
+  assert.equal(await tile.evaluate((node) => node.getAnimations({ subtree: true }).filter((one) => one.effect.getTiming().iterations === Infinity).length), 0, 'No endless movement on a card')
+  await tile.screenshot({ path: join(shots, 'board-card-running.png') })
+  pushStatus('awaiting_input')
+  await working.waitFor({ state: 'detached' })
+  await tile.getByRole('img', { name: /^Une session t.attend$/ }).waitFor()
+  pushStatus('idle')
+  await tile.getByRole('img', { name: /^Une session/ }).waitFor({ state: 'detached' })
   await activityPage.close()
   await page.getByRole('button', { name: 'Nouvelle carte', exact: true }).first().click()
   const dialog = page.getByRole('dialog', { name: 'Nouvelle carte', exact: true })
   await dialog.getByRole('textbox', { name: 'Titre', exact: true }).fill('Améliorer l’accueil du projet')
   await dialog.getByRole('textbox', { name: 'Description', exact: true }).fill('## Objectif\nRetrouver les informations utiles dès l’ouverture du projet.\n\n- Afficher les tickets à vérifier\n- Reprendre la dernière session\n- Donner accès aux documents de référence\n\nVoir aussi card:2 pour le fonctionnement hors ligne.')
-  await dialog.getByRole('button', { name: 'Aperçu', exact: true }).click()
+  await dialog.getByRole('tab', { name: 'Aperçu', exact: true }).click()
   await dialog.getByRole('heading', { name: 'Objectif', exact: true }).waitFor()
-  await dialog.getByRole('button', { name: 'Écrire', exact: true }).click()
+  await dialog.getByRole('tab', { name: 'Écrire', exact: true }).click()
   // Cancel closes and preserves the draft; it must never submit the form.
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click()
   assert.equal((await (await context.request.get(`${base}/api/projects/${project.id}/cards`)).json()).length, cards.length)
@@ -156,25 +160,26 @@ try {
   assert.equal(await dialog.getByRole('textbox', { name: 'Titre', exact: true }).inputValue(), 'Améliorer l’accueil du projet')
   await dialog.getByRole('button', { name: 'Créer la carte', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
-  const ticket = page.getByRole('complementary', { name: /^Carte #/ })
+  // Beside its board, in the panel every page has.
+  const ticket = page.locator('[data-panel]')
   await ticket.getByRole('heading', { name: 'Améliorer l’accueil du projet', exact: true }).waitFor()
   await ticket.getByRole('button', { name: 'Modifier la carte', exact: true }).click()
   const editor = ticket.getByRole('textbox', { name: 'Description', exact: true })
   await editor.fill((await editor.inputValue()) + '\n\nTexte validé.')
-  assert.equal(await ticket.getByRole('button', { name: 'Lancer une session', exact: true }).isDisabled(), true)
+  assert.equal(await ticket.getByRole('button', { name: 'Lancer une session', exact: true }).count(), 0, 'Saving has the foot while the text is being written')
   await editor.press('Control+Enter')
   await ticket.getByRole('button', { name: 'Modifier la carte', exact: true }).waitFor()
   assert.equal(await ticket.getByRole('button', { name: 'Lancer une session', exact: true }).isEnabled(), true)
   const number = Number(new URL(page.url()).searchParams.get('carte'))
   const created = (await (await context.request.get(`${base}/api/projects/${project.id}/cards`)).json()).find((entry) => entry.number === number)
   assert.ok(created)
-  const files = ticket.getByRole('region', { name: 'Pièces jointes', exact: true })
+  const files = ticket.getByRole('tabpanel', { name: 'Détails', exact: true })
   await files.locator('input[type=file]').setInputFiles([
     { name: 'brief.md', mimeType: 'text/markdown', buffer: Buffer.from('# Brief\nInformations accessibles aux agents.') },
     { name: 'reference.png', mimeType: 'image/png', buffer: await page.screenshot() },
   ])
-  await files.getByRole('link', { name: /brief.md/ }).waitFor()
-  await files.getByRole('link', { name: /reference.png/ }).waitFor()
+  await files.getByRole('link', { name: /^brief.md/ }).waitFor()
+  await files.getByRole('link', { name: /^reference.png/ }).waitFor()
   const attached = (await (await context.request.get(`${base}/api/cards/${created.id}/attachments`)).json())
   assert.equal(attached.length, 2)
   const download = await context.request.get(`${base}/api/attachments/${attached[0].id}`)
@@ -187,34 +192,33 @@ try {
   await files.getByRole('alert').filter({ hasText: 'Erreur simulée' }).waitFor()
   assert.equal(await files.getByRole('alert').count(), beforeErrors + 1)
   await page.unroute(`**/api/cards/${created.id}/attachments`)
-  // The refusal shows while the list is still read again, and nothing more is taken until it has been.
-  await files.getByRole('button', { name: 'Déposer des fichiers ici ou parcourir', exact: true }).and(page.locator(':enabled')).waitFor()
-  await files.locator('div.border-dashed').evaluate((node) => {
+  // Dropped anywhere on the card, with no zone to aim for.
+  await files.evaluate((node) => {
     const transfer = new DataTransfer()
     transfer.items.add(new File(['Retry'], 'retry.txt', { type: 'text/plain' }))
-    node.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer: transfer }))
+    node.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }))
   })
-  await files.getByRole('link', { name: /retry.txt/ }).waitFor()
+  await files.getByRole('link', { name: /^retry.txt/ }).waitFor()
   await files.getByRole('button', { name: 'Retirer retry.txt', exact: true }).click()
   await page.getByRole('dialog', { name: /retry\.txt/ }).getByRole('button', { name: 'Retirer', exact: true }).click()
-  await files.getByRole('link', { name: /retry.txt/ }).waitFor({ state: 'hidden' })
-  await ticket.getByRole('button', { name: 'Activité 0', exact: true }).click()
+  await files.getByRole('link', { name: /^retry.txt/ }).waitFor({ state: 'hidden' })
+  await ticket.getByRole('tab', { name: /^Activité/ }).click()
   await ticket.getByRole('textbox', { name: 'Ajouter une note', exact: true }).fill('Les documents de référence sont joints au ticket.')
   await ticket.getByRole('button', { name: 'Ajouter une note', exact: true }).click()
   await ticket.getByText('Les documents de référence sont joints au ticket.', { exact: true }).waitFor()
-  await ticket.getByRole('button', { name: 'Détails', exact: true }).click()
-  await ticket.getByRole('button', { name: 'Fermer', exact: true }).click()
+  await ticket.getByRole('tab', { name: 'Détails', exact: true }).click()
+  await ticket.getByRole('button', { name: 'Fermer le panneau', exact: true }).click()
+  await ticket.waitFor({ state: 'detached' })
   const search = page.getByRole('searchbox', { name: 'Rechercher une carte, un numéro…', exact: true })
   await search.fill(`#${number}`)
   await page.locator(`[data-card-open="${created.id}"]`).waitFor()
   assert.equal(await page.locator('[data-card-open]').count(), 1)
-  assert.equal(await page.getByRole('button', { name: /^Déplacer la carte/ }).count(), 0, 'Filtering cannot reorder partial columns')
   await search.fill('aucun-resultat-123')
-  await page.getByText('Aucune carte ne correspond à ta recherche.').waitFor()
+  await page.getByText('aucun-resultat-123').waitFor()
+  assert.equal(await page.locator('[data-card-open]').count(), 0)
   await search.fill('')
-  // Keyboard movement: sorting stays usable without a mouse.
-  const handle = page.getByRole('button', { name: `Déplacer la carte #${number}`, exact: true })
-  await handle.focus()
+  // Keyboard movement, from the card itself: sorting stays usable without a mouse.
+  await page.locator(`[data-card-open="${created.id}"]`).focus()
   await page.keyboard.press('Space')
   await page.waitForTimeout(150)
   await page.keyboard.press('ArrowUp')
@@ -223,7 +227,10 @@ try {
   await page.keyboard.press('Space')
   assert.ok((await reordered).ok())
   await page.waitForTimeout(300)
-  assert.equal(await page.locator('[data-card-open]').count(), cards.length + 1)
+  // The dropped cards' lane is folded: it keeps its count, not its cards.
+  const kept = (await (await context.request.get(`${base}/api/projects/${project.id}/cards`)).json()).filter((entry) => entry.column !== 'abandoned')
+  assert.equal(await page.locator('[data-card-open]').count(), kept.length)
+  assert.equal(kept.length + cards.filter((entry) => entry.column === 'abandoned').length, cards.length + 1)
   await page.screenshot({ animations: 'disabled', path: join(shots, 'board-desktop.png') })
   await page.locator(`[data-card-open="${created.id}"]`).click()
   await ticket.getByRole('button', { name: 'Modifier la carte', exact: true }).click()

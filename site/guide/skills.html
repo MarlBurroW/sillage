@@ -123,8 +123,9 @@ section for a project skill) and go to the <span class="ui-path"><span class="ui
 (<span class="ui-path"><span class="ui">Search in</span></span>): <span class="ui-path"><span class="ui">My sources</span></span> (the sources already added) or,
 for an administrator, <span class="ui-path"><span class="ui">Public directory · skills.sh</span></span> (the public directory, including
 repositories not added yet; at least two characters).</li>
-<li>Read a result's description, then click <span class="ui-path"><span class="ui">Install…</span></span>. The dialog shows the
-skill's files; choose the <span class="ui-path"><span class="ui">Destination</span></span> and click <span class="ui-path"><span class="ui">Install skill</span></span>.</li>
+<li>Read a result's description, then click <span class="ui-path"><span class="ui">Install</span></span>. The dialog has the whole
+description, and the skill's instructions when it comes from one of your sources; choose the
+<span class="ui-path"><span class="ui">Destination</span></span> and click <span class="ui-path"><span class="ui">Install skill</span></span>.</li>
 </ol>
 <p>Installing from a repository adds it as a source, so the skill can be updated later. Only an
 administrator can add a source, so only an administrator installs from the public directory.</p>
@@ -136,11 +137,14 @@ every CLI receives it, and the original stays where it is.</p>
 <h2 id="edit-and-manage-a-skill" data-alternate="modifier-et-gerer-un-skill">Edit and manage a skill<a class="anchor" href="#edit-and-manage-a-skill" aria-label="Link to this section">#</a></h2>
 <p>Open a skill from the <span class="ui-path"><span class="ui">Installed</span></span> tab. You edit its <span class="ui-path"><span class="ui">Name</span></span> (also its
 folder name and its command), its <span class="ui-path"><span class="ui">Description</span></span> and its instructions, then
-<span class="ui-path"><span class="ui">Save</span></span> (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too). Supporting files, such as scripts,
-references and assets, are listed under <span class="ui-path"><span class="ui">Files</span></span>: create, upload or delete them.
-Agents read these only when they need them.</p>
+<span class="ui-path"><span class="ui">Save</span></span> (<kbd>Ctrl</kbd>+<kbd>S</kbd> works too, <kbd>⌘</kbd>+<kbd>S</kbd> on a Mac). Supporting
+files, such as scripts, references and assets, are listed beside the instructions (under
+<span class="ui-path"><span class="ui">Files</span></span> on a phone): create, upload or delete them. On a computer you edit several of
+them and save once, for all. Agents read these only when they need them.</p>
+<p>If the <code>SKILL.md</code> of a skill is damaged, or its name no longer matches its folder, the list and the
+page of the skill say so and offer to repair it.</p>
 <p>The skill's actions menu offers <span class="ui-path"><span class="ui">Disable</span></span> (the skill stays in the library but is not
-delivered), <span class="ui-path"><span class="ui">Export (.zip)</span></span>, <span class="ui-path"><span class="ui">Duplicate…</span></span>, <span class="ui-path"><span class="ui">Move…</span></span>
+delivered; on a computer, the switch on its line in the list does it too), <span class="ui-path"><span class="ui">Export (.zip)</span></span>, <span class="ui-path"><span class="ui">Duplicate…</span></span>, <span class="ui-path"><span class="ui">Move…</span></span>
 (for example from a project to the global library) and <span class="ui-path"><span class="ui">Delete</span></span>. Open sessions
 follow changes to the library on their own, with no restart on your side: Antigravity and Copilot
 restart their process before the next turn, keeping the conversation. A note on the page warns when
@@ -151,7 +155,7 @@ skills by the project's owner.</p>
 <h2 id="keep-skills-up-to-date" data-alternate="garder-les-skills-a-jour">Keep skills up to date<a class="anchor" href="#keep-skills-up-to-date" aria-label="Link to this section">#</a></h2>
 <p>A skill installed from a source remembers where it came from. In the <span class="ui-path"><span class="ui">Updates</span></span> tab,
 an administrator clicks <span class="ui-path"><span class="ui">Check for updates</span></span>: Sillage lists the skills whose source has a newer version, and
-<span class="ui-path"><span class="ui">Update available</span></span> marks them in the list. Click <span class="ui-path"><span class="ui">Review</span></span> to compare, then
+a tag marks them in the list. Click <span class="ui-path"><span class="ui">Review</span></span> to compare, then
 <span class="ui-path"><span class="ui">Apply the update</span></span>, or tick several and update the selection. A skill you
 changed locally (<span class="ui-path"><span class="ui">Modified locally</span></span>) is left out of bulk updates: review it on its own, since
 applying the update overwrites your changes. Imported files have no source and are updated by hand.</p>

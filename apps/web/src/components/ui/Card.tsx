@@ -9,13 +9,12 @@ interface CardProps {
 }
 
 /**
- * A block of the page. On a phone its header stands above it, as over any list (styles/phone-pages.css);
- * with `list` it is that list's block itself, its heading being the caller's.
+ * A block of the page. On a phone its header stands above it, as over any list (styles/phone-pages.css).
  */
-export function Card({ children, className, list = false }: CardProps & { list?: boolean }) {
+export function Card({ children, className }: CardProps) {
   const phone = usePhoneLayout()
   return (
-    <div className={cx(phone ? list ? 'list-group' : 'card' : 'surface rounded-lg border border-line shadow-card', className)}>
+    <div className={cx(phone ? 'card' : 'surface rounded-lg border border-line shadow-card', className)}>
       {children}
     </div>
   )

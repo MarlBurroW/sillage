@@ -127,7 +127,7 @@ try {
   await player.waitFor({ state: 'detached' })
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
 
-  // A station of one's own, from personal settings: the rail takes its name from YouTube.
+  // A station of one's own, from personal settings: the rail says it after « Radio ».
   const lofi = 'jfKfPfyJRdk'
   await page.goto(`${origin}/settings/radio`)
   const field = page.locator('[data-radio-url]')
@@ -135,20 +135,20 @@ try {
   await page.getByText('Ce n’est pas un lien de vidéo ou de live YouTube.').waitFor()
   await field.fill(`https://youtu.be/${lofi}?si=x`)
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await page.getByText('Enregistré.').waitFor()
+  await page.getByText('Enregistré', { exact: true }).waitFor()
   await page.screenshot({ path: join(shots, 'radio-settings.png') })
   const custom = await (await page.context().request.get(`${origin}/api/radio`)).json()
   assert.equal(custom.videoId, lofi)
   assert.equal(custom.custom, true)
-  // A titled one, through a /live/ link: the rail takes its YouTube title.
+  // A titled one, through a /live/ link: the rail says its YouTube title after its own name.
   await field.fill(`https://www.youtube.com/live/${station.videoId}?si=x`)
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await page.locator('[data-radio-toggle][aria-label^="Claude FM 🎵"]').waitFor()
+  await page.locator('[data-radio-toggle][aria-label^="Radio — Claude FM 🎵"]').waitFor()
   await field.fill(`https://youtu.be/${lofi}?si=x`)
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await page.getByText('Enregistré.').waitFor()
-  // Some videos give oEmbed no title: the rail then says Radio.
-  await page.locator(`[data-radio-toggle][aria-label="${custom.title ?? 'Radio'} — Cliquer pour écouter"]`).waitFor()
+  await page.getByText('Enregistré', { exact: true }).waitFor()
+  // Some videos give oEmbed no title: the rail then says Radio alone.
+  await page.locator(`[data-radio-toggle][aria-label="Radio — ${custom.title ? `${custom.title} · ` : ''}Cliquer pour écouter"]`).waitFor()
   await page.getByRole('button', { name: 'Revenir à Claude FM' }).click()
   await page.locator('[data-radio-url]').and(page.locator('[value=""]')).waitFor()
   assert.equal((await (await page.context().request.get(`${origin}/api/radio`)).json()).custom, false)

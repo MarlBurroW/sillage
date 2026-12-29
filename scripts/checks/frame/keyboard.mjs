@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { LISTS } from './lists.mjs'
+import { LISTS, listPath } from './lists.mjs'
 import { drawn, visit } from './site.mjs'
 
 /**
@@ -42,7 +42,7 @@ async function tryAgain(page, screen, say) {
   }
   await page.route(at, answer)
   try {
-    await visit(page, screen.path, { coming: false })
+    await visit(page, listPath(screen), { coming: false })
     const button = page.locator('.app-main > main [role=alert] button').first()
     if (!await button.waitFor({ timeout: 8000 }).then(() => true, () => false)) return say('refused with 500', 'a button to try again', 'none')
     await button.focus()

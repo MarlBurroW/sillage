@@ -108,7 +108,7 @@ async function stub(page) {
 async function scenario(page, base, profile, phone) {
   const sent = await stub(page)
   const shot = (name) => page.screenshot({ path: join(shots, `${profile}-${phone ? 'phone' : 'wide'}-${name}.png`) })
-  await page.goto(`${base}/benchmarks/piano`)
+  await page.goto(`${base}/benchmarks/piano?tab=measures`)
   await page.getByRole('heading', { name: 'Piano' }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scrolling')
 
@@ -124,15 +124,16 @@ async function scenario(page, base, profile, phone) {
 
   // Every finished run can be followed up from its line.
   assert.equal(await table.locator('[data-follow-up-open]').count(), 3)
+  if (!phone) await table.locator('[data-benchmark-run]').filter({ has: page.locator('[data-follow-up-open="haiku"]') }).hover()
   await table.locator('[data-follow-up-open="haiku"]').click()
-  const dialog = page.locator('[data-follow-up-dialog]')
+  const dialog = page.getByRole('dialog').filter({ has: page.locator('[data-follow-up-dialog]') })
   await dialog.waitFor()
   assert.equal(await dialog.locator('[data-follow-up-run="haiku"]').isChecked(), true)
   assert.equal(await dialog.locator('[data-follow-up-run="opus"]').isChecked(), false)
   // A failed check reads as such, and a rated run warns that its rating goes.
   await dialog.getByText('contrôle échoué').waitFor()
   await dialog.getByText(/Les étoiles de ces runs sont effacées/).waitFor()
-  const send = page.getByRole('button', { name: 'Envoyer', exact: true })
+  const send = dialog.getByRole('button', { name: 'Envoyer', exact: true })
   assert.equal(await send.isDisabled(), true, 'nothing to send without a text')
   await dialog.locator('[data-follow-up-text]').fill('Le son ne se déclenche pas : branche les touches.')
   await dialog.locator('[data-follow-up-run="opus"]').check()
@@ -156,10 +157,13 @@ async function scenario(page, base, profile, phone) {
 
   // A comment needs no stars, is kept when written, and marks the variant's line.
   const sonnetCard = page.locator('[data-output-column="Sonnet 5.5"]')
-  const comment = sonnetCard.locator('[data-benchmark-comment]')
+  // Wide, the note is read on its card and written in a window.
+  if (!phone) { await sonnetCard.getByText(COMMENT, { exact: true }).waitFor(); await sonnetCard.locator('[data-comment-badge="1"]').click() }
+  const comment = phone ? sonnetCard.locator('[data-benchmark-comment]') : page.getByRole('dialog').getByRole('textbox', { name: 'Ton commentaire sur ce résultat', exact: true })
   assert.equal(await comment.inputValue(), COMMENT)
   await comment.fill('Le plus propre, sans aide cette fois.')
-  await comment.blur()
+  if (phone) await comment.blur()
+  else await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click()
   for (let i = 0; i < 50 && !sent.some((entry) => entry.runId === 'sonnet'); i++) await delay(100)
   // Saved with the comment alone: the run has no stars.
   assert.deepEqual(sent.find((entry) => entry.runId === 'sonnet'), { runId: 'sonnet', rating: null, note: 'Le plus propre, sans aide cette fois.' })
@@ -167,7 +171,7 @@ async function scenario(page, base, profile, phone) {
   const commentBadge = page.locator('[data-benchmark-results] [data-comment-badge="1"]')
   assert.equal(await commentBadge.count(), 1)
   await commentBadge.click()
-  await page.getByRole('dialog', { name: 'Ton avis' }).getByText('Le plus propre, sans aide cette fois.').waitFor()
+  await page.getByRole('dialog', { name: phone ? 'Ton avis' : /^Ton commentaire sur/ }).getByText('Le plus propre, sans aide cette fois.').waitFor()
   await page.keyboard.press('Escape')
 
   // Sharing offers the comments, off by default.
@@ -186,6 +190,7 @@ async function scenario(page, base, profile, phone) {
   await page.goto(`${base}/benchmarks/piano?tab=compare&vs=v1,v2`)
   await page.locator('[data-compare-head="v2"] [data-follow-up-badge="1"]').first().waitFor()
   await page.locator('[data-compare-head="v2"] [data-comment-badge="1"]').first().waitFor()
+  assert.equal(await page.locator('[data-compare-head="v2"]').count(), 1)
   await shot('compare')
 }
 

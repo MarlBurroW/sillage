@@ -4,6 +4,8 @@ import {
   SEARCH_MARK_CLOSE,
   SEARCH_MARK_OPEN,
   SEARCH_MIN_QUERY,
+  foldForMatch,
+  fuzzyTokens,
   type SearchMessageDto,
 } from '@sillage/protocol'
 import { api } from './api'
@@ -75,6 +77,15 @@ export function splitExcerpt(excerpt: string): ExcerptPart[] {
 
   if (rest) parts.push({ text: rest, hit: false })
   return parts
+}
+
+/**
+ * The field over a list one already has: every word typed is somewhere in these texts, whatever the
+ * case, the accents and the order.
+ */
+export function holdsWords(query: string, texts: readonly (string | null | undefined)[]): boolean {
+  const all = foldForMatch(texts.filter(Boolean).join('\n'))
+  return fuzzyTokens(query).every((word) => all.includes(word))
 }
 
 /**

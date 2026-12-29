@@ -90,16 +90,26 @@ export interface CardColumnOrder {
   ids: string[]
 }
 
+/**
+ * The columns to write, or how one move makes them from the cards. A column is written whole, and what
+ * an agent moved shows here at the end of its turn only: a move told this way is worked out again on
+ * the cards the server holds, and leaves the others where they are by then.
+ */
+type CardReorder = CardColumnOrder[] | ((cards: CardDto[]) => CardColumnOrder[])
+
 export function useReorderCards(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (columns: CardColumnOrder[]) =>
-      api.post<{ ok: true }>(`/api/projects/${projectId}/cards/order`, { columns }),
+    mutationFn: async (move: CardReorder) => {
+      const columns = typeof move === 'function' ? move(await api.get<CardDto[]>(`/api/projects/${projectId}/cards`)) : move
+      if (columns.length > 0) await api.post<{ ok: true }>(`/api/projects/${projectId}/cards/order`, { columns })
+    },
 
-    onMutate: async (columns) => {
+    onMutate: async (move) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.cards.ofProject(projectId) })
       const previous = queryClient.getQueryData<CardDto[]>(queryKeys.cards.ofProject(projectId))
       if (!previous) return { previous }
+      const columns = typeof move === 'function' ? move(previous) : move
 
       // Show the move immediately: waiting for a reply would snap the card back during the round
       // trip, looking like rejection.

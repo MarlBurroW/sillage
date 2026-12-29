@@ -44,6 +44,7 @@ function browser({ reload }: { reload?: { entries: { state: unknown; url: string
     url: () => entries[index]!.url,
     open: overlays.open,
     closeAll: overlays.closeAll,
+    stay: overlays.stay,
     unloading: overlays.unloading,
     /** Opened by itself, not by a touch. */
     openAlone: (close: () => boolean | void) => { active = false; const closed = overlays.open(close); active = true; return closed },
@@ -273,6 +274,36 @@ test('a page asked for from outside closes the layers, and waits for the one tha
   assert.deepEqual([b.page.url, b.url(), b.index()], ['/b', '/b', 1])
   await b.back()
   assert.equal(b.page.url, '/home')
+})
+
+test('a mouse goes Back over a window that asks: it asks first, and leaves with its answer', async () => {
+  const b = browser()
+  b.navigate('/a')
+  const typed = { is: true }
+  const open = () => {
+    const self = { open: true, asked: 0, leave: () => { self.open = false; closed() } }
+    const closed = b.open(() => { self.asked += 1; return false }, { back: false, asks: () => typed.is })
+    return self
+  }
+  const window = open()
+  await b.back()
+  assert.deepEqual([window.asked, b.page.url, b.url(), b.page.renders], [1, '/a', '/a', 0], 'the page stays, address included')
+  window.leave()
+  await settled()
+  assert.deepEqual([b.page.url, b.url()], ['/home', '/home'], 'what was typed is given up: Back goes on')
+
+  await b.forward()
+  const kept = open()
+  await b.back()
+  b.stay()
+  kept.leave()
+  await settled()
+  assert.equal(b.page.url, '/a', 'one went on typing, then saved: the page stays')
+
+  typed.is = false
+  const empty = open()
+  await b.back()
+  assert.deepEqual([empty.asked, b.page.url], [0, '/home'], 'nothing to lose, nothing to ask')
 })
 
 test('a page that reloads right after a layer closed is not called back', async () => {

@@ -36,8 +36,10 @@ export function RailToggle({ project, rail }: { project: ProjectDto; rail: RailP
       onPointerLeave={() => setSettled(true)}
       className={cx(
         'group/toggle inline-grid h-7 shrink-0 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap transition-colors pointer-coarse:h-9',
+        // One width for the three words: nothing in the line moves as they follow one another.
+        !phone && 'min-w-24 justify-center px-1!',
         'outline-none focus-visible:ring-2 focus-visible:ring-accent',
-        kept ? 'text-ink-faint' : 'bg-accent-wash text-accent hover:bg-accent hover:text-accent-ink',
+        kept ? 'text-ink-faint' : phone ? 'bg-accent-wash text-accent hover:bg-accent hover:text-accent-ink' : 'surface border border-line text-ink hover:border-line-strong',
         swaps && 'hover:bg-critical/12 hover:text-critical',
         locked && 'cursor-default',
       )}
@@ -45,11 +47,11 @@ export function RailToggle({ project, rail }: { project: ProjectDto; rail: RailP
       {kept ? (
         // Both labels share one cell, so the button keeps its width when hover swaps them.
         <>
-          <span className={cx('col-start-1 row-start-1 inline-flex items-center justify-center gap-1', swaps && 'group-hover/toggle:invisible')}><Check size={13} className="text-accent" />{t(phone ? 'phoneNav.projects.kept' : 'shell.rail.toggle.kept')}</span>
-          <span aria-hidden className={cx('invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-1', swaps && 'group-hover/toggle:visible')}><Minus size={13} />{t('shell.rail.toggle.remove')}</span>
+          <span className={cx('col-start-1 row-start-1 inline-flex items-center justify-center gap-1', swaps && 'group-hover/toggle:invisible')}><Check size={13} className={phone ? 'text-accent' : 'roomy:size-3.5'} />{t(phone ? 'phoneNav.projects.kept' : 'shell.rail.toggle.kept')}</span>
+          <span aria-hidden className={cx('invisible col-start-1 row-start-1 inline-flex items-center justify-center gap-1', swaps && 'group-hover/toggle:visible')}><Minus size={13} className="roomy:size-3.5" />{t('shell.rail.toggle.remove')}</span>
         </>
       ) : (
-        <span className="inline-flex items-center justify-center gap-1"><Plus size={13} />{t('shell.rail.toggle.add')}</span>
+        <span className="inline-flex items-center justify-center gap-1">{phone ? <Plus size={13} /> : null}{t('shell.rail.toggle.add')}</span>
       )}
     </TooltipButton>
   )

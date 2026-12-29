@@ -118,7 +118,7 @@ function installWallTurn() {
    */
   const atConversation = (scene) => {
     const frame = scene.querySelector('.wall-session-frame')
-    const rows = [...frame.querySelectorAll('.sg-conversation-content > *, [data-signals] > *, .sg-conversation-heading > p, .sg-conversation-heading > div > :first-child, [data-window-top] > [role="img"]')]
+    const rows = [...frame.querySelectorAll('.sg-conversation-content > *, [data-signals] > *, .desk-bar-mark, .desk-bar-context > :first-child, .desk-bar-title > h2')]
     const picture = inPicture(scene)
     const real = marksIn([frame.querySelector('.wall-session-content')], { through: '[data-shared]' })
     const shared = marksIn(rows.filter((row) => !row.closest('[data-signals]')), { through: '[data-shared]', except: '.sg-message-footer, .sr-only' })
@@ -335,7 +335,7 @@ export async function exactLanding(page, gesture, tile) {
   await gesture()
   await held
   // Its buttons come back with the focus.
-  const shot = () => tile.screenshot({ style: '.wall-tile-actions { visibility: hidden }' })
+  const shot = () => tile.screenshot({ style: '.wall-tile-actions { visibility: hidden !important }' })
   const shots = [await shot()]
   await page.evaluate(() => window.wallTurn.landed())
   await page.locator('.wall-session-frame').waitFor({ state: 'detached' })

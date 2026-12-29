@@ -105,7 +105,7 @@
       transition: 0.2s ease-out;
       transition-property: opacity, background-color, border-color, color;
     }
-    :is(button, a[href], summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='option']):not([class*='hover:'], [class*='desk-'], [data-press='none'], .list-line, .list-row, .nav-rail-item, .nav-view-cell, .nav-topic-action, .nav-topic-empty, .nav-heading-link, .sidebar-project-link, .sidebar-session-link, .sidebar-session-details, .sidebar-session-menu, .sidebar-add-session, .sidebar-archives > *, .sg-tool-heading, .sg-tool-group-heading, .sg-session-link, .sg-session-info, .git-commit-row):active {
+    :is(button, a[href], summary, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='option']):not([class*='hover:'], [class*='desk-'], [data-press='none'], .list-line, .list-row, .nav-rail-item, .nav-view-cell, .nav-topic-empty, .nav-heading-link, .sidebar-session-link, .sidebar-session-details, .sidebar-archives > *, .sg-tool-heading, .sg-tool-group-heading, .sg-session-link, .sg-session-info, .git-commit-row):active {
       opacity: 0.55;
     }
   }
@@ -120,7 +120,7 @@
     transition-duration: 0s;
   }
   /* Rows of a list wait a moment, as in the system's own: each swipe would flash the row it starts on. */
-  :is(.list-line, .list-row, .tile, .sidebar-session, .sidebar-project-link, .nav-topic-toggle, .sg-tool-heading, .sg-tool-group-heading, [data-tree-entry], [data-card-tile], [role='treeitem'], .git-commit-row):active {
+  :is(.list-line, .list-row, .tile, .sidebar-session, .nav-topic-toggle, .sg-tool-heading, .sg-tool-group-heading, [data-tree-entry], [data-card-tile], [role='treeitem'], .git-commit-row):active {
     transition-duration: 0s;
     transition-delay: 70ms;
   }

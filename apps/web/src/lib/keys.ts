@@ -23,7 +23,7 @@ export interface PressedKey {
  * The platform's modifier, and it alone. On a Mac ⌃K cuts to the end of the line, ⌃F and ⌃B move by
  * one character: a shortcut that answered to them would take them away from every field.
  */
-export function modPressed(event: PressedKey, apple = APPLE_KEYS): boolean {
+export function modPressed(event: Pick<PressedKey, 'metaKey' | 'ctrlKey'>, apple = APPLE_KEYS): boolean {
   return apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
 }
 
@@ -55,6 +55,17 @@ export function digitOf(event: PressedKey): number | null {
   if (/^[1-9]$/.test(event.key)) return Number(event.key)
   const place = event.shiftKey ? undefined : /^Digit([1-9])$/.exec(event.code ?? '')?.[1]
   return place ? Number(place) : null
+}
+
+/**
+ * Which way a size goes: « + » is read with or without the Shift a layout asks for it, « = » is the
+ * same key on QWERTY, and 0 is under the finger on AZERTY too, where its key gives « à ». Null for
+ * any other key, and « _ », which a shell reads as « undo ».
+ */
+export function zoomOf(event: PressedKey): 1 | -1 | 0 | null {
+  if (event.key === '0' || (event.code === 'Digit0' && !event.shiftKey)) return 0
+  if (event.key === '+' || (event.key === '=' && event.code !== 'Digit0')) return 1
+  return event.key === '-' ? -1 : null
 }
 
 /** The menu of what has the focus: its own key, or ⇧F10 on keyboards without it. */

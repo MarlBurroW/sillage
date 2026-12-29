@@ -29,7 +29,7 @@ export interface SessionPlace {
 export function useSessionPlace(conversation: ConversationDto, project: ProjectDto | undefined): SessionPlace | null {
   const t = useTranslate()
   const tree = useConversationWorktree(conversation)
-  const { data } = useWorktreeStatuses(conversation.projectId)
+  const { data, dataUpdatedAt } = useWorktreeStatuses(conversation.projectId)
   const base = data?.base ?? null
   if (!conversation.projectId) return null
 
@@ -45,14 +45,15 @@ export function useSessionPlace(conversation: ConversationDto, project: ProjectD
       detail: [delivered, kept].filter(Boolean).join(' · ') || null,
       delivered: delivered !== null,
       dirty: false,
-      here: tree.state !== 'missing' && tree.conversations.some((entry) => entry.id === conversation.id && entry.link === 'worktree'),
+      here: tree.state !== 'missing' && (tree.conversations.some((entry) => entry.id === conversation.id && entry.link === 'worktree') || (tree.id !== null && tree.id === conversation.worktreeId)),
       tree,
       base,
     }
   }
   if (conversation.worktreeId) {
-    // Deleted trees may remain a session's folder: say so once the list is known to lack it.
-    if (!data) return null
+    // Deleted trees may remain a session's folder: say so once the list is known to lack it. One read
+    // before the session began knows nothing of a tree made with it.
+    if (!data || dataUpdatedAt < conversation.createdAt) return null
     return {
       icon: (size) => <FolderGit2 size={size} aria-hidden className="shrink-0 text-critical" />,
       branch: t('worktrees.conversation.missing'), state: '', warning: null, detail: null, delivered: false, dirty: false, here: false, tree: null, base,

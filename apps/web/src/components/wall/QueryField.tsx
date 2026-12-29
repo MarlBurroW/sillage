@@ -1,8 +1,10 @@
 import { parseSessionQuery, type ProjectDto } from '@sillage/protocol'
 import { CircleHelp, Search, X } from 'lucide-react'
-import { forwardRef, useMemo, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
 import { fieldAttributes } from '../../lib/field-kind'
+import { usePhoneLayout } from '../../lib/viewport'
 import { cx, IconButton } from '../ui'
 import { PROBLEM_LABELS, suggest, type Suggestion } from './query-vocabulary'
 
@@ -17,6 +19,10 @@ export const QueryField = forwardRef<HTMLInputElement, {
   onHelp: () => void
 }>(function QueryField({ value, onChange, projects, onHelp }, ref) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const field = useRef<HTMLDivElement>(null)
+  /** On larger screens the suggestions stand over the page, under the field: a strip short of room scrolls, and would cut them. */
+  const [spot, setSpot] = useState<CSSProperties | null>(null)
   const input = useRef<HTMLInputElement | null>(null)
   const overlay = useRef<HTMLDivElement>(null)
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -49,7 +55,16 @@ export const QueryField = forwardRef<HTMLInputElement, {
     const next = suggest(node.value, node.selectionStart ?? node.value.length, projects, t).slice(0, 8)
     setSuggestions(next)
     setActive(0)
+    const { left, bottom, width } = field.current!.getBoundingClientRect()
+    setSpot(phone ? null : { position: 'fixed', left, top: bottom + 4, right: 'auto', width: Math.max(width, 280) })
   }
+  const listing = suggestions.length > 0
+  useEffect(() => {
+    if (!listing) return
+    const close = () => setSuggestions([])
+    window.addEventListener('resize', close)
+    return () => window.removeEventListener('resize', close)
+  }, [listing])
   const apply = (suggestion: Suggestion) => {
     const node = input.current
     if (!node) return
@@ -63,9 +78,22 @@ export const QueryField = forwardRef<HTMLInputElement, {
     })
   }
 
+  const list = suggestions.length ? (
+    <ul id="wall-query-suggestions" role="listbox" className="wall-query-suggestions" style={spot ?? undefined}>
+      {suggestions.map((suggestion, index) => (
+        <li key={suggestion.label} id={`wall-query-suggestion-${index}`} role="option" aria-selected={index === active}
+          className={cx(index === active && 'wall-query-suggestion-active')}
+          onMouseDown={(event) => { event.preventDefault(); apply(suggestion) }}>
+          <span className="font-mono"><b>{suggestion.label.slice(0, suggestion.matched)}</b>{suggestion.label.slice(suggestion.matched)}</span>
+          <span className="wall-query-suggestion-hint">{suggestion.hint}</span>
+        </li>
+      ))}
+    </ul>
+  ) : null
+
   return (
-    <div className="wall-query">
-      <Search size={15} className="shrink-0 text-ink-faint" aria-hidden />
+    <div ref={field} className="wall-query">
+      <Search size={15} className="shrink-0 text-ink-faint roomy:size-4" aria-hidden />
       <div className="wall-query-stack">
         <div ref={overlay} className="wall-query-overlay" aria-hidden>{highlighted}</div>
         <input
@@ -78,8 +106,10 @@ export const QueryField = forwardRef<HTMLInputElement, {
           value={value}
           autoComplete="off"
           aria-label={t('wall.query.label')}
+          role="combobox"
           aria-autocomplete="list"
           aria-expanded={suggestions.length > 0}
+          aria-activedescendant={suggestions.length > 0 ? `wall-query-suggestion-${active}` : undefined}
           aria-controls="wall-query-suggestions"
           aria-invalid={problems.length > 0 || undefined}
           placeholder={t('wall.query.placeholder')}
@@ -107,19 +137,8 @@ export const QueryField = forwardRef<HTMLInputElement, {
       ) : null}
       {value ? <IconButton size="sm" label={t('wall.query.clear')} onClick={() => { onChange(''); input.current?.focus() }}><X size={14} /></IconButton> : null}
       <kbd className="wall-query-kbd" aria-hidden>/</kbd>
-      <IconButton size="sm" label={t('wall.query.help')} onClick={onHelp}><CircleHelp size={15} /></IconButton>
-      {suggestions.length ? (
-        <ul id="wall-query-suggestions" role="listbox" className="wall-query-suggestions">
-          {suggestions.map((suggestion, index) => (
-            <li key={suggestion.label} role="option" aria-selected={index === active}
-              className={cx(index === active && 'wall-query-suggestion-active')}
-              onMouseDown={(event) => { event.preventDefault(); apply(suggestion) }}>
-              <span className="font-mono"><b>{suggestion.label.slice(0, suggestion.matched)}</b>{suggestion.label.slice(suggestion.matched)}</span>
-              <span className="wall-query-suggestion-hint">{suggestion.hint}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <IconButton size="sm" label={t('wall.query.help')} onClick={onHelp}><CircleHelp size={15} className="roomy:size-4" /></IconButton>
+      {list && spot ? createPortal(list, document.body) : list}
     </div>
   )
 })

@@ -1,14 +1,18 @@
-import type { DragEndEvent, DragOverEvent } from '@dnd-kit/core'
+import type { DragEndEvent, DragOverEvent, UniqueIdentifier } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { newConversationPath, TOPIC_COLORS, type ConversationDto, type TopicDto } from '@sillage/protocol'
 import { ArrowDown, ArrowUp, Pencil, Plus, SquareKanban, Trash2 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useActivity, type ActivityCounts } from '../../lib/activity'
 import { useReorderConversations } from '../../lib/conversations'
+import { useDragSaid } from '../../lib/drag-said'
 import { useDragSensors } from '../../lib/drag-sensors'
+import { giveFocus, lastGestureWasKey } from '../../lib/focus-ring'
 import { useTranslate } from '../../lib/i18n'
+import { colorName } from '../../lib/project-colors'
 import { swallowNextClick } from '../../lib/long-press'
+import { usePhoneLayout } from '../../lib/viewport'
 import { useCreateTopic, useDeleteTopic, useReorderTopics, useSetConversationTopic, useTopics, useUpdateTopic } from '../../lib/topics'
 import { ConfirmDialog, ContextMenuItem, ContextMenuSeparator, ContextMenuSwatch, MenuItem, MenuLabel, MenuSeparator, MenuSwatch, MenuSwatchRow } from '../ui'
 import { RenameInput } from './shared'
@@ -50,6 +54,20 @@ export function useTopicGroups(projectId: string, active: ConversationDto[], ope
   const groupOf = (id: string): string | null =>
     id.startsWith(GROUP_PREFIX) ? id.slice(GROUP_PREFIX.length) || null : (byId.get(id) ? topicOf(byId.get(id)!) : null)
 
+  // The visual order, rows of each group together, is the order written back.
+  const order = [...loose, ...groups.flatMap((group) => group.rows)].map((entry) => entry.id)
+  /** For a screen reader, by the names on the page. A heading stands for the head of its topic. */
+  const said = {
+    name: (id: UniqueIdentifier) => byId.get(String(id))?.title ?? '',
+    position: (id: UniqueIdentifier) => (byId.has(String(id)) ? order.indexOf(String(id)) : Math.max(0, order.findIndex((entry) => groupOf(entry) === groupOf(String(id))))) + 1,
+  }
+  const accessibility = useDragSaid(said)
+  /** Files a session in a group, at its place in the order of them all. */
+  const place = (id: string, next: { order: string[]; group: string | null }) => {
+    if (groupOf(id) !== next.group) setTopic.mutate({ id, topicId: next.group })
+    if (next.order.some((entry, index) => entry !== order[index])) reorder.mutate(next.order)
+  }
+
   const end = () => {
     // Dragging ends with mouseup on the link, causing a click: suppress it or moving opens the conversation.
     swallowNextClick()
@@ -64,28 +82,26 @@ export function useTopicGroups(projectId: string, active: ConversationDto[], ope
     const overId = String(over.id)
     const from = groupOf(id)
     const to = groupOf(overId)
-    if (from !== to) setTopic.mutate({ id, topicId: to })
-    // The visual order, rows of each group together, is the order written back.
-    const ids = [...loose, ...groups.flatMap((group) => group.rows)].map((entry) => entry.id)
     let next: string[]
     if (!overId.startsWith(GROUP_PREFIX) && from === to) {
-      next = arrayMove(ids, ids.indexOf(id), ids.indexOf(overId))
+      next = arrayMove(order, order.indexOf(id), order.indexOf(overId))
     } else {
-      next = ids.filter((entry) => entry !== id)
+      next = order.filter((entry) => entry !== id)
       // Onto a row: before it. Onto a heading: first in that topic.
       const at = overId.startsWith(GROUP_PREFIX) ? next.findIndex((entry) => groupOf(entry) === to) : next.indexOf(overId)
       next.splice(at === -1 ? next.length : at, 0, id)
     }
-    if (next.some((entry, index) => entry !== ids[index])) reorder.mutate(next)
+    place(id, { order: next, group: to })
   }
 
   return {
-    topics, loose, groups, countsOf, dragging,
+    topics, loose, groups, countsOf, dragging, order, groupOf, place, said,
     /** The group under what is dragged; undefined while there is none. */
     overGroup: dragging ? overGroup : undefined,
-    /** For the `DndContext` around the groups. */
+    /** For the `DndContext` around the groups on a phone, whose rows make way for the one under the finger. */
     drag: {
       sensors,
+      accessibility,
       onDragStart: () => setDragging(true),
       onDragOver: (event: DragOverEvent) => setOverGroup(event.over ? groupOf(String(event.over.id)) : undefined),
       onDragEnd,
@@ -95,23 +111,36 @@ export function useTopicGroups(projectId: string, active: ConversationDto[], ope
 }
 
 /** The name of a topic to come, typed in place; `conversationId` is filed in it once it exists. */
-export function TopicCreation({ projectId, creating, onCreated, className }: {
+export function TopicCreation({ projectId, creating, onCreated, onMade, className }: {
   projectId: string
   /** Opened by the heading's button, or by a row's "New topic…" for that row. */
   creating: { conversationId: string | null } | null
   onCreated: () => void
+  /** Once it exists: it is about to be in the list. */
+  onMade?: (topicId: string) => void
   className: string
 }) {
+  const t = useTranslate()
+  const phone = usePhoneLayout()
   const setTopic = useSetConversationTopic()
   const createTopic = useCreateTopic(projectId)
+  /** The key that opened the field: Escape goes back to it. */
+  const from = useRef<EventTarget | null>(null)
+  const cancel = () => {
+    onCreated()
+    const key = from.current
+    // Once the field is gone: leaving it would name the topic.
+    if (!phone && lastGestureWasKey() && key instanceof HTMLElement) requestAnimationFrame(() => giveFocus(key, { still: true }))
+  }
   return <>
     {creating ? (
-      <div className={className}>
-        <RenameInput value="" onCancel={onCreated} onCommit={(name) => {
+      <div className={className} onFocus={(event) => { from.current = event.relatedTarget }}>
+        <RenameInput value="" label={t('draft.topic.name')} placeholder={phone ? undefined : t('draft.topic.name')} onCancel={cancel} onCommit={(name) => {
           onCreated()
           if (!name.trim()) return
           createTopic.mutate({ name }, {
             onSuccess: (topic) => {
+              onMade?.(topic.id)
               if (creating.conversationId) setTopic.mutate({ id: creating.conversationId, topicId: topic.id })
             },
           })
@@ -150,14 +179,14 @@ export function useTopicActions({ projectId, topic, topics, first, last }: {
     <>
       <Item icon={<Plus size={14} />} onSelect={() => navigate(newConversationPath(projectId, { topic: topic.id }))}>{t('shell.topics.newSession')}</Item>
       <Item icon={<SquareKanban size={14} />} onSelect={() => navigate(`/p/${projectId}/board?topic=${topic.id}`)}>{t('shell.topics.cards')}</Item>
-      <Item icon={<Pencil size={14} />} onSelect={() => setRenaming(true)}>{t('shell.rename')}</Item>
+      <Item icon={<Pencil size={14} />} opensField onSelect={() => setRenaming(true)}>{t('shell.rename')}</Item>
       <Item icon={<ArrowUp size={14} />} disabled={first} onSelect={() => move(-1)}>{t('shell.topics.up')}</Item>
       <Item icon={<ArrowDown size={14} />} disabled={last} onSelect={() => move(1)}>{t('shell.topics.down')}</Item>
       <Separator />
       <MenuLabel>{t('shell.topics.color')}</MenuLabel>
       <MenuSwatchRow>
         {TOPIC_COLORS.map((color) => (
-          <Swatch key={color} color={color} selected={topic.color.toUpperCase() === color} label={color}
+          <Swatch key={color} color={color} selected={topic.color.toUpperCase() === color} label={colorName(color, t)}
             onSelect={() => update.mutate({ id: topic.id, color })} />
         ))}
       </MenuSwatchRow>
@@ -170,7 +199,7 @@ export function useTopicActions({ projectId, topic, topics, first, last }: {
     startRenaming: () => setRenaming(true),
     /** Stands in place of the name while it is typed. */
     renaming: renaming ? (
-      <RenameInput value={topic.name} onCancel={() => setRenaming(false)} onCommit={(name) => {
+      <RenameInput value={topic.name} label={t('draft.topic.name')} onCancel={() => setRenaming(false)} onCommit={(name) => {
         setRenaming(false)
         if (name.trim() && name.trim() !== topic.name) update.mutate({ id: topic.id, name })
       }} className="nav-topic-input" />

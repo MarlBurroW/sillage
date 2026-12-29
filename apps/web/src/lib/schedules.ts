@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import type {
   AgentConfig,
@@ -16,6 +17,7 @@ import type {
 import type { ActivityCounts } from './activity'
 import { api } from './api'
 import { formatDayTime } from './dates'
+import { lowerFirst } from './format'
 import { locale, translate, type MessageKey } from './i18n'
 import { queryKeys } from './query-keys'
 import { setUnreadable } from './unreadable'
@@ -33,6 +35,37 @@ export function useSchedules() {
     staleTime: 10_000,
     refetchInterval: 20_000,
   })
+}
+
+/**
+ * Every run of a task that is on screen: the latest ones, which come with the task and move with it,
+ * then those asked for a page at a time. A run stays once it was seen, though the task has gone on.
+ */
+export function useTaskRuns(task: ScheduledTaskDto) {
+  const { id, runs: latest, runCount } = task
+  const oldest = latest.at(-1)?.startedAt
+  const older = useInfiniteQuery({
+    queryKey: queryKeys.schedules.runs(id),
+    // Asked for by hand only. The first page starts where the latest ones stop at that moment.
+    enabled: false,
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam }) => api.get<ScheduledRunDto[]>(`/api/schedules/${id}/runs?before=${pageParam ?? oldest}`),
+    getNextPageParam: (page) => page.at(-1)?.startedAt,
+    staleTime: Infinity,
+  })
+  const pages = older.data?.pages
+  const runs = useMemo(() => {
+    const known = new Map([...(pages?.flat() ?? []), ...latest].map((run) => [run.id, run]))
+    return [...known.values()].sort((a, b) => b.startedAt - a.startedAt)
+  }, [pages, latest])
+  return {
+    runs,
+    total: Math.max(runCount, runs.length),
+    more: runs.length < runCount,
+    loading: older.isFetching,
+    error: older.error,
+    showMore: () => void older.fetchNextPage(),
+  }
 }
 
 export interface ScheduleInput {
@@ -73,11 +106,16 @@ export function useCreateSchedule(projectId: string | null) {
 }
 
 export function useUpdateSchedule() {
+  const queryClient = useQueryClient()
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: ({ id, ...patch }: { id: string } & Partial<ScheduleInput & { enabled: boolean }>) =>
       api.patch<ScheduledTaskDto>(`/api/schedules/${id}`, patch),
-    onSuccess: invalidate,
+    onSuccess: (task) => {
+      // At once in the list, or its switch would go back until the list is read again.
+      queryClient.setQueryData<ScheduledTaskDto[]>(queryKeys.schedules.root(), (tasks) => tasks?.map((entry) => (entry.id === task.id ? task : entry)))
+      invalidate()
+    },
   })
 }
 
@@ -90,11 +128,18 @@ export function useDeleteSchedule() {
 }
 
 export function useRunSchedule() {
+  const queryClient = useQueryClient()
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: ({ id, skipCheck = false }: { id: string; skipCheck?: boolean }) =>
       api.post<ScheduledRunDto>(`/api/schedules/${id}/run`, { skipCheck }),
-    onSuccess: invalidate,
+    onSuccess: (run, { id }) => {
+      // At once in the list, or its key would be back for a moment, ready to start a second one.
+      queryClient.setQueryData<ScheduledTaskDto[]>(queryKeys.schedules.root(), (tasks) => tasks?.map((task) => (
+        task.id === id && !task.runs.some((entry) => entry.id === run.id) ? { ...task, runs: [run, ...task.runs], runCount: task.runCount + 1 } : task
+      )))
+      invalidate()
+    },
   })
 }
 
@@ -115,9 +160,27 @@ export function useApproveScheduleCheck() {
   })
 }
 
-/** The API and expanded history put the latest first. The strip reads left to right. */
-export function recentScheduleRuns(runs: readonly ScheduledRunDto[]): ScheduledRunDto[] {
-  return runs.slice(0, 12).reverse()
+/** How the last run that did something went: a skipped one says nothing of a task's health. */
+export function lastActualRun(task: ScheduledTaskDto): ScheduledRunDto | undefined {
+  return task.runs.find((run) => run.status !== 'skipped')
+}
+
+export const runFailed = (run: ScheduledRunDto | undefined) => run?.status === 'failed' || run?.status === 'timed_out'
+export const runUnderWay = (run: ScheduledRunDto | undefined) => run?.status === 'running' || run?.status === 'checking'
+
+/** The model an alias left for another, as long as the task still asks for that alias. */
+export function movedModel(task: ScheduledTaskDto) {
+  const run = task.runs.find((entry) => entry.modelAliasMoved)
+  return run?.modelAliasMoved && (task.config.model || 'default') === run.modelAliasMoved.alias ? { ...run.modelAliasMoved, at: run.startedAt } : null
+}
+
+/** The one page of an automation: in its project, or among the personal ones. */
+export const automationPath = (task: Pick<ScheduledTaskDto, 'id' | 'projectId'>) =>
+  task.projectId ? `/p/${task.projectId}/schedules/${task.id}` : `/automations/${task.id}`
+
+/** The API and the history put the latest first. A line of them reads from left to right. */
+export function recentScheduleRuns(runs: readonly ScheduledRunDto[], count: number): ScheduledRunDto[] {
+  return runs.slice(0, count).reverse()
 }
 
 /**
@@ -125,16 +188,6 @@ export function recentScheduleRuns(runs: readonly ScheduledRunDto[]): ScheduledR
  * during a run does not stop it, so displaying paused would hide the working session.
  */
 export type ScheduleState = 'running' | 'approval' | 'paused' | 'failed' | 'done' | 'waiting'
-
-/** Tone of each state, the same on a task's card and on its row in the Automations column. */
-export const SCHEDULE_STATE_TONES: Record<ScheduleState, 'neutral' | 'accent' | 'caution' | 'critical' | 'positive'> = {
-  running: 'accent',
-  approval: 'caution',
-  paused: 'neutral',
-  failed: 'critical',
-  done: 'neutral',
-  waiting: 'positive',
-}
 
 export const SCHEDULE_STATE_LABELS: Record<ScheduleState, MessageKey> = {
   running: 'schedule.state.running',
@@ -146,13 +199,12 @@ export const SCHEDULE_STATE_LABELS: Record<ScheduleState, MessageKey> = {
 }
 
 export function scheduleState(task: ScheduledTaskDto): ScheduleState {
-  // Skipped runs say nothing about task health: inspect the latest actual run.
-  const last = task.runs.find((run) => run.status !== 'skipped')
-  if (last?.status === 'running' || last?.status === 'checking') return 'running'
+  const last = lastActualRun(task)
+  if (runUnderWay(last)) return 'running'
   // Before pause: a task awaiting approval does nothing until granted, the only action needed from the viewer.
   if (task.check && !task.check.approved && !task.webhook) return 'approval'
   if (!task.enabled) return task.cadence.kind === 'once' && task.lastRunAt ? 'done' : 'paused'
-  if (last?.status === 'failed' || last?.status === 'timed_out') return 'failed'
+  if (runFailed(last)) return 'failed'
   return 'waiting'
 }
 
@@ -262,7 +314,7 @@ export function describeCadence(cadence: ScheduleCadence, cronHuman: (expression
     return cadence.rules
       .map((rule, index) => {
         const text = describeWindowRule(rule)
-        return index ? text.charAt(0).toLocaleLowerCase(locale()) + text.slice(1) : text
+        return index ? lowerFirst(text) : text
       })
       .join(' + ')
   }

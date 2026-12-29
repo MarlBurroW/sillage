@@ -1,5 +1,5 @@
 ---
-source: 67bef83ad90a
+source: 62641278999e
 title: Stocker des secrets et donner un accès Git aux agents
 nav: Secrets et accès Git
 summary: Garde les jetons dans le coffre chiffré de Sillage, référence-les depuis des serveurs MCP, et laisse les commandes git et gh de tes agents utiliser ton jeton GitHub.
@@ -30,7 +30,8 @@ Desktop, le compte unique est administrateur.
 
 Chaque secret stocké liste les serveurs MCP qui l’utilisent ({{ui:secrets.usedBy.none}} quand aucun ne
 le fait) et sa date de mise à jour. Un secret est en écriture seule : pour corriger une faute, écris
-toute la valeur de nouveau sous le même nom. En supprimer un fait refuser de démarrer les serveurs qui
+toute la valeur de nouveau avec {{ui:secrets.action.replace}} (sur un téléphone, ajoute un secret du
+même nom). {{ui:secrets.action.copy}} donne ce qu’il faut coller dans un serveur. En supprimer un fait refuser de démarrer les serveurs qui
 le référencent, en nommant le secret manquant.
 
 Les valeurs sont chiffrées au repos avec une clé stockée à côté de la base, donc une copie volée de la
@@ -60,7 +61,8 @@ Tu ajoutes un accès par hôte de forge.
 5. Colle le {{ui:gitCredentials.token.label}}, un jeton d’accès personnel avec la portée `repo`, et
    clique sur {{ui:gitCredentials.create.action}}.
 
-Le jeton est chiffré au repos. Sans lui, seuls les dépôts publics se clonent et aucun push ne passe.
+Le jeton est chiffré au repos. Quand il expire, {{ui:gitCredentials.action.replace}} en met un nouveau à
+sa place ; sur un téléphone, ajoute un accès pour le même hôte. Sans lui, seuls les dépôts publics se clonent et aucun push ne passe.
 Supprimer un accès ({{ui:gitCredentials.action.delete}}) laisse en place les dépôts déjà clonés, mais
 leurs fetch et leurs push cessent de s’authentifier.
 

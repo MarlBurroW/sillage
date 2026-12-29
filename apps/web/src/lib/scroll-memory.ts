@@ -52,8 +52,11 @@ export function openUnderTabs(tabs: HTMLElement): void {
 /**
  * Puts a scroller back where it was left. By default only on the way back, a link followed from
  * elsewhere starting at the top; `always` for tabs, which are places one returns to either way.
+ *
+ * `sight` is a selector for the line that must show whatever the place kept, that of the page one is
+ * on. Asked here: rows that come late have the place put back once more, after anybody else moved it.
  */
-export function useScrollMemory(scroller: RefObject<HTMLElement | null>, key: string | undefined, when: 'back' | 'always' = 'back'): void {
+export function useScrollMemory(scroller: RefObject<HTMLElement | null>, key: string | undefined, when: 'back' | 'always' = 'back', sight?: string): void {
   const back = useNavigationType() === 'POP'
   /** The place under the previous key: by the time a tab changes, a shorter one has already moved the scroller. */
   const last = useRef<{ node: HTMLElement; top: number } | null>(null)
@@ -69,6 +72,7 @@ export function useScrollMemory(scroller: RefObject<HTMLElement | null>, key: st
       // A tab shorter than the screen would let the heading drop back in: it is given the room to stay.
       node.style.setProperty('--scroll-room', `${Math.min(target, stuck)}px`)
     } else if (!back && when !== 'always') target = 0
+    const show = () => { if (sight) node.querySelector(sight)?.scrollIntoView({ block: 'nearest' }) }
     let waiting: ResizeObserver | null = null
     const settle = () => {
       waiting?.disconnect()
@@ -79,9 +83,11 @@ export function useScrollMemory(scroller: RefObject<HTMLElement | null>, key: st
       waiting = new ResizeObserver(() => {
         node.scrollTop = target
         if (node.scrollTop >= target - 1) settle()
+        show()
       })
       for (const child of node.children) waiting.observe(child)
     }
+    show()
     last.current = { node, top: node.scrollTop }
     const timer = setTimeout(settle, GROW_MS)
     const save = () => {

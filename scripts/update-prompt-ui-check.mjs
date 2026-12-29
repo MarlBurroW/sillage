@@ -23,7 +23,7 @@ await new Promise((resolve) => socket.close(resolve))
 const origin = `http://127.0.0.1:${port}`
 const output = process.env.UPDATE_PROMPT_UI_OUTPUT ?? '/var/tmp/sillage-update-prompt-ui'
 await mkdir(output, { recursive: true })
-const vite = spawn(process.execPath, [web + 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'pipe' })
+const vite = spawn(process.execPath, [web + 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'pipe', env: { ...process.env, SILLAGE_PORT: String(port) } })
 let diagnostics = ''
 for (const stream of [vite.stdout, vite.stderr]) stream.on('data', (chunk) => { diagnostics = (diagnostics + chunk).slice(-6000) })
 let browser
@@ -64,7 +64,8 @@ async function mount(page, { locale }) {
         React.createElement(TooltipProvider, null,
           React.createElement('main', { className: 'p-4 text-ink-faint', style: { height: '100dvh' } }, 'Contenu de l’application',
             React.createElement('input', { 'aria-label': 'Un formulaire' })),
-          React.createElement(UpdatePrompt))))
+          // Where the app puts it (Toaster): the tray of the messages.
+          React.createElement('div', { className: 'sg-tray' }, React.createElement(UpdatePrompt)))))
   }, { locale })
 }
 
@@ -110,6 +111,10 @@ try {
   await prompt.getByRole('link', { name: 'Nouveautés' }).waitFor()
   await delay(400)
   await wide.page.screenshot({ path: `${output}/update-desktop.png` })
+  // A message like the others of a computer: under the bar at the right, its keys 28 high.
+  const placed = await prompt.boundingBox()
+  assert.ok(placed.y < 100 && placed.x + placed.width > 1400, `In the corner of the messages (${JSON.stringify(placed)})`)
+  assert.deepEqual(await prompt.locator('.desk-toast-keys > *').evaluateAll((keys) => keys.map((key) => key.getBoundingClientRect().height)), [28, 28, 28])
 
   // A hidden tab keeps its page: reloaded, it could not play its sounds before the next click.
   await wide.page.clock.install()
@@ -121,7 +126,7 @@ try {
   // "Later" folds rather than hides; the pill unfolds again and still reloads.
   await prompt.getByRole('button', { name: 'Plus tard' }).click()
   await prompt.getByRole('button', { name: 'v0.46.0 prête' }).waitFor()
-  await wide.page.screenshot({ path: `${output}/update-desktop-folded.png`, clip: { x: 420, y: 0, width: 600, height: 90 } })
+  await wide.page.screenshot({ path: `${output}/update-desktop-folded.png`, clip: { x: 840, y: 0, width: 600, height: 120 } })
   await prompt.getByRole('button', { name: 'Recharger' }).click()
   assert.equal(await wide.page.evaluate(() => window.__reloadRequested), 1)
   await prompt.getByRole('button', { name: 'Rechargement…' }).waitFor()

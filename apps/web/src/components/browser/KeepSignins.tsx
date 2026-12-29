@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { BROWSER_PROFILE_NAME_MAX, type ConversationBrowserProfilesDto } from '@sillage/protocol'
 import { useKeepSignins } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { FormDialog } from '../settings/SettingsKit'
-import { Banner, Field, InfoHint, Select } from '../ui'
+import { Banner, CheckBox, Field, FieldLabel, InfoHint, PageNotice, Select } from '../ui'
 import { BrowserFailure } from './BrowserErrorBanner'
 import { SiteIcon } from './SiteIcon'
 
@@ -22,6 +23,7 @@ export function KeepSigninsDialog({ conversationId, sites, profiles, onClose }: 
   onClose: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const keep = useKeepSignins(conversationId)
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(sites.map((site) => site.domain)))
   const [target, setTarget] = useState<string>(NEW_PROFILE)
@@ -52,8 +54,12 @@ export function KeepSigninsDialog({ conversationId, sites, profiles, onClose }: 
       }}
     >
       <fieldset className="flex flex-col gap-1.5" data-keep-signins-sites>
-        <legend className="mb-1 text-sm font-medium text-ink-soft">{t('browser.keep.sites')}</legend>
-        {sites.map((site) => (
+        <legend className="mb-1 text-sm font-medium text-ink-soft roomy:text-ink">{t('browser.keep.sites')}</legend>
+        {sites.map((site) => !phone ? (
+          <CheckBox key={site.domain} checked={chosen.has(site.domain)} onChange={(on) => toggle(site.domain, on)}>
+            <span className="flex min-w-0 items-center gap-2"><SiteIcon host={site.domain} size={16} /><span className="truncate" title={site.domain}>{site.domain}</span></span>
+          </CheckBox>
+        ) : (
           <label key={site.domain} className="flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={chosen.has(site.domain)} onChange={(event) => toggle(site.domain, event.target.checked)} />
             <SiteIcon host={site.domain} size={14} />
@@ -61,10 +67,13 @@ export function KeepSigninsDialog({ conversationId, sites, profiles, onClose }: 
           </label>
         ))}
       </fieldset>
-      <div className="flex items-end gap-1">
+      <div className={phone ? 'flex items-end gap-1' : undefined}>
+        {phone ? null : <FieldLabel hint={t('browser.keep.projectHint')}>{t('browser.keep.target')}</FieldLabel>}
         <div className="min-w-0 flex-1">
           <Select<string>
-            label={t('browser.keep.target')}
+            label={phone ? t('browser.keep.target') : undefined}
+            // Named by it where the label over it is not its own.
+            placeholder={t('browser.keep.target')}
             value={target}
             onChange={setTarget}
             options={[
@@ -73,7 +82,7 @@ export function KeepSigninsDialog({ conversationId, sites, profiles, onClose }: 
             ]}
           />
         </div>
-        <InfoHint label={t('browser.keep.target')}>{t('browser.keep.projectHint')}</InfoHint>
+        {phone ? <InfoHint label={t('browser.keep.target')}>{t('browser.keep.projectHint')}</InfoHint> : null}
       </div>
       {creating ? (
         <Field
@@ -86,7 +95,7 @@ export function KeepSigninsDialog({ conversationId, sites, profiles, onClose }: 
           data-keep-signins-name
         />
       ) : null}
-      {keep.isError ? <BrowserFailure error={keep.error}><Banner>{t('browser.keep.failed')}</Banner></BrowserFailure> : null}
+      {keep.isError ? <BrowserFailure error={keep.error}>{phone ? <Banner>{t('browser.keep.failed')}</Banner> : <PageNotice box tone="critical">{t('browser.keep.failed')}</PageNotice>}</BrowserFailure> : null}
     </FormDialog>
   )
 }

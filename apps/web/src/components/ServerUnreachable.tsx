@@ -18,7 +18,7 @@ export function ServerUnreachable({ trying, retry }: { trying: boolean; retry: (
         <div role="status" className="absolute top-full left-1/2 mt-6 flex w-72 -translate-x-1/2 flex-col items-center gap-1 text-center">
           <p className="font-medium">{t('server.unreachable.title')}</p>
           <p className="text-sm text-ink-soft">{t('server.unreachable.detail', { host: window.location.host })}</p>
-          <Button variant="secondary" className="mt-4" busy={trying} icon={<RotateCw size={15} />} onClick={retry}>{t('editor.retry')}</Button>
+          <Button variant="secondary" className="mt-4" busy={trying} icon={<RotateCw size={15} className="roomy:size-4" />} onClick={retry}>{t('editor.retry')}</Button>
         </div>
       </div>
     </main>

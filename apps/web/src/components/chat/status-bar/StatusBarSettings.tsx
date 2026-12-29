@@ -9,12 +9,14 @@ import { AgentIcon } from '../../AgentIcon'
 import { Button, Segmented, Switch, cx } from '../../ui'
 import * as Sheet from '../../ui/Sheet'
 import { agentLabel } from '../../../lib/agent-identities'
+import { useDragSaid } from '../../../lib/drag-said'
 import { DRAG_GRIP, useDragSensors } from '../../../lib/drag-sensors'
 import { useTranslate } from '../../../lib/i18n'
-import { statusItemSpec, useStatusBar, type StatusItem, type StatusItemKey } from '../../../lib/status-bar'
+import { STATUS_ITEMS, statusItemSpec, useStatusBar, type StatusItem, type StatusItemKey } from '../../../lib/status-bar'
 import type { StatusData } from '../../../lib/status-data'
 import { quotaWindowLabel } from '../../../lib/usage'
-import { useMediaQuery } from '../../../lib/viewport'
+import { useMediaQuery, usePhoneLayout } from '../../../lib/viewport'
+import { WallLineSettings } from '../../wall/WallLineSettings'
 import { StatusBar } from './StatusBar'
 
 const AGENTS = builtinAgentSchema.options
@@ -81,17 +83,43 @@ function sampleData(agent: BuiltinAgent, now: number): StatusData {
   }
 }
 
-/**
- * The status line's settings: one sortable list for every CLI, and a preview whose CLI picker
- * shows what each one will display, so nothing appears or vanishes by surprise. Changes apply at
- * once, like the composer's pins.
- */
-export function StatusBarSettings({ open, onOpenChange, agent }: {
+export interface StatusBarSettingsProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The open session's agent, previewed first when it is one of the CLIs with samples. */
   agent: AgentKind
-}) {
+}
+
+/** The status line's settings: one sortable list for every CLI, applied at once like the composer's pins. */
+export function StatusBarSettings(props: StatusBarSettingsProps) {
+  return usePhoneLayout() ? <StatusBarSheet {...props} /> : <StatusBarAside {...props} />
+}
+
+/** The session's state opens the line there (StateSentence): it is no piece one moves or takes away. */
+const CATALOG = STATUS_ITEMS.filter((spec) => spec.key !== 'cli')
+
+/** Beside the line itself, which shows each change on the open session's own figures. */
+function StatusBarAside({ open, onOpenChange }: StatusBarSettingsProps) {
+  const t = useTranslate()
+  const { items, save } = useStatusBar()
+  const describe = (key: StatusItemKey) => {
+    const { agents } = statusItemSpec(key)
+    const said = t(`statusBar.item.${key}.description`)
+    return agents ? `${said}. ${t('statusBar.settings.reportedBy', { agents: agents.map((kind) => agentLabel(kind)).join(', ') })}` : said
+  }
+  return (
+    <WallLineSettings open={open} onOpenChange={onOpenChange} place="status" title={t('statusBar.settings.title')} scope={t('statusBar.settings.scope')}
+      catalog={CATALOG} items={items.filter((item) => item.key !== 'cli')}
+      save={(next) => save(next && [...items.filter((item) => item.key === 'cli'), ...next])}
+      name={(key) => t(`statusBar.item.${key}.name`)} description={describe} preview={null} />
+  )
+}
+
+/**
+ * On a phone, under a preview whose CLI picker shows what each one will display, so nothing appears
+ * or vanishes by surprise.
+ */
+function StatusBarSheet({ open, onOpenChange, agent }: StatusBarSettingsProps) {
   const t = useTranslate()
   const { items, save } = useStatusBar()
   const sessionAgent = AGENTS.find((candidate) => candidate === agent) ?? AGENTS[0]
@@ -101,6 +129,7 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
   const sensors = useDragSensors({ keyboard: keyboardCoordinates })
   const name = (key: unknown) => t(`statusBar.item.${key as StatusItemKey}.name`)
   const position = (key: unknown) => items.findIndex((item) => item.key === key) + 1
+  const said = useDragSaid({ name, position, instructions: t('statusBar.settings.reorderInstructions') })
   const update = (key: StatusItemKey, patch: Partial<StatusItem>) => save(items.map((item) => (item.key === key ? { ...item, ...patch } : item)))
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
@@ -131,16 +160,7 @@ export function StatusBarSettings({ open, onOpenChange, agent }: {
         </section>
 
         <Sheet.Body className="px-2 py-2">
-          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}
-            accessibility={{
-              screenReaderInstructions: { draggable: t('statusBar.settings.reorderInstructions') },
-              announcements: {
-                onDragStart: ({ active }) => t('composer.settings.reorder.picked', { setting: name(active.id) }),
-                onDragOver: ({ active, over }) => over ? t('composer.settings.reorder.moved', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
-                onDragEnd: ({ active, over }) => over ? t('composer.settings.reorder.dropped', { setting: name(active.id), position: String(position(over.id)) }) : undefined,
-                onDragCancel: ({ active }) => t('composer.settings.reorder.cancelled', { setting: name(active.id) }),
-              },
-            }}>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd} accessibility={said}>
             <SortableContext items={items.map((item) => item.key)} strategy={verticalListSortingStrategy}>
               <ul className="flex flex-col">
                 {items.map((item) => (

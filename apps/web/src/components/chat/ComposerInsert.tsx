@@ -1,12 +1,12 @@
 import { AudioLines, BookOpen, FileCode, Hash, MessagesSquare, Mic, Paperclip, Plus, Terminal, type LucideIcon } from 'lucide-react'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ConversationStatus } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
 import { SettingsSurface } from './ComposerSettings'
 import { usePhoneLayout } from '../../lib/viewport'
-import { TooltipButton } from '../ui/Tooltip'
+import { Tooltip, TooltipButton } from '../ui/Tooltip'
 import { InfoHint } from '../ui/InfoHint'
-import { SettingsHeading } from './SettingsPanel'
+import { SettingsHeading, SettingsList } from './SettingsPanel'
 
 export type ComposerPrefix = '@' | '@@' | '#' | '/' | '$'
 
@@ -41,13 +41,16 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
   if (skills) entries.push({ prefix: '$', label: t('composer.insert.skill'), hint: t('composer.insert.skillHint'), icon: BookOpen })
   const title = t('composer.insert.trigger')
   const phone = usePhoneLayout()
-  const row = 'flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-sm hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45'
+  const size = phone ? 17 : 16
+  const ink = phone ? undefined : 'shrink-0 text-ink-faint'
+  const Lines = phone ? SheetLines : KeyLines
+  const row = !phone ? 'set-opt' : 'flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-sm hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45'
   return (
     <SettingsSurface label={title} inputRef={inputRef} disabled={disabled} quick
       trigger={
         <TooltipButton type="button" disabled={disabled} aria-label={title} title={title}
-          className={phone ? 'composer-tool composer-insert' : 'flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-accent data-[state=open]:bg-surface-high disabled:opacity-45 @[30rem]:pointer-fine:size-9 pointer-fine:border pointer-fine:border-line pointer-fine:bg-surface-high pointer-fine:hover:border-line-strong'}>
-          <Plus size={19} />
+          className={phone ? 'composer-tool composer-insert' : 'composer-round'}>
+          <Plus size={phone ? 19 : 18} />
         </TooltipButton>
       }
     >
@@ -57,22 +60,32 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
             {t('composer.insert.hint')} {t('composer.insert.catalogHint')} {t('composer.insert.historyHint')}
           </InfoHint>
         } />
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-2 pt-1 pb-[max(0.5rem,var(--sg-safe-bottom))]">
+        <Lines>
           <button type="button" disabled={!onAttach} onClick={() => close(false, onAttach)} className={row}>
-            <Paperclip size={17} />{t('composer.attach.label')}
+            <Paperclip size={size} className={ink} />{t('composer.attach.label')}
           </button>
-          {entries.map(({ prefix, label, hint, icon: Icon }) => (
+          {entries.map(({ prefix, label, hint, icon: Icon }) => phone ? (
             <button key={prefix} type="button" aria-label={label} title={hint} onClick={() => close(false, () => onInsert(prefix))} className={row}>
-              <Icon size={17} />{label}
+              <Icon size={size} />{label}
               <code aria-hidden className="ml-auto min-w-6 rounded border border-line bg-surface-high px-1 text-center text-xs leading-5 text-ink-soft">{prefix}</code>
             </button>
+          ) : (
+            <Tooltip key={prefix} label={hint} side="right">
+              <button type="button" aria-label={label} onClick={() => close(false, () => onInsert(prefix))} className={row}>
+                <Icon size={size} className={ink} />{label}
+                <span aria-hidden="true" className="desk-caps ml-auto"><kbd>{prefix}</kbd></span>
+              </button>
+            </Tooltip>
           ))}
           {onDictate || onTalk ? <div className="mt-1 border-t border-line pt-1">
-            {onDictate ? <button type="button" onClick={() => close(false, onDictate)} className={row}><Mic size={17} />{t('composer.dictate.start')}</button> : null}
-            {onTalk ? <button type="button" onClick={() => close(false, onTalk)} className={row}><AudioLines size={17} />{t('voice.open')}</button> : null}
+            {onDictate ? <button type="button" onClick={() => close(false, onDictate)} className={row}><Mic size={size} className={ink} />{t('composer.dictate.start')}</button> : null}
+            {onTalk ? <button type="button" onClick={() => close(false, onTalk)} className={row}><AudioLines size={size} className={ink} />{t('voice.open')}</button> : null}
           </div> : null}
-        </div>
+        </Lines>
       </>}
     </SettingsSurface>
   )
 }
+
+const SheetLines = ({ children }: { children: ReactNode }) => <div className="min-h-0 overflow-y-auto overscroll-contain px-2 pt-1 pb-[max(0.5rem,var(--sg-safe-bottom))]">{children}</div>
+const KeyLines = ({ children }: { children: ReactNode }) => <SettingsList items=".set-opt">{children}</SettingsList>

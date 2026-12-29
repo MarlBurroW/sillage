@@ -22,5 +22,5 @@ export function FileIcon({ name }: { name: string }) {
     }
   }, [name])
 
-  return url ? <img src={url} alt="" className="size-[15px]" /> : <File size={15} />
+  return url ? <img src={url} alt="" className="size-[15px] roomy:size-4" /> : <File size={15} className="roomy:size-4" />
 }

@@ -1,7 +1,8 @@
 import type { BrowserAgentAccessDto } from '@sillage/protocol'
 import { useBrowserAgentAccess, useGiveBrowserAccess, useInstallBrowser } from '../../lib/browsers'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
-import { Banner, Button, InfoHint } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, Button, InfoHint, PageNotice } from '../ui'
 
 /**
  * Whether the conversation's agent can act in the browser this panel shows (card #234). The
@@ -45,14 +46,16 @@ export function AgentAccessBanner({ conversationId }: { conversationId: string }
   const give = useGiveBrowserAccess(conversationId)
   const install = useInstallBrowser()
   const problem = accessProblem(access)
+  const phone = usePhoneLayout()
   if (!access || !problem) return null
 
+  const size = phone ? 'sm' : 'low'
   const action = problem === 'apply' && access.canApply
-    ? <Button size="sm" variant="secondary" busy={give.isPending} onClick={() => give.mutate()} data-browser-give-access>{t('browser.access.apply.action')}</Button>
+    ? <Button size={size} variant="secondary" busy={give.isPending} onClick={() => give.mutate()} data-browser-give-access>{t('browser.access.apply.action')}</Button>
     : problem === 'no_engine' && access.canInstall
-      ? <Button size="sm" variant="secondary" busy={install.isPending} onClick={() => install.mutate()} data-browser-install-engine>{t('browser.access.noEngine.action')}</Button>
+      ? <Button size={size} variant="secondary" busy={install.isPending} onClick={() => install.mutate()} data-browser-install-engine>{t('browser.access.noEngine.action')}</Button>
       : problem === 'install_failed' && access.canInstall
-        ? <Button size="sm" variant="secondary" busy={install.isPending} onClick={() => install.mutate()}>{t('browser.access.failed.action')}</Button>
+        ? <Button size={size} variant="secondary" busy={install.isPending} onClick={() => install.mutate()}>{t('browser.access.failed.action')}</Button>
         : null
   // Who may fix it when this viewer cannot: said in the hint rather than with a dead button.
   const hint = [
@@ -62,10 +65,16 @@ export function AgentAccessBanner({ conversationId }: { conversationId: string }
     (problem === 'no_engine' || problem === 'install_failed') && !access.canInstall ? t('browser.access.adminOnly') : null,
   ].filter((part) => part !== null).join(' ')
 
+  const tone = problem === 'install_failed' ? 'critical' : problem === 'installing' ? 'info' : 'caution'
+  if (!phone) return (
+    <PageNotice tone={tone} action={action} data-browser-agent-access={problem}>
+      {t(LABEL[problem])}<InfoHint label={t('browser.access.why')}>{hint}</InfoHint>
+    </PageNotice>
+  )
   return (
     // Left-aligned even inside the centred empty state.
     <div className="w-full text-left" data-browser-agent-access={problem}>
-      <Banner tone={problem === 'install_failed' ? 'critical' : problem === 'installing' ? 'info' : 'caution'}>
+      <Banner tone={tone}>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {/* The icon follows the last word rather than wrapping alone onto a line of its own. */}
           <span>

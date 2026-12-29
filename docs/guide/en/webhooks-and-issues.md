@@ -30,7 +30,7 @@ polls GitHub itself.
 2. Under {{ui:automation.form.trigger}}, choose {{ui:automation.form.trigger.webhook}}.
 3. Pick a {{ui:automation.form.template}}: {{ui:automation.template.generic}}, or a preset for
    GitHub (an issue labelled "sillage", a "/sillage" comment, a new pull request, a failed CI run)
-   or GitLab. Give it a {{ui:schedule.form.name}} and a {{ui:schedule.form.prompt}}, then click
+   or GitLab. Give it a {{ui:schedule.form.name}}, then click
    {{ui:automation.form.createAndConfigure}}.
 4. On the automation page, under {{ui:automation.navigation.configuration}}, open
    {{ui:automation.navigation.connection}}. Give the service the {{ui:automation.address.url}} and
@@ -42,7 +42,7 @@ polls GitHub itself.
    {{ui:automation.verification.token}} (GitLab) or {{ui:automation.verification.none}}. With none,
    anyone who gets the address can start sessions on the project: keep it for tests.
 
-{{ui:automation.address.rotate}} replaces the address and the secret; the old address stops working
+You can replace the address and the secret at any time in the same place; the old address stops working
 at once, so update the calling service.
 
 ## Decide which calls start a session
@@ -59,9 +59,8 @@ Under {{ui:automation.navigation.configuration}}, the automation page has five s
 - **Prompt.** What each session receives. Quote the call with `{{payload.…}}` and the script's
   values with `{{vars.name}}`. Click a field in the test bench to insert it.
 - **Agent.** The CLI, model, effort and permissions of the session each call opens.
-- **Safeguards.** The session's {{ui:schedule.form.maxDuration}}, what happens
-  {{ui:schedule.form.overlap}} ({{ui:schedule.form.overlap.skip}} drops the call,
-  {{ui:schedule.form.overlap.wait}} queues it, merging waiting calls about the same subject),
+- **Safeguards.** How long a session may last, what happens when one is still running (the call is
+  ignored, or waits its turn, and waiting calls about the same subject are merged),
   whether the agent may ask you a decision (see below), the {{ui:automation.guards.subject}} field,
   the {{ui:automation.guards.delivery}} header (to ignore a call a service sends twice), and
   {{ui:automation.guards.rate}} (10 by default). Past that limit the automation pauses itself and
@@ -72,18 +71,21 @@ Under {{ui:automation.navigation.configuration}}, the automation page has five s
 
 ## Test before you rely on it
 
-Open the **{{ui:automation.navigation.test}}** view of the automation. The
-{{ui:automation.bench.title}} takes an example call or a received one, and shows live what your
+The {{ui:automation.bench.title}} stands beside the settings on a wide screen, and under the
+**{{ui:automation.navigation.test}}** tab everywhere. It takes an example call or a received one, and shows live what your
 settings would do with it: the verdict, the first message the session would get, and the script's
 result. Nothing is launched. {{ui:automation.bench.curl}} gives the command that sends the call for
 real, signature included, which may start a session.
 
-The **{{ui:automation.navigation.history}}** view is the {{ui:automation.journal.title}}: the last
+The **{{ui:automations.task.runs}}** tab ({{ui:automation.navigation.history}} on a phone) keeps the last
 100 calls received, each with its verdict ({{ui:automation.verdict.launched}},
 {{ui:automation.verdict.filtered}}, {{ui:automation.verdict.duplicate}},
 {{ui:automation.verdict.unauthorized}}, {{ui:automation.verdict.circuitOpen}} and others) and a link
 to the session it opened. {{ui:automation.deliveries.replay}} re-sends a received call, and
-{{ui:automation.journal.try}} loads it into the test bench.
+{{ui:automations.hook.calls.try}} loads it into the test bench.
+
+Changes are saved together, with {{ui:automation.save}} at the top of the page or
+<kbd>Ctrl</kbd>+<kbd>S</kbd>.
 
 ## Maintain a GitHub repository's issues
 
@@ -118,11 +120,11 @@ A scheduled task, a webhook automation or GitHub maintenance runs with nobody wa
 allow it, the agent can request a decision: it asks without blocking, then resumes in its session
 once you answer. This is separate from a CLI's permission requests.
 
-1. Switch on {{ui:decision.settings.enable}}: in the {{ui:schedule.form.section.safeguards}} section
-   of a scheduled task or of a webhook automation, or in the board's
-   {{ui:board.github.tab.maintenance}} tab. Personal automations do not offer it: questions wait
-   in a project's Activity.
-2. Set the {{ui:decision.settings.maxHours}} (1 to 168). After that, the question's default choice
+1. Switch it on: {{ui:automations.form.decide}} ({{ui:decision.settings.enable}} on a phone), in the
+   {{ui:schedule.form.section.safeguards}} section of a scheduled task or of a webhook automation, or
+   {{ui:decision.settings.enable}} in the board's {{ui:board.github.tab.maintenance}} tab. Personal
+   automations do not offer it: questions wait in a project's Activity.
+2. Set how long an answer is waited for (1 to 168 hours). After that, the question's default choice
    applies, or the agent is told nobody answered.
 
 The question reaches the account that owns the task or the board link, as a toast

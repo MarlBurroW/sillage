@@ -1,9 +1,11 @@
 import { useRef, type ReactNode } from 'react'
-import { cx } from '../../ui'
+import { usePhoneLayout } from '../../../lib/viewport'
+import { CheckBox, TabStrip, cx } from '../../ui'
 
 export const textareaClass = 'w-full min-h-24 rounded-md border border-line bg-sunken px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none'
 
 export function CheckField({ checked, onChange, children, disabled = false }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode; disabled?: boolean }) {
+  if (!usePhoneLayout()) return <CheckBox checked={checked} disabled={disabled} onChange={onChange}>{children}</CheckBox>
   return <label className={cx('flex min-h-11 items-center gap-2 text-sm text-ink-soft', disabled && 'opacity-50')}>
     <input type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange(event.target.checked)} className="size-4 shrink-0 accent-[var(--sg-accent)]" />
     {children}
@@ -14,6 +16,7 @@ export function ExportTabs<T extends string>({ id, label, value, onChange, tabs 
   id: string; label: string; value: T; onChange: (value: T) => void; tabs: { value: T; label: string }[]
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
+  if (!usePhoneLayout()) return <TabStrip<T> label={label} items={tabs} value={value} onChange={onChange} panel={id + '-panel'} />
   return <div className="flex shrink-0 gap-4 border-b border-line" role="tablist" aria-label={label}>
     {tabs.map((tab, index) => <button key={tab.value} ref={element => { refs.current[index] = element }} type="button" role="tab"
       id={id + '-' + tab.value} aria-controls={id + '-panel'} aria-selected={value === tab.value} tabIndex={value === tab.value ? 0 : -1}

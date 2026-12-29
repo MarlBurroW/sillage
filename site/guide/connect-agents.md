@@ -21,30 +21,32 @@ A CLI keeps one sign-in per machine: the **host sign-in**. Every conversation th
 
 ## Find a CLI's settings
 
-Each CLI has a page in **Settings**, listed by its name under **Agents**. Its address is `/settings/` followed by the CLI: `claude`, `codex`, `opencode`, `grok`, `antigravity` or `copilot`. The header gives the vendor and the installed version, with a badge when the CLI is missing, disabled or has an update. For administrators, a dot on a CLI's entry in the list marks an update.
+Each CLI has a page in **Settings**, listed by its name under **Agents**. Its address is `/settings/` followed by the CLI: `claude`, `codex`, `opencode`, `grok`, `antigravity` or `copilot`. The page's bar gives the vendor and the installed version, with a badge when the CLI is missing or has an update. For administrators, a dot on a CLI's entry in the list marks an update.
 
 | Tab | What it holds |
 | --- | --- |
-| **General** | The installed version against the recommended one, with the install or update button for administrators; other accounts read **Administrators only** in its place. While the CLI is missing, administrators also get a switch that shows or hides its install offer on the new-conversation page. For Claude Code, the [commit signature](#turn-off-claude-code-s-commit-signature). |
+| **General** | On a computer, whether the CLI is ready, meaning installed and signed in, with a button that starts a conversation. Then the installed version, with the install or update button for administrators; other accounts read **Administrators only** in its place. For Claude Code, the [commit signature](#turn-off-claude-code-s-commit-signature). |
 | **Defaults** | What your new conversations with this CLI start with: the composer's settings, such as model, effort, permissions and account, and the MCP servers. They apply to your account only: see [composer-and-status-line](composer-and-status-line.md). |
 | **Accounts** | The host sign-in, for administrators (Claude Code, Codex, Grok Build and Copilot), then your extra accounts: see [agent-accounts](agent-accounts.md). |
+
+While a CLI is missing, its page on a computer only offers to install it, and the tabs come with it. Administrators also get a switch there that shows or hides the install offer on the new-conversation page.
 
 The page opens on **General**; the other tabs have an address of their own, such as `/settings/claude?section=accounts`. For OpenCode, the third tab is **Providers**, its model providers. Administrators also get **Endpoints** and **Models**; for other accounts, **Providers** only says that an administrator manages them. See [agent-accounts](agent-accounts.md#connect-an-opencode-provider).
 
 ## Install a CLI from Settings
 
-1. Open the CLI's page in **Settings**. Its **General** tab reads **Not installed** when the CLI is not installed.
+1. Open the CLI's page in **Settings**. It says so when the CLI is not installed.
 2. Click **Install**, followed by the version Sillage recommends. A progress line shows what is downloaded. The package weighs several hundred megabytes, so it can take a few minutes. You can keep using Sillage meanwhile.
 3. If the install fails, click **Retry**.
 
-When a CLI is missing, the new-conversation page also shows administrators the same install button next to it, and a **Don't offer again** button that stops suggesting that CLI. While the CLI is missing, the **Offer to install it** switch of its **General** tab turns that suggestion back on, or off. Installing needs an administrator: other accounts get neither the button nor the switch. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.
+When a CLI is missing, the new-conversation page also offers administrators to install it once they pick it, and a **Don't offer again** button stops suggesting that CLI. While the CLI is missing, the **Offer to install it** switch of its page turns that suggestion back on, or off. Installing needs an administrator: other accounts get neither the button nor the switch. On Desktop, the app brings the runtime it needs to install CLIs, so you do not need Node.js on the computer.
 
 > [!NOTE]
 > Sillage does not install or update a CLI configured with a custom executable. Its row says: **This executable is configured separately. Update it with its original installer.**
 
 ## Keep versions in line
 
-Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. The **Version** group of the CLI's **General** tab shows the installed version, the **Recommended version** and a status:
+Sillage keeps a recommended version for each CLI and compares it with the installed one when you open the app. The **Version** group of the CLI's **General** tab shows the installed version and a status, with the recommended version when it differs:
 
 | Status | Meaning |
 | --- | --- |
@@ -57,11 +59,11 @@ Sillage keeps a recommended version for each CLI and compares it with the instal
 
 To update:
 
-1. Open the CLI's page in **Settings**. The refresh button of the **Version** group, **Check versions**, reads the versions again.
-2. Click **Update to** the recommended version.
+1. Open the CLI's page in **Settings**. **Check**, in the **Version** group, reads the versions again; when an update waits, it is the round arrow beside the install button.
+2. Click **Install** followed by the recommended version (**Update to** on a phone).
 3. If sessions of that CLI are running, the update waits for its sessions, questions and background tasks to finish. **Cancel update** withdraws it.
 
-The details under the version row say whether the CLI is managed by Sillage or a system installation. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The details then show the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
+**Location** gives the path of the executable, and the information icon of the version row says whether it comes from Sillage or from the system. Installing over a system installation adds a Sillage-managed copy, which Sillage uses from then on; the system one is left alone. If the system installation later becomes newer than Sillage's copy, on the same major version, Sillage runs the system one instead: a CLI that updates itself, like Claude Code, brings its new models without waiting for the next Sillage release. The row then names the version of the copy set aside, and the model list follows within a minute. Updating OpenCode to a new major version migrates the machine's OpenCode history on its first start: the row warns you beforehand.
 
 Only an administrator can install or update. Other accounts see the versions without the buttons.
 
@@ -76,14 +78,14 @@ If you already use a CLI in a terminal on the same machine, it is signed in alre
 An administrator can sign the host CLI in without a terminal:
 
 1. Open the CLI's **Accounts** tab: **Settings › Claude Code › Accounts**, or the same tab of Codex, Grok Build or GitHub Copilot.
-2. In the **Host CLI** group, check the state: **Signed in**, **Signed out** or **Status unavailable**. The refresh button next to it reads it again.
+2. The first group of the tab is the sign-in of the machine. Check its state: **Signed in**, **Signed out** or **Status unavailable**. The refresh button next to it reads it again.
 3. Click **Sign in again**.
 4. Open the page Sillage shows, signed in to the account the instance should use.
    - For Codex, Grok and Copilot, enter the code displayed. It stays valid for fifteen minutes. Codex refuses device codes until the ChatGPT account allows them in its security settings.
    - For Claude, authorize Claude Code, then paste back the code the page shows and validate it.
-5. The dialog confirms when the CLI is signed in again. Conversations without their own account use it from their next turn.
+5. The window closes by itself once the CLI is signed in again, and a message says so. Conversations without their own account use it from their next turn.
 
-Closing the dialog before you confirm stops the attempt and leaves the current sign-in as it was.
+Closing the window before you confirm stops the attempt and leaves the current sign-in as it was.
 
 If an environment variable carrying a token is set for the server, the state reads **Token from the environment**: it answers ahead of the stored sign-in, so signing in again changes nothing until that variable is removed.
 

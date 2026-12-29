@@ -19,8 +19,9 @@ import { queryKeys } from './query-keys'
 
 const gitKey = (scope: WorkspaceScope, ...rest: string[]) => ['git', scope, ...rest]
 
-export function useGitStatus(scope: WorkspaceScope) {
+export function useGitStatus(scope: WorkspaceScope, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: gitKey(scope, 'status'),
     queryFn: () => api.get<GitStatusDto>(`${workspaceApiBase(scope)}/git/status`),
     // Reread on tab opening, turn completion, and after actions. Never poll: status launches

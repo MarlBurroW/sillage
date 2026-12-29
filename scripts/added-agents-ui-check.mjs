@@ -78,7 +78,8 @@ try {
   /** The two drafts and the two conversations, whoever looks. */
   const tour = async (page, username, asked, tiles) => {
     await page.goto('/discussions/new?agent=acp-goose')
-    await text(page, said.warning).waitFor()
+    // Beside the way to sign in on a desk, nobody has to be asked for it.
+    await text(page, tiles && username === 'alex' ? t('start.agent.signedOut', { agent: 'Goose' }) : said.warning).waitFor()
     // Only an administrator is led to the sign-in.
     assert.equal(await page.getByRole('link', { name: t('acp.signIn.action'), exact: true }).count(), username === 'alex' ? 1 : 0)
     await chip(page, 'Auto').waitFor()
@@ -124,7 +125,7 @@ try {
   }
 
   // The names alone draw a component again: nothing else changes on this page once it is mounted.
-  await mountComponent(page, 'src/components/AgentTiles.tsx', { name: 'agent', agents: ['acp-goose'], value: 'acp-goose', lastUsed: {} }, { export: 'AgentTiles', callbacks: ['onChange'] })
+  await mountComponent(page, 'src/routes/draft/desk-parts.tsx', { draft: { agents: ['acp-goose'], agent: 'acp-goose', lastUsed: {} } }, { export: 'AgentPills' })
   await page.getByRole('radio', { name: 'acp-goose', exact: true }).waitFor()
   await page.evaluate(async (agent) => (await import('/src/lib/agent-identities.ts')).rememberAgents({ agents: [agent] }), { agent: 'acp-goose', enabled: true, custom: described('Goose', 'ready') })
   await page.getByRole('radio', { name: 'Goose', exact: true }).waitFor()

@@ -1,43 +1,23 @@
-import { useSortable } from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
-import { Check, Clock, GitBranch, GripVertical, Link2, MessageSquare, Paperclip } from 'lucide-react'
-import { useSyncExternalStore, type KeyboardEventHandler, type MouseEvent, type MouseEventHandler, type ReactNode, type TouchEventHandler } from 'react'
-import { worktreeDisplayState, type CardDto, type WorktreeStatusDto } from '@sillage/protocol'
+import { useDraggable } from '@dnd-kit/core'
+import { Check, Clock, Ellipsis, GitBranch, Link2, MessageSquare, Paperclip, Play } from 'lucide-react'
+import { memo, useMemo, useSyncExternalStore, type MouseEvent, type MouseEventHandler, type TouchEventHandler } from 'react'
+import { CARD_CLOSED_COLUMNS, worktreeDisplayState, type CardDto, type WorktreeStatusDto } from '@sillage/protocol'
 import { liveStatus, subscribeStatus } from '../../lib/conversation-status'
-import { relativeDate } from '../../lib/dates'
-import { DRAG_GRIP } from '../../lib/drag-sensors'
+import { formatMoment, relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { markdownExcerpt } from '../../lib/markdown-excerpt'
 import { useCardWorktrees } from '../../lib/worktrees'
 import { useTopics } from '../../lib/topics'
 import { TopicLabel } from '../TopicMark'
 import { AgentIcon } from '../AgentIcon'
 import { WorktreeStateIcon, WorktreeStateLine } from '../WorktreeTag'
-import { ContextMenu, cx } from '../ui'
-import { Tooltip } from '../ui/Tooltip'
+import { ContextMenu, IconButton, KeyTip, Menu, Tooltip, cx } from '../ui'
+import { CardActions, type CardActs } from './CardActions'
 import { GitHubMark } from './GitHubMark'
 import { TagChip } from './CardTags'
 
 /** Content fitting beneath titles without turning tiles into detail sheets. */
 const EXCERPT_MAX = 120
-
-interface CardTileProps {
-  card: CardDto
-  selected?: boolean
-  /** Drag-overlay rendering: appearance only, no sorting or clicks. */
-  disabled?: boolean
-  overlay?: boolean
-  /** Arrival-sorted boards show how long cards have occupied their column. */
-  showArrival?: boolean
-  /** Picked for a grouped launch: the tile shows a check where its launch button sits. */
-  picked?: boolean
-  /** Controls beside the drag handle, such as the launch button. Hidden while picking. An overlay only keeps their room. */
-  actions?: ReactNode
-  /** Entries of the menu a held finger opens. */
-  menu?: ReactNode
-  /** False while the board shows a single topic: every card there carries the same one. */
-  showTopic?: boolean
-  onOpen?: (event: MouseEvent) => void
-}
 
 /**
  * A running session takes precedence when another session on the card is waiting for input.
@@ -73,38 +53,32 @@ function CardTree({ tree, others }: { tree: WorktreeStatusDto; others: WorktreeS
   )
   return (
     <Tooltip label={details}>
-      <span data-card-worktree={shown} className="inline-flex min-w-0 items-center gap-1">
-        <span role="img" aria-label={t(`worktrees.state.${shown}`)} className="inline-flex shrink-0">
-          <WorktreeStateIcon state={shown} size={13} />
+      <span data-card-worktree={shown} className="board-card-foot board-card-tree">
+        <span role="img" aria-label={t(`worktrees.state.${shown}`)} className="inline-flex">
+          <WorktreeStateIcon state={shown} size={14} />
         </span>
-        <span className="max-w-28 truncate font-mono">{tree.name}</span>
-        {others.length > 0 ? <span className="shrink-0">+{others.length}</span> : null}
+        <span className="board-card-branch">{tree.name}</span>
+        {others.length > 0 ? <span>+{others.length}</span> : null}
       </span>
     </Tooltip>
   )
 }
 
-/**
- * Board card. Pointer users grab the whole body: small handles were awkward, and sensor thresholds
- * (6px mouse, touch long-press then a move) distinguish clicks. A finger that rests without moving
- * opens the card's menu. Keyboard uses Space for both actions, so the body remains an open button
- * and only the handle starts dragging, preserving mouse-free access.
- */
-export function CardTile({ card, selected = false, overlay = false, disabled = false, showArrival = false, picked = false, actions, menu, showTopic = true, onOpen }: CardTileProps) {
+interface CardLooks {
+  card: CardDto
+  /** Arrival-sorted boards show how long cards have occupied their column. */
+  showArrival: boolean
+  /** False while the board shows a single topic: every card there carries the same one. */
+  showTopic: boolean
+}
+
+/** What a card says of itself on the board, the same under the pointer that carries it. */
+function CardWords({ card, showArrival, showTopic, activity }: CardLooks & { activity: ReturnType<typeof useCardActivity> }) {
   const t = useTranslate()
-  const activity = useCardActivity(card)
-  const working = activity !== 'idle'
   const [tree, ...otherTrees] = useCardWorktrees(card)
   const { data: topics } = useTopics(card.topicId ? card.projectId : null)
   const topic = showTopic && card.topicId ? topics?.find((entry) => entry.id === card.topicId) : undefined
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } =
-    useSortable({ id: card.id, disabled: overlay || disabled })
-  // dnd-kit types listeners as Function; these come from its three sensors.
-  const gesture = listeners as
-    | { onMouseDown?: MouseEventHandler; onTouchStart?: TouchEventHandler; onKeyDown?: KeyboardEventHandler }
-    | undefined
-
-  const excerpt = card.description.trim().replace(/\s+/g, ' ')
+  const excerpt = useMemo(() => markdownExcerpt(card.description, EXCERPT_MAX), [card.description])
   const sessions = card.conversations.length
   const links = card.references.length + card.referencedBy.length
   // Without Git state (tree removed, statuses still loading), the latest session's worktree still
@@ -114,151 +88,112 @@ export function CardTile({ card, selected = false, overlay = false, disabled = f
   // Detached cards are local again and lose the linked mark.
   const issue = card.external && !card.external.detached ? card.external : null
 
-  const body = (
+  return (
     <>
-      <div className={cx('flex items-baseline gap-1.5', actions || picked ? 'pr-[5.5rem] md:pr-14' : 'pr-9 md:pr-5')}>
-        <span className="shrink-0 text-[0.6875rem] font-medium text-ink-faint">#{card.number}</span>
-        <p className="min-w-0 flex-1 text-sm font-semibold leading-relaxed text-ink">{card.title}</p>
-      </div>
       {issue ? (
-        <p
-          className="mt-1.5 flex min-w-0 items-center gap-1 text-[0.6875rem] text-ink-faint"
-          title={t('board.github.tile', { number: issue.number, author: issue.author ?? '?' })}
-        >
-          <GitHubMark size={11} className="shrink-0" />
-          <span className="shrink-0 font-medium">{issue.number}</span>
-          {issue.author ? <span className="min-w-0 truncate">· @{issue.author}</span> : null}
-        </p>
+        <Tooltip label={t('board.github.tile', { number: issue.number, author: issue.author ?? '?' })}>
+          <span className="board-card-issue">
+            <GitHubMark size={12} className="shrink-0" />
+            <span className="tabular-nums">#{issue.number}</span>
+            {issue.author ? <span className="truncate">@{issue.author}</span> : null}
+          </span>
+        </Tooltip>
       ) : null}
+      <span className="board-card-title"><span>#{card.number}</span><span>{card.title}</span></span>
+      {excerpt ? <span className="board-card-text">{excerpt}</span> : null}
+      {card.tags.length > 0 ? <span className="mt-2 flex flex-wrap gap-x-1.5 gap-y-1">{card.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}</span> : null}
 
-      {card.tags.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {card.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}
-        </div>
-      ) : null}
-
-      {excerpt ? (
-        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-faint">
-          {excerpt.length > EXCERPT_MAX ? `${excerpt.slice(0, EXCERPT_MAX)}...` : excerpt}
-        </p>
-      ) : null}
-
-      {topic || sessions > 0 || links > 0 || tree || branch || card.attachmentCount > 0 || showArrival || working ? (
-        <div className="mt-3 flex flex-wrap border-t border-line/60 pt-2.5 items-center gap-x-2.5 gap-y-1 text-[0.6875rem] text-ink-faint">
+      {topic || showArrival || activity !== 'idle' || sessions > 0 || links > 0 || card.attachmentCount > 0 ? (
+        <span className="board-card-foot">
           {/* First in the foot: where the card lives, in the small capitals of its heading in the session list. */}
           {topic ? <TopicLabel topic={topic} /> : null}
           {showArrival ? (
-            <span className="inline-flex items-center gap-1" title={t('board.card.arrived', { when: relativeDate(card.columnEnteredAt) })}>
-              <Clock size={11} />
-              {relativeDate(card.columnEnteredAt)}
-            </span>
+            <Tooltip label={<KeyTip label={t('board.card.arrived', { when: relativeDate(card.columnEnteredAt) })} detail={formatMoment(card.columnEnteredAt)} />}>
+              <span className="board-card-pair"><Clock size={12} />{relativeDate(card.columnEnteredAt)}</span>
+            </Tooltip>
           ) : null}
-          {working ? (
-            <span className="inline-flex items-center" title={t('board.card.working')} role="img" aria-label={t('board.card.working')}>
-              <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent" />
-            </span>
-          ) : null}
-          {agents.map((agent) => (
-            <AgentIcon key={agent} agent={agent} size={11} />
-          ))}
-          {sessions > 0 ? (
-            <span
-              className="inline-flex items-center gap-1"
-              title={t('board.card.sessions', { count: sessions })}
-            >
-              <MessageSquare size={11} />
-              {sessions}
-            </span>
-          ) : null}
-          {card.attachmentCount > 0 ? <span className="inline-flex items-center gap-1" title={t('board.files.title')}><Paperclip size={12} />{card.attachmentCount}</span> : null}
-          {links > 0 ? (
-            <span
-              className="inline-flex items-center gap-1"
-              title={t('board.card.links', { count: links })}
-            >
-              <Link2 size={11} />
-              {links}
-            </span>
-          ) : null}
-          {tree ? (
-            <CardTree tree={tree} others={otherTrees} />
-          ) : branch ? (
-            <span className="inline-flex min-w-0 items-center gap-1" title={branch}>
-              <GitBranch size={11} className="shrink-0" />
-              <span className="max-w-28 truncate font-mono">{branch}</span>
-            </span>
-          ) : null}
-        </div>
+          <span className="flex-1" />
+          {activity !== 'idle' ? <Pair label={t(activity === 'running' ? 'board.card.working' : 'board.card.waiting')}><span className="board-card-live" data-waits={activity === 'waiting' ? '' : undefined} /></Pair> : null}
+          {agents.map((agent) => <AgentIcon key={agent} agent={agent} size={12} />)}
+          {sessions > 0 ? <Pair label={t('board.card.sessions', { count: sessions })}><MessageSquare size={12} />{sessions}</Pair> : null}
+          {card.attachmentCount > 0 ? <Pair label={t('board.card.files', { count: card.attachmentCount })}><Paperclip size={12} />{card.attachmentCount}</Pair> : null}
+          {links > 0 ? <Pair label={t('board.card.links', { count: links })}><Link2 size={12} />{links}</Pair> : null}
+        </span>
+      ) : null}
+      {tree ? <CardTree tree={tree} others={otherTrees} /> : branch ? (
+        <span className="board-card-foot board-card-tree"><GitBranch size={14} /><span className="board-card-branch">{branch}</span></span>
       ) : null}
     </>
   )
+}
 
-  const skin = cx(
-    'surface relative rounded-xl border shadow-sm',
-    selected || picked ? 'border-accent' : 'border-line',
-    picked && 'bg-accent-wash/40',
-    activity === 'running' && 'sg-card-comet',
-  )
+/** A small icon and its figure: their name under the pointer, and to a screen reader. */
+function Pair({ label, children }: { label: string; children: React.ReactNode }) {
+  return <Tooltip label={label}><span role="img" aria-label={label} className="board-card-pair">{children}</span></Tooltip>
+}
 
-  if (overlay) {
-    // Padded like the tile it leaves, or its text would shift as it lifts.
-    return <div className={cx(skin, 'sg-card-lifted shadow-float rotate-2 p-3.5')}>{body}</div>
-  }
+interface CardTileProps extends CardLooks {
+  /** Its page stands beside the board. */
+  open: boolean
+  picking: boolean
+  picked: boolean
+  /** Its picture follows the pointer: this is the place it left. */
+  taken: boolean
+  /** Carried with the keyboard, in the place it would have. */
+  lifted: boolean
+  acts: CardActs
+  onOpen: (card: CardDto, event: MouseEvent) => void
+  /** Id of the words that say what its keys do. */
+  describedBy: string
+}
+
+/**
+ * A card of the board. The whole of it is held by the mouse, or by a finger that rested on it: a
+ * handle of its own was small, and a second stop for the keyboard. There, Enter opens and Space takes
+ * it (use-card-drag.ts). One stop, then: what stands over its corner is also in its menu.
+ */
+export const CardTile = memo(function CardTile({ card, open, picking, picked, taken, lifted, acts, onOpen, describedBy, ...looks }: CardTileProps) {
+  const t = useTranslate()
+  const activity = useCardActivity(card)
+  const { setNodeRef, listeners } = useDraggable({ id: card.id })
+  // dnd-kit types listeners as Function; these come from its two sensors.
+  const gesture = listeners as { onMouseDown?: MouseEventHandler; onTouchStart?: TouchEventHandler } | undefined
 
   const tile = (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      // Mouse and touch only; keyboard uses the handle as above.
       onMouseDown={gesture?.onMouseDown}
       onTouchStart={gesture?.onTouchStart}
       data-card-tile={card.number}
-      className={cx(
-        skin,
-        'group/card transition-colors',
-        // Placeholder left by the dragged card; its appearance lives in the overlay.
-        isDragging ? 'opacity-40' : 'hover:border-line-strong',
-        // The whole card gives under a finger, rather than its text dimming.
-        'pointer-coarse:transition-[scale,border-color,opacity] pointer-coarse:duration-200 pointer-coarse:has-[[data-card-open]:active]:scale-[0.975]',
-        'pointer-coarse:data-held:scale-[1.015] pointer-coarse:data-held:border-line-strong pointer-coarse:data-held:shadow-[var(--sg-shadow-md)]',
-      )}
+      data-open={open ? '' : undefined}
+      data-picked={picked ? '' : undefined}
+      data-run={activity === 'running' ? '' : undefined}
+      data-taken={taken ? '' : undefined}
+      data-lift={lifted ? '' : undefined}
+      className="board-card"
     >
-      <button data-card-open={card.id} data-press="none" type="button" onClick={onOpen} aria-pressed={picked || undefined} className="w-full p-3.5 text-left">
-        {body}
+      <button data-card-open={card.id} data-press="none" type="button" onClick={(event) => onOpen(card, event)} aria-current={open || undefined}
+        aria-pressed={picking ? picked : undefined} aria-describedby={picking ? undefined : describedBy} className="board-card-open">
+        <CardWords card={card} {...looks} activity={activity} />
       </button>
-
-      {/*
-       * Touch has no hover: controls stay visible there. On desktop they appear with the pointer or
-       * keyboard focus, so a resting board keeps its titles uncluttered.
-       */}
-      <div className="absolute top-0 right-0 flex items-center md:top-1.5 md:right-1">
-      {picked ? (
-        <span aria-hidden className="flex size-11 items-center justify-center text-accent md:size-6">
-          <Check size={14} />
+      {picking ? <span aria-hidden="true" className="board-card-check">{picked ? <Check size={12} /> : null}</span> : (
+        <span className="board-card-keys">
+          {/* Closed work is rarely restarted from the board: there, only its menu and its page offer it. */}
+          {CARD_CLOSED_COLUMNS.includes(card.column) ? null : (
+            <IconButton size="sm" tabIndex={-1} data-launch="" label={t('board.launch.title', { number: card.number })} onClick={() => acts.launch(card)}><Play size={14} /></IconButton>
+          )}
+          <Menu trigger={<IconButton size="sm" tabIndex={-1} label={t('board.card.menu')}><Ellipsis size={16} /></IconButton>}>
+            <CardActions card={card} acts={acts} picked={picked} kind="menu" />
+          </Menu>
         </span>
-      ) : actions ? (
-        <div className="opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100">
-          {actions}
-        </div>
-      ) : null}
-      {!disabled ? <button
-        type="button"
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...DRAG_GRIP}
-        onKeyDown={gesture?.onKeyDown}
-        aria-label={t('board.card.drag', { number: card.number })}
-        className={cx(
-          'flex size-11 items-center justify-center cursor-grab touch-none rounded text-ink-faint md:size-6 pointer-coarse:active:text-ink',
-          'opacity-0 transition-opacity group-hover/card:opacity-100 focus-visible:opacity-100',
-          // Touch has no hover, so keep the handle visible.
-          '[@media(hover:none)]:opacity-60',
-        )}
-      >
-        <GripVertical size={14} />
-      </button> : null}
-      </div>
+      )}
     </div>
   )
-  return menu ? <ContextMenu trigger={tile}>{menu}</ContextMenu> : tile
+  return <ContextMenu trigger={tile} title={`#${card.number} ${card.title}`}><CardActions card={card} acts={acts} picked={picked} kind="context" /></ContextMenu>
+})
+
+/** The card under the pointer that carries it. */
+export function CardGhost(looks: CardLooks) {
+  const activity = useCardActivity(looks.card)
+  return <div className={cx('board-card board-ghost')}><div className="board-card-open"><CardWords {...looks} activity={activity} /></div></div>
 }

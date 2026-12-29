@@ -1,5 +1,5 @@
 import {
-  Bell, BookOpen, Bot, Columns3, Droplet, Folder, GitBranch, GitPullRequest, KeyRound, Lock, Palette, PanelLeftClose, Pencil, Plug, Plus,
+  Bell, BookOpen, Bot, Columns3, Droplet, ExternalLink, Folder, GitBranch, GitPullRequest, KeyRound, Lock, Palette, PanelLeftClose, Pencil, Plug, Plus,
   RefreshCw, Search, Settings, SlidersHorizontal, SquarePen, Trash2, TriangleAlert, Zap,
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -11,9 +11,9 @@ import { AppearanceControls } from './AppearanceControls'
 import { FormDialog } from './settings/SettingsKit'
 import {
   Badge, Banner, BarBones, BarPiece, Button, CheckBox, ChoiceList, CodeBlock, ConfirmDialog, ContextMenuItem, Count, DataTable, Field, FieldLabel, FieldRow, Figure, FormFoot,
-  IconButton, IconLink, InfoHint, Input, ListBones, ListCard, ListCards, ListRow, LoadFailed, Menu, MenuCheckboxItem, MenuItem, MenuLabel, MenuSeparator, MenuSub, Meter, MoreLine, NoMatch,
+  IconButton, IconLink, InfoHint, Input, ListBones, ListCard, ListCards, ListRow, LoadFailed, Menu, MenuCheckboxItem, MenuChoices, MenuItem, MenuLabel, MenuSeparator, MenuSub, Meter, MoreLine, NoMatch,
   NothingHere, NumberField, Page, PageBar, PageBody, PageContext, PageNotice, PageStrip, PickerButton, PickerDialog, Popover, PopoverHead, RowCause, SaveSay, Segmented, Select, SideDot, SideHead,
-  SideHeading, SideLink, SideList, SideRow, SideScroll, StaleLine, StateTile, StripButton, StripSearch, StripSpace, Switch, TableName, Tag, TextArea, cx, type BarKey, type TableSort,
+  SideHeading, SideLink, SideList, SideRow, SideScroll, StaleLine, StateTile, StripButton, StripSearch, StripSpace, Switch, TableGroup, TableName, Tag, TextArea, cx, type BarKey, type TableSort,
 } from './ui'
 import { SaidToast, ToastFrame } from './ToastFrame'
 import * as Sheet from './ui/Sheet'
@@ -150,6 +150,7 @@ function Bars() {
       <StripButton icon={<Folder size={14} />} label={t('shell.projects.heading')} />
       <Menu align="start" trigger={<StripButton icon={<GitBranch size={14} />} label={t('board.options')} value={TREE} opens />}><MenuCheckboxItem checked onCheckedChange={() => {}}>{TREE}</MenuCheckboxItem></Menu>
       <StripSpace />
+      <span className="desk-strip-say">{t('desk.save.modified')}</span>
       <IconButton size="sm" label={t('usage.refresh')}><RefreshCw size={16} /></IconButton>
     </PageStrip>
   )
@@ -157,7 +158,11 @@ function Bars() {
     <ListCards>
       <Frame>{bar}{strip}</Frame>
       <Frame>
-        <PageBar within mark={<Settings size={20} />} context={t('settings.title')} title={t('secrets.section.title')} count={3} hint={t('secrets.banner')} badge={<Tag tone="caution">{t('desk.save.modified')}</Tag>} />
+        <PageBar within mark={<Settings size={20} />} context={t('settings.title')} title={t('secrets.section.title')} count={3} hint={t('secrets.banner')} badge={<Tag tone="caution">{t('desk.save.modified')}</Tag>}
+          keys={[{ id: 'github', icon: <ExternalLink size={18} />, label: t('pulls.github'), href: 'https://github.com' }]} primary={{ icon: <Plus size={16} />, label: t('design.button.secondary'), variant: 'secondary', state: t('desk.save.modified'), onSelect: () => {} }} />
+        <PageBar within mark={<GitPullRequest size={20} />} title={t('pulls.title')} primary={{ icon: <GitBranch size={16} />, label: t('pulls.merge'), reason: t('pulls.merge.draft') }} />
+        <PageBar within mark={<Columns3 size={20} />} title={t('benchmark.title')} primary={{ icon: <RefreshCw size={16} />, label: t('benchmark.rerun'), variant: 'secondary', hint: t('benchmark.rerun.hint'), onSelect: () => {} }} />
+        <PageBar within mark={<BookOpen size={20} />} title="revue" primary={{ icon: null, label: t('skills.editor.save'), variant: 'secondary', onSelect: () => {} }} />
         <PageNotice action={<Button size="low" variant="secondary">{t('design.empty.reset')}</Button>}>{t('design.message.uncommittedWorktree')}</PageNotice>
         <PageNotice tone="critical" action={<Button size="low" variant="secondary">{t('crash.retry')}</Button>}>{t('design.message.invalidCredentials')}</PageNotice>
       </Frame>
@@ -189,13 +194,16 @@ function Lists() {
         <ListRow icon={<Plug size={16} />} title="github" tag={<Tag>stdio</Tag>} detail={<span className="truncate font-mono">{SERVERS[0]!.command}</span>} trailing={<><Switch checked={on} onCheckedChange={setOn} label="github" />{keys}</>} />
         <ListRow icon={<Plug size={16} />} title="sentry" tag={<Tag>HTTP</Tag>} detail={<span className="truncate font-mono">{SERVERS[1]!.command}</span>} trailing={<><Switch checked onCheckedChange={() => {}} label="sentry" />{keys}</>}
           below={<RowCause tone="critical" action={<Button size="low" variant="secondary">{t('crash.retry')}</Button>} output={{ label: t('common.showAll'), text: 'npm error code E401\nnpm error Unable to authenticate' }}>{t('design.message.invalidCredentials')}</RowCause>} />
-        <ListRow icon={<Plug size={16} />} title="postgres" tag={<Tag>stdio</Tag>} off detail={<span className="truncate font-mono">{SERVERS[2]!.command}</span>} trailing={<><Switch checked={false} onCheckedChange={() => {}} label="postgres" />{keys}</>} />
+        <ListRow icon={<Plug size={16} />} title="postgres" tag={<Tag>stdio</Tag>} off detail={<span className="truncate font-mono">{SERVERS[2]!.command}</span>} trailing={<><Switch checked={false} onCheckedChange={() => {}} label="postgres" />{keys}</>}
+          below={<RowCause icon={<Lock size={14} />} command={{ code: 'nimbus mcp login postgres', label: t('mcp.transport.stdio') }}>{t('design.field.hostPathHint')}</RowCause>} />
+        <ListRow icon={<ExternalLink size={16} />} title="nimbus.example" detail={t('design.card.description')} href="https://example.com/" />
       </ListCard>
       <ListCard oneStop views={<Segmented low label={t('shell.projects.filter')} value={view} onChange={setView} options={[{ value: 'all', label: t('shell.projects.filter.all'), count: 8 }, { value: 'others', label: t('shell.projects.filter.others') }]} />}
         action={<StripSearch label={t('design.button.search')} value={search} onChange={setSearch} />} foot={<MoreLine>{t('common.showAll')}</MoreLine>}>
         <ListRow icon={<Folder size={16} />} title={t('shell.projects.heading')} value="8" to="/design?part=lists" menu={menu} />
         <ListRow icon={<Folder size={16} />} title={t('design.sample.sentence')} detail={TREE} aria-current="true" onClick={() => {}} trailing={keys} />
         <ListRow icon={<Trash2 size={16} />} title={t('actions.delete')} critical onClick={() => {}} />
+        <ListRow lead={<CheckBox checked={on} onChange={() => setOn(!on)} label="revue" />} title="revue" detail={t('design.card.description')} trailing={keys} />
         <NothingHere>{t('shell.projects.empty')}</NothingHere>
       </ListCard>
       <ListCard title={t('resources.title')} content="bare">
@@ -211,7 +219,8 @@ function Lists() {
           ]} />
       </ListCard>
       <ListCard title={t('mcp.section.title')} content="bare">
-        <DataTable label={t('mcp.section.title')} tall head={false} rows={SERVERS} rowKey={(row) => row.name} name="name" line={() => ({ to: '/design?part=lists' })} columns={[
+        <DataTable label={t('mcp.section.title')} tall head={false} rows={SERVERS} rowKey={(row) => row.name} name="name" line={() => ({ to: '/design?part=lists' })}
+          before={(row) => row.kind === 'HTTP' ? <TableGroup label={t('project.visibility.shared')} hint={t('project.visibility.shared.hint')} /> : null} columns={[
           { id: 'name', label: t('secrets.name.label'), width: 'minmax(0, 1fr)', cell: (row) => <TableName name={row.name} detail={row.command} tag={<Tag secondary>{row.kind}</Tag>} /> },
           { id: 'state', label: t('resources.title'), width: '7rem', align: 'end', cell: () => <span className="text-positive">{t('storage.done')}</span> },
         ]} />
@@ -250,7 +259,7 @@ function Forms() {
         <FieldRow label={t('composer.setting.model')} detail={t('design.card.description')}><Select value={agent} onChange={setAgent} options={agents} /></FieldRow>
         <FieldRow fit label={t('radio.title')} status={<SaveSay state="saved" />}><Switch checked onCheckedChange={() => {}} label={t('radio.title')} /></FieldRow>
         <FieldRow fit label={t('storage.section.title')}><NumberField unit="Go" min={0} max={100} value={count} onChange={setCount} /></FieldRow>
-        <FieldRow wide label={t('secrets.value.label')} hint={t('secrets.value.hint')}><Input kind="code" defaultValue="/home/alex/projects/nimbus" /></FieldRow>
+        <FieldRow wide icon={<KeyRound size={16} />} label={t('secrets.value.label')} hint={t('secrets.value.hint')}><Input kind="code" defaultValue="/home/alex/projects/nimbus" /></FieldRow>
         <ListRow title={t('shell.projects.filter')} trailing={<Segmented low label={t('shell.projects.filter')} value={level} onChange={setLevel} options={[{ value: 'private', label: t('project.visibility.private') }, { value: 'shared', label: t('project.visibility.shared') }]} />} />
       </ListCard>
       <ListCard title={t('design.section.fields')} content="padded">
@@ -259,7 +268,8 @@ function Forms() {
           <Field label={t('design.field.withHint')} hint={t('design.field.hostPathHint')} defaultValue="/home" />
           <Field label={t('design.field.withError')} error={t('design.field.folderMissing')} defaultValue="/nope" />
           <Field label={t('design.button.disabled')} disabled defaultValue="/home" />
-          <Select label="CLI" value={agent} onChange={setAgent} options={agents} />
+          <Select label="CLI" explain={t('design.field.hostPathHint')} value={agent} onChange={setAgent} options={agents} />
+          <Field label={t('secrets.name.label')} explain={t('secrets.name.hint')} defaultValue="NIMBUS_TOKEN" />
           <div><FieldLabel hint={t('secrets.value.hint')} action={<Button size="low" variant="ghost">{t('design.empty.reset')}</Button>}>{t('secrets.value.label')}</FieldLabel><NumberField label={t('secrets.value.label')} unit="min" optional value={null} onChange={() => {}} /></div>
         </div>
         <div className="grid grid-cols-2 gap-4">
@@ -271,6 +281,9 @@ function Forms() {
         <ChoiceList label={t('project.visibility.shared')} value={level} onChange={setLevel} options={[
           { value: 'private', label: t('project.visibility.private'), hint: t('project.visibility.private.hint'), icon: <Lock size={16} /> },
           { value: 'shared', label: t('project.visibility.shared'), hint: t('project.visibility.shared.hint'), icon: <Folder size={16} /> },
+        ]} />
+        <ChoiceList across explain={t('review.launch.hint')} label={t('shell.projects.filter')} value={level} onChange={setLevel} options={[
+          { value: 'private', label: t('project.visibility.private'), icon: <Lock size={16} /> }, { value: 'shared', label: t('project.visibility.shared'), icon: <Folder size={16} /> },
         ]} />
         <CodeBlock label={t('mcp.transport.stdio')} code="npx -y @modelcontextprotocol/server-github" />
         <CodeBlock label={t('mcp.section.title')} code={'{\n  "mcpServers": { "github": { "command": "npx" } }\n}'} />
@@ -289,7 +302,7 @@ function States() {
         <Frame><StateTile icon={<KeyRound size={20} />} title={t('secrets.empty.title')} text={t('secrets.empty.description')} action={<Button size="sm" icon={<Plus size={16} />}>{t('secrets.create.title')}</Button>} /></Frame>
         <Frame><LoadFailed icon={<KeyRound size={20} />} title={t('common.loadError')} retry={failing.refetch} /></Frame>
         <Frame><NoMatch text="radar" onClear={() => {}} /></Frame>
-        <div className="flex flex-col gap-4"><ListBones rows={2} tall /><ListBones rows={1} /></div>
+        <div className="flex flex-col gap-4"><ListBones rows={2} tall /><ListBones rows={1} /><ListBones rows={2} table="titled" /></div>
       </div>
       <div><StaleLine query={failing} /><ListCard><ListRow icon={<KeyRound size={16} />} title="OPENAI_KEY" detail={t('secrets.usedBy.none')} /></ListCard></div>
       <ListCard><ListRow title={t('secrets.section.title')} /><NothingHere>{t('secrets.empty.title')}</NothingHere></ListCard>
@@ -316,6 +329,7 @@ function Layers() {
   const [open, setOpen] = useState<'form' | 'parts' | 'browse' | 'question' | 'picker' | 'panel' | null>(null)
   const [tab, setTab] = useState('general')
   const [name, setName] = useState('')
+  const [size, setSize] = useState('all')
   const close = (next: boolean) => { if (!next) setOpen(null) }
   const windows = [['question', 416], ['form', 480], ['parts', 640], ['browse', 896]] as const
   const fields = <><Field name="name" label={t('secrets.name.label')} value={name} onChange={(event) => setName(event.target.value)} data-first="" /><Field label={t('secrets.value.label')} type="password" /></>
@@ -330,6 +344,7 @@ function Layers() {
             <MenuLabel>{t('shell.projects.heading')}</MenuLabel>
             <MenuItem icon={<Search size={16} />} shortcut="Ctrl K" onSelect={() => {}}>{t('shell.search')}</MenuItem>
             <MenuCheckboxItem checked onCheckedChange={() => {}}>{t('project.visibility.shared')}</MenuCheckboxItem>
+            <MenuChoices label={t('storage.section.title')} value={size} onChange={setSize} options={[{ value: 'all', label: t('shell.projects.filter.all') }, { value: 'others', label: t('shell.projects.filter.others'), hint: t('design.card.description') }]} />
             <MenuSub icon={<Columns3 size={16} />} label={t('board.options')}><MenuItem onSelect={() => {}}>{t('board.column.todo')}</MenuItem></MenuSub>
             <MenuItem icon={<Pencil size={16} />} disabled onSelect={() => {}}>{t('actions.edit')}</MenuItem>
             <MenuSeparator />
@@ -376,6 +391,9 @@ function Column() {
           <SideRow icon={<AgentIcon agent="codex" size={16} />} title={t('design.sample.sentence')} onClick={() => {}} unread star={<Zap size={12} className="text-caution" />} tree={<GitBranch size={16} />} age={now - 7_200_000} actions={actions} />
           <SideRow icon={<AgentIcon agent="claude" size={16} />} title={t('board.options')} detail={<span className="truncate">{t('design.card.description')}</span>} onClick={() => {}} state={running} loop={<SideDot label="loop" color="var(--sg-loop)" />} age={now - 86_400_000} actions={actions} />
           <SideRow icon={<AgentIcon agent="grok" size={16} />} title={t('board.closed')} onClick={() => {}} faded age={now - 864_000_000} actions={actions} />
+          <SideRow icon={<AgentIcon agent="claude" size={16} />} title={t('design.sample.sentence')} onClick={() => {}} card={12} age={now - 3_600_000} actions={actions}
+            lines={<><span className="desk-side-detail">{t('design.card.description')}</span><span className="desk-side-detail">{t('design.surfaces.title')}</span></>} />
+          <SideRow icon={<AgentIcon agent="codex" size={16} />} title="" naming={<input defaultValue={t('board.options')} aria-label={t('shell.rename')} className="nav-rename" />} />
         </SideList>
         <SideHeading>{t('settings.title')}</SideHeading>
         <SideList>

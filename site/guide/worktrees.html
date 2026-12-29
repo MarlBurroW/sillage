@@ -68,7 +68,7 @@
         <aside class="guide-card" aria-label="Where to find it">
           <button type="button" class="guide-card-toggle" aria-expanded="false" aria-controls="guide-facts"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Where to find it</span><span>Desktop and Server</span></button>
           <div id="guide-facts">
-          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">New conversation</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Working directory</span></span></li><li><span class="ui-path"><span class="ui">Project settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Worktrees</span></span></li><li><span class="ui-path"><span class="ui">Worktrees</span></span></li></ul></div>
+          <div class="guide-card-where"><p class="guide-card-title"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg>Where to find it</p><ul><li><span class="ui-path"><span class="ui">New conversation</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Working directory</span></span></li><li><span class="ui-path"><span class="ui">Worktrees</span></span></li></ul></div>
           <dl class="guide-card-meta"><div><dt>Who</dt><dd>Anyone who can open the project starts a conversation on a worktree. Cleaning up worktrees is for the project's owner.</dd></div><div><dt>Editions</dt><dd>Desktop and Server</dd></div></dl>
           </div>
         </aside>
@@ -87,7 +87,7 @@
 <h2 id="start-a-conversation-on-a-worktree" data-alternate="lancer-une-conversation-sur-un-worktree">Start a conversation on a worktree<a class="anchor" href="#start-a-conversation-on-a-worktree" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>Open a new conversation in the project.</li>
-<li>In <span class="ui-path"><span class="ui">Working directory</span></span>, choose:
+<li>Below the field, in <span class="ui-path"><span class="ui">Working directory</span></span>, choose:
 <ul>
 <li><span class="ui-path"><span class="ui">Project folder</span></span>: work in the project's own folder, with the other sessions that use it. The current branch is shown.</li>
 <li>An existing worktree, marked <span class="ui-path"><span class="ui">Worktree</span></span> (or <span class="ui-path"><span class="ui">Uncommitted changes</span></span> when it holds uncommitted work).</li>
@@ -97,7 +97,7 @@
 <li>Write your message and send it.</li>
 </ol>
 <p>Letters, digits and <code>. _ - /</code> only are accepted in a branch name. The conversation's panel, terminals and actions then work in that folder.</p>
-<p>From the <a href="board.html">Board</a>, a card works in its own worktree by default, and a card that already has one resumes it; under <span class="ui-path"><span class="ui">Working directory</span></span>, the launch panel offers <span class="ui-path"><span class="ui">Project directory</span></span> instead.</p>
+<p>From the <a href="board.html">Board</a>, a card works in its own worktree by default, created with the first message, and a card that already has one resumes it; under <span class="ui-path"><span class="ui">Working directory</span></span>, the launch panel offers <span class="ui-path"><span class="ui">Project directory</span></span> instead.</p>
 <h2 id="read-the-state-of-a-worktree" data-alternate="lire-l-etat-d-un-worktree">Read the state of a worktree<a class="anchor" href="#read-the-state-of-a-worktree" aria-label="Link to this section">#</a></h2>
 <p>Each state has a colour and an icon, the same everywhere:</p>
 <div class="table-scroll"><table class="stack-rows">
@@ -149,17 +149,17 @@
 <p>You see them:</p>
 <ul>
 <li><strong>In the session list</strong>: a session that works in a worktree shows the state icon on its details button, in place of the information icon; hover or click it for <span class="ui-path"><span class="ui">Worktree state</span></span>, with the branch and files. The <span class="ui-path"><span class="ui">Git</span></span> and <span class="ui-path"><span class="ui">Complete</span></span> row presets also show the branch with the same icon, commits ahead and behind, and the pull request. See <a href="find-your-work.html#choose-what-each-row-shows">find your work</a>.</li>
-<li><strong>Under the conversation header</strong>: a bar with the branch and state, a link to the Worktrees view, a button to open the <span class="ui-path"><span class="ui">Git</span></span> tab, and the clean-up buttons for the project's owner.</li>
+<li><strong>In the conversation's header</strong>: the branch with its state, which opens the Worktrees view, <span class="ui-path"><span class="ui">Changes</span></span> with their number, which opens the <span class="ui-path"><span class="ui">Git</span></span> tab, and the clean-up buttons for the project's owner.</li>
 <li><strong>On board cards</strong>, and in the session wall.</li>
 <li><strong>In the Worktrees view</strong>.</li>
 </ul>
 <h3 id="the-worktrees-view" data-alternate="la-vue-worktrees">The Worktrees view<a class="anchor" href="#the-worktrees-view" aria-label="Link to this section">#</a></h3>
-<p>Open <span class="ui-path"><span class="ui">Worktrees</span></span> in the project's column, or <span class="ui-path"><span class="ui">Worktrees</span></span> in the project settings. It lists every tree Git knows for the project, including trees created from a shell outside Sillage (<span class="ui-path"><span class="ui">Created outside Sillage</span></span>), in two tabs:</p>
+<p>Open <span class="ui-path"><span class="ui">Worktrees</span></span> in the project's column (on a phone, <span class="ui-path"><span class="ui">Worktrees</span></span> in the project settings). The page lists every tree Git knows for the project, including trees created from a shell outside Sillage (<span class="ui-path"><span class="ui">Created outside Sillage</span></span>), in two tabs:</p>
 <ul>
-<li>In progress: trees still at work, including untouched ones.</li>
-<li>Done: delivered trees, trees whose files were left behind, and missing ones.</li>
+<li><span class="ui-path"><span class="ui">In progress</span></span>: trees still at work, including untouched ones.</li>
+<li><span class="ui-path"><span class="ui">Done</span></span>: delivered trees, trees whose files were left behind, and missing ones.</li>
 </ul>
-<p>Each row gives the branch, the latest session working there (with the others behind a count), the changes (files to commit, commits ahead and behind, a warning when merging would conflict with the base) and the age of the last activity. Click the branch name for the details: counts of modified and untracked files, last edit or commit, the folder path, every linked session and its card, and the pull request.</p>
+<p>Each row gives the branch, the latest session working there (with the others behind a count), the changes (files to commit, commits ahead and behind, a warning when merging would conflict with the base) and the age of the last activity. Click the changes to read them in the Git panel, beside the list. Click the branch name for the details: counts of modified and untracked files, last edit or commit, the folder path, every linked session and its card, the pull request, <span class="ui-path"><span class="ui">Copy the branch</span></span> and <span class="ui-path"><span class="ui">Copy the folder's path</span></span>.</p>
 <h2 id="follow-delivery" data-alternate="suivre-la-livraison">Follow delivery<a class="anchor" href="#follow-delivery" aria-label="Link to this section">#</a></h2>
 <p>Sillage compares each worktree's content with the project's default branch, not just its history, so squash merges, cherry-picks and manual copies count as delivered. It checks the local default branch and the fetched copy of the remote one. A tree that was created and never changed reads <span class="ui-path"><span class="ui">Untouched</span></span>, not merged.</p>
 <p>Other facts to know:</p>
@@ -173,13 +173,13 @@
 <p>Only the project's owner cleans up worktrees, here or through an agent in one of their conversations: an agent in a member's conversation is refused, like the member.</p>
 <h3 id="one-tree" data-alternate="un-arbre">One tree<a class="anchor" href="#one-tree" aria-label="Link to this section">#</a></h3>
 <ol>
-<li>Click <span class="ui-path"><span class="ui">Clean up</span></span> on the row in the Worktrees view (an icon on trees that are not yet done), or on the conversation bar when the tree is merged or missing.</li>
+<li>Click <span class="ui-path"><span class="ui">Clean up</span></span> on the row in the Worktrees view (an icon on trees that are not yet done), or in the conversation's bar when the tree is merged or missing.</li>
 <li>Read the confirmation. It lists what is lost for good (<span class="ui-path"><span class="ui">Lost for good</span></span>, such as commits the base lacks), the branch it deletes, the sessions it archives, services it stops, terminals it closes, and the board card it moves to Done.</li>
 <li>Click <span class="ui-path"><span class="ui">Clean up</span></span>.</li>
 </ol>
 <h3 id="everything-finished-at-once" data-alternate="tout-ce-qui-est-fini-d-un-coup">Everything finished at once<a class="anchor" href="#everything-finished-at-once" aria-label="Link to this section">#</a></h3>
 <ol>
-<li>In the Done tab, click Clean up all, which shows the number of trees and appears when two or more qualify.</li>
+<li>In the <span class="ui-path"><span class="ui">Done</span></span> tab, click Clean up all, which shows the number of trees and appears when two or more qualify.</li>
 <li>Untick the trees to keep. Choose what comes with them: deleting branches, archiving the sessions that worked there, stopping services started from them.</li>
 <li>Click the confirm button, which names the number of trees.</li>
 </ol>

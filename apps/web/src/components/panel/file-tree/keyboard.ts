@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { parentOf } from '../../../lib/entries'
+import { giveFocus } from '../../../lib/focus-ring'
+import { modPressed } from '../../../lib/keys'
 import {
   clearSelection,
   clearTreeClipboard,
@@ -31,14 +33,14 @@ export function handleTreeKey(
   const index = rows.indexOf(row)
   const [path, isDirectory] = pickedOf(row)
   const view = getTreeView(scope)
-  const mod = event.metaKey || event.ctrlKey
+  const mod = modPressed(event)
   const targets = targetsOf(view, path, isDirectory)
 
   /** Move focus; selection follows, extends with Shift, or stays unchanged with Ctrl. */
   const moveTo = (to: number) => {
     const next = rows[Math.max(0, Math.min(rows.length - 1, to))]
     if (!next) return
-    next.focus()
+    giveFocus(next)
     const [nextPath, nextIsDirectory] = pickedOf(next)
     if (event.shiftKey) selectRange(actions, nextPath, false)
     else if (!mod) selectOnly(scope, nextPath, nextIsDirectory)

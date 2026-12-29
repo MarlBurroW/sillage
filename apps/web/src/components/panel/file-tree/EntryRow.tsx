@@ -35,6 +35,8 @@ export const EntryRow = memo(function EntryRow({
       aria-current={active ? true : undefined}
       data-tree-path={entry.path}
       data-tree-name={entry.name}
+      data-selected={selected || undefined}
+      data-open={active || undefined}
       onMouseDown={(event) => {
         // Shift-click extends selection; prevent browser text selection too.
         if (event.shiftKey) event.preventDefault()

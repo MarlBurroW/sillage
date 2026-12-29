@@ -1,78 +1,55 @@
 import { ArrowUpRight, Bell, CalendarClock, ListX, MessageSquare, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, notificationPath, type DeleteNotificationsBody, type NotificationAction, type NotificationDetailDto, type NotificationDto, type ProjectDto } from '@sillage/protocol'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { NOTIFICATION_RETENTION_DAYS, NOTIFICATIONS_PATH, notificationPath, type DeleteNotificationsBody, type NotificationDetailDto, type ProjectDto } from '@sillage/protocol'
 import { Logo } from '../components/Logo'
-import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
-import { actionLabel, describeKeptNotification, noticeOrigin, senderOf } from '../components/notifications/describe'
+import { DeskNotifications } from '../components/notifications/DeskNotifications'
+import { describeKeptNotification, noticeOrigin, senderOf } from '../components/notifications/describe'
 import { NotificationActionButtons } from '../components/notifications/NotificationActionButtons'
 import { NotificationContent } from '../components/notifications/NotificationContent'
 import { PhoneNotifications } from '../components/notifications/PhoneNotifications'
 import { NotificationMuteToggle } from '../components/notifications/NotificationMuteToggle'
 import { NotificationTargetLink } from '../components/notifications/NotificationTargetLink'
+import { PressedAction } from '../components/notifications/PressedAction'
 import { ProjectMark } from '../components/ProjectMark'
 import { Badge, Banner, ConfirmDialog, EmptyState, Fact, IconButton, Menu, MenuItem, Screen, ScreenHeader, ScrollArea } from '../components/ui'
 import { formatDayTime, relativeDate } from '../lib/dates'
 import { useTranslate } from '../lib/i18n'
-import { isUnread, leaveAfterDelete, useDeleteNotifications, useMarkNotificationsRead, useNotification, useNotificationAction, useNotificationHistory, useNotificationInbox } from '../lib/notifications'
+import { isUnread, leaveAfterDelete, useDeleteNotifications, useMarkNotificationsRead, useNotification } from '../lib/notifications'
 import { usePhoneBack, useWaitingElsewhere } from '../lib/phone-nav'
 import { useProjects } from '../lib/projects'
 import { useCurrentUser } from '../lib/session'
 import { usePhoneLayout } from '../lib/viewport'
 
 /**
- * The Notifications space's page. Beside the column, which is the list, it opens the newest unread
- * message, else the newest, as the benchmarks space opens its latest. On a phone the page is the
- * list, and nothing is read before it is chosen. Addresses from before the space had its own pages lead to the message they name. After a
- * deletion nothing opens: the next message would be read without being chosen.
+ * The Notifications space. Beside the navigation it is one page, the list and the message opened from
+ * it, whichever of the two its address names. On a phone the list is a screen and each message
+ * another over it. Addresses from before the space had its own pages lead to the message they name.
  */
 export function NotificationsPage() {
-  const t = useTranslate()
   const phone = usePhoneLayout()
-  const afterDelete = (useLocation().state as { picked?: boolean } | null)?.picked === false
+  const { id } = useParams()
   const [params] = useSearchParams()
-  const history = useNotificationHistory()
-  const inbox = useNotificationInbox()
 
-  // `?act=<notification>:<button>`: a button pressed on a system notification, confirmed on its page.
-  const pressed = params.get('act')
-  if (pressed) {
-    const at = pressed.indexOf(':')
-    const id = at > 0 ? pressed.slice(0, at) : pressed
-    return <Navigate to={`${notificationPath(id)}${at > 0 ? `?act=${encodeURIComponent(pressed.slice(at + 1))}` : ''}`} replace />
+  if (id === undefined) {
+    // `?act=<notification>:<button>`: a button pressed on a system notification, confirmed on its page.
+    const pressed = params.get('act')
+    if (pressed) {
+      const at = pressed.indexOf(':')
+      const named = at > 0 ? pressed.slice(0, at) : pressed
+      return <Navigate to={`${notificationPath(named)}${at > 0 ? `?act=${encodeURIComponent(pressed.slice(at + 1))}` : ''}`} replace />
+    }
+    const focus = params.get('focus')
+    if (focus) return <Navigate to={notificationPath(focus)} replace />
   }
-  const focus = params.get('focus')
-  if (focus) return <Navigate to={notificationPath(focus)} replace />
-
-  if (phone) return <PhoneNotifications />
-
-  if (history.isPending || inbox.isPending) return null
-  const newest = inbox.data?.[0] ?? history.data?.pages[0]?.notifications[0]
-  if (newest && !afterDelete) return <Navigate to={notificationPath(newest.id)} replace />
-  const empty = !history.data?.pages[0]?.notifications.length
-
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="page-bar min-h-0 border-b border-line">
-        <NavColumnUnfoldButton />
-        <Bell size={19} className="shrink-0 text-ink-faint" />
-        <h1 className="text-base font-semibold">{t('notifications.page.title')}</h1>
-      </header>
-      <ScrollArea memory="notifications" onRefresh={() => Promise.all([history.refetch(), inbox.refetch()])} contentClassName="p-2 md:p-6">
-        {empty
-          ? <EmptyState icon={<Bell size={22} />} title={t('notifications.page.empty')} description={t('notifications.page.emptyHint', { days: NOTIFICATION_RETENTION_DAYS })} />
-          : <EmptyState icon={<Bell size={22} />} title={t('notifications.page.pick')} />}
-      </ScrollArea>
-    </div>
-  )
+  if (!phone) return <DeskNotifications id={id ?? null} />
+  return id === undefined ? <PhoneNotifications /> : <PhoneNotification id={id} />
 }
 
-/** One message in full: its text and files, its buttons, and where it leads. Opening it reads it. */
-export function NotificationPage() {
+/** One message in full, on a phone: its text and files, its buttons, and where it leads. Opening it reads it. */
+function PhoneNotification({ id }: { id: string }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const phone = usePhoneLayout()
-  const { id = '' } = useParams()
   const { data: notification, isPending, isError } = useNotification(id)
   const markRead = useMarkNotificationsRead()
   // Held here, not by the message: the list rereads before the deletion settles, and the message,
@@ -95,7 +72,7 @@ export function NotificationPage() {
   }, [id, unread])
 
   // Its bar stays from one message to the next; the rest is there in a moment.
-  if (isPending) return phone ? <MessageScreen title="">{null}</MessageScreen> : null
+  if (isPending) return <MessageScreen title="">{null}</MessageScreen>
   // Deleted from here: leave for the space without first saying it no longer exists.
   if (remove.isSuccess || (remove.isPending && isError)) return null
   if (isError || !notification) {
@@ -183,7 +160,7 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
           <NotificationContent markdown={notification.markdown} attachments={notification.attachments} projectId={notification.projectId} />
           {remove.error && !confirmSource ? <Banner>{remove.error.message}</Banner> : null}
           <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3" data-notification-controls>
-            <NotificationActionButtons notificationId={notification.id} actions={notification.actions} result={notification.actionResult} resolved={resolved} emphasis />
+            <NotificationActionButtons notificationId={notification.id} actions={notification.actions} result={notification.actionResult} resolved={resolved} look="card" />
             {origin ? (
               <Link to={origin.to} className={link}>
                 {origin.kind === 'session' ? <MessageSquare size={14} /> : <CalendarClock size={14} />}
@@ -230,31 +207,15 @@ function NotificationDetail({ notification, pressed, onPressedDone, remove, onDe
   )
 }
 
-/** The bar and the scroller around a message: beside the page the column is the list, on a phone the chevron leads to it. */
+/** The bar and the scroller around a message: its chevron leads to the list. */
 function MessageScreen({ title, detail, mark, memory, children }: { title: string; detail?: string; mark?: ReactNode; memory?: string; children: ReactNode }) {
-  const phone = usePhoneLayout()
   const back = usePhoneBack()
   const waiting = useWaitingElsewhere()
-  if (phone) {
-    return (
-      <Screen>
-        <ScreenHeader title={title} detail={detail ? <span className="truncate">{detail}</span> : undefined} mark={mark} back={back} waiting={waiting} />
-        <ScrollArea memory={memory} contentClassName="p-3">{children}</ScrollArea>
-      </Screen>
-    )
-  }
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="page-bar min-h-0 border-b border-line">
-        <NavColumnUnfoldButton />
-        {mark}
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-semibold">{title}</h1>
-          {detail ? <p className="truncate text-xs text-ink-faint">{detail}</p> : null}
-        </div>
-      </header>
-      <ScrollArea memory={memory} contentClassName="p-3 md:p-6">{children}</ScrollArea>
-    </div>
+    <Screen>
+      <ScreenHeader title={title} detail={detail ? <span className="truncate">{detail}</span> : undefined} mark={mark} back={back} waiting={waiting} />
+      <ScrollArea memory={memory} contentClassName="p-3">{children}</ScrollArea>
+    </Screen>
   )
 }
 
@@ -265,39 +226,5 @@ function SenderMark({ project }: { project: ProjectDto | undefined }) {
     <span className="grid size-7 shrink-0 place-items-center rounded-md bg-accent-wash text-accent">
       <Logo size={16} />
     </span>
-  )
-}
-
-/**
- * A button pressed on a system notification lands on its message, never acting from the lock
- * screen alone: a page opens, anything else asks once. A button already used or a settled source
- * has nothing to confirm, and the message says why.
- */
-function PressedAction({ notification, actionId, onDone }: { notification: NotificationDto; actionId: string; onDone: () => void }) {
-  const t = useTranslate()
-  const navigate = useNavigate()
-  const act = useNotificationAction()
-  const action: NotificationAction | undefined = notification.actions.find((entry) => entry.id === actionId)
-  const idle = !action || action.kind === 'open' || notification.actionResult !== null || notification.resolvedAt !== null
-
-  useEffect(() => {
-    if (action?.kind === 'open') navigate(action.to, { replace: true })
-    else if (idle) onDone()
-  }, [action, idle, navigate, onDone])
-
-  if (idle) return null
-  const view = describeKeptNotification(notification, t)
-  return (
-    <ConfirmDialog
-      open
-      onOpenChange={(open) => { if (!open) onDone() }}
-      title={view.title}
-      confirmLabel={actionLabel(action, t)}
-      busy={act.isPending}
-      onConfirm={() => act.mutate({ id: notification.id, actionId }, { onSuccess: onDone })}
-    >
-      <p className="text-ink">{view.headline}</p>
-      {act.error ? <p role="alert" className="text-critical">{act.error.message}</p> : null}
-    </ConfirmDialog>
   )
 }

@@ -1,232 +1,49 @@
 import { CalendarClock, Webhook } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import {
-  DEFAULT_CHECK_TIMEOUT_SECONDS,
-  DEFAULT_DECISION_SETTINGS,
-  DEFAULT_SCHEDULE_DURATION_MINUTES,
-  MAX_CHECK_TIMEOUT_SECONDS,
-  MIN_CHECK_TIMEOUT_SECONDS,
+  AUTOMATION_TEMPLATES,
   MAX_SCHEDULE_DURATION_MINUTES,
+  MAX_SCHEDULE_INTERVAL_MINUTES,
   MAX_SCHEDULE_NAME_CHARS,
   MAX_SCHEDULE_PROMPT_CHARS,
-  MAX_SCHEDULE_INTERVAL_MINUTES,
   MIN_SCHEDULE_DURATION_MINUTES,
-  AUTOMATION_TEMPLATES,
-  nextScheduleRun,
-  scheduleCadenceSchema,
-  upcomingScheduleRuns,
-  type AgentConfig,
-  type AgentKind,
-  type AutomationTemplateId,
-  type DecisionSettings,
-  type ProjectDto,
-  type ScheduleCadence,
-  type ScheduleOverlapPolicy,
-  type ScheduledTaskDto,
 } from '@sillage/protocol'
 import { AgentSelect } from '../AgentSelect'
-import { useAgentSettings } from '../chat/agent-settings'
 import { CheckSection } from './CheckSection'
-import { WindowsCadenceField, windowsCandidate, windowsDraftFrom, type WindowsDraft } from './WindowsCadenceField'
+import { WindowsCadenceField } from './WindowsCadenceField'
 import { GroupField } from './GroupField'
-import { DecisionSettingsField, decisionSettingsValid } from '../decisions/DecisionSettingsField'
+import { ScheduleWindow } from './ScheduleWindow'
+import { CRON_PRESETS, SECTION_LABELS, useScheduleForm, type CadenceKind, type FormSection, type ScheduleFormModel, type ScheduleFormProps } from './use-schedule-form'
+import { DecisionSettingsField } from '../decisions/DecisionSettingsField'
 import { Banner, Button, Field, Select, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { agentLabel } from '../../lib/agent-identities'
-import { useConversationAgent } from '../../lib/agents'
 import { cronToHuman } from '../../lib/cron'
-import { deviceTimeZone, formatDayTime, fromLocalInput, toLocalInput } from '../../lib/dates'
-import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
+import { deviceTimeZone, formatDayTime } from '../../lib/dates'
+import { locale, useTranslate } from '../../lib/i18n'
 import { TEMPLATE_LABELS } from '../../lib/automations'
-import { startingConfig } from '../../lib/card-launch'
-import { describeCadence, useCreateSchedule, useUpdateSchedule, type ScheduleInput } from '../../lib/schedules'
-import { useUserSettings } from '../../lib/user-settings'
+import { describeCadence } from '../../lib/schedules'
+import { usePhoneLayout } from '../../lib/viewport'
 
 /**
- * Scheduled task creation and editing. CLI settings share the composer source (useAgentSettings):
- * tasks are conversations written in advance, and separate model/permission lists would diverge.
+ * Creates or changes an automation: a sheet on a phone, a window elsewhere. The form is held above
+ * both, so a window made narrow keeps what is being written.
  */
-
-type CadenceKind = Exclude<ScheduleCadence['kind'], 'webhook'>
-type Section = 'request' | 'calendar' | 'agent' | 'safeguards'
-
-const SECTION_LABELS: Record<Section, MessageKey> = {
-  request: 'schedule.form.section.request',
-  calendar: 'schedule.form.section.calendar',
-  agent: 'schedule.form.section.agent',
-  safeguards: 'schedule.form.section.safeguards',
+export function ScheduleDialog(props: ScheduleFormProps) {
+  const form = useScheduleForm(props)
+  return usePhoneLayout() ? <ScheduleSheet form={form} onClose={props.onClose} /> : <ScheduleWindow form={form} onClose={props.onClose} />
 }
 
-type Trigger = 'schedule' | 'webhook'
-type IntervalUnit = 'minutes' | 'hours' | 'days'
-
-const UNIT_MINUTES: Record<IntervalUnit, number> = { minutes: 1, hours: 60, days: 1440 }
-
-const CRON_PRESETS: { labelKey: MessageKey; expression: string }[] = [
-  { labelKey: 'schedule.form.preset.hourly', expression: '0 * * * *' },
-  { labelKey: 'schedule.form.preset.daily', expression: '0 9 * * *' },
-  { labelKey: 'schedule.form.preset.weekdays', expression: '0 9 * * 1-5' },
-  { labelKey: 'schedule.form.preset.weekly', expression: '0 9 * * 1' },
-]
-
-function splitInterval(minutes: number): { value: string; unit: IntervalUnit } {
-  if (minutes % 1440 === 0) return { value: String(minutes / 1440), unit: 'days' }
-  if (minutes % 60 === 0) return { value: String(minutes / 60), unit: 'hours' }
-  return { value: String(minutes), unit: 'minutes' }
-}
-
-export function ScheduleDialog({
-  project,
-  task,
-  onClose,
-  onCreated,
-}: {
-  /** Null for a personal task, outside every project. */
-  project: ProjectDto | null
-  /** Task being edited, absent during creation. */
-  task?: ScheduledTaskDto
-  onClose: () => void
-  /** Created webhook automation: its host opens the configuration page. */
-  onCreated?: (task: ScheduledTaskDto) => void
-}) {
+function ScheduleSheet({ form, onClose }: { form: ScheduleFormModel; onClose: () => void }) {
   const t = useTranslate()
   const promptId = useId()
   const sectionId = useId()
-  const [section, setSection] = useState<Section>('request')
-  const create = useCreateSchedule(project?.id ?? null)
-  const update = useUpdateSchedule()
-  const mutation = task ? update : create
-  const { data: userSettings } = useUserSettings()
-
-  const [name, setName] = useState(task?.name ?? '')
-  const [prompt, setPrompt] = useState(task?.prompt ?? '')
-  // Choose schedule versus webhook only at creation: one has a time, the other an address and log,
-  // and the server forbids conversion.
-  const [trigger, setTrigger] = useState<Trigger>(task?.cadence.kind === 'webhook' ? 'webhook' : 'schedule')
-  const [template, setTemplate] = useState<AutomationTemplateId | 'generic'>('github_issue_label')
-  const [kind, setKind] = useState<CadenceKind>(task && task.cadence.kind !== 'webhook' ? task.cadence.kind : 'interval')
-  const initialInterval = splitInterval(task?.cadence.kind === 'interval' ? task.cadence.minutes : 1440)
-  const [intervalValue, setIntervalValue] = useState(initialInterval.value)
-  const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>(initialInterval.unit)
-  const [cron, setCron] = useState(task?.cadence.kind === 'cron' ? task.cadence.expression : '0 9 * * 1')
-  const [onceAt, setOnceAt] = useState(() =>
-    toLocalInput(task?.cadence.kind === 'once' ? task.cadence.at : Date.now() + 60 * 60_000),
-  )
-  const [windows, setWindows] = useState<WindowsDraft>(() => windowsDraftFrom(task?.cadence.kind === 'windows' ? task.cadence : null))
-  const [agent, setAgent] = useState<AgentKind>(task?.agent ?? 'claude')
-  const [edited, setEdited] = useState<AgentConfig | null>(task?.config ?? null)
-  const [maxDuration, setMaxDuration] = useState(String(task?.maxDurationMinutes ?? DEFAULT_SCHEDULE_DURATION_MINUTES))
-  const [overlap, setOverlap] = useState<ScheduleOverlapPolicy>(task?.overlapPolicy ?? 'skip')
-  const [decisionSettings, setDecisionSettings] = useState<DecisionSettings>({
-    decisionsEnabled: task?.decisionsEnabled ?? DEFAULT_DECISION_SETTINGS.decisionsEnabled,
-    decisionMaxHours: task?.decisionMaxHours ?? DEFAULT_DECISION_SETTINGS.decisionMaxHours,
-  })
-  const [checkScript, setCheckScript] = useState<string | null>(task?.check?.script ?? null)
-  const [checkTimeout, setCheckTimeout] = useState(String(task?.check?.timeoutSeconds ?? DEFAULT_CHECK_TIMEOUT_SECONDS))
-  const templatePrompt = (id: AutomationTemplateId | 'generic') =>
-    id === 'generic' ? '' : (AUTOMATION_TEMPLATES.find((entry) => entry.id === id)?.prompt[locale() === 'fr' ? 'fr' : 'en'] ?? '')
-
-  const templateName = (id: AutomationTemplateId | 'generic') => (id === 'generic' ? '' : t(TEMPLATE_LABELS[id].name))
-
-  // Create webhooks with template and name only. Triggers, session, prompt, and safeguards belong
-  // on the page where real calls can test them. Forms create; pages configure.
-  const webhookCreation = trigger === 'webhook' && !task
-
-  const chooseTrigger = (next: Trigger) => {
-    setTrigger(next)
-    if (next === 'webhook' && !name.trim()) setName(templateName(template))
-  }
-
-  const chooseTemplate = (next: AutomationTemplateId | 'generic') => {
-    // Follow the template name until manually edited.
-    if (!name.trim() || name === templateName(template)) setName(templateName(next))
-    setTemplate(next)
-  }
-
-  // What a new conversation would start with. Discard configurations from other CLIs rather than
-  // converting.
-  const defaults = startingConfig(project ?? undefined, userSettings, agent)
-  const config = edited?.agent === agent ? edited : defaults
-  const { refusal, usable } = useConversationAgent(agent)
-  const { groups, catalogError } = useAgentSettings({ config, onConfigChange: setEdited, probeModels: usable })
-
-  const cadence = useMemo((): ScheduleCadence | null => {
-    if (trigger === 'webhook') return { kind: 'webhook' }
-    const candidate =
-      kind === 'interval'
-        ? { kind, minutes: Number(intervalValue) * UNIT_MINUTES[intervalUnit] }
-        : kind === 'cron'
-          ? { kind, expression: cron.trim() }
-          : kind === 'windows'
-            ? windowsCandidate(windows)
-            : { kind, at: fromLocalInput(onceAt) }
-    const parsed = scheduleCadenceSchema.safeParse(candidate)
-    return parsed.success ? parsed.data : null
-  }, [trigger, kind, intervalValue, intervalUnit, cron, onceAt, windows])
-
-  // Same calculation as the daemon: preview matches arming except timezone, since cron hours follow
-  // server time.
-  const nextRun = useMemo(() => (cadence ? nextScheduleRun(cadence, Date.now(), task?.lastRunAt ?? null) : null), [cadence, task?.lastRunAt])
-  // Windows vary from one run to the next: one date would not show it.
-  const upcoming = useMemo(() => (cadence?.kind === 'windows' ? upcomingScheduleRuns(cadence, Date.now(), 6) : []), [cadence])
-  const cronHuman = useMemo(() => (kind === 'cron' ? cronToHuman(cron, locale()) : null), [kind, cron])
-
-  const duration = Number(maxDuration)
-  const durationValid =
-    Number.isInteger(duration) && duration >= MIN_SCHEDULE_DURATION_MINUTES && duration <= MAX_SCHEDULE_DURATION_MINUTES
-  const timeoutSeconds = Number(checkTimeout)
-  // Empty script means no check; timeout must be readable.
-  const checkValid =
-    trigger !== 'schedule' ||
-    checkScript === null ||
-    !checkScript.trim() ||
-    (Number.isInteger(timeoutSeconds) && timeoutSeconds >= MIN_CHECK_TIMEOUT_SECONDS && timeoutSeconds <= MAX_CHECK_TIMEOUT_SECONDS)
-  const valid = webhookCreation
-    ? Boolean(name.trim())
-    : Boolean(name.trim() && prompt.trim() && cadence && durationValid && checkValid && decisionSettingsValid(decisionSettings) && (trigger === 'webhook' || nextRun !== null))
-
-  const submit = () => {
-    if (!valid || !cadence || mutation.isPending) return
-    const input: ScheduleInput = webhookCreation
-      ? {
-          name: name.trim(),
-          agent,
-          config,
-          // Template prompt edited later on the page alongside a real call.
-          prompt: templatePrompt(template) || t('automation.form.genericPrompt'),
-          cadence,
-          // Webhooks receive bursts: queue calls rather than lose them during active sessions.
-          overlapPolicy: 'wait',
-          maxDurationMinutes: DEFAULT_SCHEDULE_DURATION_MINUTES,
-          webhook: { template: template === 'generic' ? undefined : template },
-        }
-      : {
-          name: name.trim(),
-          agent,
-          config,
-          prompt: prompt.trim(),
-          cadence,
-          overlapPolicy: overlap,
-          maxDurationMinutes: duration,
-          ...decisionSettings,
-          // Webhooks have their own page script; this one applies only to schedules.
-          ...(trigger === 'schedule'
-            ? {
-                checkScript: checkScript?.trim() ? checkScript : null,
-                ...(checkScript?.trim() ? { checkTimeoutSeconds: timeoutSeconds } : {}),
-              }
-            : {}),
-        }
-    if (task) update.mutate({ id: task.id, ...input }, { onSuccess: onClose })
-    else {
-      create.mutate(input, {
-        onSuccess: (created) => {
-          onClose()
-          if (trigger === 'webhook') onCreated?.(created)
-        },
-      })
-    }
-  }
+  const {
+    task, project, section, setSection, sections, invalidSection, name, setName, prompt, setPrompt, trigger, chooseTrigger, webhookCreation, template, chooseTemplate,
+    kind, setKind, intervalValue, setIntervalValue, intervalUnit, setIntervalUnit, cron, setCron, cronHuman, onceAt, setOnceAt, windows, setWindows,
+    cadence, nextRun, upcoming, agent, setAgent, groups, catalogError, refusal, maxDuration, setMaxDuration, durationValid, overlap, setOverlap,
+    decisionSettings, setDecisionSettings, checkScript, setCheckScript, checkTimeout, setCheckTimeout, valid, busy, error, submit,
+  } = form
 
   const kinds: { value: CadenceKind; label: string }[] = [
     { value: 'interval', label: t('schedule.form.kind.interval') },
@@ -235,14 +52,8 @@ export function ScheduleDialog({
     { value: 'once', label: t('schedule.form.kind.once') },
   ]
 
-  const sections: Section[] = trigger === 'schedule'
-    ? ['request', 'calendar', 'agent', 'safeguards']
-    : ['request', 'agent', 'safeguards']
-  const invalidSection: Section | null = !name.trim() || !prompt.trim() ? 'request'
-    : !cadence || (trigger === 'schedule' && nextRun === null) ? 'calendar'
-      : !durationValid || !checkValid || !decisionSettingsValid(decisionSettings) ? 'safeguards' : null
   // Keep editors, test results and scroll positions alive when moving between sections.
-  const panel = (value: Section, children: ReactNode) => (
+  const panel = (value: FormSection, children: ReactNode) => (
     <div
       id={`${sectionId}-${value}-panel`}
       role={webhookCreation ? undefined : 'tabpanel'}
@@ -255,13 +66,13 @@ export function ScheduleDialog({
 
   return (
     <Sheet.Root open onOpenChange={(next) => { if (!next) onClose() }}>
-      <Sheet.Content size={webhookCreation ? 'auto' : 'full'} width="40rem" busy={mutation.isPending}
+      <Sheet.Content size={webhookCreation ? 'auto' : 'full'} width="40rem" busy={busy}
         className={webhookCreation ? undefined : 'h-[min(760px,95dvh)]'}>
         <Sheet.Header
           title={t(task ? 'schedule.form.editTitle' : 'automation.form.createTitle')}
           // Created from the Automations space, a task may go to any project or none: say which.
           detail={<span data-schedule-place>{project?.name ?? t('schedule.personal.one')}</span>}
-          busy={mutation.isPending}
+          busy={busy}
         />
 
         {webhookCreation ? null : (
@@ -526,7 +337,7 @@ export function ScheduleDialog({
             </>}
 
           <Sheet.Footer className="flex-col items-stretch gap-3">
-            {mutation.isError ? <Banner>{mutation.error.message}</Banner> : null}
+            {error ? <Banner>{error}</Banner> : null}
             {webhookCreation ? null : <div className="flex flex-wrap items-center justify-between cramped:hidden gap-x-3 gap-y-1 text-xs text-ink-faint">
               <span>{agentLabel(agent)}{cadence ? ` · ${describeCadence(cadence, (expression) => cronToHuman(expression, locale()))}` : ''}</span>
               {invalidSection ? <button type="button" className="text-accent underline underline-offset-2" onClick={() => {
@@ -535,10 +346,10 @@ export function ScheduleDialog({
               }}>{t('schedule.form.completeSection', { section: t(SECTION_LABELS[invalidSection]) })}</button> : null}
             </div>}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" disabled={mutation.isPending} onClick={onClose}>
+              <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
                 {t('common.cancel')}
               </Button>
-              <Button type="submit" disabled={!valid || mutation.isPending}>
+              <Button type="submit" disabled={!valid || busy}>
                 {t(task ? 'schedule.form.save' : trigger === 'webhook' ? 'automation.form.createAndConfigure' : 'schedule.form.create')}
               </Button>
             </div>

@@ -11,6 +11,7 @@ import {
   writeFeatures,
   writeHiddenAgents,
   writeAgentDefaultsOffered,
+  writeBoardFolds,
   writeBoardOrder,
   writeNotificationPrefs,
   writeToastPrefs,
@@ -69,6 +70,7 @@ export function registerUserSettingsRoutes(app: FastifyInstance, ctx: AppContext
     if (body.cliOptions) writeCliOptions(ctx.db, user.id, body.cliOptions)
     if (body.agentDefaultsOffered) writeAgentDefaultsOffered(ctx.db, user.id, body.agentDefaultsOffered)
     if (body.boardOrder) writeBoardOrder(ctx.db, user.id, body.boardOrder.projectId, body.boardOrder.order)
+    if (body.boardFolds) writeBoardFolds(ctx.db, user.id, body.boardFolds.projectId, body.boardFolds.folded)
     if (body.projectsDir !== undefined) writeProjectsDir(ctx.db, user.id, body.projectsDir)
     if (body.appearance) {
       writeAppearance(ctx.db, user.id, body.appearance)

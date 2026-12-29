@@ -1,46 +1,26 @@
 import { Check, ChevronRight, Eye, Loader, UnfoldVertical } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { CheckpointFile, ReviewExcerpt, ReviewGuideDto, ReviewStep } from '@sillage/protocol'
-import { parseUnifiedDiff } from '../lib/diff'
 import { useTranslate } from '../lib/i18n'
-import { excerptLines, useMarkReviewRead, useReviewFileDiff } from '../lib/review-guides'
+import { usePhoneLayout } from '../lib/viewport'
+import { DeskReviewSteps, GuideText } from './DeskReviewSteps'
 import { CHANGE_KINDS, splitPath } from './panel/git/change-kind'
 import { RemarkableLines, type Remarking } from './RemarkableLines'
 import { Banner, Button, IconButton, cx } from './ui'
+import { useQuotedLines, useReviewSteps, type ReviewStepsProps, type ReviewStepsState } from './use-review-steps'
 
 /**
  * The ordered steps of a guided review, one unfolded at a time, with the lines that carry each: in
  * the Git panel for a session's work, on a pull request's page for someone else's.
  */
-export function ReviewSteps({ guide, remarking, onAgain, stale }: {
-  guide: ReviewGuideDto
-  remarking: Remarking
-  /** Asks for another guide; absent for those who can only read, who mark no step either. */
-  onAgain?: () => void
-  stale: boolean
-}) {
+export function ReviewSteps({ guide, remarking, onAgain, stale }: ReviewStepsProps) {
+  const steps = useReviewSteps(guide)
+  if (!usePhoneLayout()) return <DeskReviewSteps guide={guide} steps={steps} remarking={remarking} onAgain={onAgain} stale={stale} />
+  return <PhoneSteps guide={guide} steps={steps} remarking={remarking} onAgain={onAgain} stale={stale} />
+}
+
+function PhoneSteps({ guide, steps, remarking, onAgain, stale }: ReviewStepsProps & { steps: ReviewStepsState }) {
   const t = useTranslate()
-  const mark = useMarkReviewRead(guide)
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => {
-    const first = guide.steps.findIndex((_, index) => !guide.read.includes(index))
-    return new Set(first === -1 ? [] : [first])
-  })
-  const toggle = (index: number) => setOpen((current) => {
-    const next = new Set(current)
-    if (!next.delete(index)) next.add(index)
-    return next
-  })
-  const markRead = (index: number) => {
-    const read = [...guide.read, index]
-    mark.mutate(read)
-    const following = guide.steps.findIndex((_, at) => at > index && !read.includes(at))
-    setOpen((current) => {
-      const next = new Set(current)
-      next.delete(index)
-      if (following !== -1) next.add(following)
-      return next
-    })
-  }
   return (
     <>
       {stale ? (
@@ -61,10 +41,10 @@ export function ReviewSteps({ guide, remarking, onAgain, stale }: {
             step={step}
             number={index + 1}
             read={guide.read.includes(index)}
-            open={open.has(index)}
-            onToggle={() => toggle(index)}
-            onRead={onAgain && !guide.read.includes(index) ? () => markRead(index) : undefined}
-            onUnread={onAgain && guide.read.includes(index) ? () => mark.mutate(guide.read.filter((entry) => entry !== index)) : undefined}
+            open={steps.open.has(index)}
+            onToggle={() => steps.toggle(index)}
+            onRead={onAgain && !guide.read.includes(index) ? () => steps.markRead(index) : undefined}
+            onUnread={onAgain && guide.read.includes(index) ? () => steps.markUnread(index) : undefined}
             remarking={remarking}
           />
         ))}
@@ -191,12 +171,7 @@ function CoveredFile({ guideId, file, remarking }: { guideId: string; file: Chec
 /** Quoted lines, or the whole diff without `excerpts`. */
 function FileLines({ guideId, file, excerpts, remarking }: { guideId: string; file: CheckpointFile; excerpts: ReviewExcerpt[] | null; remarking: Remarking }) {
   const t = useTranslate()
-  const { data, error, isPending } = useReviewFileDiff(guideId, file.path)
-  const parsed = useMemo(() => (data ? (parseUnifiedDiff(data.patch)[0] ?? null) : null), [data])
-  const blocks = useMemo(() => {
-    const hunks = parsed?.hunks ?? []
-    return (excerpts ? excerpts.map((excerpt) => excerptLines(hunks, excerpt)) : hunks.map((hunk) => hunk.lines)).filter((lines) => lines.length > 0)
-  }, [parsed, excerpts])
+  const { data, error, isPending, parsed, blocks } = useQuotedLines(guideId, file.path, excerpts)
   const note = 'px-2.5 py-1.5 text-[0.6875rem] text-ink-faint'
 
   if (isPending) return <p className={note}><Loader size={11} className="inline motion-safe:animate-spin" /> {t('git.changes.diffLoading')}</p>
@@ -205,14 +180,7 @@ function FileLines({ guideId, file, excerpts, remarking }: { guideId: string; fi
     <>
       {blocks.length === 0 ? <p className={note}>{t(parsed?.status === 'binary' ? 'changes.file.binary' : 'git.changes.diffEmpty')}</p> : null}
       {blocks.map((lines, index) => <RemarkableLines key={index} path={file.path} lines={lines} remarking={remarking} divided={index > 0} />)}
-      {data.truncated && !excerpts ? <p className="sg-notice sg-notice-caution sg-notice-message px-2.5 py-1.5 text-[0.6875rem]">{t('changes.diff.truncated')}</p> : null}
+      {data?.truncated && !excerpts ? <p className="sg-notice sg-notice-caution sg-notice-message px-2.5 py-1.5 text-[0.6875rem]">{t('changes.diff.truncated')}</p> : null}
     </>
   )
-}
-
-/** Agents quote names in backticks out of habit; the rest of the guide's text stays plain. */
-function GuideText({ text }: { text: string }) {
-  return text.split(/`([^`\n]+)`/).map((part, index) => index % 2
-    ? <code key={index} className="font-mono text-[0.92em] break-words">{part}</code>
-    : part)
 }

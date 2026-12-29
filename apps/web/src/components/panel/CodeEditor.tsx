@@ -1,6 +1,6 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { Compartment, EditorSelection, EditorState, StateEffect, Text, Transaction, type TransactionSpec } from '@codemirror/state'
-import { gotoLine, highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search'
+import { closeSearchPanel, getSearchQuery, gotoLine, highlightSelectionMatches, openSearchPanel, search, searchKeymap, searchPanelOpen, setSearchQuery } from '@codemirror/search'
 import {
   EditorView,
   drawSelection,
@@ -16,9 +16,11 @@ import {
   indentOnInput,
   indentUnit,
 } from '@codemirror/language'
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { createPortal } from 'react-dom'
 import type { RevealTarget } from '../../lib/editor-reveal'
 import { translate } from '../../lib/i18n'
+import { EditorFind, searchElsewhere, type EditorSearch } from './EditorFind'
 import {
   editorHighlight,
   editorTheme,
@@ -138,6 +140,7 @@ export function CodeEditor({
   original = null,
   reveal = null,
   onRevealed,
+  findPlace,
   ref,
 }: {
   initial: string
@@ -168,6 +171,8 @@ export function CodeEditor({
   /** Place to select and scroll to, such as a search result's line; `onRevealed` once shown. */
   reveal?: RevealTarget | null
   onRevealed?: () => void
+  /** Where its search is drawn, as a strip of the page (`EditorFind`), null until that is there. Left out, the editor shows its own over the text. */
+  findPlace?: HTMLElement | null
   ref?: Ref<CodeEditorHandle>
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -204,6 +209,13 @@ export function CodeEditor({
   const wrapping = useRef<Compartment | null>(null)
   const wrapped = useRef(wrap)
   wrapped.current = wrap
+  const [searching, setSearching] = useState<EditorSearch | null>(null)
+  const finding = useRef<Compartment | null>(null)
+  // Search at top: at bottom it sits below file status and consumes half the visible height in narrow panels.
+  const [searches] = useState(() => ({ own: search({ top: true }), page: search({ top: true, createPanel: searchElsewhere(setSearching) }) }))
+  const finds = findPlace === undefined ? searches.own : searches.page
+  const findsWith = useRef(finds)
+  findsWith.current = finds
 
   /** The comparison module loads on first use: most sessions never compare anything. */
   const showComparison = (editor: EditorView, compartment: Compartment, text: string | null) => {
@@ -232,6 +244,7 @@ export function CodeEditor({
     const language = new Compartment()
     const comparison = new Compartment()
     const lines = new Compartment()
+    const searchPart = new Compartment()
     const separator = lineBreak ?? lineBreakOf(content.current)
     const text = (state: EditorState) => state.doc.sliceString(0, state.doc.length, separator)
 
@@ -254,8 +267,7 @@ export function CodeEditor({
         language.of([]),
         comparison.of([]),
         flashedChanges,
-        // Search at top: at bottom it sits below file status and consumes half the visible height in narrow panels.
-        search({ top: true }),
+        searchPart.of(findsWith.current),
         // Other occurrences of the selected word, as the theme already styles them.
         highlightSelectionMatches(),
         EditorState.phrases.of(searchPhrases()),
@@ -264,6 +276,7 @@ export function CodeEditor({
         lines.of(wrapped.current ? EditorView.lineWrapping : []),
         EditorState.readOnly.of(readOnly),
         EditorView.editable.of(!readOnly),
+        EditorView.contentAttributes.of({ 'aria-label': path }),
         keymap.of([
           {
             // Prevent the browser save shortcut from saving the page.
@@ -315,6 +328,7 @@ export function CodeEditor({
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => { measured = true }))
     merge.current = comparison
     wrapping.current = lines
+    finding.current = searchPart
     if (flashed) clearFlashLater(editor)
     position(editor.state)
     if (comparedWith.current !== null) showComparison(editor, comparison, comparedWith.current)
@@ -338,6 +352,7 @@ export function CodeEditor({
       current.current = null
       merge.current = null
       wrapping.current = null
+      finding.current = null
       editor.destroy()
     }
   }, [path, sessionKey, readOnly, lineBreak, indent])
@@ -384,5 +399,24 @@ export function CodeEditor({
     editor.dispatch({ effects: compartment.reconfigure(wrap ? EditorView.lineWrapping : []) })
   }, [wrap])
 
-  return <div ref={host} className="h-full overflow-hidden" />
+  // A phone's editor has its own search, a wide screen draws it in the page. A window going from one
+  // to the other keeps its editor, and with it the caret and the place in the file.
+  useEffect(() => {
+    const editor = current.current
+    const compartment = finding.current
+    if (!editor || !compartment || compartment.get(editor.state) === finds) return
+    const open = searchPanelOpen(editor.state)
+    const query = getSearchQuery(editor.state)
+    // The panel of before stays the one drawn for as long as it is open.
+    if (open) closeSearchPanel(editor)
+    editor.dispatch({ effects: compartment.reconfigure(finds) })
+    if (!open) return
+    openSearchPanel(editor)
+    editor.dispatch({ effects: setSearchQuery.of(query) })
+  }, [finds])
+
+  return <>
+    <div ref={host} className="h-full overflow-hidden" />
+    {searching && findPlace ? createPortal(<EditorFind search={searching} readOnly={readOnly} />, findPlace) : null}
+  </>
 }

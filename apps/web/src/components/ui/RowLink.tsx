@@ -5,6 +5,8 @@ import { cx } from './cx'
 type RowLinkProps = Omit<ComponentPropsWithRef<'button'>, 'title'> & {
   /** Its address: a link, that a middle click or ⌘ opens elsewhere. A button otherwise. */
   to?: To
+  /** An address outside the app: it opens in a tab of its own. */
+  href?: string
   replace?: boolean
   state?: unknown
   children: ReactNode
@@ -22,7 +24,7 @@ function selecting(event: MouseEvent<HTMLElement>): boolean {
  * its focus ring goes round the line. The line's own controls stay above it, and are pressed for
  * themselves. It goes in anything that carries `desk-row`, `desk-tr` or `desk-side-row`.
  */
-export function RowLink({ to, replace, state, className, onClick, children, ...props }: RowLinkProps) {
+export function RowLink({ to, href, replace, state, className, onClick, children, ...props }: RowLinkProps) {
   const shared = {
     ...props,
     className: cx('desk-open truncate', className),
@@ -33,6 +35,7 @@ export function RowLink({ to, replace, state, className, onClick, children, ...p
       onClick?.(event)
     },
   }
+  if (href !== undefined) return <a {...(shared as unknown as ComponentPropsWithRef<'a'>)} href={href} target="_blank" rel="noopener noreferrer">{children}</a>
   return to !== undefined
     ? <Link {...(shared as unknown as LinkProps)} to={to} replace={replace} state={state}>{children}</Link>
     : <button type="button" {...shared}>{children}</button>

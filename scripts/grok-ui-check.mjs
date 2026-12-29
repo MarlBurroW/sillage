@@ -129,7 +129,7 @@ try {
 
     // Question: Grok expects answers keyed by title.
     await page.getByText('Chats ou chiens ?', { exact: true }).waitFor()
-    await page.locator('button[aria-pressed]', { hasText: 'Chats' }).click()
+    await page.locator('.sg-request :is([data-choice], [aria-pressed])', { hasText: 'Chats' }).click()
     await Promise.all([
       page.waitForResponse((response) => response.url().includes('/questions/question')),
       page.getByRole('button', { name: 'Envoyer', exact: true }).click(),

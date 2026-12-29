@@ -1,45 +1,23 @@
-import { Check, CircleSlash, Copy, Download, ExternalLink, Eye, Files, Link2, MonitorPlay, RefreshCw, Share2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Check, Copy, Download, ExternalLink, Eye, Link2, MonitorPlay, RefreshCw, Share2 } from 'lucide-react'
+import { useState } from 'react'
 import {
   MAX_BENCHMARK_NAME_CHARS,
   MAX_BENCHMARK_SHARE_NOTE_CHARS,
   variantAgent,
   type BenchmarkDto,
-  type BenchmarkExportBlocker,
-  type BenchmarkRunExportability,
   type BenchmarkShareDto,
-  type BenchmarkShareOptions,
 } from '@sillage/protocol'
-import { formatBytes } from '../../lib/format'
-import {
-  benchmarkArchiveUrl,
-  openPagePreview,
-  openSlides,
-  readShareOptions,
-  useBenchmarkShare,
-  usePublishBenchmarkShare,
-  useRefreshBenchmarkShare,
-  useRevokeBenchmarkShare,
-  writeShareOptions,
-} from '../../lib/benchmarks'
+import { openPagePreview, openSlides, useRefreshBenchmarkShare, useRevokeBenchmarkShare } from '../../lib/benchmarks'
 import { useCopy } from '../../lib/clipboard'
 import { formatDate, formatDateTime } from '../../lib/dates'
-import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
-import { useCapability } from '../../lib/instance'
+import { useTranslate } from '../../lib/i18n'
+import { shareRuns, useBenchmarkSharePage, type BenchmarkSharePage } from '../../lib/use-benchmark-share'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
 import { Banner, Button, ConfirmDialog, Field, IconButton, Segmented, Select, Switch, Tabs, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
-
-const BLOCKER_LABELS: Record<BenchmarkExportBlocker, MessageKey> = {
-  build: 'benchmark.share.blocked.build',
-  server: 'benchmark.share.blocked.server',
-  empty: 'benchmark.share.blocked.empty',
-  missing: 'benchmark.share.blocked.missing',
-  too_large: 'benchmark.share.blocked.tooLarge',
-  unfinished: 'benchmark.share.blocked.unfinished',
-}
-
-type Expiry = '7' | '30' | 'never'
+import { BenchmarkShareWindow } from './BenchmarkShareWindow'
+import { Verdict } from './ShareVerdict'
 
 /**
  * Turns a benchmark into a page for people who do not have Sillage: what each variant built, live
@@ -47,45 +25,15 @@ type Expiry = '7' | '30' | 'never'
  * link where the instance has a public address, and as a zip everywhere.
  */
 export default function BenchmarkShareDialog({ benchmark, onClose }: { benchmark: BenchmarkDto; onClose: () => void }) {
-  const t = useTranslate()
-  const publicSharing = useCapability('publicConversationSharing')
-  const state = useBenchmarkShare(benchmark.id, true)
-  const publish = usePublishBenchmarkShare(benchmark.id)
-  const [tab, setTab] = useState<'page' | 'links'>('page')
-  const [expiry, setExpiry] = useState<Expiry>('30')
-  const [published, setPublished] = useState<BenchmarkShareDto | null>(null)
-  // The last options prepared for this benchmark on this device: the page header's Present
-  // button opens the slides with them too.
-  const [options, setOptions] = useState<BenchmarkShareOptions>(() => readShareOptions(benchmark, locale()))
-  const set = (change: Partial<BenchmarkShareOptions>) => {
-    setOptions((current) => {
-      const next = { ...current, ...change }
-      writeShareOptions(benchmark.id, next)
-      return next
-    })
-    setPublished(null)
-  }
-  const cleaned = { ...options, title: options.title.trim() }
-  const featured = (comparisonId: string) => options.comparisons === null || options.comparisons.includes(comparisonId)
-  // Null features every saved comparison, those saved later included: kept while nothing is unticked.
-  const toggleFeatured = (comparisonId: string, on: boolean) => {
-    const all = benchmark.comparisons.map((comparison) => comparison.id)
-    const current = (options.comparisons ?? all).filter((id) => all.includes(id))
-    const next = on ? [...new Set([...current, comparisonId])] : current.filter((id) => id !== comparisonId)
-    set({ comparisons: all.every((id) => next.includes(id)) ? null : next })
-  }
+  const phone = usePhoneLayout()
+  const share = useBenchmarkSharePage(benchmark)
+  return phone ? <PhoneShare benchmark={benchmark} share={share} onClose={onClose} /> : <BenchmarkShareWindow benchmark={benchmark} share={share} onClose={onClose} />
+}
 
-  const runs = state.data?.runs ?? []
-  const live = runs.filter((run) => run.mode === 'page').length
-  const shown = runs.filter((run) => run.mode !== 'none').length
-  const rated = benchmark.runs.some((run) => run.rating !== null)
-  const commented = benchmark.runs.some((run) => run.ratingNote)
-  // The server takes titles up to the benchmark name's length: past it, every way out would fail.
-  const titleTooLong = cleaned.title.length > MAX_BENCHMARK_NAME_CHARS
-  const titled = cleaned.title.length > 0 && !titleTooLong
-  const ready = titled && !!state.data
-  const canPublish = publicSharing && !!state.data?.canPublish
-  const links = state.data?.shares ?? []
+function PhoneShare({ benchmark, share, onClose }: { benchmark: BenchmarkDto; share: BenchmarkSharePage; onClose: () => void }) {
+  const t = useTranslate()
+  const { publicSharing, state, publish, published, options, set, cleaned, expiry, setExpiry, featured, toggleFeatured, runs, shown, live, rated, commented, titleTooLong, titled, ready, canPublish, links } = share
+  const [tab, setTab] = useState<'page' | 'links'>('page')
 
   const page = (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -167,24 +115,18 @@ export default function BenchmarkShareDialog({ benchmark, onClose }: { benchmark
               {runs.length > shown ? ` ${t('benchmark.share.summary.rest')}` : ''}
             </p>
             <ul className="flex flex-col divide-y divide-line rounded-lg border border-line" data-share-runs>
-              {benchmark.variants.flatMap((variant) => benchmark.runs
-                .filter((run) => run.variantId === variant.id)
-                .sort((a, b) => a.repetition - b.repetition)
-                .map((run) => {
-                  const verdict = runs.find((entry) => entry.runId === run.id)
-                  return (
-                    <li key={run.id} className="flex items-start gap-2.5 px-3 py-2.5" data-share-run={verdict?.mode ?? 'none'}>
-                      <span className="mt-0.5 shrink-0"><AgentIcon agent={variantAgent(variant)} size={15} /></span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm">
-                          {variant.label}
-                          {benchmark.repetitions > 1 ? <span className="text-ink-faint"> · {t('benchmark.table.repetition', { n: run.repetition })}</span> : null}
-                        </p>
-                        <Verdict verdict={verdict} />
-                      </div>
-                    </li>
-                  )
-                }))}
+              {shareRuns(benchmark, runs).map(({ run, variant, verdict }) => (
+                <li key={run.id} className="flex items-start gap-2.5 px-3 py-2.5" data-share-run={verdict?.mode ?? 'none'}>
+                  <span className="mt-0.5 shrink-0"><AgentIcon agent={variantAgent(variant)} size={15} /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm">
+                      {variant.label}
+                      {benchmark.repetitions > 1 ? <span className="text-ink-faint"> · {t('benchmark.table.repetition', { n: run.repetition })}</span> : null}
+                    </p>
+                    <Verdict verdict={verdict} className="leading-relaxed" />
+                  </div>
+                </li>
+              ))}
             </ul>
             <p className="text-xs leading-relaxed text-ink-faint">{t('benchmark.share.detection')}</p>
           </>}
@@ -227,7 +169,7 @@ export default function BenchmarkShareDialog({ benchmark, onClose }: { benchmark
               </Button>
               {/* A plain link: the browser streams the archive to disk without holding it in memory. */}
               <a
-                href={ready ? benchmarkArchiveUrl(benchmark.id, cleaned) : undefined}
+                href={share.archive}
                 aria-disabled={!ready}
                 className={cx(
                   'inline-flex h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap md:h-9 pointer-coarse:h-11',
@@ -254,10 +196,7 @@ export default function BenchmarkShareDialog({ benchmark, onClose }: { benchmark
                   icon={<Link2 size={15} />}
                   busy={publish.isPending}
                   disabled={!ready || shown === 0}
-                  onClick={() => publish.mutate(
-                    { ...cleaned, expiresAt: expiry === 'never' ? null : Date.now() + Number(expiry) * 86_400_000 },
-                    { onSuccess: setPublished },
-                  )}
+                  onClick={() => share.publishLink()}
                 >
                   {t('benchmark.share.publish')}
                 </Button>
@@ -280,21 +219,6 @@ function Option({ label, hint, checked, disabled = false, onChange }: { label: s
       <Switch label={label} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
   )
-}
-
-/** Why a run is shown the way it is: the answer to “will my friends see the page?”. */
-function Verdict({ verdict }: { verdict: BenchmarkRunExportability | undefined }) {
-  const t = useTranslate()
-  const line = (tone: string, icon: ReactNode, text: ReactNode) => (
-    <p className={cx('mt-0.5 flex items-start gap-1.5 text-xs leading-relaxed', tone)}><span className="mt-0.5 shrink-0">{icon}</span><span className="min-w-0">{text}</span></p>
-  )
-  if (!verdict || verdict.mode === 'none') {
-    return line('text-ink-faint', <CircleSlash size={12} />, t(BLOCKER_LABELS[verdict?.reason ?? 'missing']))
-  }
-  const size = t('benchmark.share.size', { files: verdict.files, size: formatBytes(verdict.bytes) })
-  return verdict.mode === 'page'
-    ? line('text-positive', <MonitorPlay size={12} />, <>{t('benchmark.share.mode.page')} <span className="font-mono text-ink-faint">{verdict.entry}</span> <span className="text-ink-faint">· {size}</span></>)
-    : line('text-ink-soft', <Files size={12} />, <>{t('benchmark.share.mode.files')} <span className="text-ink-faint">· {size}</span></>)
 }
 
 function PublishedLink({ url }: { url: string }) {

@@ -1,4 +1,5 @@
-import { Loader, RefreshCw } from 'lucide-react'
+import { ArrowRight, Loader, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { isAcpAgent, type AgentKind, type UsageResetCredits, type UsageResetOutcome } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
@@ -7,6 +8,9 @@ import { formatDate, formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useCurrentUser } from '../../lib/session'
 import { useAgentUsage, useConsumeUsageReset, useRefreshUsage } from '../../lib/usage'
+import { useCliSignInLabel } from '../../lib/account-name'
+import { usePhoneLayout } from '../../lib/viewport'
+import { AgentIcon } from '../AgentIcon'
 import { Banner, Button, ConfirmDialog, IconButton, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { UsageBar, readAge } from './UsageBar'
@@ -84,8 +88,10 @@ function ResetCredits({ agent, account, credits }: { agent: AgentKind; account: 
  * freshness timers. Server caching guards actual CLI-process cost. Keep previous readings visible
  * during refetch rather than blanking the panel.
  */
-function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; account: string | null; accountLabel: string | null }) {
+function UsageContent({ agent, account, accountLabel, onClose }: { agent: AgentKind; account: string | null; accountLabel: string | null; onClose: () => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const ownLogin = useCliSignInLabel(agent)
   const { refusal, usable } = useConversationAgent(agent)
   const { data: usage, error, isPending, isFetching } = useAgentUsage(agent, usable, account)
   const refresh = useRefreshUsage(agent, account)
@@ -104,16 +110,25 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
 
   return (
     <>
-      <Sheet.Header title={t('usage.title', { agent: agentLabel(agent) })} detail={accountLabel}>
+      <Sheet.Header title={phone ? t('usage.title', { agent: agentLabel(agent) }) : t('conversation.usage.title')} detail={phone ? accountLabel : undefined}>
         <IconButton label={t('usage.refresh')} onClick={() => void reload()} disabled={busy || !usable}>
           <RefreshCw size={16} className={cx(busy && 'animate-spin')} />
         </IconButton>
       </Sheet.Header>
 
-      <Sheet.Body className="px-4">
+      <Sheet.Body className={phone ? 'px-4' : 'flex flex-col gap-4'}>
+        {phone ? null : (
+          <div className="facts-head">
+            <AgentIcon agent={agent} size={20} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-ink">{accountLabel ?? (account === null ? ownLogin : agentLabel(agent))}</p>
+              <p className="text-xs text-ink-faint">{usage?.plan ? t('usage.account.plan', { agent: agentLabel(agent), plan: usage.plan }) : agentLabel(agent)}</p>
+            </div>
+          </div>
+        )}
         {isPending && !refusal ? (
           <div className="flex items-center justify-center py-10 text-ink-faint">
-            <Loader size={22} className="animate-spin" aria-label={t('usage.loading')} />
+            <Loader size={22} className="animate-spin roomy:size-5" aria-label={t('usage.loading')} />
           </div>
         ) : null}
 
@@ -123,7 +138,7 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
 
         {usage ? (
           <div className="flex flex-col gap-4">
-            {usage.plan ? (
+            {usage.plan && phone ? (
               <p className="text-xs text-ink-soft">
                 {t('usage.plan')} <span className="font-medium text-ink">{usage.plan}</span>
               </p>
@@ -165,6 +180,7 @@ function UsageContent({ agent, account, accountLabel }: { agent: AgentKind; acco
             </p>
           </div>
         ) : null}
+        {phone ? null : <Link to="/consumption" onClick={onClose} className="facts-more">{t('usage.all')}<ArrowRight size={14} aria-hidden="true" /></Link>}
       </Sheet.Body>
     </>
   )
@@ -188,7 +204,7 @@ export function UsagePanel({
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
       <Sheet.Content width="26rem">
-        <UsageContent agent={agent} account={account} accountLabel={accountLabel} />
+        <UsageContent agent={agent} account={account} accountLabel={accountLabel} onClose={() => onOpenChange(false)} />
       </Sheet.Content>
     </Sheet.Root>
   )

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { showExplorer } from './editor.mjs'
 
 /**
  * Audio, video, and 3D models in editor using locally built fixtures: one-second
@@ -33,10 +34,9 @@ export async function checkMedia({ page, context, base, project }) {
   await page.goto(`${base}/p/${project.id}/board`)
   await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
   const panel = page.locator('[data-panel="workspace"]')
-  const showTree = panel.getByRole('button', { name: "Afficher l'arborescence", exact: true })
-  if (await showTree.count()) await showTree.click()
+  await panel.locator('.files-strip').waitFor()
   const open = async (name) => {
-    if (await showTree.count()) await showTree.click()
+    await showExplorer(page, panel)
     const path = name === 'media-check' ? name : `media-check/${name}`
     await panel.locator(`[data-tree-path="${path}"]`).click()
   }

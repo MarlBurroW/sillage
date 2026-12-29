@@ -90,7 +90,7 @@ try {
     // A Monitoring tab, opened full width: no column names another space beside it.
     await page.locator('[data-supervision-tab="resources"]').click()
     await page.waitForURL(/\/resources$/)
-    await page.locator('[data-supervision-tab="resources"][aria-current="page"]').waitFor()
+    await page.locator('[data-supervision-tab="resources"]:is([aria-selected="true"], [aria-current="page"])').waitFor()
     // Beside the page the rail marks Monitoring; a phone drawer keeps the last space that has a list.
     if (viewport.width >= 640) {
       assert.equal(await page.locator('[data-nav-space="supervision"]').getAttribute('aria-current'), 'page')
@@ -102,9 +102,12 @@ try {
 
   // Administrator: machine tiles, the daemon's own row, live samples.
   const { context, page } = await open('alex', { width: 1440, height: 900 })
-  for (const title of ['Processeur', 'Mémoire']) await page.getByRole('heading', { name: title, exact: true }).waitFor()
-  await page.getByRole('heading', { name: /^Disque / }).waitFor()
-  const list = page.getByRole('region', { name: 'Qui consomme quoi' })
+  for (const title of ['Processeur', 'Mémoire', /^Disque /]) await page.getByRole('region', { name: title, exact: true }).first().waitFor()
+  const list = page.locator('[data-consumers]')
+  // The ten first stand there; on a busy machine Sillage is among the others.
+  await list.locator('[data-consumer]').first().waitFor()
+  const others = list.getByRole('button', { name: /^Afficher (les \d+ autres|l’autre)/ })
+  if (await others.count()) await others.click()
   await list.getByText('serveur, base, aperçus').first().waitFor()
   const first = await (await page.request.get(`${base}/api/resources`)).json()
   await delay(first.intervalMs + 500)
@@ -114,19 +117,31 @@ try {
   assert.ok(second.memory.total > 0 && second.disk.total > 0)
   assert.equal(second.canInspectDisk, process.platform === 'linux')
 
-  // Column headers sort; the active one carries the arrow.
-  const memoryHeader = list.getByRole('button', { name: 'Mémoire' })
-  const cpuHeader = list.getByRole('button', { name: 'Processeur' })
-  assert.equal(await memoryHeader.getAttribute('aria-pressed'), 'true')
-  await cpuHeader.click()
-  assert.equal(await cpuHeader.getAttribute('aria-pressed'), 'true')
+  // Column headers sort, and say which one does and which way.
+  const memoryHeader = list.getByRole('columnheader', { name: 'Mémoire' })
+  const cpuHeader = list.getByRole('columnheader', { name: 'Processeur' })
+  assert.equal(await memoryHeader.getAttribute('aria-sort'), 'descending')
+  await cpuHeader.getByRole('button').click()
+  assert.equal(await cpuHeader.getAttribute('aria-sort'), 'descending')
+  assert.equal(await memoryHeader.getAttribute('aria-sort'), 'none')
+
+  // A chart is read with the arrows as with the pointer.
+  const curve = page.getByRole('group', { name: 'Processeur, 2 dernières minutes' })
+  await curve.focus()
+  await page.keyboard.press('ArrowLeft')
+  await curve.getByRole('status').getByText('maintenant').waitFor()
+  await page.keyboard.press('Escape')
+  await curve.getByRole('status').waitFor({ state: 'detached' })
   if (shots) await page.screenshot({ path: join(shots, 'resources-admin.png'), fullPage: true })
 
-  // The server ran out of memory before this start: the banner leads to the change to make here.
+  // The server ran out of memory before this start: its limit says so, and leads to the change to make here.
   assert.deepEqual(await readdir(reports), [])
   assert.equal(second.heap.limit, 1024 ** 3)
-  await page.getByText('Sillage a manqué de mémoire et a redémarré').waitFor()
-  await page.getByRole('button', { name: 'Augmenter la limite' }).first().click()
+  const limit = page.getByRole('region', { name: 'Serveur Sillage' })
+  await limit.getByText(/^Sillage a manqué de mémoire/).waitFor()
+  // The tab counts what needs a look, from the other pages too.
+  await page.locator('[data-supervision-tab="resources"]').getByText(/^\d+$/).waitFor()
+  await limit.getByRole('button', { name: 'Augmenter la limite' }).click()
   const raise = page.getByRole('dialog')
   await raise.getByText('--max-old-space-size=2048').waitFor()
   if (shots) await page.screenshot({ path: join(shots, 'resources-heap.png') })
@@ -142,7 +157,7 @@ try {
 
   // The disk window measures the (small) home of the run and names Sillage's own places.
   if (process.platform === 'linux') {
-    await page.getByRole('button', { name: 'Détail' }).click()
+    await page.locator('[data-disk-details]').click()
     const dialog = page.getByRole('dialog')
     await dialog.getByText('~/projects').waitFor({ timeout: 30_000 })
     await dialog.getByText('Base (conversations)').waitFor()
@@ -157,7 +172,7 @@ try {
   assert.equal(memberData.canInspectDisk, false)
   assert.deepEqual([memberData.heap.exhausted, memberData.heap.raise], [null, null])
   assert.ok(memberData.consumers.every((entry) => entry.kind !== 'other' || entry.id.startsWith('process:')))
-  assert.equal(await memberView.page.getByRole('button', { name: 'Détail' }).count(), 0)
+  assert.equal(await memberView.page.locator('[data-disk-details]').count(), 0)
   assert.equal((await memberView.page.request.post(`${base}/api/resources/disk/measure`, { data: {} })).status(), 403)
   await memberView.context.close()
 

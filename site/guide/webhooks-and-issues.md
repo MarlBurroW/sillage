@@ -28,7 +28,7 @@ polls GitHub itself.
 2. Under **Starts**, choose **From a webhook**.
 3. Pick a **Template**: **Generic webhook**, or a preset for
    GitHub (an issue labelled "sillage", a "/sillage" comment, a new pull request, a failed CI run)
-   or GitLab. Give it a **Name** and a **Prompt**, then click
+   or GitLab. Give it a **Name**, then click
    **Create and configure**.
 4. On the automation page, under **Configuration**, open
    **Connection**. Give the service the **URL** and
@@ -40,7 +40,7 @@ polls GitHub itself.
    **Token in a header** (GitLab) or **None**. With none,
    anyone who gets the address can start sessions on the project: keep it for tests.
 
-**New address and secret** replaces the address and the secret; the old address stops working
+You can replace the address and the secret at any time in the same place; the old address stops working
 at once, so update the calling service.
 
 ## Decide which calls start a session
@@ -57,9 +57,8 @@ Under **Configuration**, the automation page has five sections:
 - **Prompt.** What each session receives. Quote the call with `{{payload.…}}` and the script's
   values with `{{vars.name}}`. Click a field in the test bench to insert it.
 - **Agent.** The CLI, model, effort and permissions of the session each call opens.
-- **Safeguards.** The session's **Maximum duration (min)**, what happens
-  **If the previous run is still going** (**skip** drops the call,
-  **wait** queues it, merging waiting calls about the same subject),
+- **Safeguards.** How long a session may last, what happens when one is still running (the call is
+  ignored, or waits its turn, and waiting calls about the same subject are merged),
   whether the agent may ask you a decision (see below), the **Subject** field,
   the **Delivery ID header** header (to ignore a call a service sends twice), and
   **Runs per hour before pausing** (10 by default). Past that limit the automation pauses itself and
@@ -70,18 +69,21 @@ Under **Configuration**, the automation page has five sections:
 
 ## Test before you rely on it
 
-Open the ****Test**** view of the automation. The
-**Test bench** takes an example call or a received one, and shows live what your
+The **Test bench** stands beside the settings on a wide screen, and under the
+****Test**** tab everywhere. It takes an example call or a received one, and shows live what your
 settings would do with it: the verdict, the first message the session would get, and the script's
 result. Nothing is launched. **Copy as curl** gives the command that sends the call for
 real, signature included, which may start a session.
 
-The ****History**** view is the **Log**: the last
+The ****Runs**** tab (**History** on a phone) keeps the last
 100 calls received, each with its verdict (**Launched**,
 **Filtered**, **Duplicate**,
 **Rejected**, **Circuit breaker** and others) and a link
 to the session it opened. **Run this call again for real** re-sends a received call, and
-**Try** loads it into the test bench.
+**Try it on the bench** loads it into the test bench.
+
+Changes are saved together, with **Save** at the top of the page or
+<kbd>Ctrl</kbd>+<kbd>S</kbd>.
 
 ## Maintain a GitHub repository's issues
 
@@ -116,11 +118,11 @@ A scheduled task, a webhook automation or GitHub maintenance runs with nobody wa
 allow it, the agent can request a decision: it asks without blocking, then resumes in its session
 once you answer. This is separate from a CLI's permission requests.
 
-1. Switch on **The agent can ask you to decide**: in the **Safeguards** section
-   of a scheduled task or of a webhook automation, or in the board's
-   **Maintenance** tab. Personal automations do not offer it: questions wait
-   in a project's Activity.
-2. Set the **Longest wait for an answer (hours)** (1 to 168). After that, the question's default choice
+1. Switch it on: **May ask you for a decision** (**The agent can ask you to decide** on a phone), in the
+   **Safeguards** section of a scheduled task or of a webhook automation, or
+   **The agent can ask you to decide** in the board's **Maintenance** tab. Personal
+   automations do not offer it: questions wait in a project's Activity.
+2. Set how long an answer is waited for (1 to 168 hours). After that, the question's default choice
    applies, or the agent is told nobody answered.
 
 The question reaches the account that owns the task or the board link, as a toast

@@ -44,14 +44,14 @@ Les secrets sont stockés chiffrés et ne sont plus jamais affichés. Un jeton d
 ## Ajouter un compte Codex, Grok ou Copilot
 
 1. Ouvre l’onglet **Comptes** de la page du CLI dans **Réglages** et clique sur **Ajouter un compte**, à côté de **Comptes enregistrés** (le bouton porte le même nom pour chaque CLI).
-2. Saisis un nom et clique sur **Créer le compte**. La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
-3. Choisis comment te connecter :
-   - **Se connecter par code d'appareil** : ouvre la page affichée, connecté au compte voulu, saisis le code et attends. Le code reste valable quinze minutes.
-   - **Utiliser une clé API** (Codex et Grok) : colle la clé. Sillage la transmet au CLI, qui la range dans le dossier propre au compte. Elle n’est plus jamais affichée.
+2. Saisis un nom et clique sur **Créer et connecter** (**Créer le compte** sur un téléphone). La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
+3. Connecte-toi :
+   - Avec un code d’appareil : Sillage en demande un au CLI aussitôt (sur un téléphone, clique sur **Se connecter par code d'appareil**). Ouvre la page affichée, connecté au compte voulu, saisis le code et attends : la fenêtre se ferme toute seule. Le code reste valable quinze minutes.
+   - Avec une clé (Codex et Grok) : clique sur **Utiliser plutôt une clé API** (**Utiliser une clé API** sur un téléphone) et colle-la. Sillage la transmet au CLI, qui la range dans le dossier propre au compte. Elle n’est plus jamais affichée.
 
 Copilot n’a que le code d’appareil. Codex refuse les codes d’appareil tant que le compte ChatGPT ne les autorise pas dans ses réglages de sécurité. Un compte supplémentaire a un dossier à lui où seule la connexion diffère : réglages, skills et historique des conversations restent partagés avec ceux du CLI, donc une conversation peut reprendre quel que soit le compte qui l’a ouverte.
 
-Chaque ligne de compte indique **Connecté** ou **Non connecté**. Utilise **Se connecter** sur un compte en attente, **Déconnecter ce compte** pour le déconnecter, **Renommer** pour le renommer et **Supprimer** pour le retirer.
+Chaque ligne de compte indique **Connecté** ou **Non connecté**. Utilise **Se connecter** sur un compte en attente. Le menu au bout de sa ligne a le reste : **Renommer**, **Déconnecter ce compte** et **Supprimer**.
 
 ## Ajouter un compte Antigravity
 
@@ -79,7 +79,7 @@ OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un f
    - **Externe** : des identifiants déjà configurés sur la machine, comme un profil AWS ou les identifiants par défaut de Google Cloud (Application Default Credentials).
 4. Saisis si tu veux un **Nom** pour distinguer plusieurs comptes, puis valide.
 
-Un fournisseur peut avoir plusieurs comptes. Dès qu’il y en a plus d’un, celui qu’OpenCode utilise porte la mention **Utilisé** : **Utiliser ce compte** passe à un autre, pour toutes les conversations. **Renommer** change le nom d’un compte, et **À reconnecter** signale une connexion expirée : connecte de nouveau le fournisseur. Un fournisseur qu’OpenCode lit dans une variable d’environnement est listé comme **Variable**, sans action.
+Un fournisseur peut avoir plusieurs comptes. Dès qu’il y en a plus d’un, celui qu’OpenCode utilise porte la mention **Utilisé** : **Utiliser ce compte** passe à un autre, pour toutes les conversations. **Renommer** change le nom d’un compte, et **À reconnecter** signale une connexion expirée : **Reconnecter** sur sa ligne la refait. Ces actions sont dans le menu au bout de la ligne. Un fournisseur qu’OpenCode lit dans une variable d’environnement a un cadenas à la place et nomme la variable : change-la là où elle est définie.
 
 OpenCode garde chaque identifiant sur la machine, pour toutes les conversations et pour sa propre interface de terminal ; Sillage transmet une clé une fois et ne la conserve pas. **Déconnecter** fait oublier un compte à OpenCode : s’il n’en reste pas d’autre, les modèles du fournisseur disparaissent de toutes les conversations. Sans aucun fournisseur, OpenCode ne propose que ses modèles gratuits.
 
@@ -99,7 +99,7 @@ L’adresse apparaît alors dans l’onglet **Fournisseurs** comme n’importe q
 
 Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet **Modèles** de la page d’OpenCode liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
 
-1. Ouvre l’onglet et clique sur **Choisir les modèles** sur la ligne du fournisseur.
+1. Ouvre l’onglet et clique sur **Choisir** sur la ligne du fournisseur.
 2. Pour n’en garder que quelques-uns, décoche **Tous les modèles**, puis cherche chaque modèle voulu et coche-le. La case au-dessus de la liste agit sur ce que la recherche affiche. Pour vérifier la sélection, bascule la liste de tous les modèles aux seuls modèles cochés.
 3. Clique sur **Enregistrer**.
 
@@ -107,7 +107,7 @@ Le changement s’applique tout de suite, pour tous les comptes : le choix de mo
 
 ## Choisir le compte d’une conversation
 
-Quand tu démarres une conversation, le choix **Compte** apparaît juste sous le choix de l’agent dès que tu as un compte supplémentaire pour cet agent ; sans compte supplémentaire, une seule carte montre le quota de la connexion propre du CLI dès qu’il peut être lu. La connexion propre du CLI est listée en premier, puis tes comptes. Chacun montre un anneau pour sa fenêtre de quota la plus chargée, et une note quand il n’y a pas de jauge : **Clé API · facturée à l'usage**, **Pas de limite de forfait** ou **Budget affiché après son premier tour**. Quand le compte sélectionné dépasse 75 % et qu’un autre est plus libre d’au moins 20 points, ce dernier porte la mention **Plus de marge**.
+Sur la page d’une nouvelle conversation, les comptes de l’agent sont toujours affichés sous le champ, avec tout ce qui est consommé de leurs quotas : rien à ouvrir ni à survoler (sur téléphone, le compte choisi est au milieu de la page, et le toucher montre les autres). La connexion propre du CLI vient en premier, puis tes comptes ; clique sur un compte pour démarrer avec lui. Sans compte supplémentaire, la connexion du CLI est seule, dès que son quota peut être lu. Chacun montre un anneau pour sa fenêtre la plus chargée, puis le pourcentage utilisé de chaque fenêtre, et une note quand il n’y a pas de jauge : **Clé API · facturée à l'usage**, **Pas de limite de forfait** ou **Budget affiché après son premier tour**. Quand le compte sélectionné dépasse 75 % et qu’un autre est plus libre d’au moins 20 points, ce dernier porte la mention **Plus de marge**.
 
 Pour changer plus tard, ouvre **Réglages de la conversation** et choisis un autre **Compte**. Le changement s’applique au prochain redémarrage de la session, comme le mode de permission. Seuls les comptes connectés sont listés. Une conversation réglée sur un compte que tu as supprimé depuis retombe sur la connexion du CLI à son prochain lancement, avec un avis dans le fil.
 

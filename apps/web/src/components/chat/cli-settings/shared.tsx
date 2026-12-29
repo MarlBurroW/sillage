@@ -253,7 +253,7 @@ export function modelGroup<C extends AgentConfig>(
   return setting({
     key: 'model',
     label: t('composer.setting.model'),
-    icon: <Sparkles size={15} />,
+    icon: <Sparkles size={15} className="roomy:size-4" />,
     options: ctx.modelOptions,
     value: ctx.resolvedModel,
     onChange: (model) => {
@@ -291,7 +291,7 @@ export function effortGroups<C extends AgentConfig>(ctx: SettingsContext<C>, sty
     setting({
       key: 'effort',
       label: ctx.t(style.label),
-      icon: <Brain size={15} />,
+      icon: <Brain size={15} className="roomy:size-4" />,
       options,
       value: effortValue(ctx, style),
       onChange: (choice) => {
@@ -321,7 +321,7 @@ export function accountGroups<C extends AccountConfig>(ctx: SettingsContext<C>):
     setting({
       key: 'account',
       label: ctx.t('composer.setting.account'),
-      icon: <IdCard size={15} />,
+      icon: <IdCard size={15} className="roomy:size-4" />,
       options: ctx.accountOptions,
       value: accountChoice(ctx.config.account),
       onChange: (choice) => ctx.change(withAccount(ctx.config, choice === CLI_DEFAULT_CHOICE ? null : choice)),
@@ -358,7 +358,7 @@ export function skillLibraryGroups<C extends AgentConfig>(ctx: SettingsContext<C
     setting({
       key: 'skillLibrary',
       label: ctx.t('composer.setting.skillLibrary'),
-      icon: <BookOpen size={15} />,
+      icon: <BookOpen size={15} className="roomy:size-4" />,
       options,
       active: 'on',
       value: libraryChoice(ctx.config),

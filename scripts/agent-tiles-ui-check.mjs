@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { PREFERRED_CLI_RELEASES } from '../packages/protocol/src/cli-versions.ts'
 
-// Agent tiles on the new-conversation page: six on one row, the selected one lit in its vendor
-// colour, a click anywhere on a tile selects it, and an outdated CLI carries its dot. On a phone, the
+// Agents on the new-conversation page: six on one row above the message field, the chosen one lit in
+// its vendor colour, a click or the arrows choose, the version under the pointer, and an outdated CLI
+// carries its dot; the field stays where it is whatever the agent. On a phone, the
 // same six in the sheet of the chip that names the CLI. Every CLI is a fake binary that only answers
 // `--version`, so nothing real is launched; Codex reports an old version on purpose. Screenshots go
 // to SHOTS or the temp dir.
@@ -130,38 +131,58 @@ try {
         console.log(`${viewport.name} ${theme}: ok`)
         continue
       }
-      const radios = page.locator('input[name="draft-agent"]')
+      const group = page.getByRole('radiogroup', { name: 'Agent' })
+      const radios = group.getByRole('radio')
+      const agent = (kind) => group.locator(`[data-choice="${kind}"]`)
+      const chosen = () => radios.evaluateAll((nodes) => nodes.filter((node) => node.getAttribute('aria-checked') === 'true').map((node) => node.dataset.choice))
+      const field = page.locator('.sg-composer-frame')
       await radios.first().waitFor()
       assert.equal(await radios.count(), 6)
-      await page.getByText(`v${VERSIONS.claude}`).waitFor()
       await dress()
+      // The versions are read once the binaries have answered.
+      await agent('codex').locator('.start-pill-doubt').waitFor()
 
-      // One row of six.
-      const tops = await radios.evaluateAll((inputs) => inputs.map((input) => Math.round(input.closest('label').getBoundingClientRect().top)))
-      assert.equal(new Set(tops).size, 1, `rows: ${tops}`)
-
-      // The name, not only the logo, selects: the click lands on the covering radio.
-      await page.locator('label', { hasText: 'Copilot' }).getByText('Copilot').click({ force: true })
-      assert.equal(await page.locator('input[value="copilot"]').isChecked(), true)
-      await page.locator('label', { hasText: 'Claude Code' }).click()
-      assert.equal(await page.locator('input[value="claude"]').isChecked(), true)
-      await page.waitForTimeout(300) // past the border-colour transition
-      const lit = await page.locator('label.sg-agent-tile-selected').evaluate((tile) => getComputedStyle(tile).borderTopColor)
-      assert.match(lit, /217, 119, 87|0\.7\d* 0\.1|rgb\(217/, `Claude tile lit in its colour, got ${lit}`)
+      // One row of six, as tall as every other key.
+      const boxes = await radios.evaluateAll((nodes) => nodes.map((node) => { const { top, height } = node.getBoundingClientRect(); return { top, height } }))
+      assert.equal(new Set(boxes.map((box) => box.top)).size, 1, `rows: ${JSON.stringify(boxes)}`)
+      assert.deepEqual([...new Set(boxes.map((box) => box.height))], [36])
       // Outdated Codex carries the dot; up-to-date CLIs do not.
-      assert.equal(await page.locator('label', { hasText: 'Codex' }).locator('.bg-caution').count(), 1)
-      assert.equal(await page.locator('label', { hasText: 'Claude Code' }).locator('.bg-caution').count(), 0)
+      assert.deepEqual(await radios.evaluateAll((nodes) => nodes.filter((node) => node.querySelector('.start-pill-doubt')).map((node) => node.dataset.choice)), ['codex'])
+      // The version and the release this Sillage targets, under the pointer.
+      await agent('claude').hover()
+      await page.getByRole('tooltip').getByText(VERSIONS.claude).waitFor()
+      // On its way out, the pointer is followed step by step: a tooltip waits for it to leave for good.
+      await page.mouse.move(5, 5, { steps: 6 })
+      await page.getByRole('tooltip').waitFor({ state: 'detached' })
+      await agent('codex').hover()
+      await page.getByRole('tooltip').getByText(VERSIONS.codex).first().waitFor()
+
+      // The name, not only the logo, selects, and the field does not move by one pixel.
+      const place = await field.boundingBox()
+      await group.getByText('Copilot', { exact: true }).click()
+      assert.deepEqual(await chosen(), ['copilot'])
+      assert.deepEqual(await field.boundingBox(), place)
+      await agent('claude').click()
+      assert.deepEqual(await chosen(), ['claude'])
+      await page.waitForTimeout(300) // past the border-colour transition
+      const lit = await agent('claude').evaluate((pill) => getComputedStyle(pill).borderTopColor)
+      assert.match(lit, /217, 119, 87|oklch\(0\.67\d* 0\.13\d* 38/, `Claude lit in its colour, got ${lit}`)
 
       await page.waitForTimeout(400)
-      const fieldset = page.locator('fieldset').first()
-      await fieldset.screenshot({ path: join(shots, `agent-tiles-${viewport.name}-${theme}.png`) })
-      // Every vendor lit in turn, for review: black-and-white brands glow in ink.
+      const shot = async (name) => page.locator('[data-start-agents]').screenshot({ path: join(shots, `${name}-${theme}.png`) })
+      await shot(`agent-tiles-${viewport.name}`)
+      // Every vendor lit in turn, for review: black-and-white brands are lit in ink. By the arrows this
+      // time: the group is one stop, and they choose as they go.
+      await agent('claude').focus()
       for (const other of ['codex', 'grok', 'copilot']) {
-        await page.locator(`input[value="${other}"]`).check()
+        while (!(await chosen()).includes(other)) await page.keyboard.press('ArrowRight')
+        assert.equal(await agent(other).evaluate((pill) => pill === document.activeElement), true)
+        assert.equal(await radios.evaluateAll((nodes) => nodes.filter((node) => node.tabIndex === 0).length), 1)
+        assert.deepEqual(await field.boundingBox(), place, `${other} leaves the field in place`)
         await page.waitForTimeout(300)
-        await page.locator('fieldset').first().screenshot({ path: join(shots, `agent-tiles-${other}-${theme}.png`) })
+        await shot(`agent-tiles-${other}`)
       }
-      await page.locator('input[value="claude"]').check()
+      await agent('claude').click()
       if (theme === 'dark') await page.screenshot({ path: join(shots, `agent-tiles-${viewport.name}-page.png`) })
       assert.deepEqual(errors, [])
       await context.close()

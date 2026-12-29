@@ -22,7 +22,8 @@ import { CLAUDE } from './checks/scenes/store.mjs'
  *
  *   1 lines      the bar ends at 53, the strip at 97, the title starts at the page's edge + 60 (+ 92
  *                with the column folded), the last key is centred at 26 from the right; ±0.5 px
- *   2 room       nothing of a bar, strip, row or foot goes out of it, wraps or stands over its neighbour
+ *   2 room       nothing of a bar, strip, row or foot goes out of it, wraps or stands over its neighbour,
+ *                and the page stands at every width in between
  *   3 title      one `h1`, and the browser's tab starts with it
  *   4 primary    one main action at most
  *   5 controls   every control is 28 or 36 high, 36 or 44 under a finger
@@ -32,6 +33,7 @@ import { CLAUDE } from './checks/scenes/store.mjs'
  *   9 windows    the keyboard goes to the first field, then back; Escape never loses what was typed
  *  10 lists      refused, then awaited for 3 s, then empty: the page says each, and never « None » too soon
  *  11 stops      Tab: 1 skip link, 1 rail, 5 for the column (7 with archives and its grip), 3 for the bar
+ *                and the strip (4 with tabs, a search and filters or a switch: the arrows of a field are its caret's)
  *  12 rest       5 s later, nothing moves on the page
  *  13 phone      the phone as an earlier build drew it, to the pixel (`phone` in the table)
  *  14 keyboard   a try or a save that fails, a strip that moves: the keyboard never falls off the page
@@ -54,94 +56,109 @@ import { CLAUDE } from './checks/scenes/store.mjs'
 
 const HONOURED = {
   phone: [13],
-  home: [],
-  draft: [4, 11],
-  'draft-card': [4, 11],
-  conversation: [4, 11],
-  'conversation-failed': [4, 11],
-  'request-permission': [4, 11],
-  'request-question': [4, 11],
-  running: [4, 11],
-  'discussion-draft': [4, 11, 12],
-  'discussion-files': [4, 5, 9, 11, 12],
+  home: [1, 2, 3, 4, 5, 7, 8, 9, 11, 12],
+  draft: [1, 2, 3, 4, 5, 7, 8, 9, 11, 12],
+  'draft-card': [1, 2, 3, 4, 5, 7, 8, 9, 11, 12],
+  conversation: [1, 2, 3, 4, 5, 6, 9, 11, 12],
+  'conversation-failed': [1, 2, 3, 4, 5, 9, 11, 12],
+  'request-permission': [1, 2, 3, 4, 5, 9, 11, 12],
+  'request-question': [1, 2, 3, 4, 5, 9, 11, 12],
+  running: [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-files': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-git': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-history': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-terminals': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-actions': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-preview': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-card': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-agents': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-browser': [1, 2, 3, 4, 5, 9, 11, 12],
+  'panel-mcp': [1, 2, 3, 4, 5, 9, 11, 12],
+  discussion: [1, 2, 3, 4, 5, 9, 11, 12],
+  'discussion-draft': [1, 2, 3, 4, 5, 7, 8, 9, 11, 12],
+  'discussion-files': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'discussion-folder': [1, 2, 3, 4, 5, 11, 12],
   'personal-memory': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
-  'project-new': [4, 5, 11],
-  project: [4, 5, 11],
-  worktrees: [4, 5, 9, 11],
-  board: [4, 9, 11],
-  card: [9, 11],
-  'project-automations': [4, 5, 9, 11],
-  schedule: [4, 5, 9, 11],
-  'schedule-check': [4, 5, 9, 11],
-  webhook: [4, 5, 9, 11],
-  'webhook-runs': [4, 5, 9, 11],
-  automations: [4, 5, 9, 11, 12],
-  'project-pulls': [4, 5, 10, 11],
-  pulls: [4, 5, 11, 12],
-  pull: [4, 9, 11, 12],
-  activity: [4, 11],
-  notifications: [4, 5, 11, 12],
-  notification: [4, 5, 9, 11, 12],
-  decisions: [4, 5, 11],
-  services: [4, 5, 9, 11, 12],
-  resources: [4, 5, 9, 11],
-  consumption: [4, 5, 11, 12],
-  benchmarks: [4, 9, 11],
-  'benchmark-new': [4, 9, 11],
-  benchmark: [4, 9, 11],
-  skill: [4, 5, 9, 11, 12],
-  'browser-profile': [4, 11],
-  'project-instructions': [4, 9, 11],
-  'project-memory': [4, 5, 9, 11],
-  'project-skills': [4, 5, 9, 11],
-  'project-mcp': [4, 5, 9, 11],
-  'project-browsers': [4, 5, 9, 11],
-  'project-agents': [4, 5, 11],
-  'project-pullrequests': [4, 5, 11],
+  'project-new': [1, 2, 3, 4, 5, 9, 11, 12],
+  project: [1, 2, 3, 4, 5, 9, 11, 12],
+  worktrees: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  board: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  card: [1, 2, 3, 4, 5, 9, 11, 12],
+  'project-automations': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  schedule: [1, 2, 3, 4, 5, 9, 11, 12],
+  'schedule-check': [1, 2, 3, 4, 5, 9, 11, 12],
+  automation: [1, 2, 3, 4, 5, 9, 11, 12],
+  webhook: [1, 2, 3, 4, 5, 9, 11, 12],
+  'webhook-runs': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  automations: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'project-pulls': [1, 2, 3, 4, 5, 10, 11, 12, 14],
+  pulls: [1, 2, 3, 4, 5, 10, 11, 12, 14],
+  pull: [1, 2, 3, 4, 5, 9, 11, 12],
+  'project-pull': [1, 2, 3, 4, 5, 9, 11, 12],
+  activity: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  notifications: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  notification: [1, 2, 3, 4, 5, 9, 11, 12],
+  decisions: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  services: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  resources: [1, 2, 3, 4, 5, 9, 11, 12],
+  consumption: [1, 2, 3, 4, 5, 9, 11, 12],
+  benchmarks: [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'benchmark-new': [1, 2, 3, 4, 5, 9, 11, 12],
+  benchmark: [1, 2, 3, 4, 5, 9, 11, 12],
+  skill: [1, 2, 3, 4, 5, 9, 11, 12],
+  'browser-profile': [1, 2, 3, 4, 5, 9, 11, 12],
+  'project-instructions': [1, 2, 3, 4, 5, 9, 11, 12],
+  'project-memory': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'project-skills': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'project-mcp': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'project-browsers': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'project-agents': [1, 2, 3, 4, 5, 11, 12],
+  'project-pullrequests': [1, 2, 3, 4, 5, 11, 12],
   'settings-acp-agent-maison': [1, 2, 3, 4, 5, 9, 11, 12],
   'settings-acp-kimi-cli': [1, 2, 3, 4, 5, 9, 11, 12],
   'settings-compte': [1, 2, 3, 4, 5, 11, 12],
   'settings-general': [1, 2, 3, 4, 5, 9, 11, 12],
-  'settings-apparence': [1, 2, 3, 4, 5, 11],
-  'settings-fonctionnalites': [1, 2, 3, 4, 11, 12],
-  'settings-veille': [1, 2, 3, 4, 9, 11, 12],
+  'settings-apparence': [1, 2, 3, 4, 5, 11, 12],
+  'settings-fonctionnalites': [1, 2, 3, 4, 5, 11, 12],
+  'settings-veille': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
   'settings-sons': [1, 2, 3, 4, 5, 11, 12],
   'settings-radio': [1, 2, 3, 4, 5, 11, 12],
-  'settings-navigateur': [1, 2, 3, 4, 5, 9, 11, 12],
-  'settings-navigateurs-sillage': [1, 2, 3, 4, 5, 9, 11, 12],
-  'settings-notifications': [1, 2, 3, 4, 5, 11, 12],
+  'settings-navigateur': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'settings-navigateurs-sillage': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'settings-notifications': [1, 2, 3, 4, 5, 10, 11, 12, 14],
   'settings-claude': [1, 2, 3, 4, 5, 11, 12],
   'settings-codex': [1, 2, 3, 4, 5, 11, 12],
   'settings-opencode': [1, 2, 3, 4, 5, 11, 12],
   'settings-grok': [1, 2, 3, 4, 5, 11, 12],
   'settings-antigravity': [1, 2, 3, 4, 5, 11, 12],
   'settings-copilot': [1, 2, 3, 4, 5, 11, 12],
-  'settings-other-agents': [1, 2, 3, 4, 5, 9, 11, 12],
+  'settings-other-agents': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
   'settings-limites': [1, 2, 3, 4, 5, 11, 12],
-  'settings-mcp': [1, 2, 3, 4, 5, 9, 11, 12],
-  'settings-consignes': [1, 2, 3, 4, 11, 12],
-  'settings-skills': [1, 2, 3, 4, 5, 9, 11, 12],
-  'settings-api': [1, 2, 3, 4, 9, 11, 12],
-  'settings-git': [1, 2, 3, 4, 5, 9, 11, 12],
-  'settings-secrets': [1, 2, 3, 4, 5, 9, 11, 12],
+  'settings-mcp': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'settings-consignes': [1, 2, 3, 4, 5, 11, 12],
+  'settings-skills': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'settings-api': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'settings-git': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
+  'settings-secrets': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
   'settings-voix': [1, 2, 3, 4, 5, 9, 11, 12],
-  'settings-archivage': [1, 2, 3, 4, 11, 12],
+  'settings-archivage': [1, 2, 3, 4, 5, 11, 12],
   'settings-stockage': [1, 2, 3, 4, 5, 11, 12],
   'settings-sessions': [1, 2, 3, 4, 5, 11, 12],
   'settings-fichiers': [1, 2, 3, 4, 5, 11, 12],
   'settings-apercus': [1, 2, 3, 4, 5, 11, 12],
   'settings-outils-agents': [1, 2, 3, 4, 5, 11, 12],
-  'settings-comptes': [1, 2, 3, 4, 5, 9, 11, 12],
+  'settings-comptes': [1, 2, 3, 4, 5, 9, 10, 11, 12, 14],
   'settings-a-propos': [1, 2, 3, 4, 5, 11, 12],
-  'settings-notes-de-version': [1, 2, 3, 4, 5, 11, 12],
-  'not-found': [1, 2, 3, 4, 5, 11],
-  'design-foundations': [1, 2, 3, 5, 11],
+  'settings-notes-de-version': [1, 2, 3, 4, 5, 10, 11, 12, 14],
+  'not-found': [1, 2, 3, 4, 5, 11, 12],
+  // What the pages of the parts lack is what they show: buttons of every kind, bones that breathe, a whole column.
+  'design-foundations': [1, 2, 3, 5, 11, 12],
   'design-bars': [1, 2, 3, 5, 11, 14],
-  'design-lists': [1, 2, 3, 4, 5, 11],
-  'design-forms': [1, 2, 3, 4, 5, 11, 14],
+  'design-lists': [1, 2, 3, 4, 5, 11, 12],
+  'design-forms': [1, 2, 3, 4, 5, 11, 12, 14],
   'design-states': [1, 2, 3, 4, 5, 11],
-  'design-layers': [1, 2, 3, 4, 5, 9, 11],
-  'design-column': [1, 2, 3, 4, 5],
+  'design-layers': [1, 2, 3, 4, 5, 9, 11, 12],
+  'design-column': [1, 2, 3, 4, 5, 12],
 }
 
 const NUMBERS = { lines: 1, room: 2, title: 3, primary: 4, controls: 5, turn: 6, send: 7, accounts: 8, windows: 9, lists: 10, stops: 11, rest: 12, phone: 13, keyboard: 14 }
@@ -215,6 +232,7 @@ async function measureStops(page) {
   const count = { skip: 0, rail: 0, column: 0, bar: 0 }
   const said = { skip: [], rail: [], column: [], bar: [] }
   let kept = false
+  let sieve = false
   const seen = new Set()
   for (let press = 0; press < 40; press += 1) {
     await page.keyboard.press('Tab')
@@ -224,14 +242,16 @@ async function measureStops(page) {
     count[stop.zone] += 1
     said[stop.zone].push(stop.at)
     kept ||= stop.archives
+    sieve ||= stop.sieve
   }
   const most = 6 + (kept ? 1 : 0)
+  const inBar = sieve ? 4 : 3
   const misses = []
   const say = (at, expected, zone) => misses.push({ at, expected, found: `${count[zone]}: ${said[zone].slice(0, 9).join(', ') || 'none'}` })
   if (count.skip !== 1) say('skip link', '1 Tab stop', 'skip')
   if (count.rail !== 1) say('rail', '1 Tab stop', 'rail')
   if (count.column > most) say('column', `${most} Tab stops at most, its grip included`, 'column')
-  if (count.bar > 3) say('bar and strip', '3 Tab stops at most', 'bar')
+  if (count.bar > inBar) say('bar and strip', `${inBar} Tab stops at most`, 'bar')
   return misses
 }
 
@@ -261,6 +281,13 @@ async function measureLooks(site, screens) {
       await read(`${width}×${height}${open ? '' : ' folded'}`)
     }
     if (foldable && !open) { await page.keyboard.press('Control+b'); await drawn(page) }
+    // Between those sizes too: a bar that never settles, two of its ways each making room for the other, takes the page
+    // down. It may be at two widths only: one bar that has everything goes through them all.
+    if (names.includes('room') && await page.locator('.desk-bar').count()) {
+      for (let width = SIZES[0][0]; width > TOUCH[0]; width -= screen.name === 'pull' ? 1 : 16) await page.setViewportSize({ width, height: SIZES[0][1] })
+      await drawn(page)
+      if (!await page.locator('.desk-bar').count()) note(screen.name, 'room', [{ at: 'the page', expected: `to stand at every width from ${SIZES[0][0]} to ${TOUCH[0]}`, found: 'it gave way to the error page' }])
+    }
     await visit(own.touch, screen.path)
     for (const [name, misses] of Object.entries(await look(own.touch, names))) note(screen.name, name, misses, `${TOUCH.join('×')} touch`)
   })
@@ -274,7 +301,11 @@ async function measureRest(site, screens) {
     const page = await own.context.newPage()
     await visit(page, screen.path)
     await delay(5000)
-    note(screen.name, 'rest', await page.evaluate(() => window.__frame.motion()))
+    const first = await page.evaluate(() => window.__frame.motion())
+    // What happens once, a headline giving way to the next, is over by then; what never stops is not.
+    if (first.length) await delay(700)
+    const still = first.length ? await page.evaluate(() => window.__frame.motion()) : []
+    note(screen.name, 'rest', first.filter(({ at, found }) => still.some((one) => one.at === at && one.found === found)))
     await page.close()
   }, 8)
 }
@@ -310,14 +341,14 @@ async function run(site, { before, after }) {
     say(`${count} windows opened from ${pressed.length} screens`)
   }
 
+  // A new visitor for each of these: what the device kept from the page before would stand in for the answer refused.
   const refused = having('lists').filter(({ name }) => LISTS[name])
   if (refused.length) {
     await each('lists', refused, async (screen, own) => {
-      own.context ??= await site.context({ writes: false })
+      const context = own.context = await site.context({ writes: false })
       own.close = () => own.context.close()
-      const page = await own.context.newPage()
-      note(screen.name, 'lists', await measureLists(page, screen))
-      await page.close()
+      note(screen.name, 'lists', await measureLists(await context.newPage(), screen))
+      await context.close()
     })
     say(`${refused.length} lists refused, awaited and emptied`)
   }
@@ -325,11 +356,10 @@ async function run(site, { before, after }) {
   const kept = having('keyboard').filter(({ name }) => KEYBOARD(name))
   if (kept.length) {
     await each('keyboard', kept, async (screen, own) => {
-      own.context ??= await site.context({ writes: false })
+      const context = own.context = await site.context({ writes: false })
       own.close = () => own.context.close()
-      const page = await own.context.newPage()
-      note(screen.name, 'keyboard', await measureKeyboard(page, screen))
-      await page.close()
+      note(screen.name, 'keyboard', await measureKeyboard(await context.newPage(), screen))
+      await context.close()
     })
     say(`${kept.length} pages used without a pointer while something fails`)
   }

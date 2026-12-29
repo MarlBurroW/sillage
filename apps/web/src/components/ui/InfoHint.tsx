@@ -27,14 +27,15 @@ export function Hint({ label, content, children }: { label: string; content: Rea
 
 /**
  * An explanation behind an info icon. The pointer shows it, a click keeps it open to be read or
- * copied, a tap opens it; a click elsewhere or `Escape` closes it.
+ * copied, a tap opens it; a click elsewhere or `Escape` closes it. `glyph`: another mark than the
+ * « i », a warning that says why.
  */
-export function InfoHint({ label, children, size = 14 }: { label: string; children: ReactNode; size?: number }) {
+export function InfoHint({ label, children, size = 14, glyph = <Info size={size} /> }: { label: string; children: ReactNode; size?: number; glyph?: ReactNode }) {
   const fine = useFinePointer()
   const [kept, setKept] = useState(false)
   const icon = (
     <button type="button" aria-label={label} data-info="" className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-faint hover:text-ink focus-visible:outline-2 focus-visible:outline-accent roomy:rounded-sm roomy:hover:bg-surface-high pointer-coarse:size-9">
-      <Info size={size} />
+      {glyph}
     </button>
   )
   if (!fine) return <Hint label={label} content={children}>{icon}</Hint>

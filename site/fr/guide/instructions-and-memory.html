@@ -83,16 +83,15 @@ OpenCode, Grok Build, Antigravity et Copilot reçoivent le même texte.</p>
 <p>Les agents voient les consignes comme un fichier nommé SILLAGE.md, ce qui leur donne le poids d’un
 CLAUDE.md ou d’un AGENTS.md. Ce fichier n’existe ni dans ton dépôt ni ailleurs sur le disque : le texte
 vit dans la base de données de Sillage, et rien n’est ajouté à ton dépôt.</p>
-<p>Il existe trois sortes de consignes, chacune présentée par une carte avec son icône partout où tu les
-modifies, dans l’ordre où les agents les reçoivent : <span class="ui-path"><span class="ui">Tous les projets</span></span> (un globe),
-<span class="ui-path"><span class="ui">Pour toi</span></span> (une silhouette) et celles du projet (un dossier). Chaque carte donne
-la longueur de son texte, ou <span class="ui-path"><span class="ui">Vide</span></span>.</p>
+<p>Il existe trois sortes de consignes, que les agents reçoivent dans cet ordre :
+<span class="ui-path"><span class="ui">Tous les projets</span></span>, <span class="ui-path"><span class="ui">Pour toi</span></span> et celles du projet. Dans les réglages,
+chacune a son onglet (une carte avec son icône sur un téléphone et dans une conversation).</p>
 <h2 id="ecrire-tes-consignes-personnelles" data-alternate="write-your-personal-instructions">Écrire tes consignes personnelles<a class="anchor" href="#ecrire-tes-consignes-personnelles" aria-label="Lien vers cette section">#</a></h2>
 <p>Tes consignes personnelles suivent ton compte dans toutes les conversations que tu ouvres, sur tous
 les projets et avec tous les CLI : comment les agents doivent te parler, comment tu aimes travailler.
 Chaque compte a les siennes, et personne d’autre ne modifie les tiennes.</p>
 <ol>
-<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Consignes</span></span> : la carte <span class="ui-path"><span class="ui">Pour toi</span></span> est sélectionnée.</li>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Consignes</span></span> et choisis <span class="ui-path"><span class="ui">Pour toi</span></span>.</li>
 <li>Écris dans l’éditeur (Markdown, jusqu’à 40 000 caractères), avec l’aperçu pour vérifier le résultat.</li>
 <li>Clique sur <span class="ui-path"><span class="ui">Enregistrer</span></span>.</li>
 </ol>
@@ -102,7 +101,7 @@ partagé, les sessions de chaque membre reçoivent les siennes.</p>
 <p>Les consignes globales atteignent toutes les sessions de tous les projets de l’instance, quel que soit
 le compte qui les ouvre.</p>
 <ol>
-<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Consignes</span></span> et choisis la carte <span class="ui-path"><span class="ui">Tous les projets</span></span>.</li>
+<li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Consignes</span></span> et choisis <span class="ui-path"><span class="ui">Tous les projets</span></span>.</li>
 <li>Écris dans l’éditeur et clique sur <span class="ui-path"><span class="ui">Enregistrer</span></span>.</li>
 </ol>
 <p>Seuls les administrateurs peuvent les modifier ; tous les autres les lisent
@@ -115,8 +114,10 @@ personne ou une session.</p>
 <span class="ui-path"><span class="ui">Consignes</span></span> dans le menu <span class="ui-path"><span class="ui">Plus</span></span> de l’en-tête d’une conversation,
 qui ouvre le même texte dans une boîte de dialogue avec les trois cartes :
 <span class="ui-path"><span class="ui">Tous les projets</span></span>, <span class="ui-path"><span class="ui">Pour toi</span></span> et <span class="ui-path"><span class="ui">Ce projet</span></span>.
-Dans les réglages, la troisième carte, <span class="ui-path"><span class="ui">Chaque projet</span></span>, ne fait que renvoyer ici.</li>
-<li>Écris les consignes et clique sur <span class="ui-path"><span class="ui">Enregistrer</span></span>.</li>
+Dans les réglages, l’onglet <span class="ui-path"><span class="ui">Chaque projet</span></span> liste tes projets, avec l’endroit où
+chacun garde son texte : un clic sur l’un d’eux mène ici.</li>
+<li>Écris les consignes et clique sur <span class="ui-path"><span class="ui">Enregistrer</span></span>. Un texte pas encore enregistré t’attend
+pendant que tu regardes une autre page, tant que tu ne recharges pas Sillage.</li>
 </ol>
 <p>Seul le propriétaire du projet peut les modifier. Les membres les lisent.</p>
 <h3 id="les-garder-dans-sillage-ou-dans-le-depot" data-alternate="keep-them-in-sillage-or-in-the-repository">Les garder dans Sillage ou dans le dépôt<a class="anchor" href="#les-garder-dans-sillage-ou-dans-le-depot" aria-label="Lien vers cette section">#</a></h3>

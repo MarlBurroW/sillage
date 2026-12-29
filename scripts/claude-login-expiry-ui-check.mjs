@@ -116,14 +116,17 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   await page.getByText('Renouvelle la connexion avant que', { exact: false }).waitFor()
   // The host card names the account it is signed into.
   await page.getByText('host@example.test', { exact: true }).waitFor()
-  // The warning is a message, not a question: the rail's bell has it unread, and opening the
-  // space shows it in full, which reads it.
+  // The warning is a message, not a question: the rail's bell has it unread, and its line in the
+  // space opens it in full, which reads it.
   const bell = page.locator('[data-nav-space="notifications"]')
   const bellSays = (label) => page.waitForFunction((expected) => document.querySelector('[data-nav-space="notifications"]')?.getAttribute('aria-label') === expected, `Notifications — ${label}`)
-  await bellSays('1 non lues')
+  await bellSays('1 non lue')
   await bell.click()
-  const message = page.locator('main [data-notification-detail="credentialExpiry"]')
-  await page.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
+  const row = page.locator('main [data-notification-row="credentialExpiry"]')
+  // Beside the list on a computer, with its buttons at its foot; a page of its own on a phone.
+  const message = page.locator('main [data-message-pane], main [data-notification-detail="credentialExpiry"]').first()
+  await row.first().getByRole('link').click()
+  await message.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
   await bellSays('Rien de nouveau')
   await message.getByRole('link', { name: 'Voir les comptes de Claude Code', exact: true }).click()
   await page.waitForURL(`${base}/settings/claude?section=accounts`)
@@ -142,14 +145,15 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   // …and the message stays in the list, its button landing on the accounts page with the sign-in
   // already started.
   await bell.click()
-  await page.locator('[data-nav-notifications] [data-notification-row="credentialExpiry"]').first().waitFor()
+  await row.first().getByRole('link').click()
   await message.getByRole('button', { name: 'Se reconnecter', exact: true }).click()
   const signIn = page.getByRole('dialog', { name: 'Reconnecter le CLI Claude' })
   await signIn.waitFor()
   assert.equal(new URL(page.url()).pathname, '/settings/claude')
   assert.equal(new URL(page.url()).searchParams.get('section'), 'accounts')
   assert.equal(new URL(page.url()).searchParams.get('reconnect'), null, 'Started once: a reload starts nothing')
-  await signIn.getByRole('button', { name: /^(Annuler|Fermer)$/ }).first().click()
+  // The sign-in of this fixture succeeds at once: its window may close by itself under the pointer.
+  await signIn.getByRole('button', { name: /^(Annuler|Fermer)$/ }).first().click({ timeout: 5000 }).catch(() => {})
   await signIn.waitFor({ state: 'hidden' })
   // Outside the dialog, which hides the page from assistive technology while it is open.
   await page.getByRole('tab', { name: 'Comptes', exact: true, selected: true }).waitFor()
@@ -165,9 +169,16 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   assert.ok(session, 'a seeded Claude session')
   await page.goto(`${base}/p/${session.projectId}/c/${session.id}`)
   const sessionRow = page.locator(`[data-sidebar-session="${session.id}"]`)
-  await sessionRow.locator('[data-session-details]').click()
   const preview = page.locator('.session-preview-popover')
-  await preview.locator('[data-preview-account]').getByText('host@example.test', { exact: true }).waitFor()
+  // The page just opened: a list still arriving moves the row from under the pointer, and its key only answers there.
+  for (let left = 4; !await preview.isVisible(); left -= 1) {
+    await sessionRow.hover()
+    await sessionRow.locator('[data-session-details]').click({ timeout: 3_000 }).catch((error) => { if (left === 0) throw error })
+    await preview.waitFor({ timeout: 2_000 }).catch((error) => { if (left === 0) throw error })
+  }
+  await preview.locator('[data-preview-account]').getByText('host@example.test', { exact: true }).waitFor().catch(async (error) => {
+    throw new Error(`the preview says: ${await preview.allInnerTexts()}`, { cause: error })
+  })
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-preview-account.png`), animations: 'disabled' })
   await page.keyboard.press('Escape')
   // The account setting names the CLI sign-in by its address too.
@@ -191,10 +202,12 @@ else if (process.argv.slice(2).join(' ') === 'auth status') process.stdout.write
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${profile}-expiry-toast.png`), animations: 'disabled' })
   await page.getByRole('button', { name: 'Voir les comptes de Claude Code', exact: true }).click()
   // …and comes back unread once the expiry gets closer, a new message beside the read one.
-  await bellSays('1 non lues')
+  await bellSays('1 non lue')
   await bell.click()
-  await page.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
-  assert.equal(await page.locator('[data-nav-notifications] [data-notification-row="credentialExpiry"]').count(), 2)
+  await row.nth(1).waitFor()
+  assert.equal(await row.count(), 2)
+  await row.first().getByRole('link').click()
+  await message.getByRole('heading', { name: 'Connexion Claude à renouveler', exact: true }).waitFor()
   await message.getByRole('link', { name: 'Voir les comptes de Claude Code', exact: true }).click()
   await page.getByText('Connexion du CLI hôte', { exact: true }).first().waitFor()
   if (process.env.SHOTS) {

@@ -4,9 +4,11 @@ import { useContext, useState, type ReactNode } from 'react'
 import { useTranslate } from '../../lib/i18n'
 import { ClosesOnBack } from '../../lib/overlay-history'
 import { screenPadding } from '../../lib/screen-padding'
+import { usePhoneLayout } from '../../lib/viewport'
 import { CutText } from './CutText'
 import { cx } from './cx'
 import { FieldContext } from './field-place'
+import { InfoHint } from './InfoHint'
 
 export interface SelectOption<T extends string> {
   value: T
@@ -25,6 +27,8 @@ interface SelectProps<T extends string> {
   onChange: (value: T) => void
   options: SelectOption<T>[]
   label?: string
+  /** What it is for, behind an info icon beside its label, on larger screens. */
+  explain?: string
   placeholder?: string
   disabled?: boolean
   className?: string
@@ -39,18 +43,21 @@ export function Select<T extends string>({
   onChange,
   options,
   label,
+  explain,
   placeholder,
   disabled,
   className,
 }: SelectProps<T>) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const [open, setOpen] = useState(false)
   const row = useContext(FieldContext)
   const selected = options.find((option) => option.value === value)
 
   return (
     <div className={cx('desk-control flex min-w-0 flex-col gap-1.5', className)}>
-      {label ? <span className="text-sm font-medium text-ink-soft roomy:text-ink">{label}</span> : null}
+      {label && explain && !phone ? <span className="desk-label mb-0">{label}<InfoHint label={label}>{explain}</InfoHint></span>
+        : label ? <span className="text-sm font-medium text-ink-soft roomy:text-ink">{label}</span> : null}
 
       {open ? <ClosesOnBack onClose={() => setOpen(false)} /> : null}
       <RadixSelect.Root
@@ -103,8 +110,8 @@ export function Select<T extends string>({
             sideOffset={6}
             collisionPadding={screenPadding()}
             className={cx(
-              // Long hints wrap on a phone rather than run off its edge.
-              'sg-menu z-50 max-h-72 max-w-[calc(100vw-1rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden',
+              // Long hints wrap rather than run off the edge of a phone, or across the page elsewhere.
+              'sg-menu z-50 max-h-72 max-w-[calc(100vw-1rem)] roomy:max-w-104 min-w-[var(--radix-select-trigger-width)] overflow-hidden',
               'pointer-coarse:max-h-[min(24rem,var(--radix-select-content-available-height))]',
               'surface rounded-lg border border-line shadow-pop',
             )}

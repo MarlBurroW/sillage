@@ -1,8 +1,9 @@
 import { conversationPath, newConversationPath } from '@sillage/protocol'
 import { useEffect, useMemo, useRef } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
-import { activitySectionIds, openOverWall } from '../lib/activity'
+import { activitySectionIds, showOverWall } from '../lib/activity'
 import { showNavColumn } from '../lib/column-slide'
+import { focusComposer } from '../lib/composer-focus'
 import { useTranslate } from '../lib/i18n'
 import { APPLE_KEYS, ownsKeys, typing } from '../lib/keys'
 import { isPanelOpen, setPanelOpen } from '../lib/panel'
@@ -14,16 +15,6 @@ import { closeTooltips } from './ui/Tooltip'
 
 /** Long enough to read a line. */
 const SAID_MS = 4000
-
-/** Put the caret at the end of the page's message field. */
-function focusComposer(): boolean {
-  const field = [...document.querySelectorAll<HTMLTextAreaElement>('[data-composer-input]')]
-    .find((element) => element.offsetParent !== null)
-  if (!field) return false
-  field.focus()
-  field.setSelectionRange(field.value.length, field.value.length)
-  return true
-}
 
 /** The entry before or after the current one; from none, the first or the last. */
 function neighbor<T>(entries: T[], current: number, step: 1 | -1): T | undefined {
@@ -79,10 +70,13 @@ export function ShortcutsHost({ column, panel, searchOpen, onSearch }: {
   const navigate = useNavigate()
   const projectId = useMatch('/p/:projectId/*')?.params.projectId
   const { activity, conversations } = useNavModel()
-  // In the order Activity lists them. A run of an automation may ask through a decision: only what has a page counts.
+  // Those whose question is on their page come first: a decision is answered in a window of its own, and
+  // the session it came from shows nothing that waits. Then the order Activity lists them in. A run of an
+  // automation may have no page: only what has one counts.
   const queue = useMemo(() => {
     const known = new Set(conversations?.map((entry) => entry.id))
-    return [...new Set([...activitySectionIds(activity, 'awaiting'), ...activitySectionIds(activity, 'unread')])].filter((id) => known.has(id))
+    const asking = activity.awaiting.map((entry) => entry.conversation.id)
+    return [...new Set([...asking, ...activitySectionIds(activity, 'awaiting'), ...activitySectionIds(activity, 'unread')])].filter((id) => known.has(id))
   }, [activity, conversations])
   const nextWaiting = useWaitingQueue(queue)
   // Read at key time: the listener stays attached across renders.
@@ -97,7 +91,7 @@ export function ShortcutsHost({ column, panel, searchOpen, onSearch }: {
       const conversation = conversations?.find((entry) => entry.id === id)
       if (!conversation) pushToast({ kind: 'said', about: 'waiting', text: t('shortcuts.nothingWaits') }, { ttlMs: SAID_MS })
       // Over the wall one stays on the wall, as its own cards do.
-      else if (location.pathname === '/wall') openOverWall(conversation.id, navigate)
+      else if (location.pathname === '/wall') showOverWall(conversation.id, navigate)
       else void navigate(conversationPath(conversation))
     }
     /** Whether the key was for one of them. */
@@ -141,7 +135,7 @@ export function ShortcutsHost({ column, panel, searchOpen, onSearch }: {
         void navigate('/settings')
         return true
       }
-      if (answers(event, 'focusComposer')) return focusComposer()
+      if (answers(event, 'focusComposer')) return focusComposer(document.body, { touch: true })
       if (answers(event, 'help')) {
         setShortcutHelpOpen(true)
         return true

@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MemoryFileDto, MemoryMode, ProjectMemoryDto, PersonalMemoryDto } from '@sillage/protocol'
 import { api } from './api'
+import { useCarriedState } from './carried-state'
 import { queryKeys } from './query-keys'
+import { hasWords, typedWords } from './typed-words'
 
 /** Reread on every opening: agents write without using the UI. */
 const memoryKey = (projectId: string | null) => ['memory', projectId]
@@ -82,24 +84,30 @@ export function changedLines(before: string | null, after: string | null): { bef
   return { before: part(was), after: part(now) }
 }
 
-/** Bound list height without hiding search matches in notes outside the current page. */
-export function useMemoryBrowser(files: MemoryFileDto[] = [], perPage = 12) {
-  const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
-  const matches = useMemo(() => {
-    const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    const needle = normalize(query.trim())
-    return needle ? files.filter((file) => normalize(`${file.file}\n${file.content}`).includes(needle)) : files
+/** The notes that hold the words looked for, in their name or their text. */
+export function useMemoryBrowser(files: MemoryFileDto[] = []) {
+  const [query, search] = useCarriedState('memory.query', '')
+  const found = useMemo(() => {
+    const words = typedWords(query)
+    return files.filter((file) => hasWords(words, file.file, file.content))
   }, [files, query])
-  const pages = Math.max(1, Math.ceil(matches.length / perPage))
-  const current = Math.min(page, pages - 1)
+  return { query, search, count: found.length, files: found }
+}
+
+/**
+ * The note open, and what is being written in each. On a phone a draft stays until it is saved, and
+ * its row says so; the window of larger screens asks before it lets go of one.
+ */
+export function useOpenNote(projectId: string | null) {
+  const [open, setOpen] = useCarriedState<string | null>(`memory.open:${projectId ?? 'personal'}`, null)
+  const [drafts, setDrafts] = useCarriedState<Record<string, string | null>>(`memory.drafts:${projectId ?? 'personal'}`, {})
   return {
-    query,
-    search: (value: string) => { setQuery(value); setPage(0) },
-    page: current,
-    pages,
-    setPage,
-    count: matches.length,
-    files: perPage === Infinity ? matches : matches.slice(current * perPage, (current + 1) * perPage),
+    open, setOpen, drafts,
+    setDraft: (file: string, draft: string | null) => setDrafts((all) => ({ ...all, [file]: draft })),
+    /** Written, unless more was typed meanwhile. */
+    saved: (file: string, content: string) => setDrafts((all) => all[file] === content ? { ...all, [file]: null } : all),
   }
 }
+
+/** A new note, in whichever window asks for it. */
+export const useNoteDraft = (projectId: string | null) => useCarriedState(`memory.note:${projectId ?? 'personal'}`, { name: '', text: '' })

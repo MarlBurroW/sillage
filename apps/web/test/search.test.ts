@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SEARCH_MARK_CLOSE as CLOSE, SEARCH_MARK_OPEN as OPEN } from '@sillage/protocol'
-import { scoreMatch, splitExcerpt } from '../src/lib/search'
+import { holdsWords, scoreMatch, splitExcerpt } from '../src/lib/search'
 
 test('excerpts split at the server match marks, never at markup', () => {
   assert.deepEqual(splitExcerpt(`a ${OPEN}hit${CLOSE} b ${OPEN}two${CLOSE}`), [
@@ -34,4 +34,10 @@ test('subsequence scores favour literal runs and word starts, then shorter text'
   const inside = scoreMatch('gigantic', 'gg')!
   assert.ok(initials > inside)
   assert.ok(scoreMatch('deploy', 'dep')! > scoreMatch('deployment-notes', 'dep')!)
+})
+
+test('a list already there keeps the lines that hold every word, whatever the accents and the order', () => {
+  assert.ok(holdsWords('modele  DECISION', ['Décision', null, 'Quel modèle ?']))
+  assert.ok(holdsWords('', ['anything']))
+  assert.ok(!holdsWords('modele absent', ['Quel modèle ?', undefined]))
 })

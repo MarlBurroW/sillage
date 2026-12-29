@@ -10,19 +10,19 @@ import { KEY_HELP, keyValues } from './query-vocabulary'
 
 /** The states share one token (“either”); unread keeps its own (“and”). */
 const TOGGLES: { value: string; group: readonly string[]; icon: ReactNode; label: 'wall.filter.running' | 'wall.filter.attention' | 'wall.filter.error' | 'wall.filter.unread' }[] = [
-  { value: 'running', group: SESSION_STATES, icon: <Play size={13} />, label: 'wall.filter.running' },
-  { value: 'attention', group: SESSION_STATES, icon: <CircleAlert size={13} />, label: 'wall.filter.attention' },
-  { value: 'error', group: SESSION_STATES, icon: <CircleX size={13} />, label: 'wall.filter.error' },
-  { value: 'unread', group: ['unread'], icon: <Inbox size={13} />, label: 'wall.filter.unread' },
+  { value: 'running', group: SESSION_STATES, icon: <Play size={13} className="roomy:size-3.5" />, label: 'wall.filter.running' },
+  { value: 'attention', group: SESSION_STATES, icon: <CircleAlert size={13} className="roomy:size-3.5" />, label: 'wall.filter.attention' },
+  { value: 'error', group: SESSION_STATES, icon: <CircleX size={13} className="roomy:size-3.5" />, label: 'wall.filter.error' },
+  { value: 'unread', group: ['unread'], icon: <Inbox size={13} className="roomy:size-3.5" />, label: 'wall.filter.unread' },
 ]
 
 const MENUS: { key: SessionQueryKey; icon: ReactNode; label: 'wall.filter.project' | 'wall.filter.cli' | 'wall.filter.worktree' | 'wall.filter.active' | 'wall.filter.limit' | 'wall.filter.sort' }[] = [
-  { key: 'project', icon: <Folder size={13} />, label: 'wall.filter.project' },
-  { key: 'cli', icon: <Bot size={13} />, label: 'wall.filter.cli' },
-  { key: 'worktree', icon: <GitBranch size={13} />, label: 'wall.filter.worktree' },
-  { key: 'active', icon: <Clock size={13} />, label: 'wall.filter.active' },
-  { key: 'limit', icon: <Hash size={13} />, label: 'wall.filter.limit' },
-  { key: 'sort', icon: <ArrowDownUp size={13} />, label: 'wall.filter.sort' },
+  { key: 'project', icon: <Folder size={13} className="roomy:size-3.5" />, label: 'wall.filter.project' },
+  { key: 'cli', icon: <Bot size={13} className="roomy:size-3.5" />, label: 'wall.filter.cli' },
+  { key: 'worktree', icon: <GitBranch size={13} className="roomy:size-3.5" />, label: 'wall.filter.worktree' },
+  { key: 'active', icon: <Clock size={13} className="roomy:size-3.5" />, label: 'wall.filter.active' },
+  { key: 'limit', icon: <Hash size={13} className="roomy:size-3.5" />, label: 'wall.filter.limit' },
+  { key: 'sort', icon: <ArrowDownUp size={13} className="roomy:size-3.5" />, label: 'wall.filter.sort' },
 ]
 const MULTI = new Set<SessionQueryKey>(['project', 'cli', 'worktree'])
 /** Menus hide values that make no sense as a button; typing still accepts them. */

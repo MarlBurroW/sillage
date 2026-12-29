@@ -22,14 +22,16 @@ no variant learns from another. Costs multiply: variants times runs per variant.
 ## Launch a benchmark
 
 1. Choose {{ui:benchmark.title}} in the rail (in its {{ui:toolbar.more}} menu unless you keep it in
-   view), then {{ui:benchmark.new}}.
+   view). The page lists your benchmarks and finds them by name, prompt or variant.
+   Click {{ui:benchmark.new}}.
 2. Give it a {{ui:benchmark.form.name}} and write the {{ui:benchmark.form.prompt}}: the same request
    every variant receives. Say what to produce and where.
 3. Optionally add {{ui:benchmark.form.inputs}}: files every run receives with the prompt, as
    attachments of its first message. Pictures, such as a reference image, show under the prompt
    on the benchmark's page.
-4. Under {{ui:benchmark.form.variants}}, add one row per configuration to compare: the CLI, the
-   model and the effort. Vary one thing at a time to read the result.
+4. Under {{ui:benchmark.form.variants}}, add one variant per configuration to compare: the CLI, the
+   model and the effort. Click a variant to set or name it. Vary one thing at a time to read the
+   result.
    {{ui:benchmark.lineup.addModels}} adds several models at once, and {{ui:benchmark.preset.menu}}
    loads or saves a lineup. Drag variants to order them, or sort them by price, effort or CLI. A
    launch takes up to 12 variants, a benchmark holds up to 24.
@@ -40,6 +42,9 @@ no variant learns from another. Costs multiply: variants times runs per variant.
    exit code 0 means it passed, anything else that it failed. The final answer is in the file named
    by `SILLAGE_RESPONSE_FILE`.
 7. Click {{ui:benchmark.form.launch}}.
+
+You can leave the form to read a session or another benchmark: what you wrote is there when you come
+back, until you reload Sillage. On a computer, {{ui:benchmark.form.startOver}} empties it.
 
 > [!NOTE]
 > Runs are unattended. A permission mode that asks blocks the run until you answer in its
@@ -59,31 +64,33 @@ comparisons, and optionally the prompt and the check script.
 
 ## Read the results
 
-The benchmark's page has tabs:
+On a computer, the benchmark's page opens on {{ui:benchmark.tab.compare}} as soon as one run is
+over. Its tabs:
 
 - {{ui:benchmark.tab.measures}}: a table with, for each variant, the median over its successful
   runs of {{ui:benchmark.metric.duration}}, {{ui:benchmark.metric.firstText}}, tokens in and out,
   cache reads and writes, {{ui:benchmark.metric.cost}}, tool calls, tool errors and characters, and
   the check's pass rate. A dash means the CLI reported nothing, not zero. Cost is the API
   equivalent from public prices: on a subscription it is not a charge. Sort by any measure.
-- {{ui:benchmark.tab.chart}}: one measure at a time across the variants: bars for the median, dots
-  for the individual runs.
-- History, which appears after {{ui:benchmark.rerun}}: the earlier runs of the same benchmark.
+- {{ui:benchmark.tab.chart}}: one chart per measure, with every variant: bars for the median, dots
+  for the individual runs. On a phone, one measure at a time.
+- {{ui:benchmark.tab.past}}, which appears after {{ui:benchmark.rerun}}: the earlier runs of the same benchmark.
   {{ui:benchmark.rerun}} launches the benchmark again as it was, same prompt, files, script and
   variants, so you can see how a new CLI release changes the result.
 - {{ui:benchmark.tab.compare}}, once there are two variants or more: pick two to four variants and
-  compare them measure by measure against a baseline, with the winner of each measure. {{ui:benchmark.compare.save}} keeps a
-  comparison with the benchmark: the shared page features it and the slideshow gives it a slide.
-  A benchmark keeps up to 8.
+  compare them measure by measure against a baseline, with the winner of each measure. The keys
+  above the columns add or remove a variant, and a column's menu makes it the baseline.
+  {{ui:benchmark.compare.save}} keeps a comparison with the benchmark: the shared page features it
+  and the slideshow gives it a slide. A benchmark keeps up to 8.
 
-{{ui:benchmark.export}} downloads the results, {{ui:benchmark.export.csv}} or
-{{ui:benchmark.export.json}}. {{ui:benchmark.page.addVariant}} adds a variant to a benchmark that
+In {{ui:toolbar.more}}, {{ui:benchmark.export.csv}} and {{ui:benchmark.export.json}} download the
+results. {{ui:benchmark.page.addVariant}} adds a variant to a benchmark that
 exists, for a model that came out since: its runs are marked with the date they were added, since
 they may have run on another CLI release. {{ui:benchmark.page.newFrom}} starts a new benchmark from
 this one.
 
-Under the prompt, one line sums up how the benchmark runs. Beside it, {{ui:benchmark.page.variants}}
-reorders, renames or removes variants, and {{ui:benchmark.settings.action}} changes the runs per
+{{ui:benchmark.brief}} recalls what was asked and how the benchmark runs (on a phone, at the top of
+{{ui:benchmark.tab.measures}}). From there, {{ui:benchmark.page.variants}} reorders, renames or removes variants, and {{ui:benchmark.settings.action}} changes the runs per
 variant, the parallel runs and the maximum duration: more runs per variant queue new ones, even on a
 finished benchmark.
 

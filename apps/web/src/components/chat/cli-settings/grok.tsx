@@ -51,7 +51,7 @@ export function grokSettings(ctx: SettingsContext<GrokConfig>): SettingsModel {
     setting({
       key: 'permission',
       label: t('composer.setting.permission'),
-      icon: <ShieldCheck size={15} />,
+      icon: <ShieldCheck size={15} className="roomy:size-4" />,
       options: permissionList,
       value: config.permissionMode,
       onChange: (permissionMode) => change({ ...config, permissionMode }),
@@ -63,7 +63,7 @@ export function grokSettings(ctx: SettingsContext<GrokConfig>): SettingsModel {
     setting({
       key: 'webSearch',
       label: t('composer.setting.webSearch'),
-      icon: <Globe size={15} />,
+      icon: <Globe size={15} className="roomy:size-4" />,
       options: webSearchList,
       active: 'on',
       value: webSearchChoice(config),

@@ -4,11 +4,13 @@ import { referencedSecrets, type McpInstallScope, type McpTransport } from '@sil
 import type { McpInstallItem } from '../../lib/chat-fold'
 import { useConversation } from '../../lib/conversations'
 import { useTranslate } from '../../lib/i18n'
+import { keptUnder, useKeeping } from '../../lib/kept-text'
 import { answerMcpInstall, serversForProject, useInvalidateMcpServers, useMcpOAuth, useMcpServers, usesOAuth } from '../../lib/mcp'
 import { useProjects } from '../../lib/projects'
 import { useStoredSecrets } from '../../lib/secrets'
 import { useCurrentUser } from '../../lib/session'
-import { formToTransport, transportToForm, TransportFields } from '../mcp/McpServerForm'
+import { usePhoneLayout } from '../../lib/viewport'
+import { formToTransport, transportToForm, TransportFields, type McpFormState } from '../mcp/McpServerForm'
 import { Badge, Button, ChoiceList, ClampedBlock, PasswordField } from '../ui'
 import { HighlightedCode } from './HighlightedCode'
 import { RequestActions, RequestCard, RequestFold, useRequestAnswer } from './RequestCard'
@@ -21,6 +23,12 @@ function transportText(transport: McpTransport): { code: string; language: strin
     return { code: [...env, transport.command, ...transport.args.map(quote)].join(' '), language: 'bash' }
   }
   return { code: [transport.url, ...Object.entries(transport.headers).map(([name, value]) => `${name}: ${value}`)].join('\n'), language: '' }
+}
+
+/** The proposal as corrected and completed, not sent yet. */
+interface Written {
+  form: McpFormState
+  secretValues: Record<string, string>
 }
 
 /**
@@ -43,6 +51,7 @@ export function McpInstallPrompt({
   canDecide: boolean
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: me } = useCurrentUser()
   const isAdmin = me?.isAdmin === true
   const { data: conversation } = useConversation(conversationId)
@@ -65,10 +74,13 @@ export function McpInstallPrompt({
   ]
   const canInstall = allowed.length > 0
 
-  const [form, setForm] = useState(() => transportToForm(item.name, item.transport))
+  const written = `mcpInstall:${conversationId}:${item.id}`
+  const [proposed] = useState(() => transportToForm(item.name, item.transport))
+  const [form, setForm] = useState(() => keptUnder<Written>(written)?.form ?? proposed)
   const [chosen, setChosen] = useState<McpInstallScope>(item.scope)
   const scope = allowed.includes(chosen) ? chosen : (allowed[0] ?? item.scope)
-  const [secretValues, setSecretValues] = useState<Record<string, string>>({})
+  const [secretValues, setSecretValues] = useState(() => keptUnder<Written>(written)?.secretValues ?? {})
+  useKeeping(written, pending && (form !== proposed || Object.keys(secretValues).length > 0) ? { form, secretValues } satisfies Written : undefined)
   const [replacing, setReplacing] = useState<Record<string, boolean>>({})
   const { answer, busy, button, error } = useRequestAnswer<'installed' | 'declined'>()
 
@@ -137,7 +149,7 @@ export function McpInstallPrompt({
       canAnswer={canDecide}
       outcome={item.status === 'pending' ? null : { label: STATUS_LABEL[item.status], positive: item.status === 'installed' }}
       aside={signIn ? (
-        <Button size="sm" variant="secondary" disabled={oauth.waitingFor === signIn.id} onClick={() => oauth.signIn(signIn.id)}>
+        <Button size={phone ? 'sm' : 'low'} variant="secondary" disabled={oauth.waitingFor === signIn.id} onClick={() => oauth.signIn(signIn.id)}>
           {oauth.waitingFor === signIn.id ? t('mcp.oauth.waiting') : t('mcp.oauth.signIn')}
         </Button>
       ) : undefined}

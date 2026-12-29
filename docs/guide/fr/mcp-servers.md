@@ -1,5 +1,5 @@
 ---
-source: 7e2e7ae48d6b
+source: 6431e1d77814
 title: Brancher des serveurs MCP
 nav: Serveurs MCP
 summary: Déclare une intégration une seule fois, pour toute l’instance ou pour un projet, et chaque agent qui doit s’en servir la reçoit.
@@ -30,7 +30,7 @@ contexte de l’agent. Les serveurs d’un projet sont actifs dans toutes ses co
 
 1. Ouvre {{ui:settings.title > settings.section.mcp}} pour un serveur global, ou
    {{ui:project.settings.title > project.section.mcp}} pour un serveur de projet.
-2. Clique sur {{ui:mcp.create.open}}.
+2. Clique sur {{ui:mcp.create.title}} ({{ui:mcp.create.open}} sur un téléphone).
 3. Donne-lui un {{ui:mcp.name.label}} : lettres, chiffres, tirets et tirets bas. Le CLI s’en sert
    comme préfixe pour les outils du serveur.
 4. Choisis le {{ui:mcp.transport.label}} :

@@ -30,7 +30,9 @@ the app.
 2. Click **Create a key**. The same token serves a script and an MCP client.
 3. Give it a **Name**: what uses it. The name is shown on the tasks it
    launches.
-4. Tick the **Allowed actions**. All but the project creation and the unattended scope
+4. Choose its **Lifetime**: **Until revoked**, or an expiry of 30,
+   90 or 365 days.
+5. Tick the **Allowed actions**. All but the project creation and the unattended scope
    are ticked at first:
 
    | Scope | Allows |
@@ -42,20 +44,18 @@ the app.
    | **Run without approval** | Allow a configuration without guardrails |
    | **Project tools** | Project tools: history, board, memory, instructions, worktrees, scheduling, session launches, through REST and MCP |
 
-5. Under **Projects**, set **Project access** to
+6. Set **Project access** to
    **Every project** (every project you can see) or **Only selected projects**.
    A token restricted this way cannot create projects, and reaches less if it leaks.
-6. Choose its **Lifetime**: **Until revoked**, or an expiry of 30,
-   90 or 365 days.
-7. Set what sessions it launches may use: allowed CLIs, models and effort, an optional budget cap
-   per session (Claude only, **Maximum budget per session (USD)**), and, under
-   **Defaults for new sessions**, the CLI, model, effort and **Permissions** used
-   when the client omits a choice. The [agents an administrator added](added-agents.md) are apart,
-   under **Other agents**, and off at first.
-8. When the token can launch sessions, optionally open **Webhook URL**: the address is
-   called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
+7. Under **Allowed CLIs, models and effort**, set what sessions it launches may use. The
+   [agents an administrator added](added-agents.md) are apart, under **Other agents**, and off
+   at first.
+8. When the token can launch sessions, open **Permissions, defaults, budget, webhook** for the rest: the CLI, model, effort
+   and **Permissions** used when the client omits a choice, an optional budget cap per
+   session (Claude only, **Maximum budget per session (USD)**) and a **Webhook URL**. That
+   address is called when a task finishes, blocks on a request, fails or is stopped, signed with a secret shown
    at creation.
-9. Click **Create the token** and copy the token now. Only its fingerprint is stored, so
+9. Click **Create the key** (**Create the token** on a phone) and copy the token now. Only its fingerprint is stored, so
    it cannot be shown again.
 
 **Edit permissions** changes a token's permissions and defaults without replacing the
@@ -106,9 +106,9 @@ This is the reverse of [connecting MCP servers](mcp-servers.md): an agent elsewh
 its server. Tools are filtered by the token's scopes and restricted to its projects.
 
 **Over HTTP**, for a client on another machine. Under **Settings › API & MCP**,
-**How to connect an MCP client** shows the three settings any client needs: the transport
+**Connect a client** (**How to connect an MCP client** on a phone) shows the three settings any client needs: the transport
 (streamable HTTP, not stdio or SSE), the URL, `https://<your-address>/api/v1/mcp`, and the
-authentication, an `Authorization: Bearer <token>` header. For Claude Code:
+authentication, an `Authorization: Bearer <token>` header. On a computer, choose your client to get its lines ready to copy. For Claude Code:
 
 ```bash
 claude mcp add --transport http sillage https://<your-address>/api/v1/mcp \

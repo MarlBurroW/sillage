@@ -6,6 +6,7 @@ import type { DiffHunk } from '../lib/diff'
 import { highlight, languageFromPath, useHighlighterReady } from '../lib/highlight'
 import { useTranslate } from '../lib/i18n'
 import { cx } from './ui'
+import '../styles/diff-lines.css'
 
 /** Rows picked in one hunk, by index; `to` may come before `from`. */
 interface Picked {
@@ -50,12 +51,14 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
           : null
         const narrow = wrap !== undefined
         const numbered = hunk.lines.some((line) => line.before !== null || line.after !== null)
+        // At the top of the file, its place says nothing the numbers do not.
+        const top = hunkIndex === 0 && /^@@ -[01](,\d+)? \+[01](,\d+)? @@\s*$/.test(hunk.header ?? '')
         return (
-          <div key={`${hunkIndex}-${hunk.header}`} className="overflow-x-auto">
-            {hunk.header ? <p className={cx('bg-surface-high px-2.5 py-1 font-mono text-[0.625rem] text-ink-faint', narrow && 'truncate')}>
+          <div key={`${hunkIndex}-${hunk.header}`} data-top={top ? '' : undefined} className="diff-hunk overflow-x-auto">
+            {hunk.header ? <p className={cx('diff-hunk-head bg-surface-high px-2.5 py-1 font-mono text-[0.625rem] text-ink-faint', narrow && 'truncate')}>
               {hunk.header}
             </p> : hunkIndex > 0 ? <hr className="border-line" /> : null}
-            <table className={cx('w-full border-collapse font-mono', narrow ? 'text-[length:inherit]' : 'text-[0.6875rem]')}>
+            <table className={cx('w-full border-collapse font-mono', narrow ? 'text-[length:inherit]' : 'diff-lines sg-tinted-code text-[0.6875rem]')}>
               <tbody>
                 {hunk.lines.map((line, index) => {
                   const selected = range !== null && index >= range.low && index <= range.high
@@ -63,6 +66,8 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
                   return (
                     <Fragment key={index}>
                       <tr
+                        data-kind={line.kind}
+                        data-picked={selected ? '' : undefined}
                         className={cx(
                           selected ? 'bg-accent-wash' : line.kind === 'added' ? 'bg-positive/12' : line.kind === 'removed' ? 'bg-critical/12' : null,
                         )}
@@ -88,13 +93,13 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
                           )}
                         </td> : null}
                         <td className={cx('px-1.5 text-ink-soft', wrap ? 'pl-[calc(0.375rem+2ch)] -indent-[2ch] whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre')}>
-                          {marker(line)}
+                          <span className="diff-sign">{marker(line)}</span>
                           <DiffCode text={line.text} language={ready ? language : ''} />
                         </td>
                       </tr>
                       {range && index === range.high ? (
                         <tr>
-                          <td colSpan={3} className="border-y border-line bg-surface px-1.5 py-1">
+                          <td colSpan={3} className="diff-cite border-y border-line bg-surface px-1.5 py-1">
                             <span className="flex items-center gap-1 font-sans">
                               <button
                                 type="button"
@@ -104,7 +109,7 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
                                 }}
                                 className="inline-flex min-h-7 items-center gap-1.5 rounded px-2 text-xs text-accent hover:bg-accent-wash"
                               >
-                                <MessageSquareQuote size={13} />
+                                <MessageSquareQuote size={13} className="roomy:size-3.5" />
                                 {t('citations.cite')}
                               </button>
                               <button
@@ -114,7 +119,7 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
                                 onClick={() => setPicked(null)}
                                 className="inline-flex size-7 items-center justify-center rounded text-ink-faint hover:bg-surface-high hover:text-ink"
                               >
-                                <X size={13} />
+                                <X size={13} className="roomy:size-3.5" />
                               </button>
                             </span>
                           </td>

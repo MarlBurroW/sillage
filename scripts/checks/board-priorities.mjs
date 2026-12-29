@@ -5,6 +5,7 @@ export async function checkBoardPriorities(page) {
     const React = (await import('/node_modules/.vite/deps/react.js')).default
     const { createRoot } = (await import('/node_modules/.vite/deps/react-dom_client.js')).default
     const { McpPane } = await import('/src/components/panel/McpPane.tsx')
+    const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { WorktreePullRequest } = await import('/src/components/WorktreePullRequest.tsx')
     const { applyEvent, emptyChatState } = await import('/src/lib/chat-fold.ts')
     // The pane reads the MCP registry and the conversation through queries: without a client it
@@ -23,13 +24,13 @@ export async function checkBoardPriorities(page) {
         type: 'mcp.updated',
         servers: [{ name: 'catalog-test', state: 'connected', tools: [], error: null, toolsError, external: false }],
       })
-      root.render(React.createElement(QueryClientProvider, { client },
+      root.render(React.createElement(QueryClientProvider, { client }, React.createElement(TooltipProvider, null,
         React.createElement(McpPane, { servers: state.mcp, agent: 'codex', conversationId: 'fixture' }),
         React.createElement(WorktreePullRequest, { pull: {
           number: 42, url: 'https://github.com/example/repo/pull/42',
           head: 'abc', base: 'main', state: 'closed', checks: null,
         } }),
-      ))
+      )))
     }
     window.cleanupDiscovery = () => { root.unmount(); host.remove() }
     window.renderDiscovery('tools/list: upstream unavailable')

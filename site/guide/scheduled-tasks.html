@@ -89,28 +89,26 @@ with the CLI, model, effort and permissions you set, and Sillage adds context fr
 run. A check script can decide beforehand whether the run is needed at all.</p>
 <p>The host must be awake and Sillage running when a task is due. On Desktop, quitting the app or
 putting the computer to sleep means no runs.</p>
-<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The automations view of a project, with a weekly task and its run history"><picture><source srcset="../screenshots/schedule-dark.webp 1600w, ../screenshots/schedule-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/schedule-light.webp" srcset="../screenshots/schedule-light.webp 1600w, ../screenshots/schedule-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="The automations view of a project, with a weekly task and its run history" loading="lazy" decoding="async"></picture></button><figcaption>The automations view of a project, with a weekly task and its run history</figcaption></figure>
+<figure class="guide-shot"><button class="shot" type="button" data-zoom disabled aria-label="Enlarge: The automations view of a project, with when each task runs, its last runs and the next one"><picture><source srcset="../screenshots/schedule-dark.webp 1600w, ../screenshots/schedule-2x-dark.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" media="(prefers-color-scheme: dark)"><img src="../screenshots/schedule-light.webp" srcset="../screenshots/schedule-light.webp 1600w, ../screenshots/schedule-2x-light.webp 3200w" sizes="(max-width: 900px) 100vw, 46rem" width="1600" height="1000" alt="The automations view of a project, with when each task runs, its last runs and the next one" loading="lazy" decoding="async"></picture></button><figcaption>The automations view of a project, with when each task runs, its last runs and the next one</figcaption></figure>
 <h2 id="find-an-automation" data-alternate="trouver-une-automatisation">Find an automation<a class="anchor" href="#find-an-automation" aria-label="Link to this section">#</a></h2>
 <p>Open the project and choose <span class="ui-path"><span class="ui">Automations</span></span> in its views bar. The page lists the
-project's tasks, with when each runs, its next and last run, and its limits. The sessions that
+project's tasks, with when each runs, its last five runs, its last and its next one. The sessions that
 runs open stay out of the project's session list: they are grouped under their task, in its run
 history.</p>
 <p>To see all your automations at once, open <span class="ui-path"><span class="ui">Automations</span></span> in the rail: it waits in
 <span class="ui-path"><span class="ui">More</span></span> until you pin it (<a href="interface-tour.html#choose-what-stays-in-view">The interface</a>),
-and <span class="ui-path"><span class="ui">All automations</span></span> on a project's page leads there too. Its column lists your
+and <span class="ui-path"><span class="ui">All automations</span></span> on a project's page leads there too. The page lists your
 <a href="#personal-automations">personal automations</a> under <span class="ui-path"><span class="ui">Personal</span></span>, then every project's
-tasks under their project, with a dot for their state and when they run next; the page beside it
-shows their cards grouped the same way. A group's name, in the column or on the page, shows only
-its tasks, and the <span class="ui-path"><span class="ui">All</span></span> filter brings the others back.</p>
-<p>Each task has its own page, with its run history open: choose it in the column, or search for its
-name in the command palette. Notifications about a task lead there as well.</p>
+tasks under their project. <span class="ui-path"><span class="ui">Search automations</span></span>, keep those in one project, or only those that
+fail or are paused.</p>
+<p>Each task has its own page, with its settings, its prompt and its runs: click its line, or search for
+its name in the command palette. Notifications about a task lead there as well.</p>
 <h2 id="create-a-task" data-alternate="creer-une-tache">Create a task<a class="anchor" href="#create-a-task" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>
 <p>In <span class="ui-path"><span class="ui">Automations</span></span>, click <span class="ui-path"><span class="ui">New automation</span></span>. From the page of all your
-automations, or the <code>+</code> of its column, first choose where it goes: a project, or
-<span class="ui-path"><span class="ui">Personal</span></span> for a task outside every project. The form names that place under
-its title.</p>
+automations, first choose where it goes: a project, or
+<span class="ui-path"><span class="ui">Personal</span></span> for a task outside every project. The form names that place.</p>
 </li>
 <li>
 <p>Under <span class="ui-path"><span class="ui">Starts</span></span>, choose <span class="ui-path"><span class="ui">On a schedule</span></span>. The other
@@ -132,27 +130,27 @@ times a day at any time, or five times between 9:00 and 12:00. See
 <span class="ui-path"><span class="ui">Weekdays, 9:00</span></span>. It is read on the server's clock.</li>
 <li><span class="ui-path"><span class="ui">Once</span></span>: a single date and time, which must be in the future.</li>
 </ul>
-<p>A line shows the next run, so you can check it.</p>
+<p>The next runs show below, so you can check them.</p>
 </li>
 <li>
 <p>In <span class="ui-path"><span class="ui">Agent</span></span>, pick the CLI, model, effort and permission mode of the
 session.</p>
 </li>
 <li>
-<p>In <span class="ui-path"><span class="ui">Safeguards</span></span>, set the <span class="ui-path"><span class="ui">Maximum duration (min)</span></span> (30 minutes
-by default, 24 hours at most) and what happens
-<span class="ui-path"><span class="ui ui-long">If the previous run is still going</span></span>: <span class="ui-path"><span class="ui">skip</span></span> drops the run, and
-<span class="ui-path"><span class="ui">wait</span></span> starts it once the previous one is done.</p>
+<p>In <span class="ui-path"><span class="ui">Safeguards</span></span>, set how long a run may last (30 minutes
+by default, 24 hours at most) and what happens when the previous run is still going: this one is
+skipped, or starts once the previous one is done.</p>
 </li>
 <li>
-<p>Click <span class="ui-path"><span class="ui">Create the task</span></span>.</p>
+<p>Click <span class="ui-path"><span class="ui">Create automation</span></span> (<span class="ui-path"><span class="ui">Create the task</span></span> on a phone). While something is
+missing, the foot of the form says what, and leads to it.</p>
 </li>
 </ol>
 <aside class="callout callout-warning" data-label="Watch out">
 <p>Nobody is there to answer a permission request: a run that asks waits until its maximum
 duration. Pick a permission mode that fits what the task has to do on its own. An unattended
-task can instead leave you a question to answer later, if you turn on
-<span class="ui-path"><span class="ui ui-long">The agent can ask you to decide</span></span> under <span class="ui-path"><span class="ui">Safeguards</span></span>: see
+task can instead leave you a question to answer later, if you let it
+under <span class="ui-path"><span class="ui">Safeguards</span></span>: see
 <a href="webhooks-and-issues.html#let-an-unattended-agent-ask-you">webhooks and issues</a>.</p>
 </aside>
 <p>Sillage adds the run date and the previous run's date, link and last reply to each run, under
@@ -167,8 +165,8 @@ check again sooner when something is moving, later when nothing is. The change s
 session, and selecting the task’s name shows the new cadence.</p>
 <h2 id="personal-automations" data-alternate="automatisations-personnelles">Personal automations<a class="anchor" href="#personal-automations" aria-label="Link to this section">#</a></h2>
 <p>Some tasks belong to no project: a morning digest of your notes, a watch on a website, a reminder.
-Create them from <span class="ui-path"><span class="ui">Automations</span></span> in the rail, with <span class="ui-path"><span class="ui">New automation</span></span> or the <code>+</code> of its
-column, then <span class="ui-path"><span class="ui">Personal</span></span>. A personal task works like any other, with these
+Create them from <span class="ui-path"><span class="ui">Automations</span></span> in the rail, with <span class="ui-path"><span class="ui">New automation</span></span>, then
+<span class="ui-path"><span class="ui">Personal</span></span>. A personal task works like any other, with these
 differences:</p>
 <ul>
 <li>It is yours alone. Nobody else sees it, administrators included, where a project's tasks are seen
@@ -249,7 +247,7 @@ last time. <code>SILLAGE_FIRED_AT</code>, <code>SILLAGE_TRIGGER</code>, <code>SI
 </table></div>
 </li>
 <li>
-<p>Set the <span class="ui-path"><span class="ui">Time limit (s)</span></span> (5 to 1800 seconds, 120 by default).</p>
+<p>Set its delay (5 to 1800 seconds, 120 by default).</p>
 </li>
 <li>
 <p>Click <span class="ui-path"><span class="ui">Test</span></span>. It runs the script on the server, as written, without
@@ -259,19 +257,19 @@ launching anything, on a copy of the saved state. The verdict is
 and errors.</p>
 </li>
 </ol>
-<p>A task shows <span class="ui-path"><span class="ui">· nothing to do</span></span> in its history for a run the check skipped, and
+<p>A task's history says why the check skipped a run, and
 <span class="ui-path"><span class="ui">Run without checking</span></span> starts one by hand regardless of the script.</p>
 <aside class="callout callout-note" data-label="Note">
-<p>A script an agent proposes does not run until you approve it. The task shows
-<span class="ui-path"><span class="ui">Awaiting approval</span></span>: click <span class="ui-path"><span class="ui">Review and approve</span></span>, read the script, test it, then
+<p>A script an agent proposes does not run until you approve it. The task says
+so in the list and on its page: click <span class="ui-path"><span class="ui">Review and approve</span></span>, read the script, test it, then
 click <span class="ui-path"><span class="ui">Approve</span></span>. Until then runs are skipped, and if the agent changes the
 script later, it needs your approval again. The script runs on the server with your account's
 rights, outside any session.</p>
 </aside>
 <h2 id="follow-a-task-and-its-runs" data-alternate="suivre-une-tache-et-ses-executions">Follow a task and its runs<a class="anchor" href="#follow-a-task-and-its-runs" aria-label="Link to this section">#</a></h2>
-<p>Select a task’s name to see its schedule, limits and prompt. The strip shows up to 12 runs,
-with the newest on the right. Hover, focus or tap a segment to see the result and time of
-that run. Select the result to open the history.</p>
+<p>In the list, the bars show the last runs of a task, with the newest on the right. Point at one to see
+its result and its time; a failure also stands in words, with its date. Click the task to open its
+page: its settings, its prompt, and every run.</p>
 <p>The play button (<span class="ui-path"><span class="ui">Run now</span></span>) starts a run by hand when none is in progress.
 Use the switch to pause or resume the task. Open <span class="ui-path"><span class="ui">More</span></span> for the other actions.</p>
 <ul>
@@ -282,13 +280,11 @@ discussions.</li>
 <li>For the task's creator, <span class="ui-path"><span class="ui">Mute its notifications</span></span>, which keeps its runs going but stops
 what they send you (see <a href="activity-and-notifications.html">activity and notifications</a>).</li>
 </ul>
-<p>Open the run history on a task card to see each run with its date, its state
-(<span class="ui-path"><span class="ui">running</span></span>, <span class="ui-path"><span class="ui">finished</span></span>, <span class="ui-path"><span class="ui">failed</span></span>,
-<span class="ui-path"><span class="ui">cut off</span></span>, <span class="ui-path"><span class="ui">skipped</span></span>) and a link to the session it opened,
-where the result is. Runs started by hand are marked <span class="ui-path"><span class="ui">· manual</span></span>.</p>
-<p>If a model alias such as a CLI's default moves to a newer model between two runs, the history says
-so, because context size, effort levels and prices may differ. Edit the task to keep the earlier
-model.</p>
+<p>Each run of the history gives its date, how it went and why when it was skipped, cut or failed. Click
+one to open its session, where the result is. Runs started by hand are marked. The last twenty show
+first; <span class="ui-path"><span class="ui">Show older ones</span></span> brings the others.</p>
+<p>If a model alias such as a CLI's default moves to a newer model between two runs, the task says
+so, because context size, effort levels and prices may differ, and offers to keep the earlier model.</p>
 <aside class="callout callout-note" data-label="Note">
 <p>When a subscription limit stops a run, scheduled runs are reported rather than resumed
 automatically. See <a href="usage-limits.html">usage limits</a>.</p>

@@ -53,7 +53,7 @@ Automatic merging needs an open PR out of draft, a mergeable branch, all require
 ## Review a watch or pause it
 
 - Click the PR number above the conversation for {{ui:pr.lastCheck}}, the branch, checks and {{ui:pr.history}}. Each wake shows the reason and a link in the thread.
-- Open {{ui:schedule.title > pr.watches}} for your watches across projects. Filter by state or project and choose {{ui:pr.detail}}. Alerts go to [Notifications](activity-and-notifications.md).
+- Open {{ui:schedule.title > pr.watches}} for your watches across projects, or the same tab in a project's automations. Filter by state or project and choose {{ui:pr.detail}}: the reason of a pause stands there with the way out. Alerts go to [Notifications](activity-and-notifications.md).
 - Use {{ui:pr.pause}} or {{ui:pr.stop}} to stop future interventions. An agent turn or GitHub merge already submitted can still finish. Closing or merging the PR ends the watch.
 - If Sillage pauses for missing access, changed branches, local edits or repeated unsuccessful attempts, check the reason, correct the problem, then click {{ui:pr.resume}}. Sillage stops before a fourth consecutive automatic correction.
 - To pause every watch on your account and prevent new ones, turn off {{ui:features.pullRequestWatch}} in {{ui:settings.title > features.title}}. Turn it back on and resume the watches you want to keep.

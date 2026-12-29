@@ -4,7 +4,7 @@ import type { UserBrowserOfferItem } from '../../lib/chat-fold'
 import { useTranslate } from '../../lib/i18n'
 import { useDismissBrowserOffer } from '../../lib/user-browser'
 import { Button } from '../ui'
-import { InstallBrowserDialog } from '../user-browser/InstallBrowserDialog'
+import { InstallBrowserDialog } from '../windows'
 import { RequestActions, RequestCard, useRequestAnswer } from './RequestCard'
 
 /**
@@ -19,7 +19,7 @@ export function UserBrowserOfferCard({ conversationId, item, canDecide }: { conv
   const [installing, setInstalling] = useState(false)
   const pending = item.status === 'pending'
 
-  return (
+  return <>
     <RequestCard
       data-user-browser-offer
       icon={AppWindow}
@@ -39,7 +39,7 @@ export function UserBrowserOfferCard({ conversationId, item, canDecide }: { conv
           <Button size="sm" variant="danger" {...button('dismissed')} onClick={() => void answer('dismissed', () => dismiss.mutateAsync(item.id))}>{t('request.decline')}</Button>
         </RequestActions>
       ) : null}
-      <InstallBrowserDialog open={installing} onOpenChange={setInstalling} />
     </RequestCard>
-  )
+    <InstallBrowserDialog open={installing} onOpenChange={setInstalling} />
+  </>
 }

@@ -1,8 +1,8 @@
-import { SkillLoading } from './SkillLoading'
-import { GitBranch, Library, MoreHorizontal, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { SkillLoading, SkillSpinner } from './SkillLoading'
+import { Ellipsis, ExternalLink, GitBranch, Library, MoreHorizontal, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { SkillSourceDto } from '@sillage/protocol'
-import { ApiRequestError } from '../../lib/api'
+import { refusalOf } from '../../lib/api'
 import { relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import {
@@ -13,11 +13,11 @@ import {
   useSkillSources,
   useUpdateSkillSource,
 } from '../../lib/skill-sources'
-import { Badge, Banner, Button, Card, CardBody, ConfirmDialog, Field, IconButton, Menu, MenuItem, MenuSeparator } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Badge, Banner, Button, Card, CardBody, ConfirmDialog, ContextMenuItem, ContextMenuSeparator, Field, FieldLabel, IconButton, Input, ListCard, ListRow, Menu, MenuItem, MenuSeparator, PageNotice, PageState, RowCause, Switch, Tag } from '../ui'
+import { GitHubMark } from '../board/GitHubMark'
 import { CatalogDialog } from './CatalogDialog'
 import { SkillDialog } from './SkillDialog'
-
-const errorOf = (error: unknown): string | null => (error instanceof ApiRequestError ? error.message : null)
 
 /** Catalog destination: source and optional initial skill. */
 interface Browsing {
@@ -31,10 +31,25 @@ interface Browsing {
  */
 export function SkillSourcesSection({ isAdmin }: { isAdmin: boolean }) {
   const t = useTranslate()
-  const { data, isLoading, error } = useSkillSources()
+  const query = useSkillSources()
+  const { data, isLoading, error } = query
   const sources = data?.sources ?? []
   const [browsing, setBrowsing] = useState<Browsing | null>(null)
   const [adding, setAdding] = useState(false)
+  if (!usePhoneLayout()) return <>
+    <PageState query={query} rows={3} tall failed={t('skills.desk.sourcesFailed')} icon={<GitBranch size={22} />}
+      empty={data?.sources.length === 0 && {
+        title: t('skills.desk.noSource'), text: t('skills.sources.description'),
+        action: isAdmin ? <Button size="sm" icon={<Plus size={16} />} onClick={() => setAdding(true)}>{t('skills.sources.add')}</Button> : undefined,
+      }}>
+      <ListCard title={t('skills.sources.title')} count={sources.length} hint={t('skills.sources.description')}
+        action={isAdmin ? <Button size="low" variant="ghost" icon={<Plus size={14} />} onClick={() => setAdding(true)}>{t('skills.sources.add')}</Button> : null}>
+        {sources.map((source) => <DeskSourceRow key={source.id} source={source} isAdmin={isAdmin} onBrowse={() => setBrowsing({ sourceId: source.id, skillName: null })} />)}
+      </ListCard>
+    </PageState>
+    {adding ? <AddSourceDialog onClose={() => setAdding(false)} onAdded={(id) => { setAdding(false); setBrowsing({ sourceId: id, skillName: null }) }} /> : null}
+    {browsing ? <CatalogDialog key={browsing.sourceId} open onClose={() => setBrowsing(null)} sourceId={browsing.sourceId} skillName={browsing.skillName} scope="global" projectId={null} /> : null}
+  </>
 
   return (
     <section className="flex flex-col gap-2">
@@ -75,6 +90,59 @@ export function SkillSourcesSection({ isAdmin }: { isAdmin: boolean }) {
       /> : null}
     </section>
   )
+}
+
+/** A repository on larger screens: what it holds, since when, and why it could not be read, under it. */
+function DeskSourceRow({ source, isAdmin, onBrowse }: { source: SkillSourceDto; isAdmin: boolean; onBrowse: () => void }) {
+  const t = useTranslate()
+  const refresh = useRefreshSkillSource()
+  const update = useUpdateSkillSource()
+  const remove = useDeleteSkillSource()
+  const [confirming, setConfirming] = useState(false)
+  const fetched = source.lastCommit !== null
+  const busy = refresh.isPending
+  const page = source.url.startsWith('https://') ? source.url : /^[\w.-]+\/[\w.-]+$/.test(source.url) ? `https://github.com/${source.url}` : null
+  const failure = busy ? null : refusalOf(refresh.error) ?? source.lastError
+  const again = isAdmin ? <Button size="low" variant="secondary" onClick={() => refresh.mutate(source.id)}>{t('editor.retry')}</Button> : undefined
+  const items = (Item: typeof MenuItem | typeof ContextMenuItem, Separator: typeof MenuSeparator) => <>
+    {isAdmin ? <Item icon={<RefreshCw size={14} />} disabled={busy} onSelect={() => refresh.mutate(source.id)}>{t('skills.sources.refresh')}</Item> : null}
+    {page ? <Item icon={<ExternalLink size={14} />} onSelect={() => { window.open(page, '_blank', 'noopener,noreferrer') }}>{t('skills.desk.openRepository')}</Item> : null}
+    {isAdmin ? <>
+      <Separator />
+      <Item icon={<Trash2 size={14} />} tone="critical" onSelect={() => setConfirming(true)}>{t('skills.action.delete')}</Item>
+    </> : null}
+  </>
+  const has = isAdmin || page !== null
+  return <>
+    <ListRow
+      icon={page?.startsWith('https://github.com/') ? <GitHubMark size={16} /> : <GitBranch size={16} />}
+      title={source.name}
+      hint={<code className="font-mono wrap-anywhere">{source.url}{source.ref ? ` @ ${source.ref}` : ''}{source.subpath ? ` · ${source.subpath}/` : ''}</code>}
+      tag={<>
+        {source.builtin ? <Tag>{t('skills.sources.builtin')}</Tag> : null}
+        {failure ? <Tag tone="caution">{t('skills.desk.sourceFailed')}</Tag> : null}
+        {!source.enabled && !isAdmin ? <Tag>{t('skills.state.disabled')}</Tag> : null}
+      </>}
+      detail={busy ? <span role="status" className="flex items-center gap-1.5"><SkillSpinner size={12} />{t('skills.sources.refreshing')}</span>
+        : fetched && source.lastFetchedAt !== null ? t(source.skillCount === 1 ? 'skills.desk.fetched.one' : 'skills.desk.fetched.other', { count: source.skillCount ?? 0, commit: shortCommit(source.lastCommit), when: relativeDate(source.lastFetchedAt) }) : t('skills.sources.never')}
+      menu={has ? items(ContextMenuItem, ContextMenuSeparator) : undefined}
+      trailing={<>
+        {fetched ? <Button size="sm" variant="secondary" disabled={!source.enabled} onClick={onBrowse}>{t('skills.sources.browse')}</Button>
+          : isAdmin ? <Button size="sm" variant="secondary" busy={busy} onClick={() => refresh.mutate(source.id)}>{t('skills.desk.fetch')}</Button> : null}
+        {isAdmin ? <Switch checked={source.enabled} label={source.name} disabled={update.isPending} onCheckedChange={() => update.mutate({ id: source.id, enabled: !source.enabled })} /> : null}
+        {has ? <Menu trigger={<IconButton size="sm" label={t('skills.desk.actions', { name: source.name })}><Ellipsis size={16} /></IconButton>}>{items(MenuItem, MenuSeparator)}</Menu> : null}
+      </>}
+      below={failure || update.error ? <>
+        {failure ? <RowCause live={refresh.isError} action={again}>{failure}{fetched ? ` ${t('skills.desk.stillOffered')}` : ''}</RowCause> : null}
+        {update.error ? <RowCause live tone="critical">{update.error.message}</RowCause> : null}
+      </> : null}
+    />
+    <ConfirmDialog open={confirming} onOpenChange={(open) => { setConfirming(open); remove.reset() }} title={t('skills.sources.delete.title', { name: source.name })}
+      confirmLabel={t('skills.sources.delete.confirm')} tone="critical" busy={remove.isPending} onConfirm={() => remove.mutate(source.id, { onSuccess: () => setConfirming(false) })}>
+      {t('skills.sources.delete.body')}
+      {remove.error ? <PageNotice box tone="critical">{remove.error.message}</PageNotice> : null}
+    </ConfirmDialog>
+  </>
 }
 
 function SourceRow({ source, isAdmin, onBrowse }: { source: SkillSourceDto; isAdmin: boolean; onBrowse: () => void }) {
@@ -146,8 +214,8 @@ function SourceRow({ source, isAdmin, onBrowse }: { source: SkillSourceDto; isAd
         {refresh.isPending ? <SkillLoading label={t('skills.sources.refreshing')} detail={source.name} /> : null}
         {update.isPending ? <SkillLoading compact label={t('skills.editor.saving')} /> : null}
         {source.lastError && !refresh.isPending ? <Banner tone="caution">{source.lastError}</Banner> : null}
-        {errorOf(update.error) ? <Banner>{errorOf(update.error)}</Banner> : null}
-        {errorOf(refresh.error) ? <Banner>{errorOf(refresh.error)}</Banner> : null}
+        {refusalOf(update.error) ? <Banner>{refusalOf(update.error)}</Banner> : null}
+        {refusalOf(refresh.error) ? <Banner>{refusalOf(refresh.error)}</Banner> : null}
         <ConfirmDialog
           open={confirming}
           onOpenChange={setConfirming}
@@ -175,24 +243,42 @@ function AddSourceDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
   const [subpath, setSubpath] = useState('')
   const [created, setCreated] = useState<string | null>(null)
   const busy = create.isPending || refresh.isPending
+  const phone = usePhoneLayout()
   const retrieve = (id: string) => refresh.mutate(id, { onSuccess: () => onAdded(id) })
   return <SkillDialog open onClose={onClose} title={t('skills.sources.add')}
     submitLabel={t(busy ? 'skills.sources.adding' : created ? 'skills.sources.retry' : 'skills.sources.add.submit')}
-    busy={busy} canSubmit={!!created || url.trim().length > 0}
+    busy={busy} canSubmit={!!created || url.trim().length > 0} missing={!created && !url.trim() && { text: t('skills.desk.needsRepository'), field: 'url' }}
     onSubmit={() => {
       if (created) return retrieve(created)
       create.mutate({ url: url.trim(), ref: ref.trim() || null, subpath: subpath.trim().replace(/^\/|\/$/g, '') || null }, {
         onSuccess: (source) => { setCreated(source.id); retrieve(source.id) },
       })
     }}>
-    <Field label={t('skills.sources.url')} kind="url" hint={t('skills.sources.url.hint')} value={url}
-      onChange={(event) => setUrl(event.target.value)} disabled={busy || !!created} required />
-    <Field label={t('skills.sources.ref')} kind="code" hint={t('skills.sources.ref.hint')} value={ref}
-      onChange={(event) => setRef(event.target.value)} disabled={busy || !!created} />
-    <Field label={t('skills.sources.subpath')} kind="code" hint={t('skills.sources.subpath.hint')} value={subpath}
-      onChange={(event) => setSubpath(event.target.value)} disabled={busy || !!created} />
-    {busy ? <SkillLoading label={t(refresh.isPending ? 'skills.sources.refreshing' : 'skills.sources.adding')} detail={url} /> : null}
-    {create.error ? <Banner>{create.error.message}</Banner> : null}
-    {refresh.error ? <Banner>{refresh.error.message}</Banner> : null}
+    {phone ? <>
+      <Field label={t('skills.sources.url')} kind="url" hint={t('skills.sources.url.hint')} value={url}
+        onChange={(event) => setUrl(event.target.value)} disabled={busy || !!created} required />
+      <Field label={t('skills.sources.ref')} kind="code" hint={t('skills.sources.ref.hint')} value={ref}
+        onChange={(event) => setRef(event.target.value)} disabled={busy || !!created} />
+      <Field label={t('skills.sources.subpath')} kind="code" hint={t('skills.sources.subpath.hint')} value={subpath}
+        onChange={(event) => setSubpath(event.target.value)} disabled={busy || !!created} />
+    </> : <>
+      <div>
+        <FieldLabel htmlFor="skill-source-url" hint={t('skills.sources.url.hint')}>{t('skills.sources.url')}</FieldLabel>
+        <Input id="skill-source-url" name="url" kind="url" value={url} onChange={(event) => setUrl(event.target.value)} disabled={busy || !!created} />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <FieldLabel htmlFor="skill-source-ref" hint={t('skills.sources.ref.hint')}>{t('skills.sources.ref')}</FieldLabel>
+          <Input id="skill-source-ref" kind="code" className="font-mono pointer-fine:text-13!" value={ref} onChange={(event) => setRef(event.target.value)} disabled={busy || !!created} />
+        </div>
+        <div>
+          <FieldLabel htmlFor="skill-source-folder" hint={t('skills.sources.subpath.hint')}>{t('skills.sources.subpath')}</FieldLabel>
+          <Input id="skill-source-folder" kind="code" className="font-mono pointer-fine:text-13!" value={subpath} onChange={(event) => setSubpath(event.target.value)} disabled={busy || !!created} />
+        </div>
+      </div>
+    </>}
+    {busy ? <SkillLoading compact={!phone} label={t(refresh.isPending ? 'skills.sources.refreshing' : 'skills.sources.adding')} detail={phone ? url : undefined} /> : null}
+    {create.error ? <PageNotice box tone="critical">{create.error.message}</PageNotice> : null}
+    {refresh.error ? <PageNotice box tone="critical">{refresh.error.message}</PageNotice> : null}
   </SkillDialog>
 }

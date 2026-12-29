@@ -19,6 +19,7 @@ import {
   Lightbulb,
   ListTodo,
   Loader,
+  Monitor,
   Pencil,
   Search,
   SquareTerminal,
@@ -38,7 +39,7 @@ import { WELL } from '../tools/parts'
 import { readableView } from '../tools/registry'
 import { ToolCounts } from '../tools/ToolCounts'
 import { WorkflowStrip } from './WorkflowStrip'
-import { ClampedBlock, cx } from '../ui'
+import { ClampedBlock, CutText, IconButton, cx, Segmented } from '../ui'
 import { HighlightedCode } from './HighlightedCode'
 import { ScheduleApprovalStrip } from './ScheduleApprovalStrip'
 import { ActionProposalStrip } from './ActionProposalStrip'
@@ -76,10 +77,11 @@ const TOOL_ICONS: Record<string, ReactNode> = {
  * an error would prompt investigation of a nonexistent cause.
  */
 export function ToolStatusIcon({ status }: { status: ToolItem['status'] }) {
-  if (status === 'running') return <Loader size={13} className="shrink-0 animate-spin text-accent" />
-  if (status === 'failed') return <CircleAlert size={13} className="shrink-0 text-critical" />
-  if (status === 'interrupted') return <CircleSlash size={13} className="shrink-0 text-ink-faint" />
-  return <CircleCheck size={13} className="shrink-0 text-positive" />
+  const size = usePhoneLayout() ? 13 : 14
+  if (status === 'running') return <Loader size={size} className="shrink-0 animate-spin text-accent" />
+  if (status === 'failed') return <CircleAlert size={size} className="shrink-0 text-critical" />
+  if (status === 'interrupted') return <CircleSlash size={size} className="shrink-0 text-ink-faint" />
+  return <CircleCheck size={size} className="shrink-0 text-positive" />
 }
 
 /** File language declared by the call, when available. */
@@ -133,7 +135,7 @@ function OutputSlot({
   if (!ready) {
     return (
       <p className="flex items-center gap-1.5 text-[0.6875rem] text-ink-faint">
-        <Loader size={11} className="animate-spin" />
+        <Loader size={11} className="animate-spin roomy:size-3" />
         {t('toolcall.output.loading')}
       </p>
     )
@@ -168,7 +170,10 @@ export const ToolCall = memo(function ToolCall({
   const origin = toolOrigin(tool.name, tool.presentation)
   const label = toolLabel(tool.name, tool.presentation)
   const statusLabel = t(tool.status === 'running' ? 'toolStyle.pending' : tool.status === 'done' ? 'toolStyle.done' : tool.status === 'failed' ? 'toolStyle.failed' : 'toolStyle.stopped')
-
+  const phone = usePhoneLayout()
+  /** Where else to look at what it does: the thread of a sub-agent, the page its browser is on. */
+  const elsewhere = isSpawnTool(tool.name) ? { label: t('toolcall.subagent.view'), icon: Bot, open: () => showSubAgent(tool.id) }
+    : isAgentBrowser(origin) ? { label: t('toolcall.browser.view'), icon: Monitor, open: () => showBrowser() } : null
 
   return (
     <div
@@ -178,10 +183,11 @@ export const ToolCall = memo(function ToolCall({
       )}
       data-tool-id={tool.id}
       data-thread-anchor={`tool-${tool.id}`}
+      data-keyed={!phone && elsewhere ? '' : undefined}
     >
       <button
         type="button"
-        title={[label, statusLabel, summary?.text, ...qualifiers.map((qualifier) => qualifier.text)].filter(Boolean).join(' — ')}
+        title={phone ? [label, statusLabel, summary?.text, ...qualifiers.map((qualifier) => qualifier.text)].filter(Boolean).join(' — ') : undefined}
         onClick={() => { setOpen(!open); onOpenChange?.(tool.id, !open) }}
         aria-expanded={open}
         className="sg-tool-heading flex w-full items-center gap-2 text-left"
@@ -193,7 +199,7 @@ export const ToolCall = memo(function ToolCall({
         {origin.kind === 'sillage' ? <Logo size={16} className="shrink-0 text-accent" /> : origin.kind === 'mcp' ? <span className="sg-mcp-mark">MCP</span> : <span className="sg-native-icon shrink-0 text-ink-faint">{TOOL_ICONS[tool.name] ?? <Wrench size={14} />}</span>}
         <span className="sg-tool-label min-w-0 truncate font-medium">{label}</span>
         {origin.kind === 'mcp' ? <span className="sg-tool-server" title={origin.server}>{origin.server}</span> : null}
-        {summary ? (
+        {summary && !phone ? <CutText text={summary.text} className={cx('min-w-0 flex-1 text-xs text-ink-faint', summary.mono && 'font-mono')} /> : summary ? (
           <span
             className={cx('min-w-0 flex-1 truncate text-xs text-ink-faint', summary.mono && 'font-mono')}
             title={summary.text}
@@ -213,11 +219,12 @@ export const ToolCall = memo(function ToolCall({
           {tool.status === 'failed' ? <span>{statusLabel}</span> : null}
         </span>
         {tool.durationMs !== null ? (
-          <span className="shrink-0 text-[0.6875rem] text-ink-faint">
+          <span className="sg-tool-time shrink-0 text-[0.6875rem] text-ink-faint">
             {formatDuration(tool.durationMs)}
           </span>
         ) : null}
       </button>
+      {elsewhere && !phone ? <IconButton size="sm" label={elsewhere.label} className="sg-tool-key" onClick={elsewhere.open}><elsewhere.icon size={14} /></IconButton> : null}
 
       {style === 'cards' && !open ? <div className="sg-tool-preview" title={toolPreview(tool)}>{toolPreview(tool)}</div> : null}
       {open ? (
@@ -225,7 +232,7 @@ export const ToolCall = memo(function ToolCall({
       ) : null}
 
       {/* Subagent threads live in the panel: this shortcut avoids finding them manually in a list. */}
-      {isSpawnTool(tool.name) ? (
+      {phone && isSpawnTool(tool.name) ? (
         <button
           type="button"
           onClick={() => showSubAgent(tool.id)}
@@ -241,7 +248,7 @@ export const ToolCall = memo(function ToolCall({
 
       {/* The agent's browser acts on a page only the live view shows: one click to watch it.
           The user's own browser has no live view: its pages are on their screen. */}
-      {isAgentBrowser(origin) ? (
+      {phone && isAgentBrowser(origin) ? (
         <button
           type="button"
           onClick={() => showBrowser()}
@@ -296,11 +303,14 @@ function ToolDetail({ tool, conversationId, raw, setRaw }: {
   const ready = inputReady && outputReady
   const readable = ready ? readableView({ ...tool, input, output }) : null
   const phone = usePhoneLayout()
+  const named = toolLabel(tool.name, tool.presentation) === tool.name
   return <div className="sg-tool-detail flex flex-col gap-2 border-t border-line px-2.5 py-2">
-    {phone ? null : <span className="break-all text-xs text-ink-faint">{t('toolStyle.rawName', { name: tool.name })}</span>}
+    {/* The line says it already, unless a wording of its own took the name's place. */}
+    {phone || named ? null : <span className="break-all text-xs text-ink-faint">{t('toolStyle.rawName', { name: tool.name })}</span>}
     {inputBody.error ? <p className="text-xs sg-notice sg-notice-critical sg-notice-message" role="alert">{inputBody.error.message || t('journal.content.error')}</p> : null}
     {!inputReady && !inputBody.error ? <p className="text-xs text-ink-faint">{t('journal.content.loading')}</p> : null}
-    {readable && !phone ? <ViewSwitch raw={raw} onChange={setRaw} /> : null}
+    {readable && !phone ? <Segmented label={t('toolcall.view')} low className="sg-tool-views" value={raw ? 'raw' : 'readable'} onChange={(value) => setRaw(value === 'raw')}
+      options={[{ value: 'readable', label: t('toolcall.view.readable') }, { value: 'raw', label: t('toolcall.view.raw') }]} /> : null}
     {readable && !raw ? readable : <>
       {inputReady ? <Payload label={t('toolcall.payload.input')} {...asPayload(input)} /> : null}
       {tool.status !== 'running' ? <OutputSlot ready={outputReady} error={outputBody.error ?? legacy.error} output={output} language={languageOfInput(input)} /> : null}
@@ -317,36 +327,6 @@ function ToolDetail({ tool, conversationId, raw, setRaw }: {
   </div>
 }
 
-/**
- * Toggle readable view and native payload. Raw is not a hidden degraded mode: it is the actual CLI
- * data and the only way to verify views or find omitted secondary fields. Keep it one click away on
- * every call.
- */
-function ViewSwitch({ raw, onChange }: { raw: boolean; onChange: (raw: boolean) => void }) {
-  const t = useTranslate()
-  return (
-    <div className="flex w-fit gap-0.5 rounded-md border border-line bg-sunken p-0.5">
-      {[
-        { label: t('toolcall.view.readable'), value: false },
-        { label: t('toolcall.view.raw'), value: true },
-      ].map((mode) => (
-        <button
-          key={mode.label}
-          type="button"
-          onClick={() => onChange(mode.value)}
-          aria-pressed={raw === mode.value}
-          className={cx(
-            'rounded px-2 py-0.5 text-[0.6875rem]',
-            raw === mode.value ? 'bg-surface-high text-ink' : 'text-ink-faint hover:text-ink',
-          )}
-        >
-          {mode.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function Payload({
   label,
   content,
@@ -359,7 +339,7 @@ function Payload({
   const t = useTranslate()
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[0.6875rem] font-medium tracking-wide text-ink-faint uppercase">
+      <span className="text-[0.6875rem] font-medium tracking-wide text-ink-faint uppercase roomy:font-normal roomy:tracking-normal roomy:normal-case">
         {label}
       </span>
       {content ? (
@@ -481,11 +461,11 @@ export const ToolCallGroup = memo(function ToolCallGroup({
       onClick={() => { if (calm) setQuietExpanded(folded); else { setManual(true); setCollapsed(!folded) } }}>
       <ChevronRight size={14} className={cx('shrink-0 text-ink-faint', !folded && 'rotate-90')} />
       <span className="shrink-0 font-medium">{t(tools.length > 1 ? 'toolcall.group.count.other' : 'toolcall.group.count.one', { count: tools.length })}</span>
-      <span className="min-w-0 flex-1 truncate text-xs text-ink-faint" title={summarizeNames(tools)}>{summarizeNames(tools)}</span>
+      <span className="min-w-0 flex-1 truncate text-xs text-ink-faint" title={phone ? summarizeNames(tools) : undefined}>{summarizeNames(tools)}</span>
       {sillage && !quiet ? <span className="sg-origin-badge text-accent" title={t('toolStyle.origin.sillage', { count: sillage })}><Logo size={16} />{sillage}</span> : null}
       {external && !quiet ? <span className="sg-origin-badge" title={servers} aria-label={`${t('toolStyle.origin.mcp', { count: external })}: ${servers}`}><span className="sg-mcp-mark">MCP</span>{external}</span> : null}
       {failed > 0 ? <span className="shrink-0 text-xs text-critical">{t(failed > 1 ? 'toolcall.group.failed.other' : 'toolcall.group.failed.one', { count: failed })}</span> : null}
-      {interrupted > 0 ? <span className="shrink-0 text-xs text-ink-faint" title={t('toolStyle.interrupted', { count: interrupted })}><CircleSlash size={13} />{interrupted}</span> : null}
+      {interrupted > 0 ? <span className="shrink-0 text-xs text-ink-faint" title={t('toolStyle.interrupted', { count: interrupted })}><CircleSlash size={13} className="roomy:size-3.5" />{interrupted}</span> : null}
       {counts ? <ToolCounts {...counts} label={t('tool.edit.counts', counts)} /> : null}
       {total > 0 && !quiet ? <span className="sg-tool-duration text-[0.6875rem] text-ink-faint">{formatDuration(total)}</span> : null}
     </button> : null}

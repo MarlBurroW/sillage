@@ -121,7 +121,8 @@ try {
   // 3. Clicking a reference opens card on board.
   await page.locator('button.sg-card-ref[data-sg-card="10"]').click()
   await page.waitForURL(/\/board\?carte=10$/)
-  const panel = page.getByRole('complementary', { name: /#10/ })
+  const panel = page.locator('[data-panel]')
+  await panel.getByRole('heading', { name: 'Carte #10', exact: true }).waitFor()
   await panel.getByRole('heading', { name: 'City list virtualization' }).waitFor()
   // Description mentions card:2: link and preview also work in drawer.
   const ref2 = panel.locator('button.sg-card-ref[data-sg-card="2"]')
@@ -130,7 +131,7 @@ try {
   await page.screenshot({ path: '/tmp/sillage-bf-panel-ref.png' })
   await page.mouse.move(5, 500)
 
-  // 4. Click empty board area to close drawer; click a card to switch.
+  // 4. A click on another card shows it in the same panel; one beside the cards closes it.
   const todo = page.getByRole('region', { name: 'À faire' }).or(page.locator('section[aria-label="À faire"]')).first()
   await page.locator('[data-card-tile="1"] [data-card-open]').click()
   await page.waitForURL(/carte=1$/)
@@ -138,7 +139,7 @@ try {
   const box = await progress.boundingBox()
   await page.mouse.click(box.x + box.width / 2, box.y + box.height - 30)
   await page.waitForURL((url) => !url.search.includes('carte'))
-  await page.getByRole('complementary', { name: /#1/ }).waitFor({ state: 'hidden' })
+  await panel.waitFor({ state: 'detached' })
 
   // 5. Grab card by body without targeting handle; gesture opens nothing.
   await drag(page, page.locator('[data-card-tile="1"]'), progress)

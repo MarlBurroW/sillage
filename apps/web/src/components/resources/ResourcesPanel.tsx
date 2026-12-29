@@ -1,4 +1,4 @@
-import { conversationPath, type DiskUsageDto, type ResourceConsumerDto, type ResourcesDto, type ServerHeapDto, type SillageDiskPlace } from '@sillage/protocol'
+import { conversationPath, type DiskUsageDto, type ResourceConsumerDto, type ResourcesDto, type ServerHeapDto } from '@sillage/protocol'
 import { AlertTriangle, ArrowDown, ArrowUpRight, Box, Cpu, HardDrive, MemoryStick, Network, RefreshCw, Server, SquareTerminal } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,28 +9,19 @@ import { Banner, Button, EmptyState, Hint, InfoHint, Segmented, cx } from '../ui
 import * as Sheet from '../ui/Sheet'
 import { Tooltip } from '../ui/Tooltip'
 import { formatBytes } from '../../lib/format'
-import { formatDateTime, formatTime } from '../../lib/dates'
-import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
+import { formatTime } from '../../lib/dates'
+import { useTranslate } from '../../lib/i18n'
 import { heapCommand } from '../../lib/heap-command'
 import { useCurrentUser } from '../../lib/session'
-import { useDiskUsage, useMeasureDisk, useResources } from '../../lib/resources'
+import { KIND_LABELS, PLACE_LABELS, decimal, envelopeTone, exhaustedText, inFilter, isDiskLow, isHeavy, percent, rate, uptime, useDiskUsage, useMeasureDisk, useResources, type KindFilter } from '../../lib/resources'
 import { useMediaQuery } from '../../lib/viewport'
 
 /** The heaviest rows are what the page is for; the long tail of idle apps stays one click away. */
 const FOLD = 10
-/** A row this heavy gets a warning badge: it is what to look at when the machine struggles. */
-const HEAVY_MEMORY = 4 * 1024 ** 3
-const HEAVY_CPU = 20
-
-type Translate = ReturnType<typeof useTranslate>
-
-const percent = (value: number) => `${new Intl.NumberFormat(locale(), { maximumFractionDigits: value < 10 ? 1 : 0, minimumFractionDigits: value < 10 ? 1 : 0 }).format(value)} %`
-const decimal = (value: number) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(value)
-const rate = (bytes: number) => `${formatBytes(Math.round(bytes))}/s`
 
 const everyProject = () => true
 
-/** Machine tiles, Sillage's memory envelope, then who uses what. A screen may narrow the list to some projects. */
+/** On a phone (`ResourcesDesk` elsewhere): machine tiles, Sillage's memory envelope, then who uses what. A screen may narrow the list to some projects. */
 export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter?: (projectId: string | null) => boolean }) {
   const t = useTranslate()
   const query = useResources()
@@ -41,10 +32,10 @@ export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter
   if (!data) return <Banner>{t('resources.loadError')} {query.error?.message}</Banner>
 
   const { exhausted, raise } = data.heap
-  const diskLow = !!data.disk && data.disk.free < data.disk.margin
+  const diskLow = isDiskLow(data.disk)
   const envelope = data.envelope
   const ceilingShare = envelope?.ceiling ? envelope.held / envelope.ceiling : 0
-  const ceilingTone = ceilingShare > 0.85 ? 'critical' : ceilingShare > 0.7 ? 'caution' : 'normal'
+  const ceilingTone = envelopeTone(envelope) ?? 'normal'
 
   return (
     <div className="flex flex-col gap-6">
@@ -82,12 +73,6 @@ export function ResourcesPanel({ projectFilter = everyProject }: { projectFilter
       {raise ? <HeapDialog open={heapOpen} onOpenChange={setHeapOpen} raise={raise} /> : null}
     </div>
   )
-}
-
-function uptime(t: Translate, seconds: number) {
-  const days = Math.floor(seconds / 86400)
-  const hours = Math.floor((seconds % 86400) / 3600)
-  return days ? t('resources.host.days', { days, hours }) : t('resources.host.hours', { hours, minutes: Math.floor((seconds % 3600) / 60) })
 }
 
 /** The machine's name; its make and load sit behind the info icon. */
@@ -241,11 +226,6 @@ function Envelope({ envelope, tone }: { envelope: NonNullable<ResourcesDto['enve
 
 // ── The server's own memory ───────────────────────────────────────────────────────────────────
 
-function exhaustedText(t: Translate, { at, count }: NonNullable<ServerHeapDto['exhausted']>) {
-  const date = formatDateTime(at, { dateStyle: 'medium', timeStyle: 'short' })
-  return count > 1 ? t('resources.heap.exhaustedCount', { count, date }) : t('resources.heap.exhausted', { date })
-}
-
 /** The server's JavaScript heap against the limit that restarts it, agents excluded. */
 function ServerHeap({ heap, onRaise }: { heap: ServerHeapDto; onRaise?: () => void }) {
   const t = useTranslate()
@@ -287,14 +267,10 @@ function HeapDialog({ open, onOpenChange, raise }: { open: boolean; onOpenChange
 
 // ── Who uses what ─────────────────────────────────────────────────────────────────────────────
 
-type KindFilter = 'all' | 'session' | 'app' | 'other'
 type Sort = 'memory' | 'cpu'
 
 /** Name column, then Memory and Processor columns that line up from row to row and with their headers. */
 const ROW_GRID = 'grid grid-cols-[1.25rem_minmax(0,1fr)_4.75rem_4rem] items-center gap-x-3 sm:grid-cols-[1.25rem_minmax(0,1fr)_7rem_10rem] md:gap-x-4'
-
-const inFilter = (entry: ResourceConsumerDto, filter: KindFilter) =>
-  filter === 'all' || (filter === 'session' ? entry.kind === 'session' || entry.kind === 'terminal' : filter === 'app' ? entry.kind === 'app' : entry.kind === 'other' || entry.kind === 'sillage')
 
 function Consumers({ data, consumers, projectFilter }: { data: ResourcesDto; consumers: ResourceConsumerDto[]; projectFilter: (projectId: string | null) => boolean }) {
   const t = useTranslate()
@@ -371,14 +347,9 @@ function ConsumerIcon({ entry }: { entry: ResourceConsumerDto }) {
   return <Box size={15} className="text-ink-faint" />
 }
 
-const KIND_LABELS: Record<ResourceConsumerDto['kind'], MessageKey> = {
-  session: 'resources.kind.session', terminal: 'resources.kind.terminal', app: 'resources.kind.app',
-  sillage: 'resources.kind.sillage', other: 'resources.kind.outside',
-}
-
 function ConsumerRow({ entry, memoryShare, narrow, threads }: { entry: ResourceConsumerDto; memoryShare: number; narrow: boolean; threads: number }) {
   const t = useTranslate()
-  const heavy = entry.memory > HEAVY_MEMORY || entry.cpuPercent > HEAVY_CPU
+  const heavy = isHeavy(entry)
   const name = entry.kind === 'sillage' ? t('resources.kind.sillage') : entry.kind === 'terminal' ? t('resources.kind.terminal') : entry.name
   const detail = [
     entry.kind === 'sillage' ? t('resources.consumers.daemon') : entry.detail,
@@ -450,12 +421,6 @@ function ActivityTrace({ values, threads }: { values: number[]; threads: number 
 }
 
 // ── Disk detail ───────────────────────────────────────────────────────────────────────────────
-
-const PLACE_LABELS: Record<SillageDiskPlace, MessageKey> = {
-  database: 'resources.place.database', worktrees: 'resources.place.worktrees', releases: 'resources.place.releases',
-  attachments: 'resources.place.attachments', agents: 'resources.place.agents', accounts: 'resources.place.accounts',
-  skills: 'resources.place.skills', other: 'resources.place.other',
-}
 
 function DiskDialog({ open, onOpenChange, mount }: { open: boolean; onOpenChange: (open: boolean) => void; mount: string }) {
   const t = useTranslate()

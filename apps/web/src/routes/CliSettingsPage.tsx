@@ -7,7 +7,7 @@ import { AgentStateBadge } from '../components/acp-agents/AgentList'
 import { ClaudeAccountsTab } from '../components/cli-settings/ClaudeAccountsTab'
 import { cliStatusKey } from '../components/cli-settings/CliVersion'
 import { DefaultsTab } from '../components/cli-settings/DefaultsTab'
-import { GeneralTab } from '../components/cli-settings/GeneralTab'
+import { GeneralTab, MissingCliPage } from '../components/cli-settings/GeneralTab'
 import { HomeAccountsTab } from '../components/cli-settings/HomeAccountsTab'
 import { OpencodeAdminOnly, OpencodeEndpointsTab, OpencodeModelsTab, OpencodeProvidersTab } from '../components/cli-settings/OpencodeProvidersTabs'
 import { PageNotFound } from '../components/PageLoading'
@@ -20,6 +20,7 @@ import { CLI_PAGE_LAYOUT, cliSettingsTabs } from '../lib/cli-settings'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { queryKeys } from '../lib/query-keys'
 import { useCurrentUser } from '../lib/session'
+import { usePhoneLayout } from '../lib/viewport'
 
 /**
  * Everything that belongs to one CLI, on one page: the CLI itself (General), what its new
@@ -33,6 +34,7 @@ import { useCurrentUser } from '../lib/session'
  */
 export function CliSettingsPage({ agent }: { agent: AgentKind }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const { data: me } = useCurrentUser()
   const isAdmin = me?.isAdmin === true
   const [params, setParams] = useSearchParams()
@@ -60,7 +62,9 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
     listed?.installed && listed.version ? t('cliSettings.header.version', { version: listed.version }) : null,
   ].filter(Boolean).join(' · ')
   const attention = entry !== undefined && (!entry.installed || !entry.enabled || cliNeedsUpdate(entry)) ? entry : null
-  const badge = attention ? <Badge tone={cliNeedsUpdate(attention) ? 'caution' : 'neutral'}>{t(cliStatusKey(attention))}</Badge>
+  const missing = !phone && entry && entry.enabled && !entry.installed ? entry : null
+  // On larger screens the page of a missing CLI says it once, in its middle.
+  const badge = missing ? undefined : attention ? <Badge tone={cliNeedsUpdate(attention) ? 'caution' : 'neutral'}>{t(cliStatusKey(attention))}</Badge>
     : state && state !== 'ready' ? <AgentStateBadge state={state} /> : undefined
 
   // An added agent that was removed, or never was here: the link outlived it.
@@ -69,9 +73,10 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
     return <PageNotFound title={gone} back={{ to: isAdmin ? OTHER_AGENTS_PATH : '/settings', label: t(isAdmin ? 'acp.settings.title' : 'settings.title') }} />
   }
 
-  const panel = <TabPanel agent={agent} tab={tab} isAdmin={isAdmin} />
+  // Nothing to set, nor to sign in to, before it is there.
+  const panel = missing ? <MissingCliPage entry={missing} /> : <TabPanel agent={agent} tab={tab} isAdmin={isAdmin} />
   return (
-    <div className="flex flex-col gap-4">
+    <div className={phone ? 'flex flex-col gap-4' : 'contents'}>
       <SettingsHeader
         icon={<AgentIcon agent={agent} size={20} />}
         title={agentLabel(agent)}
@@ -79,7 +84,7 @@ export function CliSettingsPage({ agent }: { agent: AgentKind }) {
         badge={badge}
       />
       {/* A tab alone says nothing: its panel is the page. */}
-      {tabs.length === 1 ? panel : (
+      {tabs.length === 1 || missing ? panel : (
         <Tabs<CliSettingsTab>
           label={agentLabel(agent)}
           pinned="phone"

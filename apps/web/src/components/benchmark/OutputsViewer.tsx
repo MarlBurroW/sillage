@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import {
   ChevronDown, ChevronLeft, ChevronRight, Columns3, Download, ExternalLink, Eye, FileText, GalleryHorizontal, Maximize2,
   MessageSquareReply, MessageSquareText, Monitor, MonitorSmartphone, RotateCw, Scaling, Smartphone, Tablet, X,
@@ -9,46 +8,27 @@ import {
   canFollowUp,
   variantAgent,
   type BenchmarkDeliverable,
-  type BenchmarkDeliverableKind,
   type BenchmarkDto,
   type BenchmarkRunDto,
   type BenchmarkVariant,
 } from '@sillage/protocol'
 import { formatBytes } from '../../lib/format'
 import { formatMetric, isOpenRun, RUN_STATUS_LABELS, useOutputsLayout, type OutputsLayout } from '../../lib/benchmarks'
-import { locale, useTranslate, type MessageKey } from '../../lib/i18n'
+import { OUTPUT_KIND_LABELS, RESPONSE, evenColumns, shownOutput, sortedFiles } from '../../lib/benchmark-outputs'
+import { locale, useTranslate } from '../../lib/i18n'
 import { AgentIcon } from '../AgentIcon'
 import { Markdown } from '../chat/Markdown'
 import { FollowUpBadge, followUpEntries } from './FollowUps'
+import { FileView, Nothing } from './OutputFile'
 import { RatingInput } from './RatingInput'
 import { IconButton, Menu, MenuCheckboxItem, MenuItem, MenuLabel, MenuSeparator, Segmented, Select, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
-
-/** What people compare first: what renders, then what plays, then what reads. */
-const KIND_ORDER: Record<BenchmarkDeliverableKind, number> = { page: 0, image: 1, video: 2, audio: 3, pdf: 4, text: 5, other: 6 }
-
-const OUTPUT_KIND_LABELS: Record<BenchmarkDeliverableKind, MessageKey> = {
-  page: 'benchmark.outputs.page', image: 'benchmark.outputs.image', video: 'benchmark.outputs.video',
-  audio: 'benchmark.outputs.audio', pdf: 'benchmark.outputs.pdf', text: 'benchmark.outputs.text', other: 'benchmark.outputs.other',
-}
-
-/** Enough source to judge a file side by side; the whole file opens in a tab. */
-const TEXT_PREVIEW_BYTES = 64 * 1024
-
-/** Pick of a card that is not a file. A run folder cannot hold a path starting with a colon-less sentinel like this one. */
-const RESPONSE = '\u0000response'
-
-/** Widths pages are rendered at when not left to the card. */
-const VIEWPORT_WIDTHS: Record<Exclude<OutputsLayout['viewport'], 'fit'>, number> = { desktop: 1280, tablet: 768, phone: 390 }
 
 const HEIGHTS: Record<OutputsLayout['height'], string> = {
   compact: 'h-72',
   medium: 'h-[34rem]',
   tall: 'h-[calc(100dvh-13rem)] min-h-96',
 }
-
-/** Files every project carries: never what a reader wants a card to open on. */
-const MANIFEST = /(?:^|\/)(?:package(?:-lock)?\.json|tsconfig[^/]*\.json|[^/]*\.lock|[^/]*\.config\.[cm]?[jt]s|README[^/]*|LICENSE[^/]*)$/i
 
 /** Narrowest card the automatic layout accepts, and the grid's gap, in pixels. */
 const AUTO_CARD_MIN = 380
@@ -62,13 +42,6 @@ interface Column {
   run: BenchmarkRunDto | null
   /** Displayable files, the one to open first leading. */
   files: BenchmarkDeliverable[]
-}
-
-function sortedFiles(run: BenchmarkRunDto | null): BenchmarkDeliverable[] {
-  return [...(run?.files ?? [])].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]
-    || a.path.split('/').length - b.path.split('/').length
-    || Number(/(?:^|\/)index\.html?$/i.test(b.path)) - Number(/(?:^|\/)index\.html?$/i.test(a.path))
-    || a.path.localeCompare(b.path))
 }
 
 /**
@@ -120,12 +93,7 @@ export function OutputsViewer({
   const anyPage = columns.some((column) => column.files.some((file) => file.kind === 'page'))
 
   /** A card's own pick while it still exists, else what the toolbar asks every card to show. */
-  const pickOf = (column: Column): string => {
-    const own = picks[column.variant.id]
-    if (own === RESPONSE || (own && column.files.some((file) => file.path === own))) return own
-    const first = column.files.find((file) => file.kind !== 'other' && !MANIFEST.test(file.path))
-    return layout.show === 'responses' || !first ? RESPONSE : first.path
-  }
+  const pickOf = (column: Column): string => shownOutput(column.files, picks[column.variant.id], layout.show === 'responses')
 
   const step = (from: string, by: number) => {
     const index = visible.findIndex((column) => column.variant.id === from)
@@ -184,8 +152,7 @@ export function OutputsViewer({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const fitting = Math.max(1, Math.min(shown.length, Math.floor((gridWidth + AUTO_GAP) / (AUTO_CARD_MIN + AUTO_GAP)) || 1))
-  const autoColumns = Math.ceil(shown.length / Math.ceil(shown.length / fitting)) || 1
+  const autoColumns = evenColumns(shown.length, gridWidth, AUTO_CARD_MIN, AUTO_GAP)
 
   const repetitions = Array.from({ length: benchmark.repetitions }, (_, index) => index + 1)
   const expandedColumn = visible.find((column) => column.variant.id === expanded) ?? null
@@ -428,85 +395,5 @@ function OutputCard({ benchmarkId, column, name, blind, pick, onPick, viewport, 
         </footer>
       ) : null}
     </section>
-  )
-}
-
-function Nothing({ children }: { children: ReactNode }) {
-  return <p className="flex h-full items-center justify-center px-4 text-center text-xs text-ink-faint">{children}</p>
-}
-
-function FileView({ file, url, viewport }: { file: BenchmarkDeliverable; url: string; viewport: OutputsLayout['viewport'] }) {
-  const name = file.path.split('/').pop() ?? file.path
-  switch (file.kind) {
-    case 'page':
-      return <PageFrame title={file.path} url={url} viewport={viewport} />
-    case 'image':
-      return <img src={url} alt={name} loading="lazy" className="size-full object-contain" />
-    case 'video':
-      return <video controls preload="metadata" src={url} className="size-full bg-black" />
-    case 'audio':
-      return <div className="flex h-full items-center px-4"><audio controls preload="metadata" src={url} className="w-full" /></div>
-    case 'pdf':
-      return <iframe title={file.path} src={url} className="size-full" />
-    case 'text':
-      return <TextPreview url={url} />
-    default:
-      return <Nothing>{name} · {formatBytes(file.sizeBytes)}</Nothing>
-  }
-}
-
-/**
- * A page at the width it was asked to be judged at. Wider than the card, the frame is scaled down
- * rather than cropped: three desktop pages side by side stay three desktop pages, only smaller.
- */
-function PageFrame({ title, url, viewport }: { title: string; url: string; viewport: OutputsLayout['viewport'] }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState({ width: 0, height: 0 })
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const observer = new ResizeObserver(() => setBox({ width: element.clientWidth, height: element.clientHeight }))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-  const target = viewport === 'fit' ? null : VIEWPORT_WIDTHS[viewport]
-  const scale = target && box.width ? Math.min(1, box.width / target) : 1
-
-  return (
-    <div ref={ref} className="size-full overflow-hidden" data-output-scale={scale.toFixed(3)}>
-      {/* Sandboxed twice: by this attribute and by the policy the route sends with the page. */}
-      <iframe
-        title={title}
-        src={url}
-        sandbox="allow-scripts allow-forms allow-popups allow-modals"
-        referrerPolicy="no-referrer"
-        className="block border-0 bg-white"
-        style={target ? {
-          width: target,
-          height: box.height / scale,
-          transform: `scale(${scale})`,
-          transformOrigin: 'top left',
-          marginLeft: Math.max(0, (box.width - target * scale) / 2),
-        } : { width: '100%', height: '100%' }}
-      />
-    </div>
-  )
-}
-
-function TextPreview({ url }: { url: string }) {
-  const { data, isError } = useQuery({
-    queryKey: ['benchmark-preview', url],
-    queryFn: async () => {
-      const response = await fetch(url, { headers: { range: `bytes=0-${TEXT_PREVIEW_BYTES - 1}` } })
-      if (!response.ok) throw new Error(String(response.status))
-      return response.text()
-    },
-    staleTime: Infinity,
-  })
-  if (isError) return <Nothing>—</Nothing>
-  return (
-    <pre className={cx('size-full overflow-auto p-3 font-mono text-xs whitespace-pre-wrap text-ink-soft', data === undefined && 'animate-pulse')}>
-      {data ?? ' '}
-    </pre>
   )
 }

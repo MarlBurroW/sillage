@@ -1,7 +1,9 @@
 import { useDroppable } from '@dnd-kit/core'
 import { useContext, useLayoutEffect, useRef, type ComponentPropsWithRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, useNavigate, type LinkProps, type To } from 'react-router-dom'
+import type { CountValue } from '../../lib/awaited-count'
 import { edgeFade } from '../../lib/edge-fade'
+import { lessMotion } from '../../lib/less-motion'
 import { listUnderBar, scrollToTop } from '../../lib/scroll-to-top'
 import { Count } from './Count'
 import { cx } from './cx'
@@ -11,8 +13,8 @@ export interface TabItem<T extends string> {
   value: T
   label: ReactNode
   icon?: ReactNode
-  /** After the label: how many it holds. */
-  count?: number
+  /** After the label: how many it holds; `useAwaitedCount` where that comes after the tab. */
+  count?: CountValue
   /** `caution`: that many wait for the reader. */
   tone?: 'caution'
   /** After the label: a mark of unsaved changes. */
@@ -39,7 +41,7 @@ export interface TabItem<T extends string> {
  * page's frame has a bar to put it in: a mark on the bar's own rule, icons that leave when room is
  * short. Its links are tabs as well: one Tab stop, and the arrows go from one to the next.
  */
-export function TabStrip<T extends string>({ label, items, value, onChange, look: asked = 'line', fill = false, dense = false, panel, droppable, className }: {
+export function TabStrip<T extends string>({ label, items, value, onChange, look: asked = 'line', fill = false, panel, droppable, className }: {
   /** Names the strip for a screen reader. */
   label: string
   items: TabItem<T>[]
@@ -49,8 +51,6 @@ export function TabStrip<T extends string>({ label, items, value, onChange, look
   look?: 'line' | 'chips' | 'segments' | 'bar'
   /** Tabs share the width left over, instead of standing at the start; `even`, the whole of it in equal parts. */
   fill?: boolean | 'even'
-  /** Smaller words, for a page with many tabs. */
-  dense?: boolean
   /** Id of the panel the tabs show; theirs follow from it (`tabId`). */
   panel?: string
   /** Makes each tab a drop target of the surrounding DndContext, under the id this returns. */
@@ -95,10 +95,24 @@ export function TabStrip<T extends string>({ label, items, value, onChange, look
     const tab = row.current?.querySelector<HTMLElement>('[data-tab-active]')
     if (!box || !tab) return
     // Not scrollIntoView: it would also move the page the strip sits in.
-    const animate = settled.current && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    const animate = settled.current && !lessMotion()
     settled.current = true
     box.scrollTo({ left: tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2, behavior: animate ? 'smooth' : 'instant' })
   }, [value])
+
+  // In a page's bar, what stands beside the tabs takes its place after them: the strip shrinks, and
+  // the tab one is on must not end up past its edge.
+  useLayoutEffect(() => {
+    const box = strip.current
+    if (!box || !bar) return
+    const observer = new ResizeObserver(() => {
+      const tab = row.current?.querySelector<HTMLElement>('[data-tab-active]')
+      if (!tab || (tab.offsetLeft >= box.scrollLeft && tab.offsetLeft + tab.offsetWidth <= box.scrollLeft + box.clientWidth)) return
+      box.scrollTo({ left: tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2, behavior: 'instant' })
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [bar])
 
   // The tab one is already on goes back to the top of what it shows, as on a phone's tab bar.
   const again = (event: MouseEvent): boolean => {
@@ -133,13 +147,14 @@ export function TabStrip<T extends string>({ label, items, value, onChange, look
   }
 
   const line = (
-    <div ref={row} className={cx('relative flex h-full w-max min-w-full', look === 'chips' && 'gap-2', look === 'segments' && 'isolate gap-0.5', look === 'line' && icons && fill === true && 'gap-1')}>
+    // Clipped: on its way from a wider place, the mark would count as more to scroll to, and the last tab fade.
+    <div ref={row} className={cx('relative flex h-full w-max min-w-full', bar && 'overflow-x-clip', look === 'chips' && 'gap-2', look === 'segments' && 'isolate gap-0.5', look === 'line' && icons && fill === true && 'gap-1')}>
       {items.map((item, index) => {
         const active = item.value === value
         const content = <>
           {item.icon ? <span aria-hidden data-tab-icon="" className={bar ? undefined : 'flex shrink-0 items-center'}>{item.icon}</span> : null}
           <span className="max-w-56 truncate">{item.label}</span>
-          {item.count === undefined ? null : bar ? <Count tone={item.tone}>{item.count}</Count> : <span className={look === 'chips' ? 'tabular-nums' : 'tab-count'}>{item.count}</span>}
+          {item.count === undefined ? null : bar ? <Count tone={item.tone}>{item.count}</Count> : typeof item.count === 'number' ? <span className={look === 'chips' ? 'tabular-nums' : 'tab-count'}>{item.count}</span> : null}
           {item.badge}
         </>
         const props = {
@@ -149,9 +164,9 @@ export function TabStrip<T extends string>({ label, items, value, onChange, look
           className: look === 'chips' ? 'tab-chip' : look === 'segments' ? 'tab-segment' : bar ? cx('desk-tab', item.divider && 'desk-tab-divided') : cx(
             // The mark's own height stays clear under the words.
             'relative flex min-h-11 shrink-0 items-center justify-center gap-1.5 pb-0.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
-            dense ? 'roomy:text-xs' : 'roomy:text-sm',
+            'roomy:text-sm',
             // Plain labels sharing the width give up their margins first: five of them fit a narrow phone.
-            fill === 'even' ? 'grow basis-0 px-1' : fill && !icons ? cx('grow px-1', !dense && 'sm:px-3') : cx('px-3', fill && 'grow', dense && 'roomy:px-2'),
+            fill === 'even' ? 'grow basis-0 px-1' : fill && !icons ? 'grow px-1 sm:px-3' : cx('px-3', fill && 'grow'),
             item.divider && 'ml-3 before:absolute before:top-1/2 before:-left-1.5 before:h-4 before:w-px before:-translate-y-1/2 before:bg-line',
             active ? 'text-accent' : cx('text-ink-faint hover:text-ink', icons && 'hover:bg-sunken'),
           ),

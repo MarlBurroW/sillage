@@ -109,25 +109,26 @@ try {
   await dialog.getByRole('tab', { name: 'Calendrier', exact: true }).click()
   // Without valid cadence nothing is submitted: button must indicate it.
   await dialog.getByRole('spinbutton', { name: 'Tous les', exact: true }).fill('0')
-  assert.equal(await dialog.getByRole('button', { name: 'Créer la tâche', exact: true }).isDisabled(), true)
+  const create = dialog.getByRole('button', { name: "Créer l'automatisation", exact: true })
+  assert.equal(await create.isDisabled(), true)
   await dialog.getByRole('radio', { name: 'Cron', exact: true }).click()
-  // The preview sits in the Cadence fieldset; the footer summary repeats it after the agent.
-  await dialog.getByRole('group', { name: 'Cadence', exact: true }).getByText(/À 09:00, uniquement le lundi/).waitFor()
-  await dialog.locator('footer').getByText('Claude Code · À 09:00, uniquement le lundi', { exact: true }).waitFor()
+  // The next runs, and the pattern in words over them; the foot repeats it after the agent.
+  await dialog.getByRole('tabpanel').getByText('À 09:00, uniquement le lundi', { exact: true }).waitFor()
+  await dialog.getByRole('list', { name: 'Prochains passages', exact: true }).waitFor()
+  await dialog.getByRole('status').getByText('Claude Code, à 09:00, uniquement le lundi', { exact: true }).waitFor()
   await dialog.getByRole('radio', { name: 'Intervalle', exact: true }).click()
   await dialog.getByRole('spinbutton', { name: 'Tous les', exact: true }).fill('1')
-  await dialog.getByRole('combobox', { name: 'Unité', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Unité' }).click()
   await page.getByRole('option', { name: 'minutes', exact: true }).click()
   await dialog.getByRole('tab', { name: 'Garde-fous', exact: true }).click()
-  await dialog.getByRole('spinbutton', { name: 'Durée maximale (min)', exact: true }).fill('3')
+  await dialog.getByRole('spinbutton', { name: 'Durée au plus' }).fill('3')
   await dialog.getByRole('tab', { name: 'Calendrier', exact: true }).click()
-  await dialog.getByText(/Prochain tir :/).waitFor()
+  await dialog.getByText(/^Prochain passage /).waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'form-desktop.png') })
-  await dialog.getByRole('button', { name: 'Créer la tâche', exact: true }).click()
+  await create.click()
   await dialog.waitFor({ state: 'hidden' })
 
   const card = page.locator('[data-schedule="Veille de test"]')
-  await card.getByRole('button', { name: 'Veille de test', exact: true }).click()
   await card.getByRole('switch', { checked: true }).waitFor()
   await card.getByText('Toutes les minutes', { exact: true }).waitFor()
   const [created] = await schedules()
@@ -148,22 +149,22 @@ try {
 
   // Column: runs stay out of the session list; the project's view bar counts the task, and
   // its runs are reached from the task's history.
-  const nav = page.locator('aside nav')
+  const nav = page.locator('[data-nav-column]')
   const automations = nav.getByRole('link', { name: 'Automatisations', exact: true })
   await automations.locator('.nav-view-figure').getByText('1', { exact: true }).waitFor()
   assert.equal(await nav.locator(`a[href$="/c/${thread.id}"]`).count(), 0, 'Un tir ne doit pas apparaître dans la liste principale')
-  const threadLink = card.locator(`a[href$="/c/${thread.id}"]`)
 
   const done = await until('le tir se termine', (task) => task.runs.every((entry) => entry.status !== 'running'), 150_000)
   assert.equal(done.runs.find((entry) => entry.id === run1.id).status, 'succeeded', JSON.stringify(done.runs))
-  await card.getByRole('button', { name: /Historique des tirs/ }).click()
-  await card.getByText('terminé', { exact: true }).first().waitFor({ timeout: 30_000 })
+  await card.getByRole('link', { name: /^Veille de test/ }).click()
+  const threadLink = page.locator('[data-run-line=succeeded]').and(page.locator(`a[href$="/c/${thread.id}"], :has(a[href$="/c/${thread.id}"])`))
+  await threadLink.getByText('Terminé', { exact: true }).waitFor({ timeout: 30_000 })
   assert.equal(await threadLink.count(), 1, 'Le tir est rangé sous sa tâche')
   await page.screenshot({ animations: 'disabled', path: join(shots, 'schedule-desktop.png') })
 
   // Thread opens like an ordinary conversation; agent knew it ran autonomously (the injected
   // situation is in English, like every Sillage instruction to the model).
-  await threadLink.click()
+  await page.locator(`main a[href$="/c/${thread.id}"]`).click()
   await page.getByText(/nobody is at the keyboard/).first().waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'run-desktop.png') })
 

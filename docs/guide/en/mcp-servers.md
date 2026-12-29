@@ -29,7 +29,7 @@ agent's context. A project's servers are on in all its conversations.
 
 1. Open {{ui:settings.title > settings.section.mcp}} for a global server, or
    {{ui:project.settings.title > project.section.mcp}} for a project server.
-2. Click {{ui:mcp.create.open}}.
+2. Click {{ui:mcp.create.title}} ({{ui:mcp.create.open}} on a phone).
 3. Give it a {{ui:mcp.name.label}}: letters, digits, hyphens and underscores. The CLI prefixes
    the server's tools with it.
 4. Choose the {{ui:mcp.transport.label}}:

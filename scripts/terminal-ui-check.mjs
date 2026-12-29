@@ -187,17 +187,34 @@ try {
   // Search in the history.
   await page.locator('.xterm-helper-textarea').filter({ visible: true }).first().focus()
   await page.keyboard.press('Control+Shift+F')
-  await page.getByRole('textbox', { name: 'Rechercher dans le terminal' }).fill('hello-term')
+  await page.getByRole('searchbox', { name: 'Rechercher dans le terminal' }).fill('hello-term')
   await page.getByText(/^\d+\/\d+$/).waitFor({ timeout: 5000 })
   await page.screenshot({ path: join(shots, 'desktop-search.png') })
   await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('textbox', { name: 'Rechercher dans le terminal' }).count(), 0)
+  assert.equal(await page.getByRole('searchbox', { name: 'Rechercher dans le terminal' }).count(), 0)
 
   // Text size, per device.
   await page.keyboard.press('Control+Equal')
   assert.equal(await page.evaluate(() => localStorage.getItem('sillage.terminal.fontSize')), '14')
   await page.keyboard.press('Control+Digit0')
   assert.equal(await page.evaluate(() => localStorage.getItem('sillage.terminal.fontSize')), null)
+  // On AZERTY « + » takes Shift, and the key of 0 writes « à ».
+  const keys = await page.context().newCDPSession(page)
+  const typed = async (key, code, modifiers) => {
+    for (const type of ['rawKeyDown', 'keyUp']) await keys.send('Input.dispatchKeyEvent', { type, key, code, modifiers })
+    return page.evaluate(() => localStorage.getItem('sillage.terminal.fontSize'))
+  }
+  assert.equal(await typed('+', 'Equal', 2 | 8), '14')
+  assert.equal(await typed('à', 'Digit0', 2), null)
+  assert.equal(await typed('-', 'Digit6', 2), '12')
+  assert.equal(await typed('0', 'Digit0', 2 | 8), null)
+
+  // Tab and F6 are the shell's: the field says which key leaves it.
+  const field = page.getByRole('textbox', { name: 'Terminal, Maj F6 pour en sortir' }).filter({ visible: true }).first()
+  await field.focus()
+  await page.keyboard.press('Shift+F6')
+  assert.ok(await page.evaluate(() => !document.activeElement?.closest('.xterm')))
+  await field.focus()
 
   // Theme: the terminal follows a switch, with a light background on the light theme.
   // The terminal's background: the first painted colour in its tree (then cursor, scrollbar).

@@ -297,6 +297,15 @@ export function formatListPrice(price: ModelListPrice, locale: string): string {
   return `${format(price.input)} / ${format(price.output)}`
 }
 
+/** The same pair in the currency as the rest of the page writes it, once where it stands last: « 4 / 20 $US », “$4 / $20”. */
+export function formatListRates({ input, output }: Pick<ModelListPrice, 'input' | 'output'>, lang: string): string {
+  const format = (value: number) => new Intl.NumberFormat(lang, { style: 'currency', currency: 'USD', maximumFractionDigits: 2, minimumFractionDigits: 0 })
+    .formatToParts(value)
+  const last = format(output)
+  const words = (parts: Intl.NumberFormatPart[]) => parts.map((part) => part.value).join('')
+  return `${words(last.at(-1)?.type === 'currency' ? format(input).filter(({ type }) => type !== 'currency') : format(input)).trim()} / ${words(last)}`
+}
+
 // --- Presets and copies -------------------------------------------------------------------
 
 /** Rows of a stored preset; a variant that no longer parses keeps its place, flagged. */

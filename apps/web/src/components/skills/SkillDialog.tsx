@@ -1,12 +1,14 @@
-import type { FormEvent, ReactNode } from 'react'
+import { useId, type FormEvent, type ReactNode } from 'react'
 import { skillNameSchema } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
-import { Button, Field } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { FormDialog } from '../settings/SettingsKit'
+import { Button, Field, FieldError, FieldLabel, Input, TextArea } from '../ui'
 import * as Sheet from '../ui/Sheet'
 
 /**
  * Shell for small library forms: create, duplicate, move, and import rename. Match card creation
- * with touch sheets and centered desktop dialogs.
+ * with touch sheets and centered desktop dialogs, where `missing` says what the action waits for.
  */
 export function SkillDialog({
   open,
@@ -15,6 +17,8 @@ export function SkillDialog({
   submitLabel,
   busy,
   canSubmit = true,
+  missing,
+  width,
   hideCancel = false,
   onSubmit,
   children,
@@ -25,11 +29,22 @@ export function SkillDialog({
   submitLabel: string
   busy: boolean
   canSubmit?: boolean
+  missing?: Sheet.Missing | null | false
+  /** Larger screens: `form` unless told. */
+  width?: Sheet.SheetWidth
   hideCancel?: boolean
   onSubmit: () => void
   children: ReactNode
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  if (!phone) return (
+    <FormDialog open={open} onOpenChange={(next) => { if (!next && !busy) onClose() }} title={title} width={width} submitLabel={submitLabel}
+      busy={busy} submitDisabled={!canSubmit} missing={missing} onSubmit={onSubmit} dirty={hideCancel ? false : undefined}
+      footer={hideCancel ? <Button size="sm" type="submit">{submitLabel}</Button> : undefined}>
+      {children}
+    </FormDialog>
+  )
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (canSubmit && !busy) onSubmit()
@@ -55,6 +70,12 @@ export function SkillDialog({
   )
 }
 
+/** What the name still needs, for the foot of a window. */
+export function useNameMissing(name: string): Sheet.Missing | null {
+  const t = useTranslate()
+  return name ? null : { text: t('skills.desk.needsName'), field: 'name' }
+}
+
 /** Field-sized textarea for skill descriptions. */
 export function DescriptionField({
   label,
@@ -69,6 +90,13 @@ export function DescriptionField({
   onChange: (value: string) => void
   disabled?: boolean
 }) {
+  const id = useId()
+  if (!usePhoneLayout()) return (
+    <div>
+      <FieldLabel htmlFor={id} hint={hint}>{label}</FieldLabel>
+      <TextArea id={id} name="description" rows={3} maxLength={1024} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  )
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-sm font-medium text-ink-soft">{label}</span>
@@ -89,6 +117,14 @@ export function DescriptionField({
 export function NameField({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled?: boolean }) {
   const t = useTranslate()
   const invalid = value.length > 0 && !skillNameSchema.safeParse(value).success
+  const id = useId()
+  if (!usePhoneLayout()) return (
+    <div>
+      <FieldLabel htmlFor={id} hint={t('skills.field.name.hint')}>{t('skills.field.name')}</FieldLabel>
+      <Input id={id} name="name" kind="code" className="font-mono pointer-fine:text-13!" value={value} disabled={disabled} invalid={invalid} aria-describedby={invalid ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} />
+      {invalid ? <FieldError id={`${id}-error`}>{t('skills.field.name.invalid')}</FieldError> : null}
+    </div>
+  )
   return (
     <Field
       label={t('skills.field.name')}

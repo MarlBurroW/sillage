@@ -89,19 +89,22 @@ the next, or let an agent move them. Open it from the project's views bar, under
 <span class="ui-path"><span class="ui">Board</span></span>.</p>
 <h2 id="columns" data-alternate="les-colonnes">Columns<a class="anchor" href="#columns" aria-label="Link to this section">#</a></h2>
 <p>A card is always in one of five columns: <span class="ui-path"><span class="ui">To do</span></span>, <span class="ui-path"><span class="ui">In progress</span></span>,
-<span class="ui-path"><span class="ui">To review</span></span>, <span class="ui-path"><span class="ui">Done</span></span> and <span class="ui-path"><span class="ui">Abandoned</span></span>. The last two
-are closed columns, shown by default; <span class="ui-path"><span class="ui">Abandoned</span></span> appears only when it holds cards.
-Once they hold cards, <span class="ui-path"><span class="ui">Closed</span></span> in the board header folds them away and brings them back.
-On a narrow screen the board shows one column at a time, with tabs.</p>
-<p>Move a card by dragging it, or by choosing the column from the menu at the top of its panel. On a
-touch screen, hold the card, then move: over a column's tab, it goes to that column, which opens if
-you wait there, and above the tabs it returns to its place. Held without moving, a card opens a menu
-with <span class="ui-path"><span class="ui">Open card</span></span>, <span class="ui-path"><span class="ui">Select</span></span> and <span class="ui-path"><span class="ui">Move to</span></span>.</p>
+<span class="ui-path"><span class="ui">To review</span></span>, <span class="ui-path"><span class="ui">Done</span></span> and <span class="ui-path"><span class="ui">Abandoned</span></span>.
+<span class="ui-path"><span class="ui">Abandoned</span></span> appears only when it holds cards. <span class="ui-path"><span class="ui">Fold the column</span></span>, at the top of a
+column, leaves a strip with its name and its count; click the strip to open it again. The columns you
+fold stay folded in that project, for you alone, and <span class="ui-path"><span class="ui">Abandoned</span></span> starts folded. A
+folded column still takes a dropped card, and opens by itself when a search finds something in it. On
+a phone the board shows one column at a time, with tabs.</p>
+<p>Move a card by dragging it, or with <span class="ui-path"><span class="ui">Move to</span></span> in its menu (right click). From the
+keyboard, go to the card with the arrows, press <kbd>Space</kbd> to take it, carry it with the arrows
+and press <kbd>Space</kbd> again; <kbd>Esc</kbd> puts it back. On a touch screen, hold the card, then
+move. On a phone, over a column's tab, it goes to that column, which opens if you wait there, and
+above the tabs it returns to its place. Held without moving, a card opens its menu.</p>
 <p>Within a column, <span class="ui-path"><span class="ui">Card order</span></span> chooses the order: <span class="ui-path"><span class="ui">Manual order</span></span> (the order you drag cards into), <span class="ui-path"><span class="ui">Latest arrivals first</span></span> or
 <span class="ui-path"><span class="ui">Oldest arrivals first</span></span>. The choice is yours alone. Reordering inside a column works in the manual
 order; dragging a card to another column works in every order. Dragging is off while a search or a
-filter is active.</p>
-<p>The search box finds cards by number, title or description; <code>#18</code> finds card 18, and on a board
+filter is active. Filters go when you leave the board; the order stays.</p>
+<p>The search box finds cards by number, title, description or tag; <code>#18</code> finds card 18, and on a board
 linked to GitHub, issue 18 too.</p>
 <h2 id="create-and-edit-a-card" data-alternate="creer-et-modifier-une-carte">Create and edit a card<a class="anchor" href="#create-and-edit-a-card" aria-label="Link to this section">#</a></h2>
 <ol>
@@ -112,9 +115,12 @@ add one straight into it.</li>
 between a local card and an issue.</li>
 <li>Click <span class="ui-path"><span class="ui">Create card</span></span>. Files can be added once the card exists.</li>
 </ol>
-<p>Click a card to open it in a panel on the right, with three tabs: <span class="ui-path"><span class="ui">Details</span></span>
+<p>Click a card to open it in the panel beside the board, which stays usable: click another card and it
+takes its place. <kbd>Enter</kbd> does the same from the keyboard, and <kbd>Esc</kbd> closes the panel.
+The card has three tabs: <span class="ui-path"><span class="ui">Details</span></span>
 (description, tags, relations, attachments), <span class="ui-path"><span class="ui">Activity</span></span> (notes) and
-<span class="ui-path"><span class="ui">Sessions</span></span>. Click <span class="ui-path"><span class="ui">Edit card</span></span> to change the title or description,
+<span class="ui-path"><span class="ui">Sessions</span></span>. <span class="ui-path"><span class="ui">Copy link</span></span>, in its <span class="ui-path"><span class="ui">More</span></span> menu, gives an
+address that opens the board with this card. Click <span class="ui-path"><span class="ui">Edit card</span></span> to change the title or description,
 then <span class="ui-path"><span class="ui">Save</span></span> (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). The description is Markdown.
 Write <code>card:12</code> to reference another card: the reference becomes a link, and the target lists the
 card under <span class="ui-path"><span class="ui">Referenced by</span></span>.</p>
@@ -123,7 +129,8 @@ shows it as <code>#12</code>, tinted, with the card's preview on hover; the agen
 you type without picking stays plain text, as it usually means a pull request.</p>
 <p>Notes in the <span class="ui-path"><span class="ui">Activity</span></span> tab hold what the next session cannot rediscover alone: a
 decision, a constraint, a dead end. You and the agents add them with <span class="ui-path"><span class="ui">Add a note</span></span>.
-Attachments take up to 20 MB per file and agents can read them.</p>
+Attachments take up to 20 MB per file and agents can read them: drop files anywhere on the card, or
+paste them.</p>
 <p>Deleting a card keeps its conversations. The project owner can delete any card; other members
 delete the cards they created.</p>
 <aside class="callout callout-note" data-label="Note">
@@ -136,15 +143,15 @@ it applies. A card carries up to eight.</p>
 <li>Open a card and click <span class="ui-path"><span class="ui">Add tags</span></span> (or <span class="ui-path"><span class="ui">Edit tags</span></span>).</li>
 <li>Pick a tag, or type a new name and create it.</li>
 </ol>
-<p>To filter the board, open the tags menu in the toolbar (<span class="ui-path"><span class="ui">Tags</span></span>) and tick one or more
+<p>To filter the board, open <span class="ui-path"><span class="ui">Tags</span></span> beside the search and tick one or more
 tags. <span class="ui-path"><span class="ui">Board tags</span></span> in the same menu opens the catalogue: rename a tag, change its
 colour, merge it into another (<span class="ui-path"><span class="ui">Merge into</span></span>) or delete it. Deleting removes it from
 its cards; the cards stay.</p>
 <p>Agents tag the cards they create or edit. In <span class="ui-path"><span class="ui">Board tags</span></span>, the project owner can switch
 <span class="ui-path"><span class="ui">Agents can create tags</span></span> off: agents then reuse the existing tags only.</p>
 <h2 id="relate-cards-to-each-other" data-alternate="relier-des-cartes-entre-elles">Relate cards to each other<a class="anchor" href="#relate-cards-to-each-other" aria-label="Link to this section">#</a></h2>
-<p>Relations say how two cards depend on each other. Open a card, go to the
-<span class="ui-path"><span class="ui">Relations</span></span> section of <span class="ui-path"><span class="ui">Details</span></span>, click <span class="ui-path"><span class="ui">Add a relation</span></span>,
+<p>Relations say how two cards depend on each other. Open a card, go to
+<span class="ui-path"><span class="ui">Relations</span></span> in <span class="ui-path"><span class="ui">Details</span></span>, click <span class="ui-path"><span class="ui">Add a relation</span></span>,
 choose the kind, find the other card by number or title and click <span class="ui-path"><span class="ui">Add relation</span></span>.</p>
 <p>The kinds are: <span class="ui-path"><span class="ui">Blocks</span></span> and <span class="ui-path"><span class="ui">Is blocked by</span></span>,
 <span class="ui-path"><span class="ui">Is related to</span></span>, <span class="ui-path"><span class="ui">Is a duplicate of</span></span> and
@@ -154,7 +161,7 @@ choose the kind, find the other card by number or title and click <span class="u
 direction. Relations are informational: they stay in Sillage, even for cards that come from GitHub
 issues, and they block nothing.</p>
 <h2 id="link-github-pull-requests" data-alternate="lier-des-pull-requests-github">Link GitHub pull requests<a class="anchor" href="#link-github-pull-requests" aria-label="Link to this section">#</a></h2>
-<p>When the project's repository is on GitHub, a card also has a <span class="ui-path"><span class="ui">Pull requests</span></span> section. <span class="ui-path"><span class="ui">Link a pull request</span></span> ties an open one to the card and shows its state. See <a href="review-pull-requests.html">Review GitHub pull requests</a>.</p>
+<p>When the project's repository is on GitHub, a card also has a <span class="ui-path"><span class="ui">Pull requests</span></span> line. <span class="ui-path"><span class="ui">Link a pull request</span></span> ties an open one to the card and shows its state. See <a href="review-pull-requests.html">Review GitHub pull requests</a>.</p>
 <h2 id="show-a-repository-s-github-issues" data-alternate="afficher-les-issues-github-d-un-depot">Show a repository's GitHub issues<a class="anchor" href="#show-a-repository-s-github-issues" aria-label="Link to this section">#</a></h2>
 <p>You can link the board to one GitHub repository. Its issues then appear as cards next to your local
 cards; comments arrive in each card's thread, and moving a card updates its issue.</p>
@@ -175,8 +182,8 @@ here, by you or an agent, becomes an issue).</li>
 only knows open and closed. <span class="ui-path"><span class="ui">Done</span></span> closes the issue, <span class="ui-path"><span class="ui">Abandoned</span></span>
 closes it as not planned.</p>
 <p>Once linked, a filter (<span class="ui-path"><span class="ui">Card origin</span></span>) shows <span class="ui-path"><span class="ui">All</span></span>,
-<span class="ui-path"><span class="ui">Local</span></span> or <span class="ui-path"><span class="ui">GitHub</span></span> cards. Click the repository
-button in the header to open the dialog again, <span class="ui-path"><span class="ui">Sync now</span></span>, or (the owner)
+<span class="ui-path"><span class="ui">Local</span></span> or <span class="ui-path"><span class="ui">GitHub</span></span> cards. Click the name of the repository
+above the board to open the window again, <span class="ui-path"><span class="ui">Sync now</span></span>, or (the owner)
 <span class="ui-path"><span class="ui">Unlink</span></span>. Unlinking changes nothing on GitHub: GitHub cards without sessions, files
 or local notes leave the board, the others stay as local cards, and
 <span class="ui-path"><span class="ui ui-long">Keep every GitHub card, as local cards</span></span> keeps them all.</p>
@@ -188,10 +195,11 @@ issue-backed card can also be posted as a comment on the issue, public if the re
 sessions; it is covered in <a href="webhooks-and-issues.html">webhooks and issues</a>.</p>
 <h2 id="start-a-session-from-a-card" data-alternate="lancer-une-session-depuis-une-carte">Start a session from a card<a class="anchor" href="#start-a-session-from-a-card" aria-label="Link to this section">#</a></h2>
 <ol>
-<li>Click the play button on a card (or <span class="ui-path"><span class="ui">Start a session</span></span> / <span class="ui-path"><span class="ui">New session</span></span> in the
-card's panel). Closed columns offer it in the panel only.</li>
+<li>Click the play button of a card, which shows when you point at it (or <span class="ui-path"><span class="ui">Start a session</span></span> /
+<span class="ui-path"><span class="ui">New session</span></span> at the foot of the open card). <span class="ui-path"><span class="ui">Done</span></span> and
+<span class="ui-path"><span class="ui">Abandoned</span></span> offer it on the open card only.</li>
 <li>Choose the <span class="ui-path"><span class="ui">CLI</span></span> (when several are installed), then the model and effort. The
-panel reopens on your last choices.</li>
+window reopens on your last choices.</li>
 <li>In a Git project, choose the <span class="ui-path"><span class="ui">Working directory</span></span>: <span class="ui-path"><span class="ui">Card's worktree</span></span> (the default: one
 <a href="worktrees.html">worktree</a> per card, so parallel sessions do not share a directory; a card that
 already has one resumes it) or <span class="ui-path"><span class="ui">Project directory</span></span>.</li>
@@ -207,7 +215,8 @@ and mentions. Once a card has sessions, <span class="ui-path"><span class="ui">R
 <kbd>Shift</kbd>-click them), then <span class="ui-path"><span class="ui">Start</span></span>. Each card gets its own session; one
 refusal does not stop the others, and the failures are listed.</p>
 <p>A card shows when a session is working on it, how many sessions and linked cards it has, and the state
-of the worktrees they use. Save pending edits first: the launch button waits for them.</p>
+of the worktrees they use. While you edit its text, <span class="ui-path"><span class="ui">Save</span></span> takes the place of the
+launch buttons.</p>
 <h2 id="attach-a-session-to-a-card" data-alternate="rattacher-une-session-a-une-carte">Attach a session to a card<a class="anchor" href="#attach-a-session-to-a-card" aria-label="Link to this section">#</a></h2>
 <p>Sessions started from a card are attached to it. For any other session of the project, open the
 conversation and use the card button in its header: <span class="ui-path"><span class="ui">Link to a card</span></span>. Search by number,
@@ -217,9 +226,10 @@ their board tools, and, within the project, edit cards, leave notes, create card
 reopen linked issues; the project owner can turn this tool family off, see
 <a href="agent-tools.html">agent tools</a>.</p>
 <h2 id="see-the-card-beside-the-conversation" data-alternate="voir-la-carte-a-cote-de-la-conversation">See the card beside the conversation<a class="anchor" href="#see-the-card-beside-the-conversation" aria-label="Link to this section">#</a></h2>
-<p>An attached session shows the card's number and title in its header, and the
-<span class="ui-path"><span class="ui">Card</span></span> tab of the side panel holds the full card: edit it, add notes, change its
-column. The card button in the header shows or hides it, and <span class="ui-path"><span class="ui">Change</span></span> swaps it for another card.</p>
+<p>An attached session shows the card's number and title in its header, and
+<span class="ui-path"><span class="ui">Card</span></span> in the side panel holds the full card: edit it, add notes, change its
+column. The card button in the header shows or hides it. To swap it for another card, use
+<span class="ui-path"><span class="ui">Change the card</span></span> in the card's <span class="ui-path"><span class="ui">More</span></span> menu (<span class="ui-path"><span class="ui">Change</span></span> on a phone).</p>
         </div>
         <footer class="guide-footer">
           <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Related</h2><div class="guide-related-list"><a href="topics.html"><strong>Group sessions and cards under topics</strong><span>Sort a project's sessions and cards by subject, with a name and a colour, and filter the board on one topic.</span></a><a href="worktrees.html"><strong>Work in parallel with worktrees</strong><span>Give each conversation its own folder and branch so several agents can work on one repository at once, see what remains to merge, and clean up what is delivered.</span></a><a href="coordinate-sessions.html"><strong>Make sessions work together</strong><span>Let one session message another, wait for it to finish, delegate work to a new session, and reach your other projects.</span></a><a href="webhooks-and-issues.html"><strong>Start work from outside events</strong><span>Start a session when a service calls a webhook or when a GitHub issue arrives, and let unattended agents leave you a question to answer later.</span></a><a href="secrets-and-git.html"><strong>Store secrets and give agents Git access</strong><span>Keep tokens in Sillage's encrypted store, reference them from MCP servers, and let your agents' own git and gh commands use your GitHub token.</span></a><a href="agent-tools.html"><strong>Choose the tools Sillage gives your agents</strong><span>Turn Sillage's tool families on or off for the whole instance and for each project, and know which tools are always on.</span></a></div></section>

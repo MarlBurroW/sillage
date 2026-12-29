@@ -27,6 +27,9 @@ export const MOCKUP_CDN_HOSTS = [
   'https://fonts.gstatic.com',
 ] as const
 
+/** Height of a frame before its page has said its own, close to a single button's. */
+export const MOCKUP_FIRST_HEIGHT = 132
+
 /**
  * Version a frame shows: the copy taken with its message, the file as it is now (no copy: the
  * message is still being written, or the file lives outside the conversation's folders), or none.

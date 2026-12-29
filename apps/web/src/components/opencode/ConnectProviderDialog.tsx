@@ -1,9 +1,10 @@
 import { Check, ChevronLeft, Copy, ExternalLink, LoaderCircle, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { OpencodeAttemptDto, OpencodeMethodDto, OpencodeProviderDto } from '@sillage/protocol'
-import { ApiRequestError } from '../../lib/api'
+import { refusalOf } from '../../lib/api'
 import { useCopy } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import {
   cancelOpencodeAttempt,
   codeIn,
@@ -17,10 +18,10 @@ import {
   type OpencodeAnswer,
 } from '../../lib/opencode-providers'
 import { FormDialog } from '../settings/SettingsKit'
-import { Badge, Banner, Button, ChoiceList, Field, IconButton, PasswordField, buttonClass, cx } from '../ui'
+import { SignInCode, SignInFailure, SignInPage, SignInWaiting } from '../settings/SignInKit'
+import { Badge, Banner, Button, ChoiceList, CodeBlock, Field, IconButton, PasswordField, PickerDialog, RowCause, buttonClass, cx } from '../ui'
+import * as Sheet from '../ui/Sheet'
 import { ProviderFields } from './ProviderFields'
-
-const errorOf = (error: unknown): string | null => (error instanceof ApiRequestError ? error.message : null)
 
 /** A method's place in its provider's list: methods have no ID of their own when they take a key. */
 const methodKey = (method: OpencodeMethodDto, index: number) => (method.type === 'key' ? `key:${index}` : `${method.type}:${method.id}`)
@@ -30,16 +31,29 @@ const methodKey = (method: OpencodeMethodDto, index: number) => (method.type ===
  * provider, then its method and what the method asks, then, for a sign-in finished elsewhere, the
  * page to open and the wait until OpenCode sees it end.
  */
-export function ConnectProviderDialog({ open, onClose, providers }: { open: boolean; onClose: () => void; providers: OpencodeProviderDto[] }) {
+export function ConnectProviderDialog({ open, onOpenChange, providers, again }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  providers: OpencodeProviderDto[]
+  /** A connection the provider no longer accepts: the window opens on the same way in. */
+  again?: { provider: OpencodeProviderDto; method: OpencodeMethodDto['type']; label: string } | null
+}) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const onClose = () => onOpenChange(false)
+  const [first] = useState(() => {
+    const at = again ? Math.max(0, again.provider.methods.findIndex(({ type }) => type === again.method)) : 0
+    const method = again?.provider.methods[at]
+    return method ? { method, key: methodKey(method, at) } : null
+  })
   const connect = useConnectOpencodeProvider()
   const begin = useBeginOpencodeAttempt()
   const [query, setQuery] = useState('')
-  const [chosen, setChosen] = useState<string | null>(null)
-  const [methodId, setMethodId] = useState<string | null>(null)
-  const [answer, setAnswer] = useState<OpencodeAnswer>({})
+  const [chosen, setChosen] = useState<string | null>(again?.provider.id ?? null)
+  const [methodId, setMethodId] = useState<string | null>(first?.key ?? null)
+  const [answer, setAnswer] = useState<OpencodeAnswer>(first && first.method.type !== 'command' ? initialAnswer(first.method.fields) : {})
   const [key, setKey] = useState('')
-  const [label, setLabel] = useState('')
+  const [label, setLabel] = useState(again?.label ?? '')
   const [attempt, setAttempt] = useState<OpencodeAttemptDto | null>(null)
 
   const offered = useMemo(() => {
@@ -104,15 +118,28 @@ export function ConnectProviderDialog({ open, onClose, providers }: { open: bool
       onRetry={() => { begin.reset(); setAttempt(null) }} />
   }
 
+  if (!phone && !provider) return (
+    <PickerDialog open={open} onOpenChange={onOpenChange} title={t('opencodeProviders.connect.title')} search={t('opencodeProviders.provider.search')} value=""
+      groups={[{ choices: offered.map((entry) => ({
+        value: entry.id, label: entry.name, detail: entry.id === entry.name.toLowerCase() ? undefined : entry.id,
+        aside: entry.connections.length > 0 ? t('opencodeProviders.provider.connected') : entry.custom ? t('opencodeProviders.provider.custom') : undefined,
+      })) }]}
+      // The list closes as it is answered: the same window then goes on with the provider.
+      onPick={(id) => { const next = providers.find((entry) => entry.id === id); if (next) { pick(next); onOpenChange(true) } }} />
+  )
+
+  const failure = refusalOf(connect.error) ?? refusalOf(begin.error)
   return (
     <FormDialog
       open={open}
+      onBack={phone || !provider || again ? undefined : reset}
       // Closing forgets what was typed, so the next opening starts clean.
       onOpenChange={(next) => { if (!next) close() }}
       title={provider ? t('opencodeProviders.connect.titleFor', { provider: provider.name }) : t('opencodeProviders.connect.title')}
       submitLabel={provider ? (busy ? t('opencodeProviders.connect.pending') : t(method?.type === 'oauth' || method?.type === 'command' ? 'opencodeProviders.connect.continue' : 'opencodeProviders.connect.action')) : undefined}
       busy={busy}
       submitDisabled={!ready}
+      missing={method?.type === 'key' && !key.trim() ? { text: t('signIn.pasteKey'), field: 'provider-key' } : null}
       onSubmit={provider ? submit : undefined}
     >
       {!provider ? (
@@ -149,10 +176,10 @@ export function ConnectProviderDialog({ open, onClose, providers }: { open: bool
         </div>
       ) : (
         <>
-          <button type="button" onClick={reset} className="-mt-1 flex items-center gap-1 self-start text-sm text-ink-faint hover:text-ink">
+          {phone ? <button type="button" onClick={reset} className="-mt-1 flex items-center gap-1 self-start text-sm text-ink-faint hover:text-ink">
             <ChevronLeft size={14} />
             {t('opencodeProviders.connect.otherProvider')}
-          </button>
+          </button> : null}
           {methods.length > 1 ? (
             <ChoiceList
               label={t('opencodeProviders.method.label')}
@@ -170,7 +197,8 @@ export function ConnectProviderDialog({ open, onClose, providers }: { open: bool
           {method?.type === 'key' ? (
             <PasswordField
               label={t('opencodeProviders.key.labelFor', { provider: provider.name })}
-              hint={t('opencodeProviders.key.hint')}
+              name="provider-key"
+              explain={t('opencodeProviders.key.hint')}
               value={key}
               onChange={(event) => setKey(event.target.value)}
               // Nothing for the browser's password manager to keep.
@@ -179,15 +207,16 @@ export function ConnectProviderDialog({ open, onClose, providers }: { open: bool
               required
             />
           ) : null}
-          {method?.type === 'command' ? <code className="rounded-md bg-sunken px-3 py-2 font-mono text-xs break-all text-ink-soft">{method.command.join(' ')}</code> : null}
+          {method?.type === 'command' && !phone ? <CodeBlock wrap code={method.command.join(' ')} label={t('opencodeProviders.command.label')} />
+            : method?.type === 'command' ? <code className="rounded-md bg-sunken px-3 py-2 font-mono text-xs break-all text-ink-soft">{method.command.join(' ')}</code> : null}
           <Field
             label={t('opencodeProviders.name.label')}
-            hint={t('opencodeProviders.name.hint')}
+            explain={t('opencodeProviders.name.hint')}
             value={label}
             onChange={(event) => setLabel(event.target.value)}
             maxLength={60}
           />
-          {errorOf(connect.error) ?? errorOf(begin.error) ? <Banner>{errorOf(connect.error) ?? errorOf(begin.error)}</Banner> : null}
+          {failure ? phone ? <Banner>{failure}</Banner> : <SignInFailure>{failure}</SignInFailure> : null}
         </>
       )}
     </FormDialog>
@@ -234,6 +263,58 @@ function AttemptDialog({ open, provider, attempt, onDone, onRetry }: {
     onDone()
   }
   const over = state === 'failed' || state === 'expired'
+  const phone = usePhoneLayout()
+
+  if (!phone) {
+    const pastes = !over && attempt.input !== 'none'
+    const refused = refusalOf(complete.error) ?? refusalOf(error)
+    return (
+      <FormDialog
+        open={open}
+        sticky={!over}
+        dirty={false}
+        onOpenChange={(next) => { if (!next) leave() }}
+        title={t('opencodeProviders.connect.titleFor', { provider: provider.name })}
+        onSubmit={pastes ? () => { if (pasted.trim()) complete.mutate({ attemptId: attempt.id, code: pasted.trim() }) } : undefined}
+        footer={
+          <Sheet.Footer missing={pastes && !pasted.trim() ? { text: t(attempt.input === 'code' ? 'signIn.pasteCode' : 'signIn.pasteAddress'), field: 'provider-paste' } : null}>
+            <Button type="button" size="sm" variant="ghost" onClick={leave}>{t(over ? 'common.close' : 'common.cancel')}</Button>
+            {over ? <Button type="button" size="sm" onClick={onRetry}>{t('opencodeProviders.attempt.retry')}</Button>
+              : pastes ? <Button type="submit" size="sm" busy={complete.isPending} disabled={!pasted.trim()}>{t('opencodeProviders.attempt.submit')}</Button> : null}
+          </Sheet.Footer>
+        }
+      >
+        {over ? <SignInFailure>{state === 'failed' ? status?.message || t('opencodeProviders.attempt.failed') : t('opencodeProviders.attempt.expired')}</SignInFailure> : (
+          <>
+            {/* The provider's terms for this sign-in, in OpenCode's words: read before the page is opened. */}
+            {attempt.notice ? <RowCause tone="info">{attempt.notice}</RowCause> : null}
+            {code ? <SignInCode text={t('signIn.device.text')} code={code} url={attempt.url} open={t('opencodeProviders.attempt.open')} /> : (
+              <>
+                {/* OpenCode's own words when they carry no code: they say what the page will ask. */}
+                <p>{attempt.instructions ?? t('opencodeProviders.attempt.command')}</p>
+                {attempt.url ? <span className="flex"><SignInPage first href={attempt.url}>{t('opencodeProviders.attempt.open')}</SignInPage></span> : null}
+              </>
+            )}
+            {pastes ? (
+              <Field
+                name="provider-paste"
+                label={t(attempt.input === 'code' ? 'opencodeProviders.attempt.code' : 'opencodeProviders.attempt.redirect')}
+                kind="token"
+                explain={attempt.input === 'redirect' ? t('opencodeProviders.attempt.redirect.hint') : undefined}
+                value={pasted}
+                onChange={(event) => setPasted(event.target.value)}
+                placeholder={attempt.input === 'redirect' ? 'http://localhost:…' : undefined}
+              />
+            ) : null}
+            {/* What a running command prints, as it comes. */}
+            {status?.message ? <CodeBlock wrap code={status.message} label={t('signIn.output')} className="max-h-32 overflow-y-auto" /> : null}
+            <SignInWaiting>{t('opencodeProviders.attempt.waiting')}</SignInWaiting>
+            {refused ? <SignInFailure>{refused}</SignInFailure> : null}
+          </>
+        )}
+      </FormDialog>
+    )
+  }
 
   return (
     <FormDialog
@@ -292,7 +373,7 @@ function AttemptDialog({ open, provider, attempt, onDone, onRetry }: {
             <LoaderCircle size={13} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" />
             {t('opencodeProviders.attempt.waiting')}
           </p>
-          {errorOf(complete.error) ?? errorOf(error) ? <Banner>{errorOf(complete.error) ?? errorOf(error)}</Banner> : null}
+          {refusalOf(complete.error) ?? refusalOf(error) ? <Banner>{refusalOf(complete.error) ?? refusalOf(error)}</Banner> : null}
         </>
       )}
     </FormDialog>

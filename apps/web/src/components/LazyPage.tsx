@@ -9,10 +9,14 @@ import { PageFrame } from './PageLoading'
  * then draws at once. Arriving too early for either, one sees its frame rather than nothing.
  */
 
-interface Preloaded { preload: () => void }
+export interface Preloaded { preload: () => void }
 
-/** Pages worth having ready before anyone asks: see `usePagesAtRest`. */
+/** Pages worth having ready before anyone asks, then windows: see `usePagesAtRest`. */
 const usual: (() => Promise<unknown>)[] = []
+const windows: (() => Promise<unknown>)[] = []
+
+/** What stands in for a window on its way: the page under it, as it is. */
+export const Nothing = () => null
 
 // Same constraint as `React.lazy`, whose components accept any props.
 export function lazyPage<T extends ComponentType<any>>(fetch: () => Promise<{ default: T }>, { frame: Frame = PageFrame, ready = false }: {
@@ -20,7 +24,7 @@ export function lazyPage<T extends ComponentType<any>>(fetch: () => Promise<{ de
   frame?: ComponentType
   /** Fetched once the app is at rest, before anyone asks. */
   ready?: boolean
-} = {}): ((props: ComponentProps<T>) => ReactElement) & Preloaded {
+} = {}): ((props: ComponentProps<T>) => ReactElement) & Preloaded & { fetch: () => Promise<unknown> } {
   let loaded: T | null = null
   let loading: Promise<{ default: T }> | null = null
   const load = () => loading ??= fetch().then((module) => {
@@ -40,7 +44,24 @@ export function lazyPage<T extends ComponentType<any>>(fetch: () => Promise<{ de
     return <Suspense fallback={<Frame />}><Content {...props} /></Suspense>
   }
   Page.preload = () => void loadAhead(load)
+  Page.fetch = load
   return Page
+}
+
+/**
+ * A window in a chunk of its own, for what one opens now and then (components/windows.tsx names them
+ * all). It comes at rest, after the pages, and opens at once from then on. Mounted the first time it
+ * opens, it stays, so that it closes as any other; one without `open` is mounted by whoever opens it.
+ */
+export function lazyWindow<T extends ComponentType<any>>(fetch: () => Promise<{ default: T }>) {
+  const Content = lazyPage(fetch, { frame: Nothing })
+  windows.push(Content.fetch)
+  return function Window(props: ComponentProps<T> & { open?: boolean }) {
+    const open = props.open !== false
+    const [met, setMet] = useState(open)
+    if (open && !met) setMet(true)
+    return open || met ? <Content {...props} /> : null
+  }
 }
 
 /** The lazy page a route shows, however wrapped its element is. */
@@ -75,7 +96,7 @@ export function usePagesAtRest(): void {
   useEffect(() => {
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
-    const queue = [...usual]
+    const queue = [...usual, ...windows]
     const inPause = (run: () => void) => {
       if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 5_000 })
       // Safari has none: a short breath between two pages does nearly as well.

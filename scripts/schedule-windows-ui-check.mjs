@@ -101,18 +101,20 @@ try {
   await dialog.getByRole('tab', { name: 'Calendrier', exact: true }).click()
   await dialog.getByRole('radio', { name: 'Plages', exact: true }).click()
 
-  // First rule: five times between 9:00 and 12:00.
-  const first = dialog.getByRole('group', { name: 'Plage 1' })
+  // First rule: five times between 9:00 and 12:00. Alone, it needs no number.
+  const window = (index, scope = dialog) => scope.locator(`[data-window-rule="${index}"]`)
+  const first = window(0)
   await first.getByRole('spinbutton', { name: 'Fois', exact: true }).fill('5')
   await first.getByRole('checkbox', { name: 'Toute la journée' }).uncheck()
   await first.getByLabel('Début', { exact: true }).fill('09:00')
   await first.getByLabel('Fin', { exact: true }).fill('12:00')
-  const preview = dialog.getByText(/Prochaines exécutions \(Europe\/Paris\)/)
+  const preview = dialog.getByRole('list', { name: /^(Prochains passages|Prochaines exécutions \(Europe\/Paris\))$/ })
+  const runs = (scope = preview) => scope.getByRole('listitem').allTextContents()
   await preview.waitFor()
 
   // Second rule: hourly on weekday afternoons, a few minutes either way.
   await dialog.getByRole('button', { name: 'Ajouter une plage', exact: true }).click()
-  const second = dialog.getByRole('group', { name: 'Plage 2' })
+  const second = dialog.getByRole('region', { name: 'Plage 2', exact: true })
   for (const day of ['samedi', 'dimanche']) await second.getByRole('button', { name: day, exact: true }).click()
   await second.getByRole('checkbox', { name: 'Toute la journée' }).uncheck()
   await second.getByLabel('Début', { exact: true }).fill('14:00')
@@ -121,25 +123,26 @@ try {
   await second.getByRole('spinbutton', { name: 'Toutes les (min)', exact: true }).fill('60')
   await second.getByRole('spinbutton', { name: 'Variation ± (min)', exact: true }).fill('10')
   await dialog.getByText('5 fois par jour au hasard, 09:00–12:00 + toutes les heures ± 10 min, 14:00–18:00, en semaine').waitFor()
+  await page.waitForTimeout(300)
   await page.screenshot({ animations: 'disabled', path: join(shots, 'windows-form-desktop.png') })
 
   // A new draw changes the times, not the rules.
-  const drawn = await preview.textContent()
+  const drawn = await runs()
   await dialog.getByRole('button', { name: 'Tirer d’autres horaires', exact: true }).click()
-  await page.waitForFunction((text) => [...document.querySelectorAll('p')].some((p) => p.textContent?.startsWith('Prochaines exécutions') && p.textContent !== text), drawn)
-  const shown = await preview.textContent()
+  const until = async (what, holds) => { for (let tries = 0; tries < 100; tries++) { if (await holds()) return; await page.waitForTimeout(50) } assert.fail(what) }
+  await until('Another draw gives other times', async () => { const now = await runs(); return now.length > 0 && now.join() !== drawn.join() })
+  const shown = await runs()
 
   // A rule that cannot hold blocks creation and says why.
   await first.getByRole('spinbutton', { name: 'Écart min. (min)', exact: true }).fill('60')
   await first.getByText('Trop d’exécutions pour cette plage avec cet écart.').waitFor()
-  assert.equal(await dialog.getByRole('button', { name: 'Créer la tâche', exact: true }).isDisabled(), true)
+  assert.equal(await dialog.getByRole('button', { name: "Créer l'automatisation", exact: true }).isDisabled(), true)
   await first.getByRole('spinbutton', { name: 'Écart min. (min)', exact: true }).fill('')
-  await page.waitForFunction((text) => [...document.querySelectorAll('p')].some((p) => p.textContent === text), shown)
+  await until('The same rules give the same times', async () => (await runs()).join() === shown.join())
 
-  await dialog.getByRole('button', { name: 'Créer la tâche', exact: true }).click()
+  await dialog.getByRole('button', { name: "Créer l'automatisation", exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
   const card = page.locator('[data-schedule="Veille du matin"]')
-  await card.getByRole('button', { name: 'Veille du matin', exact: true }).click()
   await card.getByText('5 fois par jour au hasard, 09:00–12:00 + toutes les heures ± 10 min, 14:00–18:00, en semaine').waitFor()
 
   const task = (await api('/api/schedules')).find((entry) => entry.name === 'Veille du matin')
@@ -150,7 +153,7 @@ try {
   const minutes = parisMinutes(task.nextRunAt)
   assert.ok((minutes >= 540 && minutes < 720) || (minutes >= 830 && minutes < 1090), `next run at ${minutes}`)
   // The daemon armed the first time the form previewed.
-  const firstShown = shown.replace(/^Prochaines exécutions \(Europe\/Paris\) :\s*/, '').split(' · ')[0]
+  const firstShown = shown[0]
   const armed = new Date(task.nextRunAt).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
   assert.equal(firstShown, armed)
 
@@ -160,9 +163,9 @@ try {
   const editor = page.getByRole('dialog')
   await editor.getByRole('tab', { name: 'Calendrier', exact: true }).click()
   assert.equal(await editor.getByRole('radio', { name: 'Plages', exact: true }).getAttribute('aria-checked'), 'true')
-  assert.equal(await editor.getByRole('group', { name: 'Plage 1' }).getByRole('spinbutton', { name: 'Fois', exact: true }).inputValue(), '5')
-  assert.equal(await editor.getByRole('group', { name: 'Plage 2' }).getByRole('button', { name: 'samedi', exact: true }).getAttribute('aria-pressed'), 'false')
-  assert.equal(await editor.getByText(/Prochaines exécutions/).textContent(), shown)
+  assert.equal(await window(0, editor).getByRole('spinbutton', { name: 'Fois', exact: true }).inputValue(), '5')
+  assert.equal(await window(1, editor).getByRole('button', { name: 'samedi', exact: true }).getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(await runs(editor.getByRole('list', { name: /^(Prochains passages|Prochaines exécutions)/ })), shown)
 
   // Phone.
   await page.setViewportSize({ width: 390, height: 844 })

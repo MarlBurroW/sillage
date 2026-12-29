@@ -30,7 +30,9 @@ n’exposent pas l’app.
 2. Clique sur **Créer une clé**. Le même jeton sert à un script et à un client MCP.
 3. Donne-lui un **Nom** : ce qui s’en sert. Le nom s’affiche sur les tâches
    qu’il lance.
-4. Coche les **Actions autorisées**. Toutes sont cochées au départ, sauf la création de
+4. Choisis sa **Durée de vie** : **Jusqu'à révocation**, ou une expiration
+   de 30, 90 ou 365 jours.
+5. Coche les **Actions autorisées**. Toutes sont cochées au départ, sauf la création de
    projets et la portée sans surveillance :
 
    | Portée | Autorise |
@@ -42,21 +44,18 @@ n’exposent pas l’app.
    | **Exécuter sans validation** | Autoriser une configuration sans garde-fous |
    | **Outils de projet** | Les outils de projet : historique, board, mémoire, consignes, worktrees, planification, lancement de sessions, en REST et en MCP |
 
-5. Sous **Projets**, règle **Accès aux projets** sur
+6. Règle **Accès aux projets** sur
    **Tous les projets** (chaque projet que tu vois) ou **Seulement les projets sélectionnés**.
    Un jeton restreint ainsi ne peut pas créer de projets, et atteint moins de choses s’il fuite.
-6. Choisis sa **Durée de vie** : **Jusqu'à révocation**, ou une expiration
-   de 30, 90 ou 365 jours.
-7. Règle ce que les sessions qu’il lance peuvent utiliser : CLI, modèles et effort autorisés, un
-   plafond de budget par session facultatif (Claude seulement, **Budget maximal par session (USD)**), et,
-   sous **Valeurs par défaut des nouvelles sessions**, le CLI, le modèle, l’effort et les
-   **Permissions** utilisés quand le client n’en choisit pas. Les
+7. Sous **CLI, modèles et efforts autorisés**, règle ce que les sessions qu’il lance peuvent utiliser. Les
    [agents ajoutés par un administrateur](added-agents.md) sont à part, sous
    **Autres agents**, et désactivés au départ.
-8. Quand le jeton peut lancer des sessions, ouvre si tu veux **URL de webhook** :
-   l’adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
+8. Quand le jeton peut lancer des sessions, ouvre **Permissions, valeurs par défaut, budget, webhook** pour le reste : le CLI, le
+   modèle, l’effort et les **Permissions** utilisés quand le client n’en choisit
+   pas, un plafond de budget par session facultatif (Claude seulement,
+   **Budget maximal par session (USD)**) et une **URL de webhook**. Cette adresse est appelée quand une tâche se termine, se bloque sur une demande, échoue ou est
    arrêtée, et signée avec un secret affiché à la création.
-9. Clique sur **Créer le jeton** et copie le jeton tout de suite. Seule son empreinte
+9. Clique sur **Créer la clé** (**Créer le jeton** sur un téléphone) et copie le jeton tout de suite. Seule son empreinte
    est conservée : il ne peut pas être affiché de nouveau.
 
 **Modifier les permissions** change les permissions et les valeurs par défaut d’un jeton sans
@@ -109,10 +108,10 @@ C’est l’inverse de [brancher des serveurs MCP](mcp-servers.md) : un agent ai
 comme serveur. Les outils sont filtrés par les portées du jeton et limités à ses projets.
 
 **En HTTP**, pour un client sur une autre machine. Sous
-**Réglages › API et MCP**, **Brancher un client MCP** montre les trois
+**Réglages › API et MCP**, **Brancher un client** (**Brancher un client MCP** sur un téléphone) montre les trois
 réglages dont tout client a besoin : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 `https://<ton-adresse>/api/v1/mcp`, et l’authentification, un en-tête
-`Authorization: Bearer <jeton>`. Pour Claude Code :
+`Authorization: Bearer <jeton>`. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :
 
 ```bash
 claude mcp add --transport http sillage https://<ton-adresse>/api/v1/mcp \

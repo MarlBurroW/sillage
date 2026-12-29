@@ -1,8 +1,10 @@
-import { Play, Upload, Volume2, X } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { Banner, IconButton, Select, Switch, type SelectOption } from '../components/ui'
-import { SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { CheckCheck, FolderOpen, Hand, Play, TriangleAlert, Upload, Volume1, Volume2, X } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { Banner, IconButton, RowCause, Select, Switch, type SelectOption } from '../components/ui'
+import { SettingsGroup, SettingsHeader, SettingsRow, SettingsStack } from '../components/settings/SettingsKit'
+import { Slide } from '../components/settings/Slide'
 import { useTranslate, type MessageKey } from '../lib/i18n'
+import { usePhoneLayout } from '../lib/viewport'
 import {
   SOUND_EVENTS,
   SOUND_PRESETS,
@@ -19,37 +21,43 @@ import {
 /** Sounds of this device. Applied as they change: each choice is tried by ear right away. */
 export function SoundsSettingsPage() {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const prefs = useSoundPrefs()
   const percent = Math.round(prefs.volume * 100)
+  const setVolume = (percent: number) => setSoundPrefs({ volume: percent / 100 })
 
   return (
-    <div className="flex flex-col gap-4">
+    <SettingsStack>
       <SettingsHeader title={t('sounds.title')} description={t('sounds.nav.description')} hint={t('sounds.description')} />
-      <SettingsGroup>
+      <SettingsGroup title={phone ? undefined : t('sounds.group.device')}>
         <SettingsRow icon={<Volume2 size={16} />} title={t('sounds.enabled')} hint={t('sounds.enabled.hint')}>
           <Switch checked={prefs.enabled} onCheckedChange={(enabled) => setSoundPrefs({ enabled })} label={t('sounds.enabled')} />
         </SettingsRow>
-        <SettingsRow title={t('sounds.volume')} status={`${percent} %`}>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={percent}
-            aria-label={t('sounds.volume')}
-            aria-valuetext={`${percent} %`}
-            onChange={(event) => setSoundPrefs({ volume: Number(event.target.value) / 100 })}
-            className="h-9 w-40 accent-[var(--sg-accent)]"
-          />
+        <SettingsRow icon={phone ? undefined : <Volume1 size={16} />} title={t('sounds.volume')} status={phone ? `${percent} %` : undefined} off={!phone && !prefs.enabled}>
+          {phone ? (
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={percent}
+              aria-label={t('sounds.volume')}
+              aria-valuetext={`${percent} %`}
+              onChange={(event) => setVolume(Number(event.target.value))}
+              className="h-9 w-40 accent-[var(--sg-accent)]"
+            />
+          ) : <Slide label={t('sounds.volume')} min={0} max={100} step={5} value={percent} text={`${percent} %`} onChange={setVolume} />}
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup title={t('sounds.events')}>
         {SOUND_EVENTS.map((event) => <EventRow key={event} event={event} />)}
       </SettingsGroup>
-    </div>
+    </SettingsStack>
   )
 }
 
+/** On larger screens, where the cards of the settings have one each: what the event is, at a glance. */
+const EVENT_ICON: Record<SoundEvent, ReactNode> = { done: <CheckCheck size={16} />, attention: <Hand size={16} />, problem: <TriangleAlert size={16} /> }
 const EVENT_LABEL: Record<SoundEvent, MessageKey> = { done: 'sounds.event.done', attention: 'sounds.event.attention', problem: 'sounds.event.problem' }
 const EVENT_HINT: Record<SoundEvent, MessageKey> = { done: 'sounds.event.done.hint', attention: 'sounds.event.attention.hint', problem: 'sounds.event.problem.hint' }
 const PRESET_LABEL: Record<(typeof SOUND_PRESETS)[number], MessageKey> = {
@@ -62,6 +70,7 @@ const PRESET_LABEL: Record<(typeof SOUND_PRESETS)[number], MessageKey> = {
 
 function EventRow({ event }: { event: SoundEvent }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const prefs = useSoundPrefs()
   const custom = useCustomSound(event)
   const file = useRef<HTMLInputElement>(null)
@@ -97,6 +106,34 @@ function EventRow({ event }: { event: SoundEvent }) {
     }
   }
 
+  const picker = (
+    <input
+      ref={file}
+      type="file"
+      accept="audio/*"
+      className="hidden"
+      onChange={(change) => {
+        void upload(change.target.files?.[0])
+        change.target.value = ''
+      }}
+    />
+  )
+
+  if (!phone) return (
+    <SettingsRow icon={EVENT_ICON[event]} title={t(EVENT_LABEL[event])} hint={t(EVENT_HINT[event])} detail={custom?.name} off={!prefs.enabled}
+      below={error ? <RowCause live tone="critical">{error}</RowCause> : undefined}>
+      {picker}
+      {custom ? <>
+        <IconButton size="sm" label={t('sounds.custom.replace')} onClick={() => file.current?.click()}><FolderOpen size={16} /></IconButton>
+        <IconButton size="sm" label={t('sounds.custom.remove', { name: custom.name })} className="mr-1" onClick={() => removeCustomSound(event)}><X size={16} /></IconButton>
+      </> : null}
+      <Select value={choice} onChange={choose} options={options} className="desk-set-field" placeholder={t(EVENT_LABEL[event])} />
+      <IconButton size="sm" label={t('sounds.test')} disabled={choice === 'off'} onClick={() => playSound(event)}>
+        <Play size={16} />
+      </IconButton>
+    </SettingsRow>
+  )
+
   return (
     <>
       <SettingsRow title={t(EVENT_LABEL[event])} hint={t(EVENT_HINT[event])}>
@@ -112,16 +149,7 @@ function EventRow({ event }: { event: SoundEvent }) {
             <X size={15} />
           </IconButton>
         ) : null}
-        <input
-          ref={file}
-          type="file"
-          accept="audio/*"
-          className="hidden"
-          onChange={(change) => {
-            void upload(change.target.files?.[0])
-            change.target.value = ''
-          }}
-        />
+        {picker}
       </SettingsRow>
       {/* A refused file is reported under its own event, inside the same card. */}
       {error ? <li className="px-5 pb-3"><Banner tone="critical">{error}</Banner></li> : null}

@@ -1,0 +1,29 @@
+/*
+ * Lines of a diff one reads, on larger screens (`DiffHunks`): the figures, the sign, the code, the
+ * same as where one remarks on them (remark-lines.css). A phone keeps the sizes of its own sheet.
+ */
+@reference './index.css';
+
+@variant roomy {
+  .diff-lines { font: 0.75rem/1.25rem var(--font-mono); color: var(--sg-ink); }
+  .diff-hunk:has(> .diff-lines) { padding-block: 8px; scrollbar-width: thin; }
+  .diff-hunk:has(> .diff-hunk-head):not([data-top]) { padding-top: 0; }
+  .diff-hunk[data-top] > .diff-hunk-head { display: none; }
+  .diff-hunk:has(> .diff-lines) > .diff-hunk-head { margin-bottom: 8px; padding: 4px 16px; border-bottom: 1px solid var(--sg-line); background: none; font-size: 0.6875rem; line-height: 1rem; }
+  .diff-hunk + .diff-hunk > .diff-hunk-head { border-top: 1px solid var(--sg-line); }
+  .diff-lines tr { background: none; }
+  .diff-lines tr[data-kind='added'] { background: color-mix(in oklch, var(--sg-positive) 13%, transparent); }
+  .diff-lines tr[data-kind='removed'] { background: color-mix(in oklch, var(--sg-critical) 13%, transparent); }
+  /* The inks of the code keep their contrast on a fainter tint. */
+  :root[data-theme='light'] .diff-lines tr[data-kind='added'] { background: color-mix(in oklch, var(--sg-positive) 7%, transparent); }
+  :root[data-theme='light'] .diff-lines tr[data-kind='removed'] { background: color-mix(in oklch, var(--sg-critical) 7%, transparent); }
+  .diff-lines tr[data-picked] { background: color-mix(in oklch, var(--sg-accent-wash) 75%, transparent); }
+  .diff-lines td { border: 0; }
+  .diff-lines td.select-none { min-width: 2rem; padding: 0 8px 0 0; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
+  .diff-lines td.select-none > * { margin-right: -8px; padding: 0 8px 0 4px; }
+  .diff-lines td:last-child { padding: 0 16px 0 0; color: var(--sg-ink); }
+  .diff-lines td:last-child:first-child { padding-left: 12px; }
+  .diff-lines .diff-sign { display: inline-block; width: 1rem; color: var(--sg-ink-faint); }
+  .diff-lines td.diff-cite { padding: 4px 8px; border-block: 1px solid var(--sg-line); }
+  @media (forced-colors: active) { .diff-lines tr[data-picked] { outline: 2px solid Highlight; outline-offset: -2px; } }
+}

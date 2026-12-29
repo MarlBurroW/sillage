@@ -1,9 +1,12 @@
+import { Linter } from 'eslint'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { explain, guardedFiles, increases, lower, readBaseline, readFiles, readSource, type Hit } from '../scales/count.js'
+import { KEPT, REASONS } from '../scales/kept.js'
+import { guardedBy } from '../scales/plugin.js'
 
 /** The kinds found in a source, in order; the file only says which rules read it. */
 const kinds = (source: string, file = 'routes/SamplePage.tsx') => {
@@ -69,6 +72,7 @@ describe('the phone keeps its own', () => {
   test('in a value shared with it, once a larger screen has its own beside', () => {
     assert.deepEqual(kinds('<><p className="text-lg md:text-sm" /><p className={cx("text-lg", wide && "roomy:text-sm")} /><Plus size={15} className="roomy:size-4" /></>'), [])
     assert.deepEqual(kinds('<p className="text-lg roomy:text-2xl" />'), ['size'])
+    assert.deepEqual(kinds('<><p className="disabled:opacity-60 roomy:disabled:opacity-45" /><p className="text-lg roomy:hover:text-sm" /></>'), ['size'])
   })
   test('in the branches only it runs', () => {
     const inside = (body: string) => kinds(`function Sample() { const phone = usePhoneLayout(); const wide = !phone; ${body} }`)
@@ -77,6 +81,8 @@ describe('the phone keeps its own', () => {
     assert.deepEqual(inside(`if (phone && open) return <p className="text-lg" />; return <p className="rounded-2xl" />`), ['radius'])
     assert.deepEqual(inside(`if (!phone) return <p className="text-lg" />; return <p className="rounded-2xl" />`), ['size'])
     assert.deepEqual(inside(`return <Plus size={phone ? 17 : 16} />`), [])
+    assert.deepEqual(inside(`const size = phone ? 17 : 16; return <Plus size={size} />`), [])
+    assert.deepEqual(inside(`const size = phone ? 17 : 15; return <Plus size={size} />`), ['icon'])
   })
   test('in the parts and the components only it draws', () => {
     assert.deepEqual(kinds(`import { BarSearch } from '../components/phone/BarSearch'\nconst a = <BarSearch icon={<Search size={15} />} />`), [])
@@ -133,4 +139,25 @@ describe('the figures of a file', () => {
 test('no file goes further off the scales and the frame', () => {
   const up = increases(readFiles(guardedFiles()), readBaseline())
   assert.equal(up.length, 0, `\n${explain(up)}\n`)
+})
+
+test('the lint says nothing of what is kept, and all of a kind that rose', () => {
+  const linted = (figures: Record<string, Record<string, number>>) => new Linter({ cwd: join(import.meta.dirname, '..') })
+    .verify(`const a = <><Plus size={15} /><p className="text-lg" /></>`, guardedBy(figures), { filename: join(import.meta.dirname, '..', 'src', 'routes', 'SamplePage.tsx') })
+    .map(({ messageId, severity }) => [messageId, severity])
+  assert.deepEqual(linted({ 'routes/SamplePage.tsx': { icon: 1, size: 1 } }), [])
+  assert.deepEqual(linted({ 'routes/SamplePage.tsx': { icon: 1 } }), [['size', 2]])
+  assert.deepEqual(linted({}), [['icon', 2], ['size', 2]])
+})
+
+test('what is kept has its reason, file by file', () => {
+  const baseline = readBaseline()
+  assert.deepEqual(Object.keys(baseline).filter((file) => !KEPT[file]), [], 'say why in scales/kept.js')
+  assert.deepEqual(Object.keys(KEPT).filter((file) => !baseline[file]), [], 'nothing is left there: their lines go from scales/kept.js')
+  for (const [file, counts] of Object.entries(baseline)) {
+    const why = KEPT[file]!
+    const words = typeof why === 'string' ? [why] : Object.values(why)
+    if (typeof why !== 'string') assert.deepEqual(Object.keys(why).sort(), Object.keys(counts).sort(), file)
+    for (const word of words.flatMap((one) => one.split(', '))) assert.ok(REASONS[word], `${file}: « ${word} » is no reason of scales/kept.js`)
+  }
 })

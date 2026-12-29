@@ -2,11 +2,13 @@ import { ChevronRight } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { Link } from 'react-router-dom'
 import { cliSettingsPath, type AcpAgentDto, type AcpAgentState } from '@sillage/protocol'
+import { lastRefusal, useCheckAcpAgent, useUpdateAcpAgent } from '../../lib/acp-agents'
+import { signInPath } from '../../lib/acp-sign-in'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
-import { SettingsGroup } from '../settings/SettingsKit'
-import { Badge, ListGroup, ListRow } from '../ui'
+import { Badge, Button, buttonClass, CutText, ListCard, ListGroup, ListRow, RowCause, Switch, Tag } from '../ui'
+import { checkSentence } from './CheckResult'
 
 const STATES: Record<AcpAgentState, { label: MessageKey; tone: ComponentProps<typeof Badge>['tone'] }> = {
   ready: { label: 'acp.state.ready', tone: 'positive' },
@@ -46,21 +48,38 @@ export function AgentList({ agents }: { agents: readonly AcpAgentDto[] }) {
     </ListGroup>
   )
   return (
-    <SettingsGroup>
-      {agents.map((agent) => (
-        <li key={agent.key}>
-          <Link to={cliSettingsPath(agent.key)} className="flex min-h-14 items-center gap-3 px-5 py-2.5 transition-colors hover:bg-surface-high">
-            <span aria-hidden className="flex size-5 shrink-0 items-center justify-center"><AgentIcon agent={agent.key} size={18} /></span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">{named(agent)}</span>
-              {agent.description ?? agent.vendor
-                ? <span className="line-clamp-2 text-xs break-words text-ink-faint">{agent.description ?? agent.vendor}</span>
-                : <span className="truncate font-mono text-xs text-ink-faint">{command(agent)}</span>}
-            </span>
-            <ChevronRight size={16} className="shrink-0 text-ink-faint" />
-          </Link>
-        </li>
-      ))}
-    </SettingsGroup>
+    <ListCard aria-label={t('acp.list.added')}>
+      {agents.map((agent) => <DeskAgentRow key={agent.key} agent={agent} command={command(agent)} />)}
+    </ListCard>
+  )
+}
+
+const FAILED = new Set<AcpAgentState>(['not_found', 'check_failed'])
+
+/** On larger screens: what it is, or why it does not work, then what can be done without opening its page. */
+function DeskAgentRow({ agent, command }: { agent: AcpAgentDto; command: string }) {
+  const t = useTranslate()
+  const { key, name, state, handshake, install, update, failure, enabled } = agent
+  const offer = useUpdateAcpAgent(key)
+  const check = useCheckAcpAgent(key)
+  const version = install?.current?.version ?? handshake?.agent?.version
+  const about = agent.description ?? agent.vendor
+  const refusal = lastRefusal(agent)
+  return (
+    <ListRow to={cliSettingsPath(key)} icon={<AgentIcon agent={key} size={16} />} title={name} off={!enabled}
+      tag={<>
+        {version ? <Tag>{version}</Tag> : null}
+        <Tag tone={state === 'ready' ? 'positive' : FAILED.has(state) ? 'critical' : state === 'sign_in_required' || state === 'not_installed' ? 'caution' : undefined}>{check.isPending ? t('acp.check.pending') : t(STATES[state].label)}</Tag>
+        {update ? <Tag tone="accent">{t('cliUpdates.available')}</Tag> : null}
+      </>}
+      detail={FAILED.has(state) && refusal ? <CutText text={[checkSentence(refusal, t), failure?.message].filter(Boolean).join(' ')} className="text-critical" />
+        : about ? <CutText text={about} /> : <CutText text={command} className="font-mono" />}
+      below={offer.error || check.error ? <RowCause live tone="critical">{(offer.error ?? check.error)?.message}</RowCause> : undefined}
+      trailing={<>
+        {!enabled ? null : state === 'sign_in_required' ? <Link to={signInPath(key)} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{t('acp.signIn.action')}</Link>
+          : state === 'unchecked' || FAILED.has(state) ? <Button size="sm" variant="secondary" busy={check.isPending} onClick={() => check.mutate()}>{t('acp.check.action')}</Button> : null}
+        <Switch label={t('acp.offer.label', { agent: name })} checked={enabled} disabled={offer.isPending} onCheckedChange={(next) => offer.mutate({ enabled: next })} />
+        <ChevronRight size={16} aria-hidden className="shrink-0 text-ink-faint" />
+      </>} />
   )
 }

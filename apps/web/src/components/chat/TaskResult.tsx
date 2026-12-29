@@ -5,6 +5,8 @@ import { useTranslate } from '../../lib/i18n'
 import { cx } from '../ui'
 import { Markdown } from './Markdown'
 import { formatDuration } from '../../lib/format'
+import { usePhoneLayout } from '../../lib/viewport'
+import { StepLine, StepTime } from './StepLine'
 
 /**
  * Report from work completed outside a turn. Collapse by default: late thousand-word reports may
@@ -14,7 +16,16 @@ import { formatDuration } from '../../lib/format'
 export function TaskResult({ item }: { item: TaskItem }) {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
+  const phone = usePhoneLayout()
 
+  if (!phone) return (
+    <StepLine name={item.description} className="step-report" detail={t(STATUS_KEYS[item.status])}
+      icon={item.status === 'failed' ? <Waves size={14} aria-hidden="true" className="shrink-0 text-critical" /> : null}
+      end={item.durationMs === null ? null : <StepTime>{formatDuration(item.durationMs)}</StepTime>}
+      open={open} onToggle={() => setOpen(!open)} bodyClassName="step-prose">
+      <Markdown text={item.summary} />
+    </StepLine>
+  )
   return (
     <div className="rounded-md border border-line bg-surface/60">
       <button

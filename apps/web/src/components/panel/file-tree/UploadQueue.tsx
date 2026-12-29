@@ -16,7 +16,7 @@ export function UploadQueue({ scope }: { scope: string }) {
   if (uploads.length === 0) return null
 
   return (
-    <ul className="sticky bottom-0 z-10 mt-auto border-t border-line bg-surface px-2 py-1.5">
+    <ul className="tree-uploads sticky bottom-0 z-10 mt-auto border-t border-line bg-surface px-2 py-1.5">
       {uploads.map((upload) => (
         <li key={upload.id} className="flex flex-col gap-0.5 py-0.5">
           <div className="flex items-baseline gap-1.5 text-[0.6875rem]">

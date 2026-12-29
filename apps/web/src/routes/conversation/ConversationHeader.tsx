@@ -1,207 +1,166 @@
-import { memo } from 'react'
-import { Skeleton } from '../../components/ui/Loading'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, FlaskConical, Maximize2, SquareKanban, X } from 'lucide-react'
+import { CalendarClock, FlaskConical, Folder, FolderKanban, Maximize2, SquareKanban, X } from 'lucide-react'
+import { memo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { benchmarkPath, conversationPath, schedulePath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
+import { ActionsLauncher } from '../../components/actions/ActionsLauncher'
 import { AgentIcon } from '../../components/AgentIcon'
 import { columnLabel } from '../../components/board/columns'
-import { SignalRow } from '../../components/chat/Signals'
-import { WorkspaceLabel } from '../../components/chat/WorkspaceLabel'
-import { NavColumnUnfoldButton } from '../../components/NavColumnUnfoldButton'
-import { PanelToggle } from '../../components/panel/PanelToggle'
-import { Tooltip, TooltipProvider } from '../../components/ui/Tooltip'
-import { IconButton, cx } from '../../components/ui'
+import { MoreItems, PinItems } from '../../components/toolbar/MoreMenu'
+import { ToolbarSettings } from '../../components/windows'
+import { BarPiece, Bone, CutText, MenuItem, PageBar, PageKey, type BarKey } from '../../components/ui'
+import { useActionsSummary } from '../../lib/actions'
 import { agentLabel } from '../../lib/agent-identities'
+import { useBenchmarks } from '../../lib/benchmarks'
+import { useConcentration, useConcentrationFocus } from '../../lib/concentration'
+import { formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import type { Signal, SignalKind } from '../../lib/signals'
-import { ConversationToolbar } from './ConversationToolbar'
-import type { ConversationDialogState } from './use-conversation-dialogs'
-
-/** Header-retained states indicating that displayed content is no longer current. */
-const HEADER_SIGNALS = new Set<SignalKind>(['error', 'interrupted', 'offline'])
+import { setPanelOpen, setPanelTab } from '../../lib/panel'
+import { useSchedules } from '../../lib/schedules'
+import { shortcutKeys } from '../../lib/shortcuts'
+import { setPinned, splitToolbar, useConversationToolbar } from '../../lib/toolbars'
+import { TOOL_ICONS, useConversationTools, type ConversationTool, type ConversationToolsProps } from './use-conversation-tools'
+import { useWorktreeKeys } from './use-worktree-keys'
 
 /**
- * The conversation's title row: agent, project, branch and card, then the toolbar and panel toggle.
+ * The conversation's bar: whose it is and where it works, then what applies to it now, the buttons
+ * the account pinned, and « More » with the rest. Which tools exist depends on the conversation;
+ * where they stand depends on the account (`useConversationToolbar`) and on the room there is.
  * Memoized, as the composer is: the page renders at each beat of a streamed reply.
  */
-export const ConversationHeader = memo(function ConversationHeader({
-  conversationId,
-  conversation,
-  project,
-  worktree,
-  worktreesLoaded,
-  projectPending,
-  signals,
-  concentration,
-  isOwner,
-  canCompact,
-  compactBusy,
-  canMove,
-  canAskAside,
-  idle,
-  cardShown,
-  showCard,
-  compact,
-  panelReplaced,
-  dialogs,
-  onClose,
-}: {
-  conversationId: string
-  conversation: ConversationDto
+export const ConversationHeader = memo(function ConversationHeader({ project, projectPending, worktree, canClean, linked, onFind, onClose, ...tools }: Omit<ConversationToolsProps, 'windowed'> & {
   project: ProjectDto | undefined
-  worktree: WorktreeDto | undefined
-  worktreesLoaded: boolean
   projectPending: boolean
-  signals: Signal[]
-  concentration: boolean
-  isOwner: boolean
-  canCompact: boolean
-  compactBusy: boolean
-  canMove: boolean
-  /** The CLI answers side questions and the viewer owns the session, whose quota they spend. */
-  canAskAside: boolean
-  /** No turn is open: compaction is offered only then. */
-  idle: boolean
-  cardShown: boolean
-  showCard: () => void
-  compact: () => Promise<void>
-  /** The docked panel already shows its own toggle in this spot. */
-  panelReplaced: boolean
-  dialogs: ConversationDialogState
+  worktree: WorktreeDto | undefined
+  /** May clean this project's worktrees. */
+  canClean: boolean
+  /** Project sessions a discussion led to. */
+  linked: ConversationDto[]
+  /** Opens the search, or closes it where the reading was. */
+  onFind: () => void
   /** Present when the conversation is a window over another page: it can be closed, or opened as a page. */
   onClose?: () => void
 }) {
   const t = useTranslate()
+  const navigate = useNavigate()
+  const windowed = Boolean(onClose)
+  const { conversation, showCard } = tools
+  const { projectId, card } = conversation
+  const focused = useConcentration() && !windowed
+  useConcentrationFocus(focused)
+  const { items, save } = useConversationToolbar()
+  const [customizing, setCustomizing] = useState(false)
+  const entries = useConversationTools({ ...tools, windowed })
+  const actions = useActionsSummary(projectId ?? '')
+  const tree = useWorktreeKeys(conversation, { project, worktree, canClean })
+
+  const key = (entry: ConversationTool): BarKey => {
+    const plain: BarKey = {
+      id: entry.key, icon: entry.icon, label: entry.name ?? entry.label, disabled: entry.disabled, onSelect: entry.run, pinned: true, afterClose: entry.afterClose,
+      contextMenu: <PinItems onUnpin={() => save(setPinned(items, entry.key, false))} onCustomize={() => setCustomizing(true)} />,
+    }
+    switch (entry.key) {
+      case 'find': return { ...plain, pressed: tools.dialogs.findOpen, onSelect: onFind, shortcut: shortcutKeys('find') }
+      case 'side-question': case 'card': return { ...plain, pressed: entry.pressed }
+      case 'concentration': return { ...plain, data: { 'data-concentration-toggle': '' } }
+      case 'actions': return {
+        ...plain, icon: TOOL_ICONS.actions, label: t('actions.launcher.label'),
+        count: actions.running || undefined, tone: actions.proposed ? 'caution' : actions.running > 0 ? 'positive' : undefined,
+        state: [actions.running > 0 ? t('actions.badge.running') : null, actions.proposed ? t('actions.badge.proposed') : null].filter(Boolean).join(', ') || undefined,
+        wrap: (trigger) => <ActionsLauncher projectId={projectId!} conversationId={conversation.id} trigger={trigger} />,
+      }
+    }
+    return plain
+  }
+
+  const { shown, more } = splitToolbar(items, (entry) => entries.has(entry))
+  const inside = more.map((entry) => entries.get(entry)!)
+  const signals = inside.flatMap((entry) => (entry.indicatorLabel ? [entry.indicatorLabel] : []))
+  const place = conversation.projectId ? project?.name : t(conversation.benchmarkId ? 'benchmark.runOf' : conversation.scheduleId ? 'schedule.runOf' : 'discussions.personal')
+  const linkedKey: BarKey = {
+    id: 'linked', icon: <FolderKanban size={18} />, label: t('discussions.project.linked'), count: linked.length,
+    menu: linked.map((entry) => <MenuItem key={entry.id} icon={<AgentIcon agent={entry.agent} size={16} />} onSelect={() => void navigate(conversationPath(entry))}>{entry.title}</MenuItem>),
+  }
+  const exit = entries.get('concentration')
 
   return (
-    <header
-      data-window-top
-      className={cx(
-        'surface sticky top-0 z-10 flex shrink-0 flex-wrap items-center gap-1.5',
-        // `py-1` around 44px controls gives the panel header's height: the two rules meet
-        // when the panel is docked, and the two panel toggles share one spot.
-        'border-b border-line px-2 py-1 @min-[44rem]/thread:gap-3 @min-[44rem]/thread:px-4',
-        // Held sideways, a phone's keyboard leaves room for the thread and the field alone. While one
-        // searches the thread on a phone, the search takes this place.
-        'phone:in-data-finding:hidden keyboard-glide sideways:max-h-14 sideways:overflow-hidden sideways:kb:invisible sideways:kb:max-h-0 sideways:kb:border-0 sideways:kb:py-0',
-        // The show-navigation button occupies this corner: without reserved space,
-        // it covers the CLI icon.
-        concentration && 'sg-concentration-header',
-      )}
-    >
-      {/* On a phone the window fills the screen, and the way back takes the menu's corner. */}
-      {onClose ? <IconButton label={t('wall.session.back')} onClick={onClose} className="md:hidden"><ArrowLeft size={20} /></IconButton>
-        : !concentration ? <NavColumnUnfoldButton /> : null}
-      <span
-        role="img"
-        aria-label={agentLabel(conversation.agent)}
-        title={agentLabel(conversation.agent)}
-        className="flex size-8 shrink-0 items-center justify-center"
-      >
-        <AgentIcon agent={conversation.agent} size={20} />
-      </span>
-
-      <div className="sg-conversation-heading min-w-0 flex-1">
-        {/* Preserve project width; truncate the branch first. */}
-        <div className="flex min-w-0 items-center gap-1.5 text-xs text-ink-soft">
-          {conversation.projectId ? <>
-          <Link
-            to={`/p/${conversation.projectId}`}
-            className="max-w-[60%] shrink-0 truncate rounded-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            {projectPending ? <span role="status" aria-label={t('project.loading')}><Skeleton className="h-3 w-24" /></span> : project?.name ?? t('shell.project.settings')}
-          </Link>
-          {/* A worktree has a bar of its own below, and takes this place while that bar is folded. */}
-          <span className={conversation.worktreeId ? 'hidden min-w-0 cramped:flex sideways:flex' : 'contents'}>
-            <WorkspaceLabel
-              worktreeId={conversation.worktreeId}
-              worktree={worktree}
-              worktreesLoaded={worktreesLoaded}
-              projectGit={project?.git}
-              projectPath={project?.workspacePath}
-            />
-          </span>
-          {/*
-           * The card sits with the project and branch: it names what the session is for.
-           * Opening it in the panel keeps the thread in view, unlike leaving for the board.
-           */}
-          {conversation.card ? (
-            <button
-              type="button"
-              onClick={showCard}
-              title={t('conversation.card.open', { number: conversation.card.number, title: conversation.card.title, column: columnLabel(conversation.card.column) })}
-              className="flex min-w-0 items-center gap-1 rounded-sm text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <SquareKanban size={12} className="shrink-0" />
-              <span className="shrink-0 font-medium">#{conversation.card.number}</span>
-              <span className="min-w-0 truncate">{conversation.card.title}</span>
-            </button>
+    <>
+      <PageBar
+        panel={!focused}
+        within={windowed}
+        data-conversation-toolbar=""
+        data-focus={focused ? '' : undefined}
+        mark={<AgentIcon agent={conversation.agent} size={20} />}
+        title={conversation.title}
+        heading={<CutText text={conversation.title} />}
+        // The logo is drawn, not read: its CLI is told after the title.
+        badge={<span className="sr-only">{agentLabel(conversation.agent)}</span>}
+        belongs={place}
+        context={focused ? undefined : <>
+          {projectId ? (
+            <>
+            <BarPiece to={`/p/${projectId}`}>{projectPending ? <span role="status" aria-label={t('project.loading')} className="inline-flex align-middle"><Bone className="h-3 w-24" /></span> : project?.name ?? t('shell.project.settings')}</BarPiece>
+            {conversation.scheduleId ? <SchedulePlace conversation={conversation} scheduleId={conversation.scheduleId} /> : null}
+            </>
+          ) : conversation.benchmarkId ? <BenchmarkPlace conversation={conversation} benchmarkId={conversation.benchmarkId} />
+            : conversation.scheduleId ? <SchedulePlace conversation={conversation} scheduleId={conversation.scheduleId} />
+            : <>
+              <BarPiece wide>{t('discussions.personal')}</BarPiece>
+              <BarPiece secondary icon={<Folder size={12} />} label={t('discussions.folder.open')} onSelect={() => { setPanelTab('files'); setPanelOpen(true) }}>{t('discussions.folder')}</BarPiece>
+            </>}
+          {tree.context}
+          {/* The card sits with the project and branch: it names what the session is for. The panel
+              shows it beside the thread, where the board would take one away from it. */}
+          {card ? (
+            <BarPiece wide secondary icon={<SquareKanban size={12} />} onSelect={showCard} data-session-card
+              label={t('conversation.card.open', { number: card.number, title: card.title, column: columnLabel(card.column) })}>
+              <span className="font-medium">#{card.number}</span> {card.title}
+            </BarPiece>
           ) : null}
-          </> : conversation.benchmarkId ? (
-            // A run belongs to its benchmark: lead back to the table rather than to Discussions.
-            <Link to={benchmarkPath(conversation.benchmarkId)} className="flex min-w-0 items-center gap-1 text-ink-soft hover:text-ink">
-              <FlaskConical size={12} className="shrink-0" />
-              <span>{t('benchmark.runOf')}</span>
-            </Link>
-          ) : conversation.scheduleId ? (
-            // A personal automation's run, likewise: back to its task, which keeps its history.
-            <Link to={schedulePath({ id: conversation.scheduleId, projectId: null })} className="flex min-w-0 items-center gap-1 text-ink-soft hover:text-ink" data-schedule-run>
-              <CalendarClock size={12} className="shrink-0" />
-              <span>{t('schedule.runOf')}</span>
-            </Link>
-          ) : <span>{t('discussions.personal')}</span>}
-        </div>
-        <p className="truncate text-sm font-medium" title={conversation.title}>{conversation.title}</p>
-
-
-      </div>
-
-      {/*
-       * The header retains only states invalidating the current reading: errors,
-       * interrupted turns or disconnected links. Everything else lives above the composer,
-       * visible alongside the header; repeating it would duplicate it.
-       */}
-      <SignalRow signals={signals.filter((signal) => HEADER_SIGNALS.has(signal.kind))} />
-
-      {/*
-       * Narrow threads keep full touch targets on a separate action row. `order-last` sends
-       * that row below the panel toggle, which stays in the heading's corner.
-       */}
-      <TooltipProvider delayDuration={120}>
-        <ConversationToolbar
-          conversation={conversation}
-          conversationId={conversationId}
-          isOwner={isOwner}
-          canCompact={canCompact}
-          compactBusy={compactBusy}
-          canMove={canMove}
-          canAskAside={canAskAside}
-          idle={idle}
-          cardShown={cardShown}
-          showCard={showCard}
-          compact={compact}
-          dialogs={dialogs}
-          windowed={Boolean(onClose)}
-        />
-        {/*
-         * Outside the scrolling row and last: the far right corner, where the panel opens,
-         * whatever the width. The panel belongs to the conversation and reads this thread's
-         * working directory, including its worktree, not the project's. The negative margins
-         * leave 4px to the edge, as in the panel's header.
-         */}
-        <PanelToggle page replaced={panelReplaced} className={onClose ? 'max-md:-mr-1' : '-mr-1 @min-[44rem]/thread:-mr-3'} />
-        {onClose ? (
-          <div className="flex shrink-0 items-center max-md:hidden md:-mr-1 @min-[44rem]/thread:-mr-3">
-            <Tooltip label={t('wall.session.page')}>
-              <Link to={conversationPath(conversation)} aria-label={t('wall.session.page')}
-                className="inline-flex size-11 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface-high hover:text-ink">
-                <Maximize2 size={17} />
-              </Link>
-            </Tooltip>
-            <IconButton label={t('common.close')} onClick={onClose}><X size={19} /></IconButton>
-          </div>
-        ) : null}
-      </TooltipProvider>
-    </header>
+        </>}
+        // Focus mode keeps its way out, even for an account that has it in « More » or entered it from the palette.
+        keys={focused && exit ? [{ ...key(exit), pressed: true, pinned: false, contextMenu: undefined }]
+          : [...tree.keys, ...(linked.length > 0 ? [linkedKey] : []), ...shown.map((entry) => key(entries.get(entry)!))]}
+        more={focused ? undefined : <>
+          {tree.more}
+          <MoreItems entries={inside} nameOf={(entry) => t(`toolbar.tool.${entry}`)}
+            onPin={(entry) => save(setPinned(items, entry, true))} onCustomize={() => setCustomizing(true)} />
+        </>}
+        moreTone={signals.length > 0 ? 'caution' : undefined}
+        moreState={signals.length > 0 ? t('toolbar.more.signals', { items: signals.join(', ') }) : undefined}
+      >
+        {onClose ? <>
+          <PageKey icon={<Maximize2 size={18} />} label={t('wall.session.page')} to={conversationPath(conversation)} />
+          <PageKey icon={<X size={18} />} label={t('common.close')} onClick={onClose} />
+        </> : null}
+      </PageBar>
+      {tree.windows}
+      <ToolbarSettings open={customizing} onOpenChange={setCustomizing}
+        title={t('toolbar.settings.title.conversation')} fixed={t('toolbar.settings.fixed.conversation')}
+        items={items} describe={(entry) => ({ name: t(`toolbar.tool.${entry}`), icon: TOOL_ICONS[entry] })} save={save} />
+    </>
   )
 })
+
+/** A run belongs to its benchmark: lead back to the table rather than to the discussions. */
+function BenchmarkPlace({ conversation, benchmarkId }: { conversation: ConversationDto; benchmarkId: string }) {
+  const t = useTranslate()
+  const { data } = useBenchmarks()
+  const benchmark = data?.find((entry) => entry.id === benchmarkId)
+  const run = benchmark?.runs.find((entry) => entry.conversationId === conversation.id)
+  const variant = benchmark?.variants.find((entry) => entry.id === run?.variantId)
+  return <>
+    <BarPiece wide to={benchmarkPath(benchmarkId)} icon={<FlaskConical size={12} />} label={t('benchmark.runOf')}>{benchmark?.name ?? t('benchmark.runOf')}</BarPiece>
+    {variant ? <BarPiece secondary>{variant.label}</BarPiece> : null}
+  </>
+}
+
+/** An automation's run, likewise: back to its task, which keeps its history. */
+function SchedulePlace({ conversation, scheduleId }: { conversation: ConversationDto; scheduleId: string }) {
+  const t = useTranslate()
+  const { data } = useSchedules()
+  const task = data?.find((entry) => entry.id === scheduleId)
+  return <>
+    <BarPiece wide to={schedulePath({ id: scheduleId, projectId: conversation.projectId })} icon={<CalendarClock size={12} />} label={t('schedule.runOf')} data-schedule-run>{task?.name ?? t('schedule.runOf')}</BarPiece>
+    <BarPiece secondary>{formatMoment(conversation.createdAt)}</BarPiece>
+  </>
+}

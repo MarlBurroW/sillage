@@ -2,14 +2,23 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 import { resetStorage } from './helpers/storage'
 import {
+  ATTENTION_GROUP,
+  AWAY_GROUP,
+  CONVERSATIONS_GROUP,
+  GENERAL_GROUP,
+  PROJECTS_GROUP,
+  RUNS_GROUP,
+  SESSION_GROUP,
   WEIGHT,
   field,
+  groupByKind,
   kindField,
   paletteUsageBoosts,
   parsePaletteQuery,
   projectField,
   rankPalette,
   recordPaletteUse,
+  restingPalette,
   scopePalette,
   type PaletteItem,
   type PaletteKind,
@@ -124,4 +133,62 @@ test('a damaged usage log costs only the habit ranking', () => {
   assert.equal(paletteUsageBoosts().size, 0)
   localStorage.setItem('sillage.palette.usage', JSON.stringify({ a: { count: 'x', at: 1 }, b: { count: 1, at: 1 } }))
   assert.deepEqual([...paletteUsageBoosts(1).keys()], ['b'])
+})
+
+test('a computer lists the project one works in by kind, and the others by project', () => {
+  const found = rankPalette([
+    item('conversation', 'Forecast cache', 'p1'),
+    item('card', 'Forecast chart', 'p1'),
+    item('file', 'forecast.ts', 'p1'),
+    item('conversation', 'Forecast limits', 'p2'),
+    item('command', 'Forecast settings', null),
+  ], 'forecast', { currentProjectId: 'p1', projectOrder: ['p1', 'p2'] })
+  const groups = groupByKind({ groups: found, fallback: false }, { home: 'p1', projectOrder: ['p1', 'p2'] })
+  const keys = groups.map(({ key }) => key)
+  assert.deepEqual([...keys].sort(), ['cards', 'conversations', 'files', 'general', 'p2'])
+  // Named entities before files, whatever the order they were found in.
+  assert.equal(keys.at(-1), 'files')
+  assert.deepEqual(groups.find(({ key }) => key === 'p2')!.projectId, 'p2')
+})
+
+test('found only elsewhere, results are one list, best first', () => {
+  const groups = rankPalette([item('card', 'Rate limits of the API', 'p2'), item('conversation', 'Rate', 'p3')], 'rate', { currentProjectId: 'p1', projectOrder: ['p1', 'p2', 'p3'] })
+  const [away, ...rest] = groupByKind({ groups, fallback: true }, { home: 'p1', projectOrder: ['p1', 'p2', 'p3'] })
+  assert.equal(rest.length, 0)
+  assert.equal(away!.key, AWAY_GROUP)
+  assert.deepEqual(away!.hits.map((hit) => hit.item.title), ['Rate', 'Rate limits of the API'])
+})
+
+test('with nothing typed, what waits comes first and nothing is there twice', () => {
+  const conversation = (id: string, projectId: string | null, updatedAt: number, extra = {}) => ({ id, projectId, updatedAt, archivedAt: null, scheduleId: null, ...extra }) as unknown as Parameters<typeof restingPalette>[0][number]
+  const row = (id: string, projectId: string | null) => item('conversation', id, projectId, { key: `conversation:${id}` })
+  const conversations = [conversation('open', 'p1', 9), conversation('waits', 'p1', 8), conversation('a', 'p1', 5), conversation('b', 'p2', 7), conversation('run', 'p1', 6, { benchmarkId: 'x' })]
+  const items = [
+    ...conversations.map(({ id, projectId }) => row(id, projectId)),
+    item('command', 'Rename', null, { key: 'command:rename', group: SESSION_GROUP }),
+    item('command', 'Concentration', null, { key: 'command:concentration', group: SESSION_GROUP }),
+    item('action', 'Board', 'p1', { key: 'action:board:p1' }),
+    item('action', 'Start: dev', 'p1', { key: 'run:dev:run' }),
+    item('project', 'One', 'p1', { key: 'project:p1' }),
+    item('project', 'Two', 'p2', { key: 'project:p2' }),
+    item('command', 'Activity', null, { key: 'command:activity' }),
+  ]
+  const at = { homeId: 'p1', currentConversationId: 'open', projectOrder: ['p1', 'p2'], usage: new Map([['command:rename', 5]]), attention: [row('waits', 'p1')] }
+  const names = (scopeId: string | null) => restingPalette(conversations, items, { ...at, scopeId }).map(({ key, hits }) => [key, hits.map((hit) => hit.item.title)])
+  assert.deepEqual(names('p1'), [
+    [ATTENTION_GROUP, ['waits']],
+    [CONVERSATIONS_GROUP, ['a']],
+    // The one command that is a place of its own stands first, whatever the habits.
+    [SESSION_GROUP, ['Concentration', 'Rename']],
+    [RUNS_GROUP, ['Start: dev']],
+    ['p1', ['Board']],
+    [PROJECTS_GROUP, ['Two']],
+  ])
+  assert.deepEqual(names(null), [
+    [ATTENTION_GROUP, ['waits']],
+    [CONVERSATIONS_GROUP, ['b', 'a']],
+    [SESSION_GROUP, ['Concentration', 'Rename']],
+    [PROJECTS_GROUP, ['Two']],
+    [GENERAL_GROUP, ['Activity']],
+  ])
 })

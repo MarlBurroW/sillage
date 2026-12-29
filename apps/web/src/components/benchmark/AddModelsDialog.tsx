@@ -3,13 +3,15 @@ import { useState } from 'react'
 import { defaultConfigFor, shortModelName, type AgentAvailabilityDto, type AgentConfig, type AgentKind } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels } from '../../lib/agents'
-import { formatListPrice, newRowKey, withCatalogModel, type LineupRow } from '../../lib/benchmark-lineup'
+import { formatListPrice, formatListRates, newRowKey, withCatalogModel, type LineupRow } from '../../lib/benchmark-lineup'
 import { locale, useTranslate } from '../../lib/i18n'
 import { matchesModelQuery } from '../../lib/model-search'
 import { formatContextWindow, formatCount } from '../../lib/format'
 import { fieldAttributes } from '../../lib/field-kind'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
-import { Banner, Button, Segmented, cx } from '../ui'
+import { FormDialog } from '../settings/SettingsKit'
+import { Banner, Button, CheckBox, Input, ListBones, PageNotice, Segmented, Tag, Tooltip, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 
 /** Short catalogs read at a glance; past this a search field helps. */
@@ -30,6 +32,7 @@ export function AddModelsDialog({ rows, availability, remaining, defaults, onAdd
   onClose: () => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const installed = (availability ?? []).filter((entry) => entry.installed && entry.enabled).map((entry) => entry.agent)
   // A CLI that is not installed has no catalog to read: start on one that has.
   const [agent, setAgent] = useState<AgentKind>(() => {
@@ -63,6 +66,43 @@ export function AddModelsDialog({ rows, availability, remaining, defaults, onAdd
     }))
   }
 
+  if (!phone) return (
+    <FormDialog open onOpenChange={(open) => { if (!open) onClose() }} width="parts" title={t('benchmark.lineup.addModels.title')} hint={t('benchmark.lineup.addModels.description')} dirty={picked.length > 0} onSubmit={add} submitDisabled={picked.length === 0}
+      submitLabel={picked.length > 1 ? t('benchmark.lineup.addModels.addMany', { count: picked.length }) : t('benchmark.lineup.addModels.add')}>
+      <div className="contents" data-add-models="">
+        {installed.length > 1 ? (
+          <Segmented low wrap label={t('draft.cli.legend')} value={agent} onChange={change}
+            options={installed.map((value) => ({ value, label: agentLabel(value), icon: <AgentIcon agent={value} size={16} />, text: agentLabel(value) }))} />
+        ) : null}
+        {none ? <PageNotice box>{t('benchmark.lineup.addModels.noCli')}</PageNotice> : catalog.isError ? <PageNotice box>{t('composer.catalog.unavailable')}</PageNotice> : <>
+          <Input kind="search" type="search" icon={<Search size={16} />} value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('composer.settings.searchModels')} placeholder={t('composer.settings.searchModels')} autoComplete="off" autoFocus />
+          <div className="bench-models">
+            <div className="bench-models-head"><span aria-hidden="true">{t('benchmark.lineup.addModels.context')}</span><span aria-hidden="true">{t('benchmark.lineup.addModels.price')}</span></div>
+            {catalog.isPending ? <div className="p-5"><ListBones rows={6} label={t('schedule.loading')} /></div> : shown.length === 0 ? (
+              <p className="px-5 py-10 text-center text-13 text-ink-faint">{models.length === 0 ? t('acp.benchmark.noModels', { agent: agentLabel(agent) }) : t('composer.settings.noMatch')}</p>
+            ) : (
+              <ul className="bench-ticks" data-add-models-list="">
+                {shown.map((model) => {
+                  const checked = picked.includes(model.value)
+                  const stuck = !checked && full
+                  const line = (
+                    <CheckBox checked={checked} aria-disabled={stuck || undefined} className={stuck ? 'opacity-45' : undefined} onChange={() => { if (!stuck) toggle(model.value) }}>
+                      <span className="bench-model">
+                        <span className="flex min-w-0 items-center gap-2"><span className="truncate" title={model.hint ?? model.value}>{model.publicName ? shortModelName(model.publicName) : model.displayName}</span>{present.has(model.value) ? <Tag>{t('benchmark.lineup.addModels.present')}</Tag> : null}</span>
+                        <span title={model.contextWindow ? t('composer.model.context', { count: formatCount(model.contextWindow) }) : undefined}>{model.contextWindow ? formatContextWindow(model.contextWindow) : '—'}</span>
+                        <span>{model.listPrice ? formatListRates(model.listPrice, locale()) : t('benchmark.lineup.price.unknown')}</span>
+                      </span>
+                    </CheckBox>
+                  )
+                  return <li key={model.value}>{stuck ? <Tooltip label={t('benchmark.lineup.addModels.full', { count: remaining })}>{line}</Tooltip> : line}</li>
+                })}
+              </ul>
+            )}
+          </div>
+        </>}
+      </div>
+    </FormDialog>
+  )
   return (
     <Sheet.Root open onOpenChange={(open) => { if (!open) onClose() }}>
       <Sheet.Content size="full" width="40rem" dirty={false} className="h-[84dvh]" data-add-models>

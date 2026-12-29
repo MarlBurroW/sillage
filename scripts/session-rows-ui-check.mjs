@@ -120,7 +120,7 @@ try {
         await page.goto(`${base}/settings/apparence`)
         const option = page.locator(`[data-session-rows-option="${preset}"]`)
         await option.click()
-        assert.equal(await option.getAttribute('aria-pressed'), 'true')
+        assert.equal(await option.getAttribute(phone ? 'aria-pressed' : 'aria-checked'), 'true')
         await page.locator(`[data-session-rows-preview] [data-session-rows="${preset}"]`).first().waitFor()
         await expectSettled(async () => (await api('GET', '/api/me/settings')).appearance?.sessionRows === preset)
       }
@@ -153,14 +153,14 @@ try {
           return {
             rows: rows.length,
             preset: rows.every(row => row.dataset.sessionRows === expected),
-            multiline: rows.filter(row => row.classList.contains('sidebar-session-multiline')).length,
+            multiline: rows.filter(row => row.hasAttribute('data-lines')).length,
             overflow: rows.filter(row => row.scrollWidth > row.clientWidth + 1).map(row => row.dataset.sidebarSession),
-            ages: node.querySelectorAll('.sidebar-session-age').length,
+            ages: node.querySelectorAll('.desk-side-age').length,
             heights: rows.map(row => Math.round(row.getBoundingClientRect().height)),
             meta: node.querySelectorAll('.sidebar-session-meta').length,
             excerpts: node.querySelectorAll('.sidebar-session-excerpt').length,
             trees: node.querySelectorAll('.sidebar-session-meta code').length,
-            dots: node.querySelectorAll('.sidebar-session-signals').length,
+            dots: node.querySelectorAll('.desk-side-dot').length,
           }
         }, preset)
         assert.ok(facts.rows >= 4, `${preset}: rows in the column`)
@@ -171,8 +171,8 @@ try {
           assert.equal(facts.ages > 0, preset !== 'minimal', `${preset}: the age shows unless minimal`)
         } else {
           assert.equal(facts.multiline, facts.rows, `${preset}: every row has lines under its title`)
-          // Air inside the row: two lines take about sixty pixels, three about eighty.
-          assert.ok(Math.min(...facts.heights) >= 56, `${preset}: rows keep their air (${facts.heights})`)
+          // Air inside the row: two lines take 52 pixels, as every line of the navigation with a second one.
+          assert.ok(Math.min(...facts.heights) >= 52, `${preset}: rows keep their air (${facts.heights})`)
         }
         if (preset === 'message') assert.ok(facts.excerpts > 0, 'the last message shows')
         if (preset === 'git') assert.ok(facts.trees > 0, 'a worktree session shows its branch')
@@ -186,8 +186,8 @@ try {
         const activity = page.locator('.nav-column:visible')
         await activity.locator('[data-session-rows="complete"]').first().waitFor()
         // Rows can draw before the project list arrives: wait for a mark rather than counting at once.
-        await activity.locator('.sidebar-session-place').first().waitFor().catch(() => {})
-        assert.ok(await activity.locator('.sidebar-session-place').count() > 0, 'Activity rows name their project')
+        await activity.locator('[data-session-project]').first().waitFor().catch(() => {})
+        assert.ok(await activity.locator('[data-session-project]').count() > 0, 'Activity rows name their project')
         await page.screenshot({ path: join(shots, `activity-complete-${tag}.png`) })
       }
 

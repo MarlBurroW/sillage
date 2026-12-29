@@ -40,7 +40,8 @@ function render(agent: AgentKind, conversationId: string | undefined, served?: P
   }
   const pane = createElement(McpPane, { servers: [failed], conversationId, agent })
   const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(TooltipProvider, null, pane)))
-  return html.includes(`aria-label="${translate('panel.mcp.reconnect')}"`)
+  // The computer's button names its server after the verb.
+  return html.includes(`aria-label="${translate('panel.mcp.reconnect')} : docs"`)
 }
 
 test('a failed server offers a reconnect button for Claude and OpenCode, as before', () => {

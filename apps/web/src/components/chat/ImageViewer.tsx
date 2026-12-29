@@ -5,36 +5,17 @@ import { flushSync } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
 import { watchStage, type Stage } from '../../lib/image-stage'
 import { AT_REST, MAX_ZOOM, MIN_ZOOM, type View } from '../../lib/image-view'
+import { lessMotion } from '../../lib/less-motion'
 import { useBackClosesLayers, useOverlayHistory } from '../../lib/overlay-history'
 import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from '../ui/cx'
 
 export interface ViewerImage { src: string; alt: string; width?: number; height?: number }
 
-export function ImageGallery({ images, buttonClassName, maxHeight = 320, className = 'max-h-80 rounded-md border border-line object-contain' }: { images: ViewerImage[]; buttonClassName?: string; maxHeight?: number; className?: string }) {
-  const t = useTranslate()
-  const [selected, setSelected] = useState<number | null>(null)
-  return <>
-    {images.map((image, index) => <button key={index} type="button" className={cx('max-w-full cursor-zoom-in', buttonClassName)} aria-label={t('image.open', { name: image.alt })} onClick={(event) => { event.currentTarget.focus(); setSelected(index) }}>
-      <ImagePreview key={image.src} image={image} className={className} maxHeight={maxHeight} />
-    </button>)}
-    {selected !== null && <ImageViewer images={images} initialIndex={selected} onClose={() => setSelected(null)} />}
-  </>
-}
-
-function ImagePreview({ image, className, maxHeight }: { image: ViewerImage; className: string; maxHeight: number }) {
-  const t = useTranslate()
-  const [failed, setFailed] = useState(false)
-  if (failed) return <span role="alert" className="block p-3 text-xs sg-notice sg-notice-critical">{t('image.loadError')}</span>
-  return <img src={image.src} alt={image.alt} loading="lazy" width={image.width} height={image.height}
-    style={image.width && image.height ? { width: Math.min(image.width, maxHeight * image.width / image.height), height: 'auto', aspectRatio: `${image.width} / ${image.height}` } : image.src.includes('/events/') ? { width: 224, height: 168 } : undefined}
-    className={className} onError={() => setFailed(true)} />
-}
-
 /** How the viewer comes and goes, in step with the picture growing out of its thumbnail. */
 const FLIGHT_MS = 300
 
-interface ViewerProps { images: ViewerImage[]; initialIndex: number; onClose: () => void }
+export interface ViewerProps { images: ViewerImage[]; initialIndex: number; onClose: () => void }
 
 export function ImageViewer(props: ViewerProps) {
   const leave = useRef(() => {})
@@ -77,7 +58,7 @@ function Viewer({ images, initialIndex, onClose, leaveRef }: ViewerProps & { lea
     // Pulled down with no thumbnail to go back to: it goes on the way it was going.
     else if (view && view.y > 0 && view.zoom < 1) stage?.glide({ ...view, y: view.y + window.innerHeight * 0.6 }, { ms: FLIGHT_MS })
     else root.current?.animate({ opacity: [1, 0] }, { duration: 180, fill: 'forwards' })
-    setTimeout(onClose, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : back || (view && view.zoom < 1) ? FLIGHT_MS - 40 : 170)
+    setTimeout(onClose, lessMotion() ? 0 : back || (view && view.zoom < 1) ? FLIGHT_MS - 40 : 170)
   }
   useLayoutEffect(() => {
     latest.current = { images, index, angle, leave }

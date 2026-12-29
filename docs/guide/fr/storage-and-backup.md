@@ -1,5 +1,5 @@
 ---
-source: 8b3a9599b09f
+source: 7ed30e1f31e3
 title: Garder la base légère et sauvegarder ton espace de travail
 nav: Stockage et sauvegardes
 summary: Lis le poids de la base de données, allège ou supprime les conversations archivées, archive automatiquement les inactives, et sauvegarde et restaure tout l’espace de travail.
@@ -19,7 +19,7 @@ Ces deux pages de réglages valent pour toute l’instance : seuls les administr
 
 Ouvre {{ui:settings.title > settings.section.storage}}.
 
-- {{ui:storage.database}} montre la taille du fichier de la base, et le disque qui la contient indique l’espace libre. Le chiffre passe au rouge quand l’espace libre tombe sous la marge que Sillage garde.
+- {{ui:storage.database}} montre la taille du fichier de la base, à côté de l’espace libre du disque qui la contient et du poids des {{ui:storage.archives}} une fois mesuré. Un signe d’alerte s’ajoute à l’espace libre quand il tombe sous la marge que Sillage garde.
 - Clique sur {{ui:storage.measure}} pour voir ce qui remplit la base : {{ui:storage.part.images}}, {{ui:storage.part.raw}}, {{ui:storage.part.tools}} et {{ui:storage.part.events}}. Survole un libellé pour savoir ce qu’il contient. La mesure peut prendre un moment sur une grosse base.
 - {{ui:storage.heaviest}} liste les cinq sessions les plus lourdes, chacune avec un lien vers la conversation.
 
@@ -28,11 +28,11 @@ Ouvre {{ui:settings.title > settings.section.storage}}.
 La page tient une ligne par action, avec la place qu’elle libérerait.
 
 - **{{ui:storage.images}}.** Automatique. Chaque image devient un fichier, gardé une seule fois même si plusieurs sessions l’affichent, et les fils ne changent pas d’aspect. L’opération attend quand le disque manque de place et reprend dès qu’il en reste assez.
-- **{{ui:storage.lighten}}.** Choisis un délai : {{ui:storage.never}}, {{ui:storage.atArchive}}, ou après 30 ou 90 jours. Les sessions archivées gardent leurs messages et le début de chaque résultat d’outil ; les résultats complets et les données brutes du CLI sont retirés. Les diffs exacts et les forks de ces sessions sont perdus. Clique sur {{ui:storage.applyNow}} pour appliquer la règle à ce qui est déjà archivé. Désactivé par défaut.
-- **{{ui:storage.delete}}.** Choisis {{ui:storage.never}}, ou après 90 jours, 180 jours ou un an. Les sessions archivées sont effacées définitivement. Les cartes, les worktrees et les fichiers des projets sont conservés. Désactivé par défaut.
+- **{{ui:storage.lighten}}.** Choisis un délai : {{ui:storage.never}}, {{ui:storage.atArchive}}, ou après 30 ou 90 jours. Les sessions archivées gardent leurs messages et le début de chaque résultat d’outil ; les résultats complets et les données brutes du CLI sont retirés. Les diffs exacts et les forks de ces sessions sont perdus. La ligne dit combien de sessions le prochain passage de nuit touchera ; {{ui:storage.applyNow}} le fait tout de suite, après t’avoir demandé. Désactivé par défaut.
+- **{{ui:storage.delete}}.** Choisis {{ui:storage.never}}, ou après 90 jours, 180 jours ou un an. Les sessions archivées sont effacées définitivement. Quand certaines ont déjà cet âge, Sillage te dit combien et demande avant d’activer la règle. Les cartes, les worktrees et les fichiers des projets sont conservés. Désactivé par défaut.
 - **{{ui:storage.compact}}.** SQLite garde l’espace libéré à l’intérieur de son fichier. Compacter une fois réduit le fichier et passe la base en mode automatique : ensuite, l’espace libéré retourne au disque chaque nuit (les nouvelles installations démarrent dans ce mode). Dans la fenêtre, choisis où Sillage écrit une copie temporaire de la base, qui demande la place de la copie, et quand lancer l’opération : {{ui:storage.compact.whenIdle}} ou {{ui:storage.compact.whenNow}}. Sillage redémarre, copie la base et ne remplace l’original qu’une fois la copie vérifiée. Là où Sillage ne peut pas redémarrer tout seul, comme sur Desktop, le compactage se fait plutôt au prochain lancement. Garde quand même une sauvegarde si tu choisis un emplacement marqué {{ui:storage.compact.memory}} : un arrêt de la machine pendant la copie en aurait besoin.
 
-Sous {{ui:storage.alert.database}} et {{ui:storage.alert.disk}}, choisis quand les administrateurs sont prévenus, une fois par jour au plus : quand la base dépasse une taille, et quand le disque approche de la saturation.
+Sous {{ui:storage.alerts}}, choisis quand les administrateurs sont prévenus, une fois par jour au plus : quand la base dépasse une taille, et quand le disque approche de la saturation.
 
 ## Archiver des conversations
 
@@ -40,9 +40,9 @@ Les conversations archivées quittent les listes principales et gardent leurs li
 
 Sillage peut aussi archiver les conversations inactives pour toute l’instance. Ouvre {{ui:settings.title > settings.section.archiving}} :
 
-1. Règle {{ui:archiving.delay.label}}. La valeur par défaut est de 14 jours ; 0 désactive l’archivage automatique (l’archivage à la main continue de fonctionner).
-2. Choisis {{ui:archiving.schedule.label}} : un préréglage ({{ui:archiving.preset.hourly}}, {{ui:archiving.preset.earlyMorning}}, {{ui:archiving.preset.midday}}, {{ui:archiving.preset.weekly}}) ou une expression cron. Par défaut, tous les jours à 04 h 45. Les prochains passages s’affichent dessous, à l’heure de ton appareil.
-3. Clique sur {{ui:archiving.run.button}} pour lancer un passage tout de suite.
+1. {{ui:archiving.on}} active ou désactive l’archivage automatique (l’archivage à la main fonctionne dans les deux cas). {{ui:archiving.after}} règle le nombre de jours d’inactivité à attendre : 14 par défaut.
+2. Choisis {{ui:archiving.schedule.label}} : un préréglage ({{ui:archiving.preset.hourly}}, {{ui:archiving.preset.earlyMorning}}, {{ui:archiving.preset.midday}}, {{ui:archiving.preset.weekly}}) ou une expression cron. Par défaut, tous les jours à 04 h 45. Le prochain passage s’affiche dessous, à l’heure de ton appareil. Enregistre tes changements.
+3. {{ui:archiving.run.title}} lance un passage tout de suite, avec les mêmes règles.
 
 Une conversation n’est rangée qu’une fois lue jusqu’au bout par son propriétaire, et jamais tant qu’elle est en cours, en attente d’une réponse ou chargée de travail en arrière-plan. Les favorites sont archivées comme les autres conversations et restent listées parmi les favorites dans {{ui:shell.overview.heading}}.
 

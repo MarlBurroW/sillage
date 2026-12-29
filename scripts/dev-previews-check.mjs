@@ -326,9 +326,13 @@ try {
           // Behind « ⋯ » of the page the panel is there.
           await page.locator('[data-panel="workspace"] [data-screen-header]').filter({ visible: true }).last().getByRole('button', { name: 'Plus', exact: true }).click()
           await page.getByRole('menuitem', { name: 'Lien de démo' }).click()
-        } else await page.locator('[data-preview-frame]').locator('xpath=ancestor::*[.//button[@aria-label="Lien de démo"]][1]').getByRole('button', { name: 'Lien de démo' }).click()
-        const dialog = page.locator('[data-preview-share-dialog]')
-        await dialog.getByText(demo.url).waitFor()
+        } else {
+          await page.locator('[data-panel="workspace"]').getByRole('button', { name: 'Plus', exact: true }).click()
+          await page.getByRole('menuitem', { name: 'Lien de démo' }).click()
+        }
+        // Read over the whole window: its button is in the foot, outside what the attribute marks on a large screen.
+        const dialog = name === 'phone' ? page.locator('[data-preview-share-dialog]') : page.getByRole('dialog').filter({ has: page.locator('[data-preview-share-dialog]') })
+        await dialog.getByText(demo.url.replace(/^https?:\/\/|\/$/g, '')).waitFor()
         if (name === 'desktop' && theme === 'light') {
           await dialog.getByRole('button', { name: 'Créer un lien' }).click()
           await page.waitForFunction(() => document.querySelectorAll('[data-preview-share]').length >= 3)
@@ -347,7 +351,8 @@ try {
         await page.getByRole('textbox', { name: 'Domaine', exact: true }).waitFor()
         await page.waitForFunction(() => document.querySelector('input[placeholder="example.com"]')?.value === 'preview.test')
         await page.locator('[data-preview-check="dns"]').waitFor({ timeout: 20000 })
-        await page.getByRole('link', { name: /Mettre en place les aperçus/ }).waitFor()
+        // Its whole name is said by the tooltip of a shorter one on a computer.
+        await page.getByRole('link', { name: /Mettre en place les aperçus/ }).or(page.getByTitle(/Mettre en place les aperçus/)).first().waitFor()
         await page.screenshot({ path: join(shots, `settings-${name}-${theme}.png`) })
         await context.close()
       }
@@ -438,7 +443,8 @@ try {
         // From the Preview tab: it moves on to another server once this one is gone.
         await card('Démo 2').getByRole('button', { name: "Ouvrir l'aperçu" }).click()
         await page.frameLocator('[data-preview-frame]').getByText('Démo 2').waitFor({ timeout: 20000 })
-        const paneStop = page.locator('[data-preview-frame]').locator('xpath=ancestor::*[.//button[@aria-label="Arrêter le serveur"]][1]').getByRole('button', { name: 'Arrêter le serveur' })
+        await page.locator('[data-panel="workspace"]').getByRole('button', { name: 'Plus', exact: true }).click()
+        const paneStop = page.getByRole('menuitem', { name: 'Arrêter le serveur' })
         await page.screenshot({ path: join(shots, `stop-pane-${name}-dark.png`) })
         await paneStop.click()
         await card('Démo 2').waitFor({ state: 'detached', timeout: 10000 })

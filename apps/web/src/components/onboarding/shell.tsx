@@ -293,7 +293,7 @@ export function OnboardingShell({
                           : 'border-line-strong bg-surface',
                   )}
                 >
-                  {step.status === 'done' ? <Check size={13} /> : i + 1}
+                  {step.status === 'done' ? <Check size={13} className="roomy:size-3.5" /> : i + 1}
                 </span>
                 <span className="min-w-0">
                   <span className={cx('block truncate', step.status === 'current' ? 'font-medium' : '')}>{step.title}</span>
@@ -341,18 +341,18 @@ export function OnboardingShell({
           {/* Full-width buttons at corners, where users expect them. */}
           <div className="flex w-full items-center gap-2">
             {first ? null : (
-              <Button variant="secondary" onClick={onBack} disabled={pending} icon={<ArrowLeft size={15} />}>
+              <Button variant="secondary" onClick={onBack} disabled={pending} icon={<ArrowLeft size={15} className="roomy:size-4" />}>
                 <span className="hidden sm:inline">{t('onboarding.shell.back')}</span>
               </Button>
             )}
-            {error ? <span className="min-w-0 truncate text-xs text-critical">{error}</span> : null}
+            {error ? <span role="alert" className="line-clamp-2 min-w-0 text-13 text-critical">{error}</span> : null}
             <span className="flex-1" />
             {laterAllowed && !last ? (
               <Button variant="ghost" onClick={onLater} disabled={pending}>
                 {t('onboarding.shell.later')}
               </Button>
             ) : null}
-            <Button onClick={onNext} disabled={pending || !canContinue} icon={last ? undefined : <ArrowRight size={15} />}>
+            <Button onClick={onNext} disabled={pending || !canContinue} icon={last ? undefined : <ArrowRight size={15} className="roomy:size-4" />}>
               {nextLabel}
             </Button>
           </div>

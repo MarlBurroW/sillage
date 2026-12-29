@@ -195,17 +195,34 @@ const WIDE = { width: 1440, height: 900 }
 async function checkPages(page, base, profile) {
   const shot = (name) => page.screenshot({ path: join(shots, `${profile}-${name}.png`) })
 
-  // Index: the navigation column is the list, the space opens its most recent benchmark.
+  // Index: the list is a page, with no column beside it to fold.
   await page.setViewportSize(WIDE)
   await page.goto(base + '/benchmarks')
-  const links = page.locator('[data-sidebar-benchmarks] a')
-  await page.waitForURL((url) => /^\/benchmarks\/[\w-]+$/.test(url.pathname), { timeout: 10_000 }).catch(async (error) => {
+  const listed = page.locator('[data-benchmarks-list]').getByRole('link')
+  await listed.first().waitFor({ timeout: 10_000 }).catch(async (error) => {
     await shot('failure')
     const api = await page.evaluate(() => fetch('/api/benchmarks').then(async (response) => `${response.status} ${(await response.text()).slice(0, 1500)}`))
     throw new Error(`${error.message}\n${page.url()}\n${api}`)
   })
-  assert.equal(await links.count(), 3)
-  // A folded column leaves a visible way back, first in the page's header.
+  assert.equal(await listed.count(), 3)
+  assert.equal(await page.locator('[data-nav-column], [data-nav-unfold]').count(), 0)
+  await shot('wide-index')
+  // It is searched by name, prompt or variant, and a search with nothing says so.
+  const search = page.getByRole('searchbox', { name: 'Rechercher un benchmark' })
+  await search.fill('webgl')
+  await page.waitForFunction(() => document.querySelectorAll('[data-benchmarks-list] [data-benchmark-line]').length === 1)
+  await search.fill('introuvable')
+  await page.getByText(/introuvable/).waitFor()
+  await shot('wide-filter')
+  await search.press('Escape')
+  await page.waitForFunction(() => document.querySelectorAll('[data-benchmarks-list] [data-benchmark-line]').length === 3)
+  // A line leads to its page, whose first word leads back.
+  await listed.first().click()
+  await page.waitForURL((url) => /^\/benchmarks\/[\w-]+$/.test(url.pathname))
+  await page.locator('[data-benchmark-back]').click()
+  await listed.first().waitFor()
+  // Where there is a column, folding it leaves a visible way back, first in the page's header.
+  await page.goto(base + '/pulls')
   await page.getByRole('button', { name: 'Replier la liste' }).click()
   await page.locator('[data-nav-column]').waitFor({ state: 'detached' })
   await shot('wide-folded')
@@ -214,25 +231,12 @@ async function checkPages(page, base, profile) {
     return first === button
   }), 'the way back leads the header')
   await page.locator('[data-nav-unfold]').click()
-  await page.locator('[data-nav-column="benchmarks"]').waitFor()
+  await page.locator('[data-nav-column]').waitFor()
   assert.equal(await page.locator('[data-nav-unfold]').count(), 0)
-  assert.equal(await links.first().getAttribute('aria-current'), 'page', 'the index opens the first benchmark of the column')
-  assert.equal(await page.getByRole('link', { name: 'Back to benchmarks' }).count() + await page.getByRole('link', { name: 'Retour aux benchmarks' }).count(), 0, 'no way back to a list that no longer exists')
-  await shot('wide-index')
-  // The column filters like the session list: by name, prompt or variant.
-  await page.locator('[data-nav-column="benchmarks"]').getByRole('button', { name: 'Filtrer les benchmarks' }).click()
-  await page.getByRole('searchbox', { name: 'Rechercher un benchmark' }).fill('webgl')
-  assert.equal(await links.count(), 1)
-  await page.getByRole('searchbox', { name: 'Rechercher un benchmark' }).fill('introuvable')
-  await page.locator('[data-nav-column="benchmarks"]').getByText('Aucun benchmark ne correspond.').waitFor()
-  await shot('wide-filter')
-  await page.keyboard.press('Escape')
-  assert.equal(await links.count(), 3)
   // Loaded at phone size: shrinking a wide window leaves the navigation drawer mid-way.
   await page.setViewportSize(PHONE)
   await page.goto(base + '/benchmarks')
   // There is no column there: the index is the list itself, and a benchmark a page one comes back from.
-  const listed = page.locator('[data-benchmarks-list]').getByRole('link')
   await listed.first().waitFor()
   assert.equal(await listed.count(), 3)
   await shot('phone-index')
@@ -245,16 +249,20 @@ async function checkPages(page, base, profile) {
   await page.locator('[data-back]').click()
   await listed.first().waitFor()
 
-  // Detail: the page uses the whole width.
+  // Detail: the page uses the whole width, up to where a table is still read across.
   await page.setViewportSize(WIDE)
-  await page.goto(base + '/benchmarks/cafe')
-  const brief = page.locator('[data-benchmark-brief]')
-  await brief.waitFor()
-  const briefBox = await brief.boundingBox()
+  await page.goto(base + '/benchmarks/cafe?tab=measures')
+  const results = page.locator('[data-benchmark-results]')
+  await results.waitFor()
+  const resultsBox = await results.boundingBox()
   const mainBox = await page.locator('main').last().boundingBox()
-  assert.ok(briefBox.width > mainBox.width - 80, `the detail page is full width (${briefBox.width} of ${mainBox.width})`)
-  await brief.getByRole('button', { expanded: false }).click()
-  await brief.getByRole('button', { expanded: true }).click()
+  assert.ok(resultsBox.width > mainBox.width - 80, `the detail page is full width (${resultsBox.width} of ${mainBox.width})`)
+  // What was asked is one key away, over any tab.
+  await page.locator('[data-benchmark-brief-open]').click()
+  await page.locator('[data-benchmark-brief]').waitFor()
+  await shot('wide-brief-window')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-benchmark-brief]').waitFor({ state: 'detached' })
   await shot('wide-measures')
 
   // Outputs: one card per variant, opened on its main production.
@@ -274,23 +282,24 @@ async function checkPages(page, base, profile) {
   await outputs.frameLocator('iframe[title="index.html"]').first().getByRole('button', { name: 'Réserver une table' }).click()
   await shot('wide-outputs-grid')
 
-  // A desktop width in a narrow card is scaled, not cropped.
-  await outputs.getByRole('radio', { name: 'Ordinateur, 1280 px, réduit pour tenir' }).click()
+  // A desktop width in a narrow card is scaled, not cropped. What is set for all the cards is in the strip.
+  const display = async (name) => { await page.locator('[data-output-display]').click(); await page.getByRole('menuitemcheckbox', { name, exact: true }).click(); await page.keyboard.press('Escape'); await page.getByRole('menu').waitFor({ state: 'detached' }) }
+  await page.getByRole('radio', { name: 'Ordinateur, 1280 px, réduit pour tenir' }).click()
   await page.waitForFunction(() => Number(document.querySelector('[data-output-scale]')?.dataset.outputScale) < 1)
-  await outputs.getByRole('radio', { name: '2 par ligne' }).click()
-  await outputs.getByRole('radio', { name: 'Cartes à la hauteur de la fenêtre' }).click()
+  await display('2 par ligne')
+  await display('Cartes à la hauteur de la fenêtre')
   await shot('wide-outputs-scaled')
 
   // A card can show something else than the others.
-  await cards.first().getByRole('button', { name: 'Choisir ce que montre cette carte' }).click()
-  await page.getByRole('menuitem', { name: /about\.html/ }).click()
+  await cards.first().getByRole('button', { name: /^Choisir ce que montre cette carte/ }).click()
+  await page.getByRole('menuitemradio', { name: /about\.html/ }).click()
   assert.equal(await cards.first().getAttribute('data-output-pick'), 'about.html')
-  await outputs.getByRole('radio', { name: 'Réponses' }).click()
+  await page.getByRole('radio', { name: 'Réponses' }).click()
   await picks(['response', 'response', 'response', 'response'])
-  await outputs.getByRole('radio', { name: 'Productions' }).click()
+  await page.getByRole('radio', { name: 'Productions' }).click()
 
   // One at a time, flipped with the arrows; the choice survives a reload.
-  await outputs.getByRole('radio', { name: 'Une à la fois' }).click()
+  await display('Une à la fois')
   assert.equal(await cards.count(), 1)
   const first = await cards.first().getAttribute('data-output-column')
   await outputs.getByRole('button', { name: 'Variante suivante' }).click()
@@ -301,10 +310,10 @@ async function checkPages(page, base, profile) {
   await page.reload()
   await page.getByRole('tab', { name: 'Productions', exact: true }).click()
   assert.equal(await outputs.getAttribute('data-output-mode'), 'focus')
-  await outputs.getByRole('radio', { name: 'Côte à côte' }).click()
-  await outputs.getByRole('radio', { name: 'Largeur de la carte' }).click()
-  await outputs.getByRole('radio', { name: 'Autant de cartes par ligne que la largeur le permet' }).click()
-  await outputs.getByRole('radio', { name: 'Cartes moyennes' }).click()
+  await display('Auto')
+  assert.equal(await outputs.getAttribute('data-output-mode'), 'grid')
+  await page.getByRole('radio', { name: 'Largeur de la carte' }).click()
+  await display('Cartes moyennes')
 
   // Full screen, with the same switcher.
   await cards.first().getByRole('button', { name: 'Plein écran' }).click()
@@ -317,18 +326,21 @@ async function checkPages(page, base, profile) {
   await page.keyboard.press('Escape')
   await expanded.waitFor({ state: 'detached' })
 
-  // The second run of each variant is one choice away.
-  await outputs.getByRole('radio', { name: 'Run 2', exact: true }).click()
+  // The second run of each variant is one choice away, and one card can keep its own.
+  await display('Run 2')
+  assert.equal(await outputs.getByRole('button', { name: /^Run 2,/, pressed: true }).count(), 4)
+  await cards.first().getByRole('button', { name: /^Run 1,/ }).click()
+  assert.equal(await outputs.getByRole('button', { name: /^Run 2,/, pressed: true }).count(), 3)
   await outputs.locator('iframe[title="index.html"]').first().waitFor()
 
   // Blind review keeps names and measures out of the cards.
-  await page.getByRole('button', { name: /valuer à l’aveugle/ }).click()
-  const blind = page.locator('[data-benchmark-blind]')
-  await blind.waitFor()
-  const headings = await blind.locator('[data-output-column]').evaluateAll((list) => list.map((card) => card.textContent))
+  await page.locator('.desk-bar-keys').getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: /valuer à l’aveugle/ }).click()
+  await page.locator('[data-benchmark-blind]').waitFor()
+  const headings = await outputs.locator('[data-output-column]').evaluateAll((list) => list.map((card) => card.textContent))
   assert.ok(!headings.some((text) => /Opus|Sonnet|GPT/.test(text)), 'blind cards hide the model')
   await shot('wide-outputs-blind')
-  await page.getByRole('button', { name: 'Révéler les variantes', exact: true }).click()
+  await page.locator('[data-benchmark-reveal]').click()
 
   await page.setViewportSize(PHONE)
   await page.reload()
@@ -344,6 +356,7 @@ async function checkSharing(page, context, base, profile, canPublish) {
   const shot = (name) => page.screenshot({ path: join(shots, `${profile}-${name}.png`) })
   await page.goto(base + '/benchmarks/cafe')
   // The prompt's picture shows under it, on a phone too, and opens in the image viewer (card:346).
+  await page.locator('[data-benchmark-brief-open]').click()
   await page.waitForFunction(() => document.querySelector('[data-benchmark-inputs] img')?.naturalWidth > 0)
   // A file that is not a picture goes by name and size, and downloads.
   const file = page.locator('[data-benchmark-input-file]')
@@ -352,10 +365,15 @@ async function checkSharing(page, context, base, profile, canPublish) {
   assert.equal(download.suggestedFilename(), 'horaires.txt')
   await shot('wide-brief')
   await page.locator('[data-benchmark-inputs] button').click()
-  await page.getByRole('dialog').waitFor()
+  const viewer = page.locator('[role=dialog]').filter({ hasNot: page.locator('[data-benchmark-brief]') })
+  await viewer.waitFor()
   await shot('wide-input-viewer')
+  // It closes alone: what was asked is still open under it.
   await page.keyboard.press('Escape')
-  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await viewer.waitFor({ state: 'detached' })
+  assert.equal(await page.locator('[data-benchmark-brief]').count(), 1)
+  await page.keyboard.press('Escape')
+  await page.locator('[data-benchmark-brief]').waitFor({ state: 'detached' })
   await page.setViewportSize(PHONE)
   await page.goto(base + '/benchmarks/cafe')
   await page.waitForFunction(() => document.querySelector('[data-benchmark-inputs] img')?.naturalWidth > 0)
@@ -369,8 +387,10 @@ async function checkSharing(page, context, base, profile, canPublish) {
   await shot('phone-brief')
   await page.setViewportSize(WIDE)
   await page.locator('[data-benchmark-share-open]').click()
-  const dialog = page.locator('[data-benchmark-share]')
-  await dialog.locator('[data-share-runs]').waitFor()
+  // Its keys stand under the form: the window is the one that holds it.
+  const dialog = page.getByRole('dialog').filter({ has: page.locator('[data-benchmark-share]') })
+  await dialog.locator('[data-share-summary]').waitFor()
+  await dialog.getByRole('button', { name: 'Run par run', exact: true }).click()
   // Static pages go live; the unbuilt Vite project and the backend say why they do not.
   assert.deepEqual(
     await dialog.locator('[data-share-run]').evaluateAll((list) => list.map((item) => item.dataset.shareRun)),
@@ -378,12 +398,16 @@ async function checkSharing(page, context, base, profile, canPublish) {
   )
   assert.match(await dialog.locator('[data-share-runs]').innerText(), /étape de build/)
   assert.match(await dialog.locator('[data-share-runs]').innerText(), /serveur qui tourne/)
-  assert.match(await dialog.innerText(), /Ses fichiers l’accompagnent/)
+  await dialog.getByRole('button', { name: 'Afficher le prompt', exact: true }).click()
+  await page.getByText(/Ses fichiers l’accompagnent/).waitFor()
+  await page.keyboard.press('Escape')
   await dialog.getByLabel('Introduction').fill('Quatre modèles, le même brief. Les deux premiers ont livré une page ; regardez laquelle vous préférez.')
   await shot('wide-share')
   await page.setViewportSize(PHONE)
+  await page.waitForTimeout(300)
   await shot('phone-share')
   await page.setViewportSize(WIDE)
+  await dialog.locator('[data-share-summary]').waitFor()
 
   // The archive holds the page whatever the edition.
   const href = await dialog.locator('[data-share-archive]').getAttribute('href')
@@ -398,7 +422,7 @@ async function checkSharing(page, context, base, profile, canPublish) {
   if (!canPublish) {
     // Desktop: no link to create, no tab listing links; the archive is the main action.
     assert.equal(await dialog.getByRole('button', { name: 'Créer un lien public' }).count(), 0)
-    assert.equal(await dialog.getByRole('tab').count(), 0)
+    assert.equal(await dialog.getByRole('radio', { name: /Liens publics/ }).count(), 0)
     await page.keyboard.press('Escape')
     return
   }
@@ -433,13 +457,16 @@ async function checkSharing(page, context, base, profile, canPublish) {
   assert.deepEqual(readerErrors, [])
 
   // Revoking takes the page down.
-  await dialog.getByRole('tab', { name: /Liens publics \(1\)/ }).click()
+  assert.equal(await dialog.getByRole('radio', { name: /Liens publics/ }).getAttribute('aria-checked'), 'true')
+  assert.equal(await dialog.locator('[data-share-link]').count(), 1)
   await page.waitForTimeout(300)
   await shot('wide-share-links')
   if (!process.env.BENCHMARK_HOLD) {
-    await dialog.locator('[data-share-links]').getByRole('button', { name: 'Révoquer le lien' }).click()
-    await page.getByRole('dialog').last().getByRole('button', { name: 'Révoquer le lien' }).click()
-    await dialog.getByRole('tab', { name: /Liens publics \(0\)/ }).waitFor()
+    await dialog.locator('[data-share-revoke]').click()
+    // Asked on the line itself.
+    await dialog.getByText(/La page et les productions copiées sont supprimées/).waitFor()
+    await dialog.getByRole('button', { name: 'Révoquer', exact: true }).click()
+    await dialog.getByText('Aucun lien public pour ce benchmark.').waitFor()
     assert.equal((await shared.goto(url)).status(), 404)
   }
   await reader.close()

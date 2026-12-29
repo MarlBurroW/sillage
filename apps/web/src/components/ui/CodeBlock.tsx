@@ -1,8 +1,6 @@
-import { Check, Copy, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useCopy } from '../../lib/clipboard'
 import { useTranslate } from '../../lib/i18n'
-import { IconButton } from './Button'
+import { CopyKey } from './CopyKey'
 import { cx } from './cx'
 
 /**
@@ -20,14 +18,10 @@ export function CodeBlock({ code, label, wrap = false, className, children }: {
   children?: ReactNode
 }) {
   const t = useTranslate()
-  const { state, copy } = useCopy()
   return (
     <div className={cx('desk-code', className)} data-line={code.includes('\n') || wrap ? undefined : ''}>
       <pre tabIndex={0} aria-label={label} data-selectable="" data-wrap={wrap ? '' : undefined}>{children ?? code}</pre>
-      <IconButton size="sm" label={state === 'copied' ? t('common.copied') : state === 'failed' ? t('common.failed') : t('common.copy')} onClick={() => copy(code)}>
-        {state === 'copied' ? <Check size={16} className="text-positive" /> : state === 'failed' ? <X size={16} className="text-critical" /> : <Copy size={16} />}
-      </IconButton>
-      {state === 'idle' ? null : <span role="status" className="sr-only">{t(state === 'copied' ? 'common.copied' : 'common.failed')}</span>}
+      <CopyKey text={code} label={t('common.copy')} />
     </div>
   )
 }

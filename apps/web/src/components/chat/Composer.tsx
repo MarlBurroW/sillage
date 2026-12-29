@@ -1,10 +1,11 @@
-import { useConcentration } from '../../lib/concentration'
 import { TooltipButton } from '../ui/Tooltip'
-import { ArrowUp, AudioLines, CornerDownLeft, FastForward, Loader2, Mic, Paperclip, Square } from 'lucide-react'
+import { AudioLines, CircleX, Loader2, Mic, Paperclip, Square, TriangleAlert } from 'lucide-react'
 import {
   cloneElement,
+  isValidElement,
   memo,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -40,37 +41,41 @@ import { useComposerDrops, useComposerPrefill, useComposerReferences } from '../
 import { formatCitations, useComposerCitations, type CodeCitation } from '../../lib/code-citations'
 import { useOpenPanelFile } from '../../lib/editor-focus'
 import { CitationTray } from './CitationTray'
-import { ContextMeter } from './ContextMeter'
 import { ComposerInsert, useComposerPlaceholder, type ComposerPrefix } from './ComposerInsert'
 import { discardAttachment, uploadAttachment } from '../../lib/attachments'
 import { useCards, useCardSuggestions } from '../../lib/cards'
 import { mentionPath, useFileSuggestions, type FileMatchDto } from '../../lib/files'
 import { fillSlot, openSlot } from '../../lib/dictation-slot'
 import { useTranslate } from '../../lib/i18n'
-import { MOD } from '../../lib/shortcuts'
+import { modPressed } from '../../lib/keys'
 import { useReachable } from '../../lib/use-reachable'
 import { keepTyping, returnSends, usePhoneLayout } from '../../lib/viewport'
 import { useUpdateComposerLayout, useUserSettings } from '../../lib/user-settings'
 import { matchAgents, matchCommands, matchSkills, type PickerEntry } from '../../lib/composer-tokens'
-import { cx } from '../ui'
+import { Button, cx } from '../ui'
 import { useConnect, useTalk } from '../voice/use-talk'
 import { useFeatures } from '../../lib/features'
 import { useAgentCapabilities } from '../../lib/agents'
 import { AttachmentTray } from './AttachmentTray'
 import { DictationStrip } from './DictationStrip'
+import { ThreadStrip } from './StepLine'
 import { useAgentSettings } from './agent-settings'
 import { useComposerDictation } from './use-composer-dictation'
 import { TokenPicker } from './TokenPicker'
-import { ComposerQuickSettings, ComposerSettingsButton, FixedSettings } from './ComposerSettings'
+import { ComposerLine } from './ComposerLine'
+import type { McpControlProps } from './McpControl'
+import { ComposerQuickSettings, FixedSettings } from './ComposerSettings'
 import { SaveAgentDefault } from './AgentDefaultControls'
-import { toolButtonClass } from './composer-buttons'
 import { SkillsControl } from './SkillsControl'
 import { CardPicker } from './CardPicker'
 import { MentionPicker } from './MentionPicker'
 import { SessionPicker } from './SessionPicker'
+import { SUGGESTIONS_ID, suggestionId } from './SuggestionList'
 import { SessionPreviewAt } from './SessionReference'
 import { CardPreview } from '../board/CardRefPreview'
 import { matchSessions, useSessionReferences } from '../../lib/session-references'
+import { answers } from '../../lib/shortcuts'
+import { TurnNowContext } from '../../lib/turn-now'
 import { tourAnchor } from '../tour/anchors'
 import { ComposerHighlights } from './ComposerHighlights'
 import { highlightRanges, mentionsIn, withoutOverlaps } from '../../lib/composer-highlights'
@@ -81,10 +86,6 @@ import {
 import { recallStep, type Recall } from '../../lib/composer-history'
 import { ComposerBar, useFormGlide, useWriting } from '../phone/ComposerBar'
 
-/** Below this toolbar width, use the phone composer layout. */
-const NARROW_BAR_PX = 480
-/** Toolbar gap-1 spacing used to measure pinned settings. */
-const BAR_GAP_PX = 4
 /** An added agent whose layout nobody changed. One array, because the toolbar is measured again when its pins change. */
 const NO_PINS: string[] = []
 
@@ -162,11 +163,6 @@ const PASTE_AS_FILE_CHARS = 4000
 /** As in the thread: a pointer passing over a card or session label does not open its preview. */
 const ENTITY_HOVER_DELAY_MS = 250
 
-/**
- * Font, padding and line height shared by the textarea and its highlight layer, which must wrap
- * identically. Every field grows on touch screens (`index.css`): the layer has to be told.
- */
-const TEXT_BOX = 'px-2 py-2 text-[0.9375rem] leading-relaxed pointer-coarse:text-[1rem]'
 
 interface ComposerProps {
   config: AgentConfig
@@ -259,6 +255,14 @@ interface ComposerProps {
    * every one of someone who is not technical.
    */
   plain?: boolean
+  /** First in the frame: what the message is about besides its text, as the card a draft starts from. */
+  tray?: ReactNode
+  /** The words that stand for `tray` in the message, before what is typed. Enough to send by themselves. */
+  opening?: string
+  /** Said in the empty field, by a page that has better words than the usual ones. */
+  placeholder?: string
+  /** For a page with a line of its own under the field: given the tools that would stand there. */
+  under?: (tools: ReactNode) => ReactNode
 }
 
 /**
@@ -295,6 +299,10 @@ export const Composer = memo(function Composer({
   footer,
   history = [],
   plain = false,
+  tray,
+  opening,
+  placeholder: ownPlaceholder,
+  under,
 }: ComposerProps) {
   const t = useTranslate()
   // Follow language to recalculate memoized translated options. Read initial draft once at mount;
@@ -365,15 +373,12 @@ export const Composer = memo(function Composer({
   const dismissedSessionToken = useRef<{ value: string; caret: number } | null>(null)
   const filePicker = useRef<HTMLInputElement>(null)
 
-  const concentration = useConcentration()
   /** The phone's field: the same one, with its controls around it or under it (components/phone/ComposerBar.tsx). */
   const phone = usePhoneLayout()
   const { writing, onFocus, onBlur } = useWriting()
-  // Focus mode's compact toolbar, unless there is nothing to fold: in a plain conversation, on a phone.
-  const quiet = concentration && !plain && !phone
   const reachable = useReachable()
   const running = status === 'running' || status === 'awaiting_input'
-  const { groups, summary, mcp, mcpPanel, catalogError, refreshCatalog } = useAgentSettings({
+  const { groups, summary, mcp, mcpPanel, catalogError, refreshCatalog, catalogRefreshing } = useAgentSettings({
     config,
     onConfigChange,
     appliedConfig,
@@ -391,45 +396,6 @@ export const Composer = memo(function Composer({
   const updateLayout = useUpdateComposerLayout()
   const pinned = layout[config.agent] ?? NO_PINS
   const setPinned = (next: string[]) => updateLayout.mutate({ ...layout, [config.agent]: next })
-
-  // Measure toolbar width rather than window width, which ignores sidebar and panel: below this
-  // breakpoint keep the model on a separate line without pins.
-  const bar = useRef<HTMLDivElement>(null)
-  const prefs = useRef<HTMLDivElement>(null)
-  const lead = useRef<HTMLDivElement>(null)
-  const trail = useRef<HTMLDivElement>(null)
-  const [narrowBar, setNarrow] = useState(false)
-  const narrow = narrowBar || phone
-  const [split, setSplit] = useState(false)
-  const [micBelow, setMicBelow] = useState(false)
-  /** A dictation shows in place of most of the toolbar. */
-  const barTaken = useRef(false)
-  const measureBar = useCallback(() => {
-    const node = bar.current
-    if (!node || !prefs.current || !lead.current || !trail.current) return
-    const width = node.clientWidth
-    setNarrow(width < NARROW_BAR_PX)
-    // What it hides comes back where it was: nothing jumps around the words being dictated.
-    if (barTaken.current) return
-    // Reserve two touch targets for Add and Dictate. Measuring the space left by the send
-    // actions avoids oscillating as the microphone moves in and out of the first row.
-    const available = width - trail.current.offsetWidth
-    setMicBelow(available < 2 * (44 + BAR_GAP_PX))
-    // Chip natural widths do not change with collapse because they do not shrink, preventing
-    // oscillation when compared with available space.
-    const chips = [...prefs.current.children] as HTMLElement[]
-    const natural = chips.reduce((sum, chip) => sum + chip.offsetWidth, 0) + BAR_GAP_PX * Math.max(0, chips.length - 1)
-    const free = available - lead.current.offsetWidth - BAR_GAP_PX * 2
-    setSplit(width < NARROW_BAR_PX || natural > free)
-  }, [])
-  // The bar's own width (window, sidebar, panel), and the tools on either side, whose boxes do not
-  // shrink and so follow what they hold, including translated labels. Changes
-  // the composer renders are measured before paint further down.
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(measureBar)
-    for (const node of [bar.current, lead.current, trail.current]) if (node) observer.observe(node)
-    return () => observer.disconnect()
-  }, [measureBar, phone])
 
   // Older engines lack field-sizing. Their integer scrollHeight can round a line down at
   // fractional zoom, so leave a pixel for the remainder. CSS caps both paths.
@@ -642,7 +608,6 @@ export const Composer = memo(function Composer({
   })
   /** The microphone has the toolbar. */
   const dictating = dictation.state !== 'idle' && dictation.state !== 'starting'
-  barTaken.current = dictating
   // Keep the microphone visible when unconfigured: absence hides the feature; a window sets it up.
   const { connect: connectDictation, dialog: dictationSetup } = useConnect(['listening'], { label: t('voice.connect.dictate'), run: () => dictation.start() })
   // The draft's key doubles as voice mode's: both name what this composer writes to.
@@ -678,7 +643,9 @@ export const Composer = memo(function Composer({
     () => (onCommand ? commands : commands.filter((c) => !NATIVE_SLASH_COMMANDS.has(c.name))),
     [commands, onCommand],
   )
-  const placeholder = useComposerPlaceholder({ disabled, status: phone ? status : undefined })
+  const turnNow = useContext(TurnNowContext)
+  const usualPlaceholder = useComposerPlaceholder({ disabled, status: phone ? status : undefined })
+  const placeholder = ownPlaceholder ?? usualPlaceholder
 
   /** The tinted span of a label in the layer under the field: the textarea draws no element per word. */
   const markOf = (start: number) => field.current?.querySelector<HTMLElement>(`[data-composer-highlights] mark[data-start="${start}"]`) ?? null
@@ -802,6 +769,22 @@ export const Composer = memo(function Composer({
     })
   }
 
+  /** The same entry, picked in the list of skills rather than as one types it. */
+  const writeEntry = (prefix: '/' | '$', name: string) => {
+    if (prefix === '$') {
+      setInvoked((current) => new Set(current).add(name))
+      insertAtCaret(`$${name} `)
+      return
+    }
+    // A command is read at the start of the message: what is there already becomes its argument.
+    const next = `/${name} ${text}`
+    setText(next)
+    requestAnimationFrame(() => {
+      textarea.current?.focus({ preventScroll: true })
+      textarea.current?.setSelectionRange(next.length, next.length)
+    })
+  }
+
   const entries = !sigil
     ? []
     : sigil.sigil === '/'
@@ -828,7 +811,7 @@ export const Composer = memo(function Composer({
 
   // Sending remains possible during turns: the server queues messages beneath activity instead of
   // rejecting input.
-  const canSend = (text.trim().length > 0 || attachments.length > 0 || citations.length > 0) && !sending && !disabled
+  const canSend = (text.trim().length > 0 || attachments.length > 0 || citations.length > 0 || Boolean(opening)) && !sending && !disabled
 
   // One capsule at rest, a block once there is something to write, or to read before it leaves.
   const block = writing || dictating || text.length > 0 || attachments.length > 0 || citations.length > 0 || uploading > 0
@@ -838,14 +821,6 @@ export const Composer = memo(function Composer({
   if (micAtEnd && writing && !dictating) setMicAtEnd(false)
   const frame = useRef<HTMLDivElement>(null)
   useFormGlide(frame, form)
-
-  // Before paint, after a render that changes what the bar holds: pins and their values,
-  // the gauge, the layout (phone, focus mode, plain, dictation) and the buttons a turn or a
-  // draft brings. Not on every render, which measured the bar again at each keystroke.
-  useLayoutEffect(() => measureBar(), [
-    measureBar, pinned, groups, summary, context, narrow, quiet, plain, dictating,
-    dictation.state, voiceOn, running, onSteer, canSend,
-  ])
 
   /**
    * Send field contents through the supplied action. Clear first for every gesture: messages
@@ -875,6 +850,8 @@ export const Composer = memo(function Composer({
     for (const ref of urls.reverse()) value = `${value.slice(0, ref.start)}${sessionReference(ref.id)}${value.slice(ref.end)}`
     const paths = mentionsIn(value, mentioned)
     const invocations = [...invoked].filter((name) => value.includes(`$${name}`))
+    // A command is read at the start of the message alone.
+    if (opening && !parseSlashCommand(value)) value = [opening, value].filter(Boolean).join('\n\n')
 
     const ids = sent.map(attachment => attachment.id)
     // Citations go last, after what the person wrote: the message reads as an instruction, then
@@ -903,7 +880,8 @@ export const Composer = memo(function Composer({
     } catch (err) {
       // Silent send failures look like dead buttons: restore contents and display every failure cause.
       setFailedAttempt(attempt)
-      fill(shown.text, shown.spans)
+      // What was typed meanwhile stays, after what comes back.
+      fill([shown.text, textarea.current?.value.trim()].filter(Boolean).join('\n'), shown.spans)
       setAttachments(sent)
       setCitations(cited)
       setMentioned(new Set(paths))
@@ -1113,6 +1091,12 @@ export const Composer = memo(function Composer({
       }
     }
 
+    // What waits for an answer comes before what was sent: ↑ in an empty field goes to it.
+    if (!phone && text.length === 0 && recall.current === null && answers(event.nativeEvent, 'goToRequest') && turnNow?.goToRequest()) {
+      event.preventDefault()
+      return
+    }
+
     // Only from an empty field or while browsing (see recallStep): recalled messages show their
     // references by label, so the history is read in that form too.
     if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && (text.length === 0 || recall.current !== null)) {
@@ -1132,24 +1116,31 @@ export const Composer = memo(function Composer({
     // Enter sends; Shift+Enter inserts a newline, as Return does on a phone's own keyboard.
     if (returnSends(event)) {
       event.preventDefault()
-      leave(running && onSteer && (event.metaKey || event.ctrlKey) && !event.altKey ? 'steer' : 'send')
+      leave(running && onSteer && modPressed(event) && !event.altKey ? 'steer' : 'send')
     }
   }
 
-  const configFeedback = configError ? (
+  const unsaved = `${t('composer.settings.saveError')} ${configError}`
+  const configFeedback = !configError ? null : !phone ? (
+    <ThreadStrip role="alert" tone="critical" icon={<CircleX size={16} />}
+      action={<Button type="button" size="low" variant="secondary" onClick={onConfigRetry}>{t('composer.settings.retry')}</Button>}>{unsaved}</ThreadStrip>
+  ) : (
     <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs sg-notice sg-notice-critical">
-      <span>{t('composer.settings.saveError')} {configError}</span>
-      <button type="button" onClick={onConfigRetry} className="min-h-11 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">{t('composer.settings.retry')}</button>
+      <span>{unsaved}</span>
+      <button type="button" onClick={onConfigRetry} className="min-h-11 roomy:min-h-0 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">{t('composer.settings.retry')}</button>
     </div>
-  ) : null
+  )
+
+  /** The servers of a session under way can be tried again: they have to know which. */
+  const inSession = (control: ReactNode) => isValidElement<McpControlProps>(control) ? cloneElement(control, { conversationId: variant === 'thread' ? draftKey : undefined, agent: config.agent }) : null
 
   const settingsProps = {
     groups,
     summary,
     pinned,
     onPinnedChange: setPinned,
-    narrow,
-    mcp: features('mcp') ? mcpPanel : undefined,
+    narrow: phone,
+    mcp: features('mcp') ? inSession(mcpPanel) : undefined,
     feedback: configFeedback,
     defaults: <SaveAgentDefault config={config} projectId={projectId} disabled={disabled} />,
     disabled,
@@ -1182,9 +1173,9 @@ export const Composer = memo(function Composer({
       }}
       // From the press: a headset may take a second to open.
       data-recording={recording || dictation.state === 'starting' || undefined}
-      className={phone ? 'composer-tool composer-mic' : toolButtonClass(narrow, recording || dictation.state === 'starting')}
+      className={phone ? 'composer-tool composer-mic' : 'composer-key'}
     >
-      {recording ? <Square size={13} fill="currentColor" /> : dictating ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}
+      {recording ? <Square size={13} className="roomy:size-3.5" fill="currentColor" /> : dictating ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}
     </TooltipButton>
   )
   const talkButton = !voiceOn ? null : (
@@ -1194,7 +1185,7 @@ export const Composer = memo(function Composer({
       title={t('voice.open')}
       disabled={disabled || talking || loadingVoice || dictation.state !== 'idle'}
       onClick={talk}
-      className={toolButtonClass(narrow)}
+      className="composer-key"
     >
       <AudioLines size={16} />
     </TooltipButton>
@@ -1202,48 +1193,30 @@ export const Composer = memo(function Composer({
 
   const attach = attachments.length < MAX_ATTACHMENTS_PER_MESSAGE ? () => filePicker.current?.click() : undefined
   const showStop = running && !disabled
-  const showTalk = !quiet && !dictating && (!narrow || (!canSend && !running))
-  const separate = split && !plain && !quiet
-  const micByModel = narrow && separate && micBelow
-  const insert = plain ? (
+  /** What the line under the field had no room for. A phone keeps both elsewhere. */
+  const insertWith = (left: { mic: boolean; voice: boolean }) => plain ? (
     <TooltipButton type="button" aria-label={t('composer.attach.label')} title={t('composer.attach.label')}
-      className={phone ? 'composer-tool composer-insert' : toolButtonClass(narrow)} disabled={disabled || !attach} onMouseDown={keepTyping} onClick={attach}>
+      className={phone ? 'composer-tool composer-insert' : 'composer-round'} disabled={disabled || !attach} onMouseDown={keepTyping} onClick={attach}>
       <Paperclip size={16} />
     </TooltipButton>
   ) : (
     <ComposerInsert inputRef={textarea} disabled={disabled} project={Boolean(projectId)}
       commands={offered.length > 0} skills={skills.length > 0 && features('skills')}
       combinedCommands={combinedCommands} onInsert={insertPrefix} onAttach={attach}
-      onDictate={quiet && voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? () => startDictation() : undefined}
-      onTalk={!showTalk && voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? talk : undefined} />
+      onDictate={left.mic && voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? () => startDictation() : undefined}
+      onTalk={left.voice && voiceOn && dictation.state === 'idle' && !talking && !loadingVoice ? talk : undefined} />
   )
+  /** Lines are under the caret's sign, and the arrows go through them. */
+  const listing = (sessionToken ? sessionSuggestions.length : sigil ? entries.length : cardToken ? cardSuggestions.length : token ? agentSuggestions.length + suggestions.length : 0) > 0
   const strip = dictating ? <DictationStrip state={dictation.state} metered={dictation.metered} takeLevel={dictation.takeLevel} className="min-w-16 flex-1" /> : null
-  // Keep the tab order in reading order when the settings move below the send buttons. There, they
-  // fold while the keyboard leaves little room.
-  const preferences = (
-    <div key="preferences" className={separate ? 'keyboard-fold -mt-1 basis-full' : 'contents'}>
-    <div className={separate ? undefined : 'contents'}>
-    <div ref={prefs} className={cx(
-      'flex min-w-0 items-center gap-1',
-      (quiet || (plain && !groups.some((group) => group.fixed)) || (dictating && !separate)) && 'hidden',
-      separate && 'mt-1 border-t border-line pt-1',
-      separate && !narrow && 'flex-wrap',
-    )}>
-      {plain ? <FixedSettings {...settingsProps} /> : null}
-      {!quiet && !plain ? <>
-        <ComposerQuickSettings {...settingsProps} />
-        {micByModel ? dictate : null}
-        {narrow ? null : <ComposerSettingsButton {...settingsProps} />}
-        {context ? <span className={cx('flex shrink-0 items-center px-1', separate && 'ml-auto')}><ContextMeter context={context} /></span> : null}
-      </> : null}
-    </div>
-    </div>
-    </div>
-  )
-  const textBox = phone ? 'composer-text' : TEXT_BOX
+  const textBox = phone ? 'composer-text' : 'composer-words'
+  const tools = plain || phone ? null : <>
+    {features('mcp') ? inSession(mcp) : null}
+    {features('skills') ? <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} onUse={writeEntry} /> : null}
+  </>
   return (
     // The page owns the safe-area inset (pb-safe): adding another here would reserve it twice.
-    <div className={cx('shrink-0', concentration && !phone && 'sg-concentration-composer', variant === 'thread' && !phone && 'keyboard-glide px-3 pt-1 pb-[clamp(0px,var(--sg-app-height,100dvh)_-_32rem,max(0.5rem,1.5rem_-_var(--sg-safe-bottom)_-_var(--sg-viewport-gap,0px)))] cramped:pb-2')}>
+    <div className={cx('shrink-0', variant === 'thread' && !phone && 'keyboard-glide pb-2')}>
       {signalRow ? <div className="mx-auto sg-conversation-width px-1.5 pb-2 phone:px-4.5">{signalRow}</div> : null}
       <form
         onSubmit={(event) => {
@@ -1258,33 +1231,41 @@ export const Composer = memo(function Composer({
         }}
         // Container queries collapse settings according to composer width rather than window width,
         // which ignores the sidebar.
-        className="@container mx-auto sg-conversation-width"
+        className={phone ? '@container mx-auto sg-conversation-width' : variant === 'thread' ? 'composer-dock' : undefined}
         {...tourAnchor('composer')}
       >
-        {error ? (
+        {error && !phone ? <div className="mb-2"><ThreadStrip role="alert" tone="critical" icon={<CircleX size={16} />}>{error}</ThreadStrip></div> : null}
+        {error && phone ? (
           <p role="alert" className="mb-1.5 px-1 text-xs sg-notice sg-notice-critical sg-notice-message">
             {error}
           </p>
         ) : null}
 
         {/* A plain composer offers no model to pick: the list it could not read concerns nobody here. Out of reach, the server is what is missing, and the header says it. */}
-        {catalogError && !plain && reachable ? (
+        {catalogError && !plain && reachable && !phone && variant === 'thread' ? (
+          <div className="mb-2">
+            <ThreadStrip role="status" tone="caution" icon={<TriangleAlert size={16} />}
+              action={<Button type="button" size="low" variant="secondary" busy={catalogRefreshing} onClick={refreshCatalog}>{t('composer.settings.retry')}</Button>}>{t('composer.catalog.unavailable')}</ThreadStrip>
+          </div>
+        ) : null}
+        {/* The page of a draft says it with the rest it has to say, under its field (DraftNotes). */}
+        {catalogError && !plain && reachable && phone ? (
           // Away with the model it speaks of while typing on a phone.
           <div className={cx(variant === 'thread' && 'keyboard-fold keyboard-fold-only')}>
             <div>
               <p className="mb-1.5 flex flex-wrap items-center gap-x-3 px-1 text-xs sg-notice sg-notice-caution sg-notice-message">
                 <span>{t('composer.catalog.unavailable')}</span>
-                <button type="button" onClick={refreshCatalog} className="min-h-11 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">{t('composer.settings.retry')}</button>
+                <button type="button" onClick={refreshCatalog} className="min-h-11 roomy:min-h-0 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-accent">{t('composer.settings.retry')}</button>
               </p>
             </div>
           </div>
         ) : null}
 
-        {configFeedback}
+        {configFeedback && !phone ? <div className="mb-2">{configFeedback}</div> : configFeedback}
 
         {/* One frame surrounds field and toolbar as a single object illuminated by input focus. */}
         <div ref={frame} data-form={form ?? undefined} data-mic={micAtEnd && block ? 'end' : undefined}
-          className={cx('sg-composer-frame relative', phone ? 'composer-phone' : 'surface flex flex-col gap-1 rounded-xl border border-line p-1.5 shadow-float has-[textarea:focus]:border-accent/70')}>
+          className={cx('sg-composer-frame relative', phone ? 'composer-phone' : 'composer-frame')}>
           {phone ? <i aria-hidden className="composer-ground" /> : null}
           {/* Suggestions float above the frame rather than in its flow: a list that grows, shrinks or
               closes as the user types would otherwise move the field and everything after it. */}
@@ -1331,6 +1312,7 @@ export const Composer = memo(function Composer({
           </div>
 
           <div className={phone ? 'composer-trays' : 'contents'}>
+          {tray}
           <CitationTray
             citations={citations}
             onChange={(id, comment) => setCitations((current) => current.map((entry) => entry.id === id ? { ...entry, comment } : entry))}
@@ -1378,8 +1360,8 @@ export const Composer = memo(function Composer({
               onScroll={() => setEntityPreview(null)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
-              aria-controls={sessionToken ? 'session-suggestions' : undefined}
-              aria-activedescendant={sessionToken && sessionSuggestions[active] ? `session-option-${active}` : undefined}
+              aria-controls={!listing ? undefined : phone ? sessionToken ? 'session-suggestions' : undefined : SUGGESTIONS_ID}
+              aria-activedescendant={!listing ? undefined : phone ? sessionToken ? `session-option-${active}` : undefined : suggestionId(active)}
               rows={1}
               enterKeyHint="enter"
               disabled={disabled}
@@ -1393,7 +1375,7 @@ export const Composer = memo(function Composer({
                 (variant === 'thread' || phone) && 'cramped:[--field-limit:clamp(4rem,var(--sg-app-height,100dvh)_-_var(--sg-safe-top)_-_18.5rem,200px)] sideways:[--field-limit:4.25rem] sideways:kb:[--field-limit:4.25rem]',
                 textBox,
                 'text-ink outline-none',
-                'placeholder:text-ink-faint disabled:opacity-60',
+                'placeholder:text-ink-faint disabled:opacity-60 roomy:disabled:opacity-45',
                 variant === 'draft' && !phone && 'min-h-[min(7rem,var(--field-limit))]',
               )}
             />
@@ -1402,71 +1384,14 @@ export const Composer = memo(function Composer({
 
           {phone ? (
             // The chips of a draft say its settings, above the field.
-            <ComposerBar insert={insert} mic={dictate} strip={strip} settings={variant === 'draft' ? null : plain ? <FixedSettings {...settingsProps} /> : <ComposerQuickSettings {...settingsProps} />}
+            <ComposerBar insert={insertWith({ mic: false, voice: canSend || running || dictating })} mic={dictate} strip={strip} settings={variant === 'draft' ? null : plain ? <FixedSettings {...settingsProps} /> : <ComposerQuickSettings {...settingsProps} />}
               block={block} running={running} turn={turnStartedAt} canStop={showStop} canSend={canSend} dictating={dictating} departing={departing !== null}
               onStop={onInterrupt} onSteer={onSteer && (() => leave('steer'))}
               talk={voiceOn ? { open: talk, disabled: disabled || talking || loadingVoice || dictation.state !== 'idle' } : null} />
           ) : (
-          <div ref={bar} className="flex flex-wrap items-center gap-1">
-            <div ref={lead} className="flex shrink-0 items-center gap-1">
-              {insert}
-              {quiet && !dictating ? (
-                <ComposerSettingsButton {...settingsProps} concentration onPinnedChange={undefined} feedback={<>{configFeedback}{context ? <ContextMeter context={context} /> : null}</>} />
-              ) : micByModel ? null : dictate}
-              {showTalk && !narrow ? talkButton : null}
-              {narrow || quiet || plain || dictating ? null : (
-                <span aria-hidden className={cx('mx-0.5 h-4 w-px bg-line', separate && 'invisible')} />
-              )}
-            </div>
-            {separate ? null : preferences}
-            {strip}
-            <div ref={trail} className="ml-auto flex shrink-0 items-center gap-1">
-              {showTalk && narrow ? talkButton : null}
-              {/* Leave the right edge to Send even if the turn ends just before a click. */}
-              {showStop ? <>
-                <TooltipButton type="button" onMouseDown={keepTyping} onClick={onInterrupt} aria-label={t('composer.stop')} title={t('composer.interrupt')}
-                  className="group/stop flex size-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-11">
-                  <span className="flex size-9 items-center justify-center rounded-full border border-line-strong bg-surface-high text-ink group-hover/stop:border-critical/50 group-hover/stop:bg-critical/10 group-hover/stop:text-critical">
-                    <Square size={14} fill="currentColor" />
-                  </span>
-                </TooltipButton>
-                <span aria-hidden className="h-4 w-px bg-line-strong @[24rem]:mx-1" />
-              </> : null}
-              {running && onSteer && !(narrow && dictating) ? (
-                <TooltipButton
-                  type="button"
-                  disabled={!canSend}
-                  onMouseDown={keepTyping}
-                  onClick={() => leave('steer')}
-                  aria-keyshortcuts="Meta+Enter Control+Enter"
-                  title={t('composer.steer.hint', { mod: MOD })}
-                  className="flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-1 text-[0.8125rem] font-medium text-accent transition-colors hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45 pointer-coarse:min-h-11 @[22rem]:px-2"
-                >
-                  <FastForward size={16} className="hidden @[24rem]:block" />
-                  {t('composer.steer.aria')}
-                </TooltipButton>
-              ) : null}
-              <TooltipButton
-                type="submit"
-                onMouseDown={keepTyping}
-                disabled={!canSend && !dictating}
-                aria-label={running ? t('composer.send.queue') : t('composer.send.aria')}
-                title={running ? t('composer.send.queue.hint') : t('composer.send.aria')}
-                className={cx(
-                  'flex shrink-0 items-center justify-center gap-2 gradient-accent text-accent-ink transition-[filter,opacity] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                  'disabled:pointer-events-none disabled:opacity-40',
-                  running ? 'min-h-9 rounded-xl px-1.5 text-[0.8125rem] font-semibold pointer-coarse:min-h-11 @[22rem]:px-2 @[26rem]:px-3.5' : 'size-9 rounded-full pointer-coarse:size-11',
-                  !running && narrow && !canSend && !dictating && voiceOn && !quiet && 'hidden',
-                )}
-              >
-                {running ? t('composer.send.queue') : null}
-                {departing ? <Loader2 size={17} className="animate-spin" /> : running
-                  ? <CornerDownLeft size={14} strokeWidth={2.25} className="hidden @[28rem]:pointer-fine:block" />
-                  : <ArrowUp size={17} strokeWidth={2.5} />}
-              </TooltipButton>
-            </div>
-            {separate ? preferences : null}
-          </div>
+            <ComposerLine insert={insertWith} mic={dictate} voice={talkButton} strip={strip} plain={plain} settings={settingsProps} context={context}
+              running={running} canStop={showStop} canSend={canSend} dictating={dictating} departing={departing !== null}
+              onStop={onInterrupt} onSteer={onSteer && (() => leave('steer'))} />
           )}
         </div>
         {/* Omit capture so iOS offers camera, library, and files instead of restricting selection. */}
@@ -1487,15 +1412,14 @@ export const Composer = memo(function Composer({
       {voiceSetup}
 
       {/* On a phone the session line and its sheet have these, or the chips of a draft. */}
-      {!concentration && !plain && !phone ? (
-        <div className={cx('mx-auto sg-conversation-width', variant === 'thread' ? 'keyboard-fold' : 'keyboard-fold keyboard-fold-only')}>
-          <div className="flex items-center gap-1">
-            {mcp && features('mcp') ? cloneElement(mcp, { narrow }) : null}
-            {features('skills') ? <SkillsControl projectId={projectId ?? undefined} config={config} skills={skills} commands={commands} inputRef={textarea} narrow={narrow} /> : null}
-            {footer ? <div className="min-w-0 flex-1">{footer}</div> : null}
+      {under ? under(tools) : phone || !(tools || footer) ? null : (
+        <div className={cx('composer-dock', variant === 'thread' ? 'keyboard-fold' : 'keyboard-fold keyboard-fold-only')}>
+          <div className="status-row">
+            {tools ? <span className="flex shrink-0 items-center gap-1">{tools}</span> : null}
+            {footer}
           </div>
         </div>
-      ) : null}
+      )}
     </div>
   )
 })

@@ -288,7 +288,11 @@ try {
     if (phone) await tab.waitForURL((url) => url.pathname.endsWith(`/${thread.delivery}`))
     const front = tab.locator(phone ? '.app-main' : '.wall-session-content')
     await (await (await front.locator('iframe').elementHandle()).contentFrame()).waitForSelector('#b')
-    if (!phone) await tab.waitForFunction(() => !document.querySelector('.wall-session-picture').firstChild && document.querySelector('.wall-session-content [data-mockup-stage]').clientHeight !== 132)
+    // Its page unfolded and still: held at its start by the turn that follows, that motion would have the thread somewhere else.
+    if (!phone) await tab.waitForFunction(() => {
+      const stage = document.querySelector('.wall-session-content [data-mockup-stage]')
+      return !document.querySelector('.wall-session-picture').firstChild && stage.clientHeight !== 132 && !stage.getAnimations().length
+    })
     assert.ok(await front.locator('img').evaluate((node) => node.offsetHeight > 140))
     await front.getByRole('button', { name: 'Je prends celle-ci', exact: true }).waitFor()
     if (phone) {

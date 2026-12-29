@@ -1,22 +1,7 @@
 import { ProjectSelector } from '../components/ProjectSelector'
 import { BookOpen, Check, Copy, KeyRound, List, Pencil, Plug, Plus, Terminal, Trash2, Unplug } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import {
-  DEFAULT_ANTIGRAVITY_CONFIG,
-  DEFAULT_CLAUDE_CONFIG,
-  DEFAULT_GROK_CONFIG,
-  apiScopeSchema,
-  defaultConfigFor,
-  isPermissiveConfig,
-  withEffort,
-  type AgentConfig,
-  type ApiExecutionPolicy,
-  type CreatedApiTokenDto,
-  type AgentKind,
-  type AntigravityConfig,
-  type ApiScope,
-  type ApiTokenDto,
-} from '@sillage/protocol'
+import type { AgentKind, ApiTokenDto, CreatedApiTokenDto } from '@sillage/protocol'
 import {
   Badge,
   Banner,
@@ -31,14 +16,19 @@ import {
 } from '../components/ui'
 import * as Sheet from '../components/ui/Sheet'
 import { Tooltip } from '../components/ui/Tooltip'
+import {
+  API_PERMISSION_MODES, DOCS, GROK_API_PERMISSION_MODES, GROK_PERMISSION_MODE_KEYS, PERMISSION_MODE_KEYS, SCOPES, SCOPE_HINT_KEYS, SCOPE_LABEL_KEYS,
+  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useKeyForm, useKeyWindow, useKeyWindows,
+} from '../components/settings/api-key-form'
+import { DeskApiKeys } from '../components/settings/DeskApiKeys'
 import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
 import { ApiTokenPermissionsEditor } from '../components/ApiTokenPermissionsEditor'
-import { ApiExecutionPolicyEditor, unrestrictedAgent } from '../components/ApiExecutionPolicyEditor'
+import { ApiExecutionPolicyEditor } from '../components/ApiExecutionPolicyEditor'
 import { AccountChoice } from '../components/chat/AccountChoice'
 import { AgentIcon } from '../components/AgentIcon'
 import { agentLabel } from '../lib/agent-identities'
-import { ApiRequestError } from '../lib/api'
-import { useAgentModels, effortLabel, effortsFor, useConversationAgent } from '../lib/agents'
+import { refusalOf } from '../lib/api'
+import { effortLabel } from '../lib/agents'
 import {
   TOKEN_AGENTS,
   impliedPolicyText,
@@ -49,105 +39,20 @@ import {
 } from '../lib/api-tokens'
 import { copyText } from '../lib/clipboard'
 import { formatDateTime } from '../lib/dates'
-import { useTranslate, type MessageKey } from '../lib/i18n'
+import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
+import { usePhoneLayout } from '../lib/viewport'
 
 /** One set of keys and permissions, with two equivalent transports. */
 
-const SCOPES = apiScopeSchema.options
-
-/** What each scope allows, in plain language: the name alone does not explain the limits of `tasks:write`. */
-const SCOPE_HINT_KEYS: Record<ApiScope, MessageKey> = {
-  'projects:read': 'apiTokens.scope.projects:read',
-  'projects:write': 'apiTokens.scope.projects:write',
-  'tasks:read': 'apiTokens.scope.tasks:read',
-  'tasks:write': 'apiTokens.scope.tasks:write',
-  'tasks:autonomous': 'apiTokens.scope.tasks:autonomous',
-  mcp: 'apiTokens.scope.mcp',
-}
-
-const SCOPE_LABEL_KEYS: Record<ApiScope, MessageKey> = {
-  'projects:read': 'apiTokens.scopeLabel.projectsRead',
-  'projects:write': 'apiTokens.scopeLabel.projectsWrite',
-  'tasks:read': 'apiTokens.scopeLabel.tasksRead',
-  'tasks:write': 'apiTokens.scopeLabel.tasksWrite',
-  'tasks:autonomous': 'apiTokens.scopeLabel.autonomous',
-  mcp: 'apiTokens.scopeLabel.tools',
-}
-
-/**
- * Token permission modes that retain a CLI safeguard. `bypassPermissions` is deliberately
- * absent: it belongs to the phase-3 `tasks:autonomous` scope, not an ordinary form option.
- */
-const API_PERMISSION_MODES = ['manual', 'auto', 'acceptEdits', 'dontAsk', 'bypassPermissions'] as const
-type ApiPermissionMode = (typeof API_PERMISSION_MODES)[number]
-const PERMISSION_MODE_KEYS = {
-  manual: 'composer.permission.manual',
-  auto: 'composer.permission.auto',
-  acceptEdits: 'composer.permission.acceptEdits',
-  dontAsk: 'composer.permission.dontAsk',
-  bypassPermissions: 'composer.permission.bypass',
-} as const
-/**
- * Grok modes configurable on a token: plan mode makes no sense for tasks nobody reviews before
- * execution. “Ask” reuses Claude's label.
- */
-const GROK_API_PERMISSION_MODES = ['default', 'auto', 'bypassPermissions'] as const
-type GrokApiPermissionMode = (typeof GROK_API_PERMISSION_MODES)[number]
-const GROK_PERMISSION_MODE_KEYS = {
-  default: { label: 'composer.permission.manual', hint: 'composer.permission.manual.hint' },
-  auto: { label: 'composer.permission.auto', hint: 'composer.grokPermission.auto.hint' },
-  bypassPermissions: { label: 'composer.permission.bypass', hint: 'composer.permission.bypass.hint' },
-} as const
-
-/** Token purpose determines initially selected scopes and displayed fields. */
-const DEFAULT_SCOPES: ApiScope[] = ['projects:read', 'tasks:read', 'tasks:write', 'mcp']
-
-/** Both task operations and project tools can launch sessions. */
-const launchesTasks = (scopes: ApiScope[]) => scopes.includes('mcp') || scopes.includes('tasks:write')
-
-/** Public documentation readable without signing into the instance. */
-const DOCS = {
-  api: 'https://github.com/MarlBurroW/sillage/blob/main/docs/api.md',
-  mcp: 'https://github.com/MarlBurroW/sillage/blob/main/docs/mcp.md',
-}
-
-/**
- * Addresses users copy elsewhere: those used to view the UI, which their tools will also reach.
- */
-const apiEndpoint = () => `${window.location.origin}/api/v1`
-const mcpEndpoint = () => `${window.location.origin}/api/v1/mcp`
-
-/**
- * MCP client configuration examples. Special cases of the guide's three inputs (transport,
- * address, header): MCP is a standard, and every streamable HTTP client configures the same
- * information under different field names. Probed formats: Codex 0.162.1 `http_headers` (`codex
- * mcp get --json`), and `claude mcp add --header`.
- */
-const mcpJsonExample = (token: string) =>
-  JSON.stringify(
-    { mcpServers: { sillage: { type: 'http', url: mcpEndpoint(), headers: { Authorization: `Bearer ${token}` } } } },
-    null,
-    2,
-  )
-const codexTomlExample = (token: string) =>
-  `[mcp_servers.sillage]\nurl = "${mcpEndpoint()}"\nhttp_headers = { "Authorization" = "Bearer ${token}" }`
-const claudeCommandExample = (token: string) =>
-  `claude mcp add --transport http sillage ${mcpEndpoint()} --header "Authorization: Bearer ${token}"`
-
-/** Suggested lifetimes in days. `none` keeps the token valid until revoked. */
-const LIFETIMES = { none: null, '30': 30, '90': 90, '365': 365 } as const
-type LifetimeChoice = keyof typeof LIFETIMES
-const DAY_MS = 24 * 60 * 60 * 1000
-
-const errorOf = (error: unknown): string | null =>
-  error instanceof ApiRequestError ? error.message : null
-
 export function ApiTokensSettingsPage() {
+  return usePhoneLayout() ? <PhoneApiKeys /> : <DeskApiKeys />
+}
+
+function PhoneApiKeys() {
   const t = useTranslate()
   const { data: tokens } = useApiTokens()
-  const [adding, setAdding] = useState(false)
-  const [created, setCreated] = useState<CreatedApiTokenDto | null>(null)
+  const { adding, setAdding, created, setCreated } = useKeyWindows()
   const [guide, setGuide] = useState(false)
 
   const active = tokens?.filter((token) => token.revokedAt === null) ?? []
@@ -401,77 +306,10 @@ function CreateTokenDialog({
   const { data: projects } = useProjects()
   const createToken = useCreateApiToken()
 
-  const [policy, setPolicy] = useState<ApiExecutionPolicy>({ agents: [unrestrictedAgent('claude')] })
-  const [label, setLabel] = useState('')
-  const [agent, setAgent] = useState<AgentKind>('claude')
-  const [model, setModel] = useState('')
-  const [effort, setEffort] = useState('')
-  const [scopes, setScopes] = useState<ApiScope[]>(DEFAULT_SCOPES)
-  const [projectIds, setProjectIds] = useState<string[]>([])
-  const [projectMode, setProjectMode] = useState<'all' | 'selected'>('all')
-  const [lifetime, setLifetime] = useState<LifetimeChoice>('none')
-  const [webhookUrl, setWebhookUrl] = useState('')
-  const [permissionMode, setPermissionMode] = useState<ApiPermissionMode>('manual')
-  const [grokPermissionMode, setGrokPermissionMode] = useState<GrokApiPermissionMode>('default')
-
-  const [google, setGoogle] = useState<AntigravityConfig>(DEFAULT_ANTIGRAVITY_CONFIG)
-  const { usable } = useConversationAgent(agent)
-  const { data: catalog } = useAgentModels(agent, usable, agent === 'antigravity' ? google.account : null)
-  const rules = policy.agents.map((entry) => entry.agent)
-  const rule = policy.agents.find((entry) => entry.agent === agent)
-  const models = (catalog?.models ?? []).filter((entry) => !rule?.models || rule.models.includes(entry.value))
-  const efforts = effortsFor(models, model).filter((entry) => !rule?.efforts || rule.efforts.includes(entry.value))
-  const validPolicy = policy.agents.length > 0 && policy.agents.every((entry) => entry.models?.length !== 0 && entry.efforts?.length !== 0)
-  const changePolicy = (next: ApiExecutionPolicy) => {
-    setPolicy(next)
-    const nextAgent = next.agents.find((entry) => entry.agent === agent) ?? next.agents[0]
-    if (!nextAgent) return
-    if (nextAgent.agent !== agent) chooseAgent(nextAgent.agent)
-    if (nextAgent.models && !nextAgent.models.includes(model)) setModel(nextAgent.models[0] ?? '')
-    if (nextAgent.efforts && !nextAgent.efforts.includes(effort)) setEffort(nextAgent.efforts[0] ?? '')
-  }
-
-  const toggle = <T,>(list: T[], value: T): T[] =>
-    list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value]
-
-  /**
-   * Allowing everything requires the dedicated scope: selecting it by hand would be easy to forget,
-   * and the server would reject the whole form. The rule is the server's own (`isPermissiveConfig`).
-   */
-  const grantAutonomyIfNeeded = (next: AgentConfig) => {
-    if (isPermissiveConfig(next) && !scopes.includes('tasks:autonomous')) setScopes([...scopes, 'tasks:autonomous'])
-  }
-
-  /** A CLI whose defaults already ask nothing brings the scope with it, as a mode chosen by hand does. */
-  const chooseAgent = (next: AgentKind) => {
-    setAgent(next)
-    grantAutonomyIfNeeded(defaultConfigFor(next))
-  }
-
-  const submit = () => {
-    // Send a complete configuration built from CLI defaults: the form exposes only
-    // what a caller might change; everything else retains its known value.
-    let config: AgentConfig = { ...(agent === 'antigravity' ? google : defaultConfigFor(agent)), model }
-    if (effort) config = withEffort(config, effort)
-    if (config.agent === 'claude') config = { ...config, permissionMode }
-    if (config.agent === 'grok') config = { ...config, permissionMode: grokPermissionMode }
-
-    const days = LIFETIMES[lifetime]
-    createToken.mutate(
-      {
-        label: label.trim(),
-        scopes,
-        projectIds: projectMode === 'all' ? [] : projectIds,
-        executionPolicy: policy,
-        agent,
-        config,
-        expiresAt: days === null ? null : Date.now() + days * DAY_MS,
-        // Hidden without task scopes: values entered before deselection must not be sent.
-        webhookUrl: (launchesTasks(scopes) && webhookUrl.trim()) || null,
-      },
-      { onSuccess: onCreated },
-    )
-  }
+  const {
+    policy, changePolicy, label, setLabel, agent, pickAgent, model, pickModel, effort, setEffort, scopes, toggleScope, projectIds, setProjectIds, projectMode, setProjectMode, lifetime, setLifetime,
+    webhookUrl, setWebhookUrl, permissionMode, pickPermission, grokPermissionMode, pickGrokPermission, google, setGoogle, pickGooglePermission, rule, rules, models, efforts, validPolicy, submit,
+  } = useKeyForm((input) => createToken.mutate(input, { onSuccess: onCreated }))
 
   return (
     <FormDialog
@@ -528,7 +366,7 @@ function CreateTokenDialog({
                   <input
                     type="checkbox"
                     checked={scopes.includes(scope)}
-                    onChange={() => setScopes(toggle(scopes, scope))}
+                    onChange={() => toggleScope(scope)}
                     className="mt-0.5 size-4 shrink-0 accent-accent"
                   />
                   <span className="min-w-0">
@@ -553,12 +391,7 @@ function CreateTokenDialog({
                 <Select
                   label={t('apiTokens.agent.label')}
                   value={agent}
-                  onChange={(value) => {
-                    chooseAgent(value)
-                    const next = policy.agents.find((entry) => entry.agent === value)
-                    setModel(next?.models?.[0] ?? '')
-                    setEffort(next?.efforts?.[0] ?? '')
-                  }}
+                  onChange={pickAgent}
                   options={[...new Set<AgentKind>([...TOKEN_AGENTS, ...rules])].filter((kind) => rules.includes(kind)).map((kind) => ({
                     value: kind,
                     label: agentLabel(kind),
@@ -568,10 +401,7 @@ function CreateTokenDialog({
                 <Select
                   label={t('apiTokens.model.label')}
                   value={model}
-                  onChange={(value) => {
-                    setModel(value)
-                    setEffort(rule?.efforts?.[0] ?? '')
-                  }}
+                  onChange={pickModel}
                   placeholder={t('apiTokens.model.default')}
                   options={[
                     ...(!rule?.models ? [{ value: '', label: t('apiTokens.model.default') }] : []),
@@ -597,10 +427,7 @@ function CreateTokenDialog({
                 <Select
                   label={t('apiTokens.permission.label')}
                   value={permissionMode}
-                  onChange={(mode) => {
-                    setPermissionMode(mode)
-                    grantAutonomyIfNeeded({ ...DEFAULT_CLAUDE_CONFIG, permissionMode: mode })
-                  }}
+                  onChange={pickPermission}
                   className="sm:max-w-xs"
                   options={API_PERMISSION_MODES.map((mode) => ({
                     value: mode,
@@ -614,11 +441,7 @@ function CreateTokenDialog({
                 <Select
                   label={t('apiTokens.permission.label')}
                   value={google.permissionMode}
-                  onChange={(mode) => {
-                    const next = { ...google, permissionMode: mode }
-                    setGoogle(next)
-                    grantAutonomyIfNeeded(next)
-                  }}
+                  onChange={pickGooglePermission}
                   options={[
                     { value: 'default', label: t('composer.permission.manual'), hint: t('composer.permission.manual.hint') },
                     { value: 'auto_edit', label: t('composer.permission.acceptEdits'), hint: t('composer.permission.acceptEdits.hint') },
@@ -630,11 +453,7 @@ function CreateTokenDialog({
                 <Select
                   label={t('apiTokens.permission.label')}
                   value={grokPermissionMode}
-                  onChange={(mode) => {
-                    setGrokPermissionMode(mode)
-                    // `auto` and `bypassPermissions` retain no human in the loop.
-                    grantAutonomyIfNeeded({ ...DEFAULT_GROK_CONFIG, permissionMode: mode })
-                  }}
+                  onChange={pickGrokPermission}
                   className="sm:max-w-xs"
                   options={GROK_API_PERMISSION_MODES.map((mode) => ({
                     value: mode,
@@ -669,7 +488,7 @@ function CreateTokenDialog({
             </> : null}
           </fieldset>
 
-          {errorOf(createToken.error) ? <Banner>{errorOf(createToken.error)}</Banner> : null}
+          {refusalOf(createToken.error) ? <Banner>{refusalOf(createToken.error)}</Banner> : null}
     </FormDialog>
   )
 }
@@ -678,9 +497,9 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
   const t = useTranslate()
   const revoke = useRevokeApiToken()
   const remove = useDeleteApiToken()
-  const [confirming, setConfirming] = useState<'revoke' | 'delete' | null>(null)
+  const [open, setOpen] = useKeyWindow(token)
+  const confirming = open === 'edit' ? null : open
   const revoked = token.revokedAt !== null
-  const [editing, setEditing] = useState(false)
 
   return (
     <SettingsRow
@@ -709,25 +528,25 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
       ].join(' · ')}
     >
       {revoked ? (
-        <IconButton label={t('apiTokens.action.delete')} onClick={() => setConfirming('delete')} className="hover:text-critical">
+        <IconButton label={t('apiTokens.action.delete')} onClick={() => setOpen('delete')} className="hover:text-critical">
           <Trash2 size={15} />
         </IconButton>
       ) : <>
-        {token.unreadable ? null : <IconButton label={t('apiTokens.edit.action')} onClick={() => setEditing(true)}><Pencil size={15} /></IconButton>}
-        <IconButton label={t('apiTokens.action.revoke')} onClick={() => setConfirming('revoke')} className="hover:text-critical">
+        {token.unreadable ? null : <IconButton label={t('apiTokens.edit.action')} onClick={() => setOpen('edit')}><Pencil size={15} /></IconButton>}
+        <IconButton label={t('apiTokens.action.revoke')} onClick={() => setOpen('revoke')} className="hover:text-critical">
           <Unplug size={15} />
         </IconButton>
       </>}
 
       {/* The editor carries its own Save; mounted only while open so it starts from the stored limits. */}
-      {editing ? (
-        <FormDialog open onOpenChange={setEditing} title={t('apiTokens.edit.action')} hint={t('apiTokens.edit.hint')} footer={null}>
-          <ApiTokenPermissionsEditor token={token} onDone={() => setEditing(false)} />
+      {open === 'edit' ? (
+        <FormDialog open onOpenChange={() => setOpen(null)} title={t('apiTokens.edit.action')} hint={t('apiTokens.edit.hint')} footer={null}>
+          <ApiTokenPermissionsEditor token={token} onDone={() => setOpen(null)} />
         </FormDialog>
       ) : null}
       <ConfirmDialog
         open={confirming !== null}
-        onOpenChange={(open) => setConfirming(open ? confirming : null)}
+        onOpenChange={() => setOpen(null)}
         title={
           confirming === 'delete'
             ? t('apiTokens.delete.title', { label: token.label })

@@ -9,9 +9,11 @@ import { fromLocalInput } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useCapability } from '../../lib/instance'
 import { useCopy } from '../../lib/clipboard'
-import { Banner, Button, Field, IconButton, Select, cx } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, Button, Field, IconButton, InfoHint, PageNotice, Select, buttonClass, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { ContentSelection } from './export/ContentSelection'
+import { DeskContent } from './export/DeskContent'
 import { PrivacyReview } from './export/PrivacyReview'
 import { SharedLinks } from './export/SharedLinks'
 import { ExportTabs } from './export/controls'
@@ -21,6 +23,7 @@ type Manual = ExportRenderRequest['manual']
 
 export default function ExportDialog({ source, onClose }: { source: ConversationDto; onClose: () => void }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const session = useConversationExport(source.id)
   const { draft, review, busy, error } = session
   const publicSharing = useCapability('publicConversationSharing')
@@ -93,6 +96,80 @@ export default function ExportDialog({ source, onClose }: { source: Conversation
   const steps = [t('export.step.content'), t('export.step.privacy'), t('export.step.preview')]
   const artifact = draft ? exportUrl(draft.id) + '/html?revision=' + draft.revision : ''
   const remainingImages = (review?.selectedImages ?? []).filter(image => !reviewedImages.includes(image.id)).length
+  // Unlabelled by its tab where sharing is off: there is no strip to be a panel of.
+  const panel = { id: 'export-main-panel', role: publicSharing ? 'tabpanel' : undefined, 'aria-labelledby': publicSharing ? 'export-main-panel-' + tab : undefined }
+  const tabs = publicSharing ? [{ value: 'prepare' as const, label: t('export.tab.prepare') }, { value: 'links' as const, label: t('export.tab.links') }] : undefined
+  const figures = selection.data && { messages: selection.data.messages, tools: selection.data.tools, images: selection.data.images }
+  const failure = error && !publishOpen ? error : null
+  const again = <Button size="low" variant="secondary" onClick={() => busy || !draft || !options || (draft.status === 'review' && !review) ? session.retry() : void prepare()}>{t('export.retry')}</Button>
+
+  if (!phone) return <Sheet.Root open onOpenChange={open => { if (!open) onClose() }}>
+    <Sheet.Content width={expanded ? 'browse' : 'parts'} dirty={stage === 1} aria-describedby="export-description" className={expanded ? 'h-full' : 'h-[45rem]'}
+      onPointerDownOutside={event => event.preventDefault()} onEscapeKeyDown={event => {
+        if (expanded) { event.preventDefault(); setExpanded(false) }
+      }}>
+      {expanded ? <Sheet.Header title={t('export.preview.frame')} onBack={() => setExpanded(false)} />
+        : <Sheet.Header title={t('export.title')} hint={t('export.description')} tabs={tabs} tab={tab} onTab={setTab} tabsPanel={panel.id} />}
+      <Sheet.Description id="export-description" className="sr-only">{t('export.description')}</Sheet.Description>
+      <div {...panel} className="flex min-h-0 flex-1 flex-col">
+        {!expanded && publicSharing && draft && !draft.canPublish ? <PageNotice tone="info" action={<InfoHint label={t('export.publish.configure')}>{t('export.publish.unavailable')} {t('export.publish.configureHelp')}</InfoHint>}>{t('export.publish.requiresUrl')}</PageNotice> : null}
+        {tab === 'links' ? <SharedLinks conversationId={source.id} /> : <>
+          {expanded ? null : <ol className="export-steps" aria-label={t('export.tab.prepare')}>
+            {steps.map((label, index) => <li key={label} aria-current={stage === index ? 'step' : undefined}>
+              <button type="button" disabled={index > stage || busy} onClick={() => setStage(index)}><span className="tabular-nums">{stage > index ? <Check size={14} aria-hidden="true" /> : index + 1}</span>{label}</button>
+            </li>)}
+          </ol>}
+          {failure ? <PageNotice tone="critical" action={again}>{failure}</PageNotice> : null}
+          {busy || !draft || !options ? <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6" role="status" aria-live="polite">
+            <p className="text-sm text-ink-soft">{error ? t('export.failed') : t(activeLabel)}</p>
+            {/* Its place is kept from the start: the words do not move once there is something to measure. */}
+            {error ? null : <progress className={cx('h-1 w-52 accent-[var(--sg-accent)]', !(draft && busy) && 'invisible')} max={1} value={draft?.progress ?? 0} aria-label={t('export.progress', { percent: Math.round((draft?.progress ?? 0) * 100) })} />}
+          </div>
+          : stage === 0 ? <Sheet.Body className="flex-1">
+            {selection.error ? <div className="mb-4"><PageNotice tone="critical" box action={<Button size="low" variant="secondary" onClick={() => void selection.refetch()}>{t('export.retry')}</Button>}>{selection.error.message}</PageNotice></div> : null}
+            <DeskContent draftId={draft.id} source={source} options={options} setOptions={setOptions} total={draft.total} selection={selection.data} />
+          </Sheet.Body>
+          : stage === 1 ? review ? <>
+            {rechecked ? <PageNotice tone="info">{t('export.privacy.changed')}</PageNotice> : null}
+            <PrivacyReview draftId={draft.id} fields={review.fields ?? []} findings={review.findings ?? []} kept={kept} setKept={setKept}
+              manual={manual} setManual={setManual} images={review.selectedImages ?? []} reviewed={reviewedImages} setReviewed={setReviewedImages}
+              tab={reviewTab} setTab={setReviewTab} />
+          </> : <div className="flex flex-1 items-center justify-center p-6 text-sm text-ink-faint">{error ? t('export.failed') : t('export.analyzing')}</div>
+          : <>
+            {expanded ? null : <div className="export-page-head">
+              {t('export.preview.hint')}
+              <IconButton size="sm" label={t('export.preview.expand')} onClick={() => setExpanded(true)} disabled={!previewLoaded}><Maximize2 size={16} /></IconButton>
+            </div>}
+            {draft.status === 'complete' ? <iframe title={t('export.preview.frame')} src={artifact} sandbox="allow-popups allow-popups-to-escape-sandbox" onLoad={() => setPreviewLoaded(true)} className="export-page" /> : <div className="flex-1" />}
+            {!expanded && published ? <div role="status" className="export-link">
+              <Check size={16} aria-hidden="true" className="shrink-0 text-positive" />{t('export.published')}
+              <input aria-label={t('export.published')} readOnly value={published.url ?? ''} onFocus={event => event.target.select()} />
+              <Button variant="secondary" size="low" icon={<Copy size={14} />} onClick={() => copy.copy(published.url ?? '')}>{t(copy.state === 'copied' ? 'export.copied' : copy.state === 'failed' ? 'common.failed' : 'export.copy')}</Button>
+            </div> : null}
+          </>}
+          {expanded ? null : busy || !draft || !options ? <Sheet.Footer><Button variant="ghost" onClick={onClose}>{t('export.cancel')}</Button></Sheet.Footer>
+          : stage === 0 ? <Sheet.Footer
+              missing={!options.title.trim() ? { text: t('export.selection.titleRequired') } : null}
+              status={selection.data?.included === 0 ? t('export.selection.empty') : figures ? t('export.selection.figures', figures) : t('export.loading')}>
+            <Button variant="ghost" onClick={onClose}>{t('export.cancel')}</Button>
+            <Button disabled={!options.title.trim() || !selection.data?.included} onClick={() => void prepare()}>{t('export.analyze')}</Button>
+          </Sheet.Footer>
+          : stage === 1 ? <Sheet.Footer status={remainingImages > 0 ? <button type="button" className="sg-sheet-missing" onClick={() => setReviewTab('images')}>{t('export.images.remaining', { count: remainingImages })}</button> : null}>
+            <Button variant="ghost" onClick={() => setStage(0)}>{t('export.back')}</Button>
+            <Button disabled={!review || draft.status === 'failed' || remainingImages > 0} onClick={() => void preview()}>{t('export.preview.create')}</Button>
+          </Sheet.Footer>
+          : <Sheet.Footer status={publicSharing ? null : t('export.publish.desktop')}>
+            <Button variant="ghost" onClick={() => setStage(1)}>{t('export.back')}</Button>
+            {publicSharing && draft.canPublish && !published ? <Button variant="secondary" onClick={() => setPublishOpen(true)} disabled={!previewLoaded || draft.status !== 'complete'}>{t('export.publish')}</Button> : null}
+            <a href={draft.status === 'complete' && previewLoaded ? artifact + '&download=1' : undefined} download aria-disabled={draft.status !== 'complete' || !previewLoaded}
+              className={buttonClass({ className: draft.status !== 'complete' || !previewLoaded ? 'pointer-events-none opacity-45' : undefined })}>{t('export.download')}</a>
+          </Sheet.Footer>}
+        </>}
+      </div>
+      {publishOpen && <PublishDialog busy={session.publishing} error={error} onClose={() => setPublishOpen(false)} onPublish={publish} />}
+    </Sheet.Content>
+  </Sheet.Root>
+
   return <Sheet.Root open onOpenChange={open => { if (!open) onClose() }}>
     <Sheet.Content size="full" dirty={stage === 1} aria-describedby="export-description"
       className="h-[calc(100dvh-2.5rem-var(--sg-window-bar,0px))] max-h-none w-[min(1200px,calc(100vw-2.5rem))]"

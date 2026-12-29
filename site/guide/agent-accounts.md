@@ -44,14 +44,14 @@ Secrets are stored encrypted and never shown again. A subscription token expires
 ## Add a Codex, Grok or Copilot account
 
 1. Open the **Accounts** tab of the CLI's page in **Settings** and click **Add an account**, beside **Saved accounts** (the button is called the same way for each CLI).
-2. Enter a name and click **Create account**. The sign-in opens straight away: an account that is not signed in is of no use yet.
-3. Choose how to sign in:
-   - **Sign in with a device code**: open the page shown, signed in to the account you want, enter the code, and wait. The code stays valid for fifteen minutes.
-   - **Use an API key** (Codex and Grok): paste the key. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
+2. Enter a name and click **Create and sign in** (**Create account** on a phone). The sign-in opens straight away: an account that is not signed in is of no use yet.
+3. Sign in:
+   - With a device code: Sillage asks the CLI for one straight away (on a phone, click **Sign in with a device code**). Open the page shown, signed in to the account you want, enter the code, and wait: the window closes by itself. The code stays valid for fifteen minutes.
+   - With a key (Codex and Grok): click **Use an API key instead** (**Use an API key** on a phone) and paste it. Sillage hands it to the CLI, which stores it in the account's own home. It is never shown again.
 
 Copilot only has the device code. Codex refuses device codes until the ChatGPT account allows them in its security settings. An extra account gets a home of its own where only the sign-in differs: settings, skills and conversation history stay shared with the CLI's own, so a conversation can resume whichever account opened it.
 
-Each account row shows **Signed in** or **Not signed in**. Use **Sign in** on a pending account, **Sign out of this account** to sign it out, **Rename** to rename it and **Delete** to remove it.
+Each account row shows **Signed in** or **Not signed in**. Use **Sign in** on a pending account. The menu at the end of its row has the rest: **Rename**, **Sign out of this account** and **Delete**.
 
 ## Add an Antigravity account
 
@@ -79,7 +79,7 @@ OpenCode works with providers rather than accounts, and a provider serves every 
    - **External**: credentials already set up on the machine, such as an AWS profile or Google Cloud's Application Default Credentials.
 4. Optionally type a **Name** to tell several accounts apart, then confirm.
 
-A provider can hold several accounts. With more than one, the account OpenCode uses is marked **In use**: **Use this account** switches to another, for every conversation. **Rename** changes an account's name, and **Sign in again** marks a sign-in that expired: connect the provider again. A provider that OpenCode reads from an environment variable is listed as **Variable**, without actions.
+A provider can hold several accounts. With more than one, the account OpenCode uses is marked **In use**: **Use this account** switches to another, for every conversation. **Rename** changes an account's name, and **Sign in again** marks a sign-in that expired: **Reconnect** on its row signs in again. These actions are in the menu at the end of the row. A provider that OpenCode reads from an environment variable has a padlock instead, and names the variable: change it where it is set.
 
 OpenCode keeps each credential on the machine, for every conversation and for its own terminal interface; Sillage passes a key on once and does not keep it. **Disconnect** makes OpenCode forget an account: without another one, the provider's models disappear from every conversation. Without any provider, OpenCode only offers its free models.
 
@@ -99,7 +99,7 @@ The endpoint then shows in the **Providers** tab like any provider, and its mode
 
 Some providers bring hundreds of models at once (OpenRouter, NanoGPT): all of them would land in the model choice of OpenCode conversations. The **Models** tab of OpenCode's page lists every provider that brings models, connected or not (OpenCode's free models, a runtime on this machine), with how many are offered.
 
-1. Open the tab and click **Choose the models** on the provider's row.
+1. Open the tab and click **Choose** on the provider's row.
 2. To keep only a few, untick **All models**, then search for each model you want and tick it. The box above the list acts on what the search shows. To review the selection, switch the list from all models to the checked ones.
 3. Click **Save**.
 
@@ -107,7 +107,7 @@ The change applies at once, for every account: the model choice, and agents that
 
 ## Choose the account of a conversation
 
-When you start a conversation, the **Account** choice appears right below the agent choice as soon as you have an extra account for that agent; with none, a single card shows the quota of the CLI's own sign-in once it can be read. The CLI's own sign-in is listed first, then your accounts. Each shows a ring for its most loaded quota window, and a note when there is no gauge: **API key · billed per use**, **No plan limits**, or **Budget shown after its first turn**. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled **More room**.
+On the page of a new conversation, the agent's accounts always show below the field, with everything used of their quotas: nothing to open or hover (on a phone, the chosen account is in the middle of the page, and a tap shows the others). The CLI's own sign-in comes first, then your accounts; click an account to start on it. With no extra account, the CLI's sign-in stands alone, once its quota can be read. Each shows a ring for its most loaded window, then the percentage used of every window, and a note when there is no gauge: **API key · billed per use**, **No plan limits**, or **Budget shown after its first turn**. When the selected account passes 75 % and another is at least 20 points freer, the freer one is labelled **More room**.
 
 To change it later, open **Conversation settings** and pick another **Account**. The change applies when the session next restarts, like the permission mode. Only accounts that are signed in are listed. A conversation set to an account you later deleted falls back to the CLI's sign-in on its next launch, with a notice in the thread.
 

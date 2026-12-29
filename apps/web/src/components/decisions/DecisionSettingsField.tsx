@@ -1,6 +1,7 @@
 import { MAX_DECISION_HOURS, type DecisionSettings } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
-import { Field, Switch } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Field, FieldRow, NumberField, Switch } from '../ui'
 
 /**
  * Autonomous-source setting: whether sessions may request decisions and their maximum wait. Default
@@ -16,7 +17,20 @@ export function DecisionSettingsField({
   disabled?: boolean
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const valid = Number.isInteger(value.decisionMaxHours) && value.decisionMaxHours >= 1 && value.decisionMaxHours <= MAX_DECISION_HOURS
+  if (!phone) return (
+    <div className="desk-card">
+      <FieldRow fit label={t('decision.settings.enable')} hint={t('decision.settings.hint')}>
+        <Switch checked={value.decisionsEnabled} label={t('decision.settings.enable')} disabled={disabled} onCheckedChange={(decisionsEnabled) => onChange({ ...value, decisionsEnabled })} />
+      </FieldRow>
+      {value.decisionsEnabled ? (
+        <FieldRow fit label={t('decision.settings.maxHours')} hint={t('decision.settings.maxHoursHint')} error={!valid && t('decision.settings.maxHoursInvalid', { max: MAX_DECISION_HOURS })}>
+          <NumberField value={value.decisionMaxHours} min={1} max={MAX_DECISION_HOURS} disabled={disabled} onChange={(hours) => onChange({ ...value, decisionMaxHours: Math.trunc(hours ?? 1) })} />
+        </FieldRow>
+      ) : null}
+    </div>
+  )
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
       <div className="flex items-start gap-3">

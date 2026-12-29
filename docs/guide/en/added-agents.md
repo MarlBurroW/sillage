@@ -44,7 +44,7 @@ Use this when the agent is already installed on the machine, or is not in the re
 2. Type a {{ui:mcp.name.label}}: the one everyone will see.
 3. In {{ui:mcp.command.label}}, type the program alone, for example `goose`. Give its full path if Sillage does not find it.
 4. Click {{ui:mcp.args.add}} for each word that follows it. For goose, there is one: `acp`. The agent's documentation says which words start it in ACP mode.
-5. Click {{ui:acp.check.action}} to try it, then {{ui:acp.form.add.action}}.
+5. Click {{ui:acp.check.action}} to try it, then {{ui:acp.form.add}} ({{ui:acp.form.add.action}} on a phone).
 
 ## Give it a key
 

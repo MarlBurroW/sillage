@@ -2,15 +2,15 @@ import { Scale } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { DecisionDto, DecisionStatus } from '@sillage/protocol'
-import { NavColumnUnfoldButton } from '../components/NavColumnUnfoldButton'
 import { DecisionSourceLine, decisionDue } from '../components/decisions/DecisionSource'
+import { DeskDecisions } from '../components/decisions/DeskDecisions'
+import { decisionOption, decisionQuestion } from '../components/decisions/decision-text'
 import { PhoneScreen } from '../components/phone/PhoneScreen'
-import { Badge, EmptyState, ScrollArea, TabStrip, cx } from '../components/ui'
+import { EmptyState, TabStrip, cx } from '../components/ui'
 import { Pressable } from '../components/ui/Pressable'
 import { openDecision, useDecisions } from '../lib/decisions'
 import { useTranslate, type MessageKey } from '../lib/i18n'
 import { usePhoneLayout } from '../lib/viewport'
-import { decisionOption, decisionQuestion } from '../components/decisions/decision-text'
 
 const STATUS: Record<DecisionStatus, { label: MessageKey; tone: 'accent' | 'positive' | 'neutral' | 'caution' }> = {
   pending: { label: 'decision.status.pending', tone: 'accent' },
@@ -24,11 +24,8 @@ const STATUS: Record<DecisionStatus, { label: MessageKey; tone: 'accent' | 'posi
  * outcomes. `?open=` opens a decision, the URL used by notifications.
  */
 export function DecisionsPage() {
-  const t = useTranslate()
   const phone = usePhoneLayout()
   const [params, setParams] = useSearchParams()
-  const [view, setView] = useState<'pending' | 'all'>('pending')
-  const { data: decisions, isPending, refetch } = useDecisions(view)
 
   useEffect(() => {
     const open = params.get('open')
@@ -39,41 +36,21 @@ export function DecisionsPage() {
     setParams(next, { replace: true })
   }, [params, setParams])
 
+  return phone ? <PhoneDecisions /> : <DeskDecisions />
+}
+
+function PhoneDecisions() {
+  const t = useTranslate()
+  const [view, setView] = useState<'pending' | 'all'>('pending')
+  const { data: decisions, isPending, refetch } = useDecisions(view)
   const views = (['pending', 'all'] as const).map((value) => ({ value, label: t(value === 'pending' ? 'decision.page.pending' : 'decision.page.all') }))
   const empty = !isPending && !decisions?.length
-  if (phone) return (
+  return (
     <PhoneScreen title={t('decision.page.title')} info={t('decision.page.description')} memory={`decisions:${view}`} restore="always" onRefresh={() => refetch()}
       row={<TabStrip look="segments" label={t('decision.page.title')} value={view} onChange={setView} fill items={views} />}>
       {empty ? <EmptyState alone icon={<Scale size={22} />} title={t(view === 'pending' ? 'decision.page.emptyPending' : 'decision.page.empty')} description={t('decision.page.emptyHint')} />
         : <ul>{decisions?.map((decision) => <DecisionLine key={decision.id} decision={decision} />)}</ul>}
     </PhoneScreen>
-  )
-
-  return (
-    <ScrollArea memory={`decisions:${view}`} restore="always" className="h-full" contentClassName="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 md:px-8">
-      <header className="flex items-center gap-3">
-        <NavColumnUnfoldButton />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-tight">{t('decision.page.title')}</h1>
-          <p className="text-sm text-ink-faint">{t('decision.page.description')}</p>
-        </div>
-      </header>
-      <div role="tablist" className="flex gap-5 border-b border-line">
-        {views.map(({ value, label }) => (
-          <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)}
-            className={cx('min-h-11 border-b-2 text-sm font-medium transition-colors', view === value ? 'border-accent text-accent' : 'border-transparent text-ink-faint hover:text-ink')}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {empty ? (
-        <EmptyState title={t(view === 'pending' ? 'decision.page.emptyPending' : 'decision.page.empty')} description={t('decision.page.emptyHint')} />
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {decisions?.map((decision) => <DecisionRow key={decision.id} decision={decision} />)}
-        </ul>
-      )}
-    </ScrollArea>
   )
 }
 
@@ -102,22 +79,3 @@ function DecisionLine({ decision }: { decision: DecisionDto }) {
 const answerOf = (decision: DecisionDto, t: ReturnType<typeof useTranslate>) => decision.answer
   ? [decision.answer.option ? decisionOption(decision, decision.answer.option, t) : null, decision.answer.text].filter(Boolean).join(' — ')
   : ''
-
-function DecisionRow({ decision }: { decision: DecisionDto }) {
-  const t = useTranslate()
-  const status = STATUS[decision.status]
-  const answer = answerOf(decision, t)
-  return (
-    <li>
-      <button type="button" onClick={() => openDecision(decision.id)} className="surface flex w-full flex-col gap-1.5 rounded-xl border border-line px-4 py-3 text-left hover:border-line-strong">
-        <span className="flex items-start gap-2">
-          <span className="min-w-0 flex-1 text-sm font-medium text-ink">{decisionQuestion(decision, t)}</span>
-          <Badge tone={status.tone}>{t(status.label)}</Badge>
-        </span>
-        <DecisionSourceLine decision={decision} />
-        {decision.status === 'pending' ? <span className="text-xs text-ink-faint">{decisionDue(decision, t)}</span> : null}
-        {answer ? <span className="truncate text-xs text-ink-soft">→ {answer}</span> : null}
-      </button>
-    </li>
-  )
-}

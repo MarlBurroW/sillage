@@ -1,20 +1,15 @@
 import { conversationPath } from '@sillage/protocol'
-import { ProjectMemory } from './ProjectMemory'
 import { Eye, FileText, Pencil } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   MAX_INSTRUCTIONS_CHARS,
   MAX_REPO_INSTRUCTIONS_CHARS,
-  MEMORY_INDEX_FILE,
   type InstructionsAuthorDto,
-  type InstructionsMode,
   type ProjectInstructionsDto,
   type RepoInstructionFile,
 } from '@sillage/protocol'
 import { ApiRequestError } from '../../lib/api'
-import { useProjectMemory } from '../../lib/memory'
-import { useProjectDefaults } from '../../lib/user-settings'
 import { formatDateTime } from '../../lib/dates'
 import { formatCount } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
@@ -31,10 +26,7 @@ import {
 } from '../../lib/instructions'
 import { Markdown } from '../chat/Markdown'
 import { HowItWorks, INSTRUCTIONS_HELP } from './HowItWorks'
-import { InstructionsSummary } from './InstructionsPlace'
-import { LAYER_ICONS, LayerCard, LayerCards, MEMORY_ICON, linesLabel, type InstructionsLayer } from './layers'
-import { Banner, Button, ConfirmDialog, Select, cx } from '../ui'
-import * as Sheet from '../ui/Sheet'
+import { Banner, Button, ConfirmDialog, cx } from '../ui'
 
 /**
  * Instructions editor with Markdown, preview, and Save. Drafts follow server versions until edited
@@ -75,9 +67,10 @@ export function MarkdownEditor({
   const text = draft ?? value
   const dirty = draft !== null && draft !== value
 
-  // After saving the draft once again matches the server version.
+  // Once saved, it follows the server's version again; so does what was kept of it, which would hide the next one.
+  const written = useEffectEvent(() => change(null))
   useEffect(() => {
-    if (draft !== null && draft === value) setDraft(null)
+    if (draft !== null && draft === value) written()
   }, [draft, value])
 
   return (
@@ -95,7 +88,7 @@ export function MarkdownEditor({
                 preview === on ? 'surface text-ink shadow-sm' : 'text-ink-faint hover:text-ink',
               )}
             >
-              {on ? <Eye size={13} /> : <Pencil size={13} />}
+              {on ? <Eye size={13} className="roomy:size-3.5" /> : <Pencil size={13} className="roomy:size-3.5" />}
               {t(on ? 'board.editor.preview' : 'board.editor.write')}
             </button>
           ))}
@@ -147,7 +140,7 @@ export function MarkdownEditor({
   )
 }
 
-function AuthorLine({ author, updatedAt }: { author: InstructionsAuthorDto | null; updatedAt: number | null }) {
+export function AuthorLine({ author, updatedAt }: { author: InstructionsAuthorDto | null; updatedAt: number | null }) {
   const t = useTranslate()
   if (!author || updatedAt === null) return null
   const when = formatDateTime(updatedAt, { dateStyle: 'medium', timeStyle: 'short' })
@@ -175,7 +168,7 @@ function AuthorLine({ author, updatedAt }: { author: InstructionsAuthorDto | nul
 }
 
 /** Global section shared by all instance projects. */
-export function GlobalInstructions() {
+export function GlobalInstructions({ drafts }: { drafts?: Drafts }) {
   const t = useTranslate()
   const { data } = useGlobalInstructions()
   const save = useSaveGlobalInstructions()
@@ -192,6 +185,7 @@ export function GlobalInstructions() {
         saving={save.isPending}
         error={save.error}
         onSave={(content) => save.mutate(content)}
+        {...draftOf(drafts, 'global')}
         footer={<AuthorLine author={data.author} updatedAt={data.updatedAt} />}
       />
     </div>
@@ -199,7 +193,7 @@ export function GlobalInstructions() {
 }
 
 /** The account's own section: always editable by its reader, the only one who sees it. */
-export function PersonalInstructions() {
+export function PersonalInstructions({ drafts }: { drafts?: Drafts }) {
   const t = useTranslate()
   const { data } = usePersonalInstructions()
   const save = useSavePersonalInstructions()
@@ -214,6 +208,7 @@ export function PersonalInstructions() {
       saving={save.isPending}
       error={save.error}
       onSave={(content) => save.mutate(content)}
+      {...draftOf(drafts, 'personal')}
       footer={<AuthorLine author={data.author} updatedAt={data.updatedAt} />}
     />
   )
@@ -224,7 +219,11 @@ export function PersonalInstructions() {
  * repository files only here, where users review instructions; working projects need no pressure to
  * migrate.
  */
-export function ProjectInstructions({ projectId }: { projectId: string }) {
+export function ProjectInstructions({ projectId, drafts }: {
+  projectId: string
+  /** What is being written, by file (none in Sillage's own): kept by whoever takes this editor off the page. */
+  drafts?: Drafts
+}) {
   const t = useTranslate()
   const { data } = useProjectInstructions(projectId)
   const update = useUpdateProjectInstructions(projectId)
@@ -259,11 +258,12 @@ export function ProjectInstructions({ projectId }: { projectId: string }) {
             saving={update.isPending}
             error={update.error}
             onSave={(content) => update.mutate({ content })}
+            {...draftOf(drafts, '')}
             footer={<AuthorLine author={data.author} updatedAt={data.updatedAt} />}
           />
         </>
       ) : (
-        <RepoFileEditor projectId={projectId} data={data} />
+        <RepoFileEditor projectId={projectId} data={data} drafts={drafts} />
       )}
 
       <ConfirmDialog
@@ -286,8 +286,21 @@ export function ProjectInstructions({ projectId }: { projectId: string }) {
   )
 }
 
+/** The texts being written, by the key of each. */
+export interface Drafts {
+  get: (key: string) => string | undefined
+  set: (key: string, text: string) => unknown
+  delete: (key: string) => unknown
+}
+
+/** What an editor needs to give its draft back once it stands on the page again. */
+export const draftOf = (drafts: Drafts | undefined, key: string) => drafts && {
+  kept: drafts.get(key),
+  onDraft: (draft: string | null) => { if (draft === null) drafts.delete(key); else drafts.set(key, draft) },
+}
+
 /** Repository file edited outside the file editor, defaulting to AGENTS.md. */
-function RepoFileEditor({ projectId, data }: { projectId: string; data: ProjectInstructionsDto }) {
+function RepoFileEditor({ projectId, data, drafts }: { projectId: string; data: ProjectInstructionsDto; drafts?: Drafts }) {
   const t = useTranslate()
   const write = useWriteRepoInstructions(projectId)
   const [selected, setSelected] = useState<RepoInstructionFile | null>(null)
@@ -328,102 +341,9 @@ function RepoFileEditor({ projectId, data }: { projectId: string; data: ProjectI
         saving={write.isPending}
         error={write.error}
         onSave={(content) => write.mutate({ path, content })}
+        {...draftOf(drafts, path)}
         footer={<span className="text-xs text-ink-faint">{t('instructions.repo.hint')}</span>}
       />
     </div>
   )
-}
-
-/**
- * Both instruction layers without leaving a conversation. Project first because it is the context
- * users review while working; the summary says where each layer lives and picks the one edited.
- */
-export function InstructionsDialog({
-  open,
-  onOpenChange,
-  projectId,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  projectId: string | null
-}) {
-  const t = useTranslate()
-  const [tab, setTab] = useState<InstructionsLayer>('project')
-
-  return (
-    <Sheet.Root open={open} onOpenChange={onOpenChange}>
-      <Sheet.Content width="48rem" size="full">
-        <Sheet.Header title={t(projectId ? 'instructions.dialog.title' : 'discussions.context')}
-          hint={<>{t(projectId ? 'instructions.dialog.description' : 'discussions.memory.description')}<br /><br />{t('instructions.dialog.timing')}</>} />
-        <Sheet.Body className="flex flex-col gap-3">
-          {projectId ? <InstructionsSummary projectId={projectId} selected={tab} onSelect={setTab} /> : <DiscussionLayers selected={tab} onSelect={setTab} />}
-
-          {tab === 'project' ? projectId ? <ProjectInstructions projectId={projectId} /> : <ProjectMemory projectId={null} /> : tab === 'personal' ? <PersonalInstructions /> : <GlobalInstructions />}
-        </Sheet.Body>
-      </Sheet.Content>
-    </Sheet.Root>
-  )
-}
-
-/**
- * A personal discussion's layers: the instructions every conversation of the account receives,
- * then its memory, which stands where a project's instructions would.
- */
-function DiscussionLayers({ selected, onSelect }: { selected: InstructionsLayer; onSelect: (layer: InstructionsLayer) => void }) {
-  const t = useTranslate()
-  const { data: global } = useGlobalInstructions()
-  const { data: personal } = usePersonalInstructions()
-  const { data: memory } = useProjectMemory(null)
-  const notes = memory?.files.filter((file) => file.file !== MEMORY_INDEX_FILE).length ?? 0
-  return (
-    <LayerCards label={t('discussions.context')}>
-      <LayerCard icon={LAYER_ICONS.global} label={t('instructions.tab.global')} status={linesLabel(t, global?.content)}
-        selected={selected === 'global'} onSelect={() => onSelect('global')} locked={global && !global.canEdit ? t('instructions.place.adminOnly') : undefined} />
-      <LayerCard icon={LAYER_ICONS.personal} label={t('instructions.tab.personal')} status={linesLabel(t, personal?.content)}
-        selected={selected === 'personal'} onSelect={() => onSelect('personal')} />
-      <LayerCard icon={MEMORY_ICON} label={t('discussions.memory')} selected={selected === 'project'} onSelect={() => onSelect('project')}
-        status={notes === 0 ? t('instructions.layer.empty') : t(notes > 1 ? 'discussions.memory.count.other' : 'discussions.memory.count.one', { count: notes })} />
-    </LayerCards>
-  )
-}
-
-/** Creation-time choice; auto lets the server inspect the directory. */
-type InstructionsModeChoice = InstructionsMode | 'auto'
-
-/**
- * Creation form choice follows account defaults until explicitly changed. Settings arrive after
- * initial render, requiring synchronization or the form would wrongly display directory-based
- * defaults.
- */
-export function useInstructionsModeChoice(): [InstructionsModeChoice, (next: InstructionsModeChoice) => void] {
-  const defaults = useProjectDefaults()
-  const [chosen, setChosen] = useState<InstructionsModeChoice | null>(null)
-  return [chosen ?? defaults.instructionsMode, setChosen]
-}
-
-export function InstructionsModeSelect({
-  value,
-  onChange,
-}: {
-  value: InstructionsModeChoice
-  onChange: (value: InstructionsModeChoice) => void
-}) {
-  const t = useTranslate()
-  return (
-    <Select
-      label={t('instructions.mode')}
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: 'auto', label: t('instructions.mode.auto'), hint: t('instructions.mode.auto.hint') },
-        { value: 'sillage', label: t('instructions.mode.sillage'), hint: t('instructions.mode.sillage.hint') },
-        { value: 'repo', label: t('instructions.mode.repo'), hint: t('instructions.mode.repo.hint') },
-      ]}
-    />
-  )
-}
-
-/** API value: omit for auto. */
-export function instructionsModeField(choice: InstructionsModeChoice) {
-  return choice === 'auto' ? {} : { instructionsMode: choice }
 }

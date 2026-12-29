@@ -26,7 +26,8 @@ projects:
 
 - {{ui:shell.activity.awaiting}}: sessions blocked on a request, decisions to make, benchmark
   runs blocked on a request, and sessions a restart cut that you can resume. Answer from the conversation; the row leaves the list once handled.
-- {{ui:shell.activity.running}}: sessions that are working.
+- {{ui:shell.activity.running}}: sessions that are working. On a computer, the benchmarks at work have
+  their own heading right under it.
 - {{ui:shell.activity.unread}}: conversations that changed while you were elsewhere.
 - {{ui:shell.favorites.heading}} and your saved {{ui:shell.activity.views}}.
 
@@ -42,15 +43,23 @@ A scheduled task, a webhook automation or GitHub maintenance can ask you to deci
 unattended. The question shows as a toast ({{ui:toast.decision.title}}) and as a row under
 {{ui:decision.sidebar.heading}} in Activity. Click {{ui:toast.decision.answer}}, pick a suggested
 answer or write your own, then {{ui:decision.dialog.send}}. {{ui:decision.dialog.later}} leaves it
-pending. The history icon of the Activity column ({{ui:decision.sidebar.history}}) opens the
+pending. Clicking an answer directly opens the same window with that answer already chosen: nothing
+leaves before {{ui:decision.dialog.send}}. The history icon of the Activity column ({{ui:decision.sidebar.history}}) opens the
 {{ui:decision.page.title}} page, with {{ui:decision.page.pending}} and {{ui:decision.page.all}}
 (answered, expired, withdrawn). Setting them up is in [webhooks and issues](webhooks-and-issues.md#let-an-unattended-agent-ask-you).
 
 ## Read your notifications
 
 Choose {{ui:notifications.page.title}} in the rail. A notification is a message that needs no
-answer. Open one to read it, with its details, files the task attached and links to the session
-or the task ({{ui:notifications.notice.session}}, {{ui:notifications.notice.task}}). Some carry an
+answer. The page lists them day by day. On a computer, its tabs sort them
+({{ui:notifications.filter.all}}, {{ui:notifications.filter.unread}},
+{{ui:notifications.filter.messages}}, {{ui:notifications.filter.alerts}}) and the column says who speaks:
+{{ui:notifications.sender.all}}, Sillage, then each task, session or browser profile. Choose one to keep
+its messages only.
+
+Nothing opens by itself. Open a notification to read it, with its details, files the task attached and
+links to the session or the task ({{ui:notifications.notice.session}},
+{{ui:notifications.notice.task}}); it shows beside the list, and <kbd>Escape</kbd> closes it. Some carry an
 action button, such as {{ui:notifications.action.update}} or {{ui:notifications.action.retry}}.
 
 - {{ui:notifications.page.markAllRead}} clears the unread count.
@@ -94,8 +103,8 @@ no push: it keeps toasts and the sounds above.
 1. Open Sillage over HTTPS. On iPhone and iPad, add it to the Home Screen first, then open it
    from its icon.
 2. Open {{ui:settings.title > settings.section.notifications}}, tab
-   {{ui:settings.notifications.tab.devices}}, click {{ui:push.enable}}, then accept the browser's
-   permission request.
+   {{ui:settings.notifications.tab.devices}}, click {{ui:push.enable}} ({{ui:push.enable.short}} on a computer), then
+   accept the browser's permission request.
 3. On the {{ui:settings.notifications.tab.alerts}} tab, each kind has two switches, for all your
    devices: {{ui:push.prefs.column.app}} for a toast while Sillage is open in front of you, and
    {{ui:push.prefs.column.devices}} for a notification on your subscribed devices. For example

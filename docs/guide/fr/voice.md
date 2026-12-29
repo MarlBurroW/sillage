@@ -1,5 +1,5 @@
 ---
-source: 8f513bad87a1
+source: 008454dfd2a6
 title: Parler à un agent en mode vocal
 nav: Mode vocal
 summary: Parle à une conversation et écoute ses réponses lues à voix haute, les mains libres, sur ton téléphone dans la rue comme à ton bureau.
@@ -60,7 +60,7 @@ Sur haut-parleur, si l'agent se coupe lui-même la parole, désactive {{ui:voice
 
 {{ui:voice.option.listen}} lit une phrase avec tes réglages actuels. Tu peux aussi essayer les voix dans {{ui:settings.title > settings.section.voice}} dès qu’un service de synthèse vocale est connecté, même si tu n’as pas encore configuré la transcription.
 
-{{ui:voice.options.all}} mène à {{ui:settings.title > settings.section.voice}}, qui ajoute les {{ui:voice.option.cues}}, le modèle de transcription et les fournisseurs. Tes choix suivent ton compte sur tous tes appareils.
+{{ui:voice.options.all}} mène à {{ui:settings.title > settings.section.voice}}, onglet {{ui:voice.tab.mode}}. Cette page ajoute les {{ui:voice.option.cues}}, le modèle de transcription et les fournisseurs. Tes choix suivent ton compte sur tous tes appareils.
 
 ## Parler une autre langue que celle de l'interface
 
@@ -86,7 +86,7 @@ La mention {{ui:voice.provider.live}} indique que le texte s’écrit pendant qu
 
 {{ui:voice.option.cleanup}} fait corriger par un modèle de chat les termes techniques et la ponctuation d'un texte dicté, une fois que tu as fini. Elle s'affiche quand Mistral ou Google est connecté, ou quand le serveur qui écoute a un modèle de chat.
 
-{{ui:voice.keys.title}} sert à changer une clé, modifier une adresse ou déconnecter un fournisseur. Ce que faisait un fournisseur déconnecté passe à un autre, s'il y en a un de connecté.
+{{ui:voice.keys.title}} sert à connecter un fournisseur, à changer sa clé ou à le déconnecter : sur un ordinateur, par le menu au bout de sa ligne. Ce que faisait un fournisseur déconnecté passe à un autre, s'il y en a un de connecté.
 
 ### Choisir le modèle de voix
 
@@ -112,7 +112,7 @@ Si ta machine est trop petite, **Groq** écoute avec un [quota gratuit](https://
 
 ### Utiliser un autre serveur
 
-Dans {{ui:voice.jobs.title}}, choisis {{ui:voice.provider.custom.title}} pour confier une tâche à tout serveur qui parle le format audio d'OpenAI. Donne l'{{ui:voice.server.baseUrl}}, le modèle et, pour la voix, son nom. Un tel serveur n'écrit tes mots qu'une fois que tu as fini, chaque phrase en mode vocal et tout le texte en dictée, et ses voix ne se règlent pas.
+Tout serveur qui parle le format audio d'OpenAI peut prendre une tâche. Ajoute-le avec {{ui:voice.servers.add}}, sous {{ui:voice.servers.title}} (sur un téléphone, choisis {{ui:voice.provider.custom.title}} dans {{ui:voice.jobs.title}}). Donne l'{{ui:voice.server.baseUrl}}, le modèle et, pour la voix, son nom. Un tel serveur n'écrit tes mots qu'une fois que tu as fini, chaque phrase en mode vocal et tout le texte en dictée, et ses voix ne se règlent pas.
 
 ## Ce qui sort de ton serveur
 

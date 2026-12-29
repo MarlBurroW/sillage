@@ -1,5 +1,7 @@
 import { useId, useRef, useState, type CSSProperties } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Tooltip } from '../ui/Tooltip'
 import type { SettingGroup } from './ComposerSettings'
 import './effort-slider.css'
 
@@ -10,6 +12,7 @@ export function EffortSlider({ group, model, disabled = false }: {
   disabled?: boolean
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const id = useId()
   const options = group.options.filter((option) => !option.disabled)
   const index = options.findIndex((option) => option.value === group.value)
@@ -32,15 +35,21 @@ export function EffortSlider({ group, model, disabled = false }: {
   const position = value / maximum
 
   return (
-    <div className="effort-control" data-disabled={unavailable || undefined}>
-      <div className="flex items-start gap-3 px-1">
+    <div className="effort-control" data-disabled={unavailable || undefined} data-line={phone ? undefined : ''}>
+      {/* One line where the model stands just above it; what a level does waits under its name, so that the slider keeps its place. */}
+      {!phone ? (
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-ink-soft">{group.label}</span>
+          <Tooltip label={selected?.hint ?? label} disabled={!selected?.hint}><span className="shrink-0 font-medium text-ink">{label}</span></Tooltip>
+        </div>
+      ) : <div className="flex items-start gap-3 px-1">
         <span aria-hidden className="pt-1 text-ink-faint">{group.icon}</span>
         <div className="min-w-0 flex-1 text-center">
           <div className="text-sm font-semibold text-accent">{label}</div>
           {modelLabel ? <div className="truncate text-xs text-ink-soft">{modelLabel}</div> : null}
         </div>
         <span aria-hidden className="w-[15px]" />
-      </div>
+      </div>}
       <div className="effort-slider" data-dragging={draft?.signature === signature || undefined} style={{ '--effort-position': position } as CSSProperties}>
         <div aria-hidden className="effort-slider-track">
           <div className="effort-slider-fill" />
@@ -78,7 +87,7 @@ export function EffortSlider({ group, model, disabled = false }: {
             else commit(next)
           }} />
       </div>
-      {selected?.hint ? <p id={id} className="px-1 text-xs text-ink-faint">{selected.hint}</p> : null}
+      {selected?.hint ? <p id={id} className={phone ? 'px-1 text-xs text-ink-faint' : 'sr-only'}>{selected.hint}</p> : null}
     </div>
   )
 }

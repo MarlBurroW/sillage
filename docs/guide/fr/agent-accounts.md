@@ -1,5 +1,5 @@
 ---
-source: 85e18d11b6b7
+source: d1c3e6ff81fb
 title: Utiliser plusieurs comptes par agent
 nav: Comptes par agent
 summary: Ajoute des abonnements ou des clés d’API supplémentaires pour un agent, puis choisis le compte sur lequel chaque conversation tourne.
@@ -43,14 +43,14 @@ Les secrets sont stockés chiffrés et ne sont plus jamais affichés. Un jeton d
 ## Ajouter un compte Codex, Grok ou Copilot
 
 1. Ouvre l’onglet {{ui:cliSettings.tab.accounts}} de la page du CLI dans {{ui:settings.title}} et clique sur {{ui:accounts.create.open}}, à côté de {{ui:accounts.existing.title}} (le bouton porte le même nom pour chaque CLI).
-2. Saisis un nom et clique sur {{ui:accounts.create.action}}. La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
-3. Choisis comment te connecter :
-   - {{ui:accounts.device.action}} : ouvre la page affichée, connecté au compte voulu, saisis le code et attends. Le code reste valable quinze minutes.
-   - {{ui:accounts.apiKey.open}} (Codex et Grok) : colle la clé. Sillage la transmet au CLI, qui la range dans le dossier propre au compte. Elle n’est plus jamais affichée.
+2. Saisis un nom et clique sur {{ui:signIn.createAndSignIn}} ({{ui:accounts.create.action}} sur un téléphone). La connexion s’ouvre aussitôt : un compte non connecté ne sert encore à rien.
+3. Connecte-toi :
+   - Avec un code d’appareil : Sillage en demande un au CLI aussitôt (sur un téléphone, clique sur {{ui:accounts.device.action}}). Ouvre la page affichée, connecté au compte voulu, saisis le code et attends : la fenêtre se ferme toute seule. Le code reste valable quinze minutes.
+   - Avec une clé (Codex et Grok) : clique sur {{ui:signIn.useKey}} ({{ui:accounts.apiKey.open}} sur un téléphone) et colle-la. Sillage la transmet au CLI, qui la range dans le dossier propre au compte. Elle n’est plus jamais affichée.
 
 Copilot n’a que le code d’appareil. Codex refuse les codes d’appareil tant que le compte ChatGPT ne les autorise pas dans ses réglages de sécurité. Un compte supplémentaire a un dossier à lui où seule la connexion diffère : réglages, skills et historique des conversations restent partagés avec ceux du CLI, donc une conversation peut reprendre quel que soit le compte qui l’a ouverte.
 
-Chaque ligne de compte indique {{ui:accounts.status.ready}} ou {{ui:accounts.status.pending}}. Utilise {{ui:accounts.login.open}} sur un compte en attente, {{ui:accounts.action.logout}} pour le déconnecter, {{ui:accounts.action.edit}} pour le renommer et {{ui:accounts.action.delete}} pour le retirer.
+Chaque ligne de compte indique {{ui:accounts.status.ready}} ou {{ui:accounts.status.pending}}. Utilise {{ui:accounts.login.open}} sur un compte en attente. Le menu au bout de sa ligne a le reste : {{ui:accounts.action.edit}}, {{ui:accounts.action.logout}} et {{ui:accounts.action.delete}}.
 
 ## Ajouter un compte Antigravity
 
@@ -78,7 +78,7 @@ OpenCode fonctionne avec des fournisseurs plutôt qu’avec des comptes, et un f
    - {{ui:opencodeProviders.method.external}} : des identifiants déjà configurés sur la machine, comme un profil AWS ou les identifiants par défaut de Google Cloud (Application Default Credentials).
 4. Saisis si tu veux un {{ui:opencodeProviders.name.label}} pour distinguer plusieurs comptes, puis valide.
 
-Un fournisseur peut avoir plusieurs comptes. Dès qu’il y en a plus d’un, celui qu’OpenCode utilise porte la mention {{ui:opencodeProviders.active}} : {{ui:opencodeProviders.activate.action}} passe à un autre, pour toutes les conversations. {{ui:opencodeProviders.rename.action}} change le nom d’un compte, et {{ui:opencodeProviders.needsAuth}} signale une connexion expirée : connecte de nouveau le fournisseur. Un fournisseur qu’OpenCode lit dans une variable d’environnement est listé comme {{ui:opencodeProviders.method.env}}, sans action.
+Un fournisseur peut avoir plusieurs comptes. Dès qu’il y en a plus d’un, celui qu’OpenCode utilise porte la mention {{ui:opencodeProviders.active}} : {{ui:opencodeProviders.activate.action}} passe à un autre, pour toutes les conversations. {{ui:opencodeProviders.rename.action}} change le nom d’un compte, et {{ui:opencodeProviders.needsAuth}} signale une connexion expirée : {{ui:opencodeProviders.reconnect}} sur sa ligne la refait. Ces actions sont dans le menu au bout de la ligne. Un fournisseur qu’OpenCode lit dans une variable d’environnement a un cadenas à la place et nomme la variable : change-la là où elle est définie.
 
 OpenCode garde chaque identifiant sur la machine, pour toutes les conversations et pour sa propre interface de terminal ; Sillage transmet une clé une fois et ne la conserve pas. {{ui:opencodeProviders.disconnect.action}} fait oublier un compte à OpenCode : s’il n’en reste pas d’autre, les modèles du fournisseur disparaissent de toutes les conversations. Sans aucun fournisseur, OpenCode ne propose que ses modèles gratuits.
 
@@ -98,7 +98,7 @@ L’adresse apparaît alors dans l’onglet {{ui:cliSettings.tab.providers}} com
 
 Certains fournisseurs apportent des centaines de modèles d’un coup (OpenRouter, NanoGPT) : ils arriveraient tous dans le choix de modèle des conversations OpenCode. L’onglet {{ui:cliSettings.tab.models}} de la page d’OpenCode liste chaque fournisseur qui apporte des modèles, connecté ou non (les modèles gratuits d’OpenCode, un runtime sur cette machine), avec le nombre de modèles proposés.
 
-1. Ouvre l’onglet et clique sur {{ui:opencodeProviders.models.choose}} sur la ligne du fournisseur.
+1. Ouvre l’onglet et clique sur {{ui:opencodeProviders.models.choose.short}} sur la ligne du fournisseur.
 2. Pour n’en garder que quelques-uns, décoche {{ui:opencodeProviders.models.everyModel}}, puis cherche chaque modèle voulu et coche-le. La case au-dessus de la liste agit sur ce que la recherche affiche. Pour vérifier la sélection, bascule la liste de tous les modèles aux seuls modèles cochés.
 3. Clique sur {{ui:common.save}}.
 
@@ -106,7 +106,7 @@ Le changement s’applique tout de suite, pour tous les comptes : le choix de mo
 
 ## Choisir le compte d’une conversation
 
-Quand tu démarres une conversation, le choix {{ui:draft.account.legend}} apparaît juste sous le choix de l’agent dès que tu as un compte supplémentaire pour cet agent ; sans compte supplémentaire, une seule carte montre le quota de la connexion propre du CLI dès qu’il peut être lu. La connexion propre du CLI est listée en premier, puis tes comptes. Chacun montre un anneau pour sa fenêtre de quota la plus chargée, et une note quand il n’y a pas de jauge : {{ui:draft.account.apiKey}}, {{ui:draft.account.noGauge}} ou {{ui:draft.account.copilotUnread}}. Quand le compte sélectionné dépasse 75 % et qu’un autre est plus libre d’au moins 20 points, ce dernier porte la mention {{ui:draft.account.moreRoom}}.
+Sur la page d’une nouvelle conversation, les comptes de l’agent sont toujours affichés sous le champ, avec tout ce qui est consommé de leurs quotas : rien à ouvrir ni à survoler (sur téléphone, le compte choisi est au milieu de la page, et le toucher montre les autres). La connexion propre du CLI vient en premier, puis tes comptes ; clique sur un compte pour démarrer avec lui. Sans compte supplémentaire, la connexion du CLI est seule, dès que son quota peut être lu. Chacun montre un anneau pour sa fenêtre la plus chargée, puis le pourcentage utilisé de chaque fenêtre, et une note quand il n’y a pas de jauge : {{ui:draft.account.apiKey}}, {{ui:draft.account.noGauge}} ou {{ui:draft.account.copilotUnread}}. Quand le compte sélectionné dépasse 75 % et qu’un autre est plus libre d’au moins 20 points, ce dernier porte la mention {{ui:draft.account.moreRoom}}.
 
 Pour changer plus tard, ouvre {{ui:composer.settings.title}} et choisis un autre {{ui:composer.setting.account}}. Le changement s’applique au prochain redémarrage de la session, comme le mode de permission. Seuls les comptes connectés sont listés. Une conversation réglée sur un compte que tu as supprimé depuis retombe sur la connexion du CLI à son prochain lancement, avec un avis dans le fil.
 

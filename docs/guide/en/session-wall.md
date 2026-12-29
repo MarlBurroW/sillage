@@ -52,23 +52,24 @@ Keeping the figures current costs nothing. Claude Code and Codex sessions report
 account as they work, and the wall reads the CLIs' sign-ins and the Codex, Grok, Copilot and
 Antigravity accounts by itself, at most every few minutes while it is open. A Claude subscription
 added with a token is the exception: reading it takes a short model turn on that same quota, so the
-wall never reads it unasked. Its gauge shows a dash until a session runs on it, or until you click
-it.
+wall never reads it unasked. It says {{ui:wall.quota.short.unread}} (a dash on a phone) until a
+session runs on it, or until you click it.
 
 {{ui:wall.display.label > wall.indicators.label}} chooses what the band shows and in which order:
 {{ui:wall.indicator.quota.name}}, {{ui:wall.indicator.today.name}}, and the machine's
 {{ui:wall.indicator.memory.name}} and {{ui:wall.indicator.disk.name}}, which lead to
 {{ui:resources.title}}. Gauges take the {{ui:statusBar.format.bar}}, {{ui:statusBar.format.ring}}
 or {{ui:statusBar.format.text}} format, and quotas show the {{ui:statusBar.windows.busiest}} window
-or {{ui:statusBar.windows.all}}. On a phone the band shows what fits; tap it for the full list. With
-everything switched off, the band goes away.
+or {{ui:statusBar.windows.all}}. The band shows what fits on its line: click the figure at its end
+(tap the band on a phone) for the rest. With everything switched off, the band goes away.
 
 ## Read a tile
 
 A tile is a small conversation: its project with its logo, its worktree, its CLI and title, the last
 thing you asked, the end of the answer and, at the bottom, what the session is doing and since when. A session that waits on
-you shows its request ({{ui:signal.awaiting}}); {{ui:wall.tile.decide}} opens a decision it asked
-for.
+you shows its request ({{ui:signal.awaiting}}). A decision it asked for shows its answers too: click
+one, and its window opens with that answer chosen; nothing is sent before
+{{ui:decision.dialog.send}}. On a phone, {{ui:wall.tile.decide}} opens it.
 
 A line under the tile adds what you want to know of every session: at first its
 {{ui:wall.card.model}}, {{ui:wall.card.account}}, {{ui:wall.card.cost}} and
@@ -97,8 +98,9 @@ question, write, change the model.
 - {{ui:wall.session.page}} leaves the wall for the session's own page.
 - On a phone the session opens as a page of its own, and the arrow at the top left returns to the wall.
 
-Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, and in a saved view
-<kbd>/</kbd> goes to the query.
+Keyboard: <kbd>1</kbd> to <kbd>9</kbd> open a session, <kbd>Esc</kbd> closes it, <kbd>Ctrl</kbd>
+<kbd>J</kbd> (<kbd>Cmd</kbd> <kbd>J</kbd> on a Mac) goes to the next one waiting for you, and in a
+saved view <kbd>/</kbd> goes to the query.
 
 ## Filter with a query
 

@@ -21,7 +21,7 @@ const TITLES_PX = 360
 const CONTEXT_MIN_PX = 120
 /** Between giving way and coming back: at the threshold itself, half a pixel would make the bar tremble. */
 const SLACK_PX = 8
-/** Under this, the tabs have a line of their own (styles/desk-frame.css) and take nothing from the bar. */
+/** Under this, the tabs of a page have a line of their own (styles/desk-frame.css) and take nothing from the bar. */
 export const TABS_LINE_PX = 640
 
 /** Everything a bar holds at its full size, in pixels. */
@@ -83,6 +83,8 @@ function* ways(bar: BarContents): Generator<{ fit: BarFit; width: number }> {
   }
   // The context line is cut before the title: the box is then as wide as the title alone.
   const least = Math.min(TITLES_PX, Math.max(bar.title, Math.min(bar.contextMain, CONTEXT_MIN_PX)))
+  // Two lines longer than a title may be, with their secondary pieces and without: cut, the pieces that lead keep the room.
+  if (bar.context > least && bar.contextMain < bar.context) fit.secondary = false
   yield { fit: { ...fit }, width: least + taken() }
   if (bar.words > 0) {
     fit.words = false
@@ -123,6 +125,22 @@ function whole(node: HTMLElement): number {
   return width
 }
 
+/** What the main action takes around its words, and as its icon alone: each as last drawn, only one of them being there. */
+const around = new WeakMap<Element, { words: number; alone: number }>()
+
+/**
+ * What its words take, all that leaves with them included. Read rather than reckoned: out by a few
+ * pixels, the bar would have more room without them than it needs to take them back, and never settle.
+ */
+function saves(words: HTMLElement, outer: (node: HTMLElement) => number, slim: boolean, scale: number): number {
+  const action = words.parentElement!
+  const width = whole(words)
+  const seen = around.get(action) ?? { words: 64, alone: KEY_PITCH * scale }
+  const now = slim ? { ...seen, alone: outer(action) } : { ...seen, words: outer(action) - width }
+  around.set(action, now)
+  return width + now.words - now.alone
+}
+
 function lineWidth(line: HTMLElement | null, keep: (piece: HTMLElement) => boolean = () => true): number {
   if (!line) return 0
   const pieces = [...line.children].filter((piece): piece is HTMLElement => piece instanceof HTMLElement && keep(piece))
@@ -139,9 +157,10 @@ function read(bar: HTMLElement, always: boolean): Omit<BarContents, 'keys'> {
   const find = (selector: string) => bar.querySelector<HTMLElement>(selector)
   const style = getComputedStyle(bar)
   const inner = bar.clientWidth - px(style.paddingLeft) - px(style.paddingRight)
+  // To the fraction of a pixel: rounded one by one, seven tabs may miss the room that would cut the title.
   const outer = (node: HTMLElement) => {
-    const { marginLeft, marginRight } = getComputedStyle(node)
-    return node.offsetWidth + px(marginLeft) + px(marginRight)
+    const { width, marginLeft, marginRight } = getComputedStyle(node)
+    return (node.offsetWidth && (px(width) || node.offsetWidth)) + px(marginLeft) + px(marginRight)
   }
   const titles = find(PART.titles)
   const tabs = find(PART.tabs)
@@ -149,8 +168,7 @@ function read(bar: HTMLElement, always: boolean): Omit<BarContents, 'keys'> {
   const keys = bar.querySelectorAll(PART.key).length
   const scale = rootScale()
   const pitch = KEY_PITCH * scale
-  // Its words go with the gap before them, and its margins shrink to those of a square one.
-  const said = words ? whole(words) + 46 - 36 * scale : 0
+  const said = words ? saves(words, outer, slim, scale) : 0
 
   let fixed = 0
   for (const child of bar.children) {
@@ -164,7 +182,7 @@ function read(bar: HTMLElement, always: boolean): Omit<BarContents, 'keys'> {
 
   let tabsWidth = 0
   let icons = 0
-  if (tabs && bar.clientWidth >= TABS_LINE_PX * scale) {
+  if (tabs && (bar.clientWidth >= TABS_LINE_PX * scale || bar.parentElement?.dataset.inPanel !== undefined)) {
     const all = [...tabs.querySelectorAll<HTMLElement>('[role=tab]')]
     icons = all.filter((tab) => tab.querySelector('[data-tab-icon]')).length * (16 * scale + 6)
     if (all.length > 0) {

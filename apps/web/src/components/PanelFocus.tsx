@@ -1,5 +1,6 @@
 import { FocusScope } from '@radix-ui/react-focus-scope'
 import { cloneElement, useEffect, useRef, type HTMLAttributes, type ReactElement } from 'react'
+import { giveFocus } from '../lib/focus-ring'
 import { useBackClosesLayers } from '../lib/overlay-history'
 
 // Only the foreground fullscreen panel disables the rest. Recompute the stack so two panels cannot
@@ -33,11 +34,19 @@ function heldByDialog(node: HTMLElement): boolean {
   return Boolean(dialog) && !dialog?.contains(node) && !node.contains(dialog ?? null)
 }
 
+/** Tools that stay alive behind the one shown each have their own: the one that can be seen. */
+function focusFirst(node: HTMLElement): void {
+  const targets = node.querySelectorAll<HTMLElement>('[data-panel-initial-focus]')
+  giveFocus([...targets].find((target) => target.getClientRects().length > 0), { still: true })
+}
+
 /** Shared free/fullscreen content without remounting editors on resize. */
-export function PanelFocus({ open, modal, onClose, fallbackFocus, protectEditor = false, children }: {
+export function PanelFocus({ open, modal, onClose, takesFocus, fallbackFocus, protectEditor = false, children }: {
   open: boolean
   modal: boolean
   onClose: () => void
+  /** Asked as it opens: false when nobody has just opened it, a page that comes back with it for one. */
+  takesFocus?: () => boolean
   fallbackFocus?: string
   protectEditor?: boolean
   children: ReactElement<HTMLAttributes<HTMLElement>>
@@ -46,6 +55,8 @@ export function PanelFocus({ open, modal, onClose, fallbackFocus, protectEditor 
   const returnTo = useRef<HTMLElement | null>(null)
   const fallback = useRef(fallbackFocus)
   fallback.current = fallbackFocus
+  const asks = useRef(takesFocus)
+  asks.current = takesFocus
   const shown = useRef(false)
   const touch = useRef(false)
   touch.current = useBackClosesLayers()
@@ -56,9 +67,7 @@ export function PanelFocus({ open, modal, onClose, fallbackFocus, protectEditor 
     shown.current = true
     const previous = document.activeElement
     if (previous instanceof HTMLElement && previous !== document.body && !node.contains(previous)) returnTo.current = previous
-    if (!node.contains(document.activeElement) && !heldByDialog(node)) {
-      node.querySelector<HTMLElement>('[data-panel-initial-focus]')?.focus({ preventScroll: true })
-    }
+    if (!node.contains(document.activeElement) && !heldByDialog(node) && (asks.current?.() ?? true)) focusFirst(node)
     return () => {
       shown.current = false
       // Let focus trapping and background deactivation finish.
@@ -79,9 +88,7 @@ export function PanelFocus({ open, modal, onClose, fallbackFocus, protectEditor 
   useEffect(() => {
     const node = container.current
     if (!node || !open || !modal) return
-    if (!node.contains(document.activeElement) && !heldByDialog(node)) {
-      node.querySelector<HTMLElement>('[data-panel-initial-focus]')?.focus({ preventScroll: true })
-    }
+    if (!node.contains(document.activeElement) && !heldByDialog(node)) focusFirst(node)
     modals.push(node)
     updateModalBackground()
     return () => {

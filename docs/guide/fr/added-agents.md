@@ -1,5 +1,5 @@
 ---
-source: 308638565483
+source: 4c4890643a0a
 title: Ajouter d’autres agents
 nav: Autres agents
 summary: Ajoute un agent de code en plus des six CLI intégrés, depuis une liste publique ou par sa commande, donne-lui une clé ou connecte-le, et sache ce qu’il ne fait pas.
@@ -45,7 +45,7 @@ Sillage vérifie ensuite l’agent : il le démarre et ouvre une session, sans e
 2. Écris un {{ui:mcp.name.label}} : celui que chacun verra.
 3. Dans {{ui:mcp.command.label}}, écris le programme seul, par exemple `goose`. Donne son chemin complet si Sillage ne le trouve pas.
 4. Clique sur {{ui:mcp.args.add}} pour chaque mot qui le suit. Pour goose, il y en a un : `acp`. La documentation de l’agent dit quels mots le démarrent en mode ACP.
-5. Clique sur {{ui:acp.check.action}} pour l’essayer, puis sur {{ui:acp.form.add.action}}.
+5. Clique sur {{ui:acp.check.action}} pour l’essayer, puis sur {{ui:acp.form.add}} ({{ui:acp.form.add.action}} sur un téléphone).
 
 ## Lui donner une clé
 

@@ -10,22 +10,21 @@ import { usePhoneLayout } from '../lib/viewport'
 
 export function PersonalMemoryPage() {
   const t = useTranslate()
-  const [adding, setAdding] = useState(false)
+  const [over, setOver] = useState<'add' | 'changes' | null>(null)
   if (usePhoneLayout()) return (
     <PhoneScreen title={t('discussions.memory')} info={t('discussions.memory.description')} memory="personal-memory" contentClassName="px-3 pt-2 pb-4"
-      actions={<ScreenButton label={t('discussions.memory.add')} onClick={() => setAdding(true)}><Plus /></ScreenButton>}
-      over={<AddMemory open={adding} onOpenChange={setAdding} />}>
+      actions={<ScreenButton label={t('discussions.memory.add')} onClick={() => setOver('add')}><Plus /></ScreenButton>}
+      over={<AddMemory open={over === 'add'} onOpenChange={(open) => setOver(open ? 'add' : null)} />}>
       <PhoneMemory projectId={null} />
     </PhoneScreen>
   )
-  return <DeskMemory />
+  return <DeskMemory over={over} setOver={setOver} />
 }
 
-function DeskMemory() {
+function DeskMemory({ over, setOver }: { over: 'add' | 'changes' | null; setOver: (over: 'add' | 'changes' | null) => void }) {
   const t = useTranslate()
   const memory = useProjectMemory(null)
-  const { files, query, search } = useMemoryBrowser(memory.data?.files, Infinity)
-  const [over, setOver] = useState<'add' | 'changes' | null>(null)
+  const { files, query, search } = useMemoryBrowser(memory.data?.files)
   const count = memory.data?.files.length
   const add = { icon: <Plus size={16} />, label: t('discussions.memory.add'), onSelect: () => setOver('add') }
   return (

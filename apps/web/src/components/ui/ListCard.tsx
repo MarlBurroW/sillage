@@ -66,13 +66,16 @@ function Lines({ children }: { children: ReactNode }) {
 }
 
 /** What stands over a card, on larger screens: nothing when there is nothing to say. */
-export function GroupHead({ title, count, hint, views, aside, action }: Pick<ListCardProps, 'title' | 'count' | 'hint' | 'views' | 'aside' | 'action'>) {
+export function GroupHead({ title, count, hint, hintLabel, views, aside, action }: Pick<ListCardProps, 'title' | 'count' | 'hint' | 'views' | 'aside' | 'action'> & {
+  /** What the hint is about, where no title says it. */
+  hintLabel?: string
+}) {
   if (!title && !views && !action) return null
   return (
     <div className="desk-group-head">
       {views}
       {title ? <div className="desk-group-title"><h2 className="truncate">{title}</h2>{count === undefined ? null : <Count>{count}</Count>}</div> : null}
-      {hint ? <InfoHint label={title ?? ''}>{hint}</InfoHint> : null}
+      {hint ? <InfoHint label={title ?? hintLabel ?? ''}>{hint}</InfoHint> : null}
       {aside}
       {action ? <div className="desk-group-action">{action}</div> : null}
     </div>

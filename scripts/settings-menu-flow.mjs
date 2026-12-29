@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { t } from './checks/harness.mjs'
 import { pageTabs } from './page-tabs.mjs'
 
 /** One settings entry per CLI, under the CLI's product name, in the order of the CLI kinds. */
@@ -18,17 +19,29 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
     : page.locator('main').getByRole('link', { name: 'Réglages', exact: true }).click()
   const agentsGroup = phone ? menu.getByRole('region', { name: 'Agents', exact: true }) : menu.getByRole('list', { name: 'Agents', exact: true })
   await search.waitFor()
+  // On a phone the search finds categories; beside the pages, their settings too, each under its own.
+  const categories = menu.locator('a:not([data-setting])')
+  const none = 'aucun mot pareil'
   await search.fill('mot de passe')
-  assert.equal(await menu.getByRole('link').count(), profile === 'desktop' ? 0 : 1)
-  if (profile === 'desktop') await menu.getByText('Aucune catégorie ne correspond.', { exact: true }).waitFor()
+  if (phone) {
+    assert.equal(await categories.count(), profile === 'desktop' ? 0 : 1)
+    if (profile === 'desktop') await menu.getByText('Aucune catégorie ne correspond.', { exact: true }).waitFor()
+  } else {
+    assert.equal(await categories.getByText('Compte', { exact: true }).count(), profile === 'desktop' ? 0 : 1)
+    if (profile !== 'desktop') assert.equal(await menu.locator('[data-setting]').first().innerText(), 'Nouveau mot de passe')
+    await search.fill(none)
+    await menu.getByText(`Aucun réglage pour « ${none} »`, { exact: true }).waitFor()
+    assert.equal(await menu.getByRole('link').count(), 0)
+  }
   // Found by what they hold, and by the words people have for it.
   for (const [words, name] of [['dictee', 'Voix'], ['mains libres', 'Voix'], ['micro', 'Voix'], ['transcription', 'Voix'], ['Groq', 'Voix'], ['langue', 'Général'], ['fuseau', 'Général']]) {
     await search.fill(words)
-    assert.equal(await menu.getByRole('link').count(), 1, words)
-    await menu.getByRole('link', { name: new RegExp(`^${name}`) }).waitFor()
+    if (phone) assert.equal(await categories.count(), 1, words)
+    // The one that answers best comes first.
+    await categories.first().filter({ hasText: new RegExp(`^${name}`) }).waitFor()
   }
   await search.fill('apparence')
-  const appearance = menu.getByRole('link', { name: /Apparence/ })
+  const appearance = categories.filter({ hasText: /^Apparence/ })
   await appearance.waitFor()
   await appearance.click()
   await pageTabs(page, 'Catégories d’apparence', width).strip.waitFor()
@@ -47,9 +60,9 @@ export async function checkSettingsMenu(context, origin, width, profile, shots, 
   for (const [words, found] of [['grok', ['/settings/grok']], ['xAI', ['/settings/voix', '/settings/grok']]]) {
     await search.fill(words)
     await menu.getByRole('link', { name: /^Grok Build/ }).waitFor()
-    assert.deepEqual(await menu.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href'))), found, words)
+    assert.deepEqual(await categories.evaluateAll((links) => links.map((link) => link.getAttribute('href'))), found, words)
   }
-  await page.getByRole('button', { name: 'Effacer la recherche', exact: true }).click()
+  await page.getByRole('button', { name: phone ? 'Effacer la recherche' : t('desk.search.clear'), exact: true }).click()
   assert.equal(await search.inputValue(), '')
   if (phone) await menu.getByRole('link').last().scrollIntoViewIfNeeded()
   else {

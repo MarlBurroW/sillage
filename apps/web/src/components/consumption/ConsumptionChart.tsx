@@ -1,26 +1,17 @@
 import type { ConsumptionReport } from '@sillage/protocol'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { agentLabel } from '../../lib/agent-identities'
-import { CONSUMPTION_SERIES, formatBucket, seriesOf, totalTokens, type ConsumptionSeries } from '../../lib/consumption'
+import { chartOf, formatBucket, type ChartMetric, type ConsumptionSeries } from '../../lib/consumption'
 import { formatCompactCount, formatUsd } from '../../lib/format'
 import { locale, useTranslate } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from '../ui'
 
-export type ChartMetric = 'cost' | 'tokens'
-
-/** Axis ceiling on a round number, so the two gridlines read without arithmetic. */
-function niceCeiling(max: number): number {
-  if (max <= 0) return 0
-  const magnitude = 10 ** Math.floor(Math.log10(max))
-  return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((step) => step * magnitude).find((step) => step >= max) ?? 10 * magnitude
-}
-
 /**
- * Consumption over time, one stacked bar per day or month, one color per CLI and one for all the
- * agents an administrator added. A CLI keeps its color and its place in the stack whatever the
- * period holds. Pointing at a bar, or moving along them with the arrow keys, details it; the tables
- * below the chart carry the same figures.
+ * Consumption over time on a phone (`ConsumptionBars` elsewhere), one stacked bar per day or month,
+ * one color per CLI and one for all the agents an administrator added. A CLI keeps its color and its
+ * place in the stack whatever the period holds. Pointing at a bar, or moving along them with the
+ * arrow keys, details it; the tables below the chart carry the same figures.
  */
 export function ConsumptionChart({ series, metric }: { series: ConsumptionReport['series']; metric: ChartMetric }) {
   const t = useTranslate()
@@ -30,18 +21,10 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
   const [active, setActive] = useState<number | null>(null)
   const plot = useRef<HTMLDivElement>(null)
 
-  const valueOf = (amount: ConsumptionReport['series'][number]['agents'][number]) => (metric === 'cost' ? amount.costUsd : totalTokens(amount))
   const format = (value: number) => (metric === 'cost' ? formatUsd(value, lang) : formatCompactCount(value, lang))
-  const buckets = series.map((entry) => {
-    const parts = CONSUMPTION_SERIES.flatMap((key) => {
-      const value = entry.agents.filter((amount) => seriesOf(amount.agent) === key).reduce((sum, amount) => sum + valueOf(amount), 0)
-      return value > 0 ? [{ series: key, value }] : []
-    })
-    return { date: entry.date, parts, total: parts.reduce((sum, part) => sum + part.value, 0) }
-  })
-  const present = CONSUMPTION_SERIES.filter((key) => buckets.some((bucket) => bucket.parts.some((part) => part.series === key)))
+  const { buckets, totals, ceiling } = chartOf(series, metric)
+  const present = totals.map((entry) => entry.series)
   const nameOf = (key: ConsumptionSeries) => (key === 'other' ? t('acp.agents.others') : agentLabel(key))
-  const ceiling = niceCeiling(Math.max(0, ...buckets.map((bucket) => bucket.total)))
   // A label per bar would collide: a handful, evenly spread, the last one included.
   const every = Math.max(1, Math.ceil(buckets.length / (phone ? 4 : 6)))
   const labeled = (index: number) => (buckets.length - 1 - index) % every === 0

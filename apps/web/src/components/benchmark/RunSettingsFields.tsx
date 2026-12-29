@@ -6,7 +6,7 @@ import {
   updateBenchmarkSettingsBodySchema,
   type UpdateBenchmarkSettingsBody,
 } from '@sillage/protocol'
-import { Field } from '../ui'
+import { Field, InfoHint, NumberField } from '../ui'
 import { useTranslate } from '../../lib/i18n'
 
 /** The fields as typed: a number input holds text until it is valid. */
@@ -80,4 +80,25 @@ export function RunSettingsFields({ draft, onChange, minRepetitions = 1 }: {
       />
     </>
   )
+}
+
+/**
+ * The same three on larger screens, one line each: its name, what it does, its number. The field
+ * keeps what is typed within its bounds, so there is no error to write under it.
+ */
+export function RunNumbers({ draft, onChange, minRepetitions = 1 }: { draft: RunSettingsDraft; onChange: (draft: RunSettingsDraft) => void; minRepetitions?: number }) {
+  const t = useTranslate()
+  const rows = [
+    { key: 'repetitions', label: t('benchmark.form.repetitions'), hint: t('benchmark.form.repetitionsHint'), min: minRepetitions, max: MAX_BENCHMARK_REPETITIONS },
+    { key: 'concurrency', label: t('benchmark.form.concurrency'), hint: t('benchmark.form.concurrencyHint'), min: 1, max: MAX_BENCHMARK_CONCURRENCY },
+    { key: 'maxDuration', label: t('benchmark.form.maxDuration'), hint: t('benchmark.form.maxDurationHint'), min: MIN_BENCHMARK_DURATION_MINUTES, max: MAX_BENCHMARK_DURATION_MINUTES, unit: 'min' },
+  ] as const
+  return rows.map((row) => (
+    <div key={row.key} className="bench-number" data-run-setting={row.key}>
+      <span><span className="truncate">{row.label}</span><InfoHint label={row.label}>{row.hint}</InfoHint></span>
+      <NumberField label={row.label} min={row.min} max={row.max} unit={'unit' in row ? row.unit : undefined} value={Number(draft[row.key]) || row.min}
+        // Whole ones only: half a repetition would refuse the form without a word under the field.
+        onChange={(value) => { if (value !== null) onChange({ ...draft, [row.key]: String(Math.round(value)) }) }} />
+    </div>
+  ))
 }

@@ -9,7 +9,7 @@ Object.assign(globalThis, {
   window: Object.assign(new EventTarget(), { setTimeout, clearTimeout, setInterval, clearInterval }),
   document: Object.assign(new EventTarget(), { visibilityState: 'hidden' }),
 })
-const { groupPulls, handoffPrompt, hunksOf, mergeLists, placeRemarks, pullNote, pullPath, pullRefOf, remarksKeyOf, reviewBody } = await import('../src/lib/pull-request-inbox')
+const { groupPulls, handoffPrompt, hunksOf, mergeLists, placeRemarks, pullNote, pullPath, pullPlaces, pullRefOf, pullSections, remarksKeyOf, reviewBody } = await import('../src/lib/pull-request-inbox')
 const { translate } = await import('../src/lib/i18n')
 const { remarkKey, withRemark } = await import('../src/lib/diff-remarks')
 
@@ -27,6 +27,27 @@ test('groups follow the projects, then the repositories Sillage has none for, an
   assert.deepEqual(groupPulls(pulls, projects, ' utc').map(({ name }) => name), ['Atelier'])
   assert.deepEqual(groupPulls(pulls, projects, '#3').flatMap(({ pulls }) => pulls.map(({ number }) => number)), [3])
   assert.deepEqual(groupPulls(pulls, projects, 'nothing'), [])
+})
+
+test('a page sorts the list by what is expected, and leaves no pull request out', () => {
+  const asked = [pull({ number: 1, reason: 'team' }), pull({ number: 2, reason: 'requested' }), pull({ number: 3, reason: 'newCommits' })]
+  assert.deepEqual(pullSections(asked, { tab: 'review', projects: [] }).map(({ expects, pulls }) => [expects, pulls.map(({ number }) => number)]), [['pulls.reason.requested', [2]], ['pulls.reason.newCommits', [3]], ['pulls.reason.team', [1]]])
+  const own = [
+    pull({ number: 1, mine: true, decision: 'approved', conflict: true }), pull({ number: 2, mine: true, decision: 'approved' }),
+    pull({ number: 3, mine: true, decision: 'approved', draft: true }), pull({ number: 4, mine: true }), pull({ number: 5, mine: true, decision: 'changesRequested' }),
+  ]
+  assert.deepEqual(pullSections(own, { tab: 'mine', projects: [] }).map(({ expects, pulls }) => [expects, pulls.map(({ number }) => number)]), [['pulls.group.fix', [1, 5]], ['pulls.group.ready', [2]], ['pulls.note.waiting', [3, 4]]])
+  assert.deepEqual(pullSections(own, { tab: 'mine', projects: [], query: '#4' }).flatMap(({ pulls }) => pulls.map(({ number }) => number)), [4])
+})
+
+test('kept to one repository, the page says its name once; the choice stays when nothing is left in it', () => {
+  const projects = [{ id: 'a', name: 'Atelier' }, { id: 'z', name: 'Zephyr' }] as ProjectDto[]
+  const pulls = [pull({ projectId: 'a' }), pull({ number: 7 })]
+  assert.deepEqual(pullSections(pulls, { tab: 'all', projects }).map(({ name }) => name), ['Atelier', 'Acme/Nimbus'])
+  assert.deepEqual(pullSections(pulls, { tab: 'all', projects, place: 'acme/nimbus' }).map(({ name, pulls }) => [name, pulls.length]), [[undefined, 1]])
+  const lists = { pulls: { review: pulls }, projects: ['a'], unreadable: ['acme/vault'], connected: true } as unknown as Parameters<typeof pullPlaces>[0]
+  assert.deepEqual(pullPlaces(lists, projects, 'gone/repo'), { projects: [projects[0]], repos: ['Acme/Nimbus', 'gone/repo'], unreadable: ['acme/vault'] })
+  assert.deepEqual(pullPlaces(null, projects), { projects: [], repos: [], unreadable: [] })
 })
 
 test('« All » adds what waits in repositories without a project, each pull request once', () => {

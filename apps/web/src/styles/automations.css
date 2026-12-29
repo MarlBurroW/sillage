@@ -1,0 +1,130 @@
+@reference './index.css';
+
+/*
+ * Automations on every screen but a phone's: the list and its runs, one automation, the pull
+ * requests being followed, and the windows of all three. The page of a webhook is in webhook.css.
+ */
+
+/* 1. The list */
+.task-table { container-type: inline-size; }
+.task-when { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.task-when > :is(svg, span) { flex-shrink: 0; }
+.task-when > .truncate { flex-shrink: 1; min-width: 0; }
+/* Where the last run has no column of its own, a failed one takes the place of the cadence. */
+.task-short { display: none; }
+@container (width < 520px) {
+  .task-when[data-failed] { display: none; }
+  .task-short { display: inline; }
+}
+
+/* The last five runs: bars to read at a glance, each in a target as high as any low control. */
+.task-runs { display: flex; align-items: center; margin: 0 -1.5px; }
+.task-runs > :is(i, a) { display: flex; flex-shrink: 0; align-items: center; width: 1.1875rem; height: var(--sg-control-low); padding: 0 1.5px; border-radius: 4px; --run: color-mix(in oklch, var(--sg-ink) 10%, transparent); }
+.task-runs > :is(i, a)::before { flex: 1; height: 0.5rem; border-radius: 2px; background: var(--run); transition: filter var(--sg-t-touch) ease-out; content: ''; }
+.task-runs > a { @variant hover { &::before { filter: brightness(1.2); } } }
+.task-runs > a:focus-visible { outline-offset: -2px; }
+/* One that found nothing to do, or was skipped, is still told from the ones that never were. */
+.task-runs > [data-run] { --run: color-mix(in oklch, var(--sg-ink) 32%, transparent); }
+.task-runs > :is([data-run='succeeded'], [data-run='notified']) { --run: color-mix(in oklch, var(--sg-positive) 70%, transparent); }
+.task-runs > [data-run='failed'] { --run: var(--sg-critical); }
+.task-runs > [data-run='timed_out'] { --run: var(--sg-caution); }
+.task-runs > :is([data-run='running'], [data-run='checking']) { --run: var(--sg-accent); }
+/* Too narrow for a finger: there the line opens, and its runs are on its page. */
+@media (pointer: coarse) { .task-runs > a { pointer-events: none; } }
+
+/* 2. One automation */
+.task-prompt { padding: 14px 20px; font-size: 0.875rem; line-height: 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sg-ink-soft); }
+.run-dot { width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: color-mix(in oklch, var(--sg-ink) 20%, transparent); }
+.run-dot:is([data-run='succeeded'], [data-run='notified']) { background: var(--sg-positive); }
+.run-dot[data-run='failed'] { background: var(--sg-critical); }
+.run-dot[data-run='timed_out'] { background: var(--sg-caution); }
+.run-dot:is([data-run='running'], [data-run='checking']) { background: var(--sg-accent); }
+.run-outcome { font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.run-outcome[data-run='failed'] { color: var(--sg-critical-text); }
+.run-outcome[data-run='timed_out'] { color: var(--sg-caution-text); }
+/* On a narrow page its outcome is cut, never its date. */
+[data-run-line] > .desk-row-main { min-width: 8.5rem; }
+[data-run-line] > .desk-row-ends { flex-shrink: 1; min-width: 0; }
+.run-length { flex-shrink: 0; width: 4.5rem; font-size: 0.75rem; line-height: 1rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--sg-ink-faint); }
+
+/* 3. The form of an automation */
+/* Its four parts have one height: going from one to the next moves nothing. */
+.sg-window.task-window { height: min(40rem, 100dvh - 6rem); }
+.task-window > form > .sg-sheet-body { flex-basis: 0; }
+.task-place { display: flex; align-items: center; gap: 6px; }
+.task-part { display: flex; flex-direction: column; gap: 16px; }
+.task-part[hidden] { display: none; }
+.task-line { display: flex; align-items: center; gap: 12px; min-height: var(--sg-control); }
+.task-line-name { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+.task-line > [data-ghost='low']:last-child { margin-right: -0.5rem; }
+.task-choice { width: 15rem; }
+.task-amount { flex-shrink: 0; width: 7rem; }
+.task-number { flex-shrink: 0; width: 4rem; }
+.task-number > input { text-align: right; }
+.task-unit { flex-shrink: 0; width: 7rem; }
+.task-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (width < 40rem) { .task-pairs { grid-template-columns: minmax(0, 1fr); } }
+
+/* A line of the form in words, under what it is about. */
+.task-say { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.task-say > svg { flex-shrink: 0; margin-top: 3px; }
+.task-say:not([data-tone]) > svg { color: var(--sg-ink-faint); }
+.task-say[data-tone='caution'] > svg { color: var(--sg-caution-text); }
+.task-say[data-tone='critical'] { color: var(--sg-critical-text); }
+.task-more { display: flex; align-items: center; align-self: flex-start; gap: 8px; max-width: calc(100% + 16px); height: var(--sg-control-low); margin: 0 -8px; padding: 0 8px; border-radius: 6px; font-size: 0.8125rem; font-weight: 500; color: var(--sg-ink); white-space: nowrap; transition: background-color var(--sg-t-touch) ease-out; }
+.task-more { @variant hover { background: var(--sg-surface-high); } }
+.task-more > svg { flex-shrink: 0; color: var(--sg-ink-faint); }
+.task-more-says { overflow: hidden; font-weight: 400; text-overflow: ellipsis; color: var(--sg-ink-faint); }
+
+.task-words { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.875rem; line-height: 1.25rem; }
+/* « 12:00 PM » and its clock. */
+.task-hour { display: block; width: 8rem; }
+.task-date { display: block; width: 15rem; max-width: 100%; }
+.task-presets { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px -8px 0; }
+/* The one that is written stands in its frame, its words where they were. */
+.task-under { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 -8px; }
+
+/* A time window */
+.task-window-rule { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; border: 1px solid var(--sg-line); border-radius: 12px; }
+.task-window-rule > header { display: flex; align-items: center; min-height: var(--sg-control-low); font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+.task-window-rule > header > button { margin-right: calc((1rem - var(--sg-control-low)) / 2); }
+.task-days { display: flex; flex-wrap: wrap; gap: 4px; }
+.task-days > button { min-width: 2.75rem; height: var(--sg-control-low); padding: 0 8px; border: 1px solid var(--sg-line); border-radius: 8px; font-size: 0.8125rem; color: var(--sg-ink-soft); transition: background-color var(--sg-t-touch) ease-out, border-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+.task-days > button { @variant hover { background: color-mix(in oklch, var(--sg-ink) 5%, transparent); } }
+.task-days > button[aria-pressed='true'] { border-color: color-mix(in oklch, var(--sg-accent) 55%, var(--sg-line)); background: color-mix(in oklch, var(--sg-accent) 14%, transparent); color: var(--sg-ink); }
+.task-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: var(--sg-control); }
+
+/* The six runs to come */
+.task-next > div { display: flex; align-items: center; gap: 8px; min-height: var(--sg-control-low); font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+.task-next > div > [data-ghost]:last-child { margin-right: -0.5rem; }
+.task-next-human { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; color: var(--sg-ink-faint); }
+.task-next > ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 16px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; line-height: 1.25rem; font-variant-numeric: tabular-nums; color: var(--sg-ink-soft); }
+@media (width < 40rem) { .task-next > ul { grid-template-columns: repeat(2, 1fr); } }
+
+/* The check before a run, and what a trial of it said */
+.task-check-foot { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.task-tried { display: grid; gap: 8px; margin-top: 12px; font-size: 0.8125rem; line-height: 1.25rem; }
+.task-tried > p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
+.task-tried b { font-weight: 500; color: var(--sg-ink); }
+.task-output { margin-top: 4px; padding: 7px 11px; border: 1px solid var(--sg-line); border-radius: 8px; background: var(--sg-sunken); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.125rem; color: var(--sg-ink-soft); }
+.task-output pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 4. Followed pull requests */
+.watch-checks { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); }
+@container (width < 720px) { .watch-checks-words { display: none; } }
+.watch-facts { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0 16px; margin: 0; font-size: 0.875rem; line-height: 1.25rem; }
+.watch-facts > :is(dt, dd) { min-height: 1.75rem; margin: 0; padding: 4px 0; }
+.watch-facts > dt { color: var(--sg-ink-faint); }
+.watch-facts > dd { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--sg-ink); }
+.watch-link { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: var(--sg-control-low); margin: -4px -8px; padding: 0 8px; border-radius: 6px; transition: background-color var(--sg-t-touch) ease-out; }
+.watch-link { @variant hover { background: var(--sg-surface-high); } }
+.watch-link > :is(svg, img) { flex-shrink: 0; }
+.watch-history { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sg-line); border-radius: 8px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.watch-history > li { display: grid; grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 7px 12px; }
+.watch-history > li + li { border-top: 1px solid var(--sg-line); }
+.watch-history :is(code, time) { font-size: 0.75rem; }
+
+@media (forced-colors: active) {
+  .task-runs > :is(i, a), .run-dot { forced-color-adjust: none; }
+  .task-days > button[aria-pressed='true'] { border-color: Highlight; background: Highlight; color: HighlightText; }
+}

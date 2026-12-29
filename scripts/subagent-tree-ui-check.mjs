@@ -44,6 +44,9 @@ async function mount(page) {
     const routerSource = await (await fetch('/src/routes/SettingsPage.tsx')).text()
     const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { AgentsPane } = await import('/src/components/panel/AgentsPane.tsx')
+    // A phone gives its panel to the panes: they are its pages there, lines beside a page elsewhere.
+    const { PhonePanelProvider } = await import('/src/components/phone/PanelPage.tsx')
+    const framed = (pane) => window.innerWidth >= 600 ? pane : React.createElement(PhonePanelProvider, { value: { back: { label: 'Retour', go: () => {} }, earlier: null } }, pane)
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { applyEvent, emptyChatState } = await import('/src/lib/chat-fold.ts')
     const { sillageEventSchema } = await import('/@fs' + window.protocolEvents)
@@ -81,8 +84,8 @@ async function mount(page) {
     const wide = window.innerWidth >= 600
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null,
-        React.createElement('aside', { id: 'pane', className: 'flex min-h-0 flex-col border border-line', style: { height: '100dvh', width: wide ? 420 : '100%' } },
-          React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents, background, workflows: new Map(), selectedId: null }))))))
+        React.createElement('aside', { id: 'pane', className: `flex min-h-0 flex-col border border-line${window.innerWidth >= 600 ? ' tool-panel' : ''}`, style: { height: '100dvh', width: wide ? 420 : '100%' } },
+          framed(React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents, background, workflows: new Map(), selectedId: null })))))))
   })
   await page.locator('#pane').getByText('Câbler la page Retours').first().waitFor()
 }
@@ -101,17 +104,23 @@ try {
     const pane = page.locator('#pane')
 
     // The shell and the nested agent hang under the agent that launched them.
-    const children = pane.locator('div.border-l').first()
-    assert.match(await children.innerText(), /pnpm dev --port 5173[\s\S]*Chercher les tests existants/)
-    const section = pane.locator('section', { hasText: 'Travail de fond' })
-    assert.doesNotMatch(await section.innerText(), /pnpm dev/)
+    // Beside a page the lines of a launcher's work are 16 px further in; a phone hangs them from a rule.
+    const lines = await pane.locator('.tool-line').evaluateAll((nodes) => nodes.map((node) => ({ depth: Number(node.style.getPropertyValue('--depth') || 0), text: node.innerText })))
+    const under = lines.slice(lines.findIndex((line) => line.depth > 0))
+    const nested = name === 'phone' ? await pane.locator('div.border-l').first().innerText() : under.slice(0, under.findIndex((line) => line.depth === 0) === -1 ? undefined : under.findIndex((line) => line.depth === 0)).map((line) => line.text).join('\n')
+    assert.match(nested, /pnpm dev --port 5173[\s\S]*Chercher les tests existants/)
+    // The first group: what runs outside any agent, up to the head of the agents.
+    const section = name === 'phone' ? pane.locator('section', { hasText: 'Travail de fond' }) : null
+    const group = section ? await section.innerText() : (await pane.innerText()).split(/\nSous-agents\b/i)[0]
+    assert.match(group, /Travail de fond/i)
+    assert.doesNotMatch(group, /pnpm dev/)
     // Unknown parent, or a sub-agent whose launch is not in the thread: at the root of the section,
     // the latter labelled with its agent type.
-    assert.match(await section.innerText(), /tail -f server\.log/)
-    assert.match(await section.innerText(), /Sous-agent · code-reviewer/)
+    assert.match(group, /tail -f server\.log/)
+    assert.match(group, /Sous-agent · code-reviewer/)
     // The resumed agent is one running row, not a second background entry.
     assert.equal(await pane.getByText('Relire la doc', { exact: true }).count(), 1)
-    assert.doesNotMatch(await section.innerText(), /Relire la doc/)
+    assert.doesNotMatch(group, /Relire la doc/)
     // Rows stay inside the pane: nesting must not push them past its edge on a phone.
     const overflow = await pane.evaluate((node) => node.scrollWidth - node.clientWidth)
     assert.ok(overflow <= 0, `pane overflows by ${overflow}px`)

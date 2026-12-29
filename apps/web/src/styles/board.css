@@ -1,0 +1,260 @@
+@reference './index.css';
+
+/*
+ * The board on every screen but a phone's: lanes side by side, their cards, and the card opened
+ * beside them. Its bar, its strip and its windows are those of any page (desk-frame.css).
+ */
+
+/* 1. Lanes */
+.board-lanes {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 16px;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sg-line-strong) transparent;
+}
+/* The lanes to come fill the page as they will; over lanes that could not be read again, the line starts where they do. */
+.desk-bones:has(> * > .board-lanes) { display: flex; flex: 1; min-height: 0; }
+.desk-stale:has(+ .board-lanes) { margin: 8px 16px -8px 36px; }
+/* 256 at least, 320 at most: a whole card reads at any width, and three lanes stand beside an open one. */
+.board-lane {
+  display: flex;
+  flex: 1 0 16rem;
+  flex-direction: column;
+  max-width: 20rem;
+  min-height: 0;
+  border: 1px solid color-mix(in oklch, var(--sg-line) 70%, transparent);
+  border-radius: 16px;
+  background: color-mix(in oklch, var(--sg-sunken) 60%, transparent);
+  transition: background-color var(--sg-t-touch) ease-out, border-color var(--sg-t-touch) ease-out;
+}
+.board-lane[data-lit] { border-color: color-mix(in oklch, var(--sg-accent) 60%, transparent); background: color-mix(in oklch, var(--sg-accent-wash) 35%, transparent); }
+.board-lane > header { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 2.75rem; padding: 0 8px 0 19px; }
+.board-lane h2, .board-lane-name { margin: 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--sg-ink-soft); white-space: nowrap; }
+.board-lane h2 { overflow: hidden; text-overflow: ellipsis; }
+/* The last key is centred 26 px from the edge of what it stands in, as in any head. */
+.board-lane-keys { display: flex; flex-shrink: 0; margin: 0 4px 0 auto; }
+/* Folding is for once in a while: its key comes with the pointer. */
+@media (hover: hover) { .board-lane:not(:hover) [data-lane-fold]:not(:focus-visible) { opacity: 0; } }
+.board-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; }
+
+/* Folded, it keeps its colour, its figure and its name, and still takes a card. */
+.board-lane-folded { flex: 0 0 2.75rem; align-items: center; gap: 10px; padding: 18px 0 0; }
+.board-lane-folded { @variant hover { background: var(--sg-surface); } }
+.board-lane-folded:hover > .board-lane-name { color: var(--sg-ink); }
+.board-lane-folded > .board-lane-name { writing-mode: vertical-rl; }
+
+.board-cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0 -1px;
+  padding: 0 8px 7px;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  /* A card reached with the keyboard comes in sight with the start of the next one. */
+  scroll-padding-block: 24px;
+}
+/* Where a held card would go: on the gap between two cards, which keep their place. */
+.board-mark { flex-shrink: 0; height: 2px; margin: -5px 2px; border-radius: 2px; background: var(--sg-accent); }
+
+/* 2. A card */
+.board-card {
+  position: relative;
+  flex-shrink: 0;
+  border: 1px solid var(--sg-line);
+  border-radius: 8px;
+  background: var(--sg-gradient-surface);
+  background-color: var(--sg-surface);
+  transition: border-color var(--sg-t-touch) ease-out;
+  /* Brought back in sight sideways, a card comes with its lane and the gap after it. */
+  scroll-margin-inline: 24px;
+}
+.board-card { @variant hover { border-color: var(--sg-line-strong); } }
+.board-card:has(> .board-card-open:active) { border-color: var(--sg-accent); }
+/* At work, and still: what turns is on the screen all day. */
+.board-card[data-run] { border-color: color-mix(in oklch, var(--sg-accent) 60%, transparent); }
+.board-card[data-open] { border-color: var(--sg-accent); background: color-mix(in oklch, var(--sg-accent-wash) 55%, var(--sg-surface)); }
+.board-card[data-picked] { border-color: var(--sg-accent); }
+.board-card[data-taken] { opacity: 0.4; }
+.board-card[data-lift] { border-color: var(--sg-accent); box-shadow: var(--sg-shadow-lg); }
+.board-card-open { display: block; width: 100%; padding: 11px; border-radius: 7px; text-align: left; color: inherit; -webkit-user-select: none; user-select: none; }
+.board-card-open:focus-visible { outline-offset: -2px; }
+.board-card-issue { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 0.6875rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.board-card-title { display: flex; gap: 6px; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--sg-ink); }
+.board-card-title > :first-child { flex-shrink: 0; font-size: 0.6875rem; font-weight: 500; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
+.board-card-title > :last-child { min-width: 0; overflow-wrap: anywhere; }
+.board-card-text { display: -webkit-box; margin-top: 4px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 0.75rem; line-height: 1.125rem; color: var(--sg-ink-faint); overflow-wrap: anywhere; }
+.board-card-foot { display: flex; align-items: center; gap: 8px; height: 1rem; margin-top: 8px; font-size: 0.6875rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.board-card-foot > * { flex-shrink: 0; }
+.board-card-foot > .topic-label { flex-shrink: 1; font-size: 0.6875rem; letter-spacing: 0.05em; }
+.board-card-pair { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.board-card-tree { gap: 6px; margin-top: 6px; }
+.board-card-tree > .board-card-branch { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.board-card-live { width: 6px; height: 6px; border-radius: 50%; background: var(--sg-accent); }
+.board-card-live[data-waits] { background: var(--sg-caution); }
+
+/* Over the end of the title, which goes under them: they take no room from a board one only reads. */
+.board-card-keys { position: absolute; top: 5px; right: 5px; display: flex; border-radius: 6px; background: var(--sg-surface); box-shadow: -10px 0 10px -2px var(--sg-surface); opacity: 0; pointer-events: none; }
+.board-card:is(:hover, :has(:focus-visible), :has([data-state='open'])) > .board-card-keys { opacity: 1; pointer-events: auto; }
+.board-card[data-open] > .board-card-keys { background: color-mix(in oklch, var(--sg-accent-wash) 55%, var(--sg-surface)); box-shadow: -10px 0 10px -2px color-mix(in oklch, var(--sg-accent-wash) 55%, var(--sg-surface)); }
+/* A finger has no way to come near: one key stays, for the menu, and the title leaves it its place. */
+@media (hover: none) {
+  .board-card > .board-card-keys { background: none; box-shadow: none; opacity: 1; pointer-events: auto; }
+  .board-card-keys > [data-launch] { display: none; }
+  .board-card-title { padding-right: 32px; }
+}
+
+/* On the card's own border: picking cards moves none of their words. */
+.board-card-check { position: absolute; top: 12px; right: -8px; z-index: 1; display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--sg-line-strong); border-radius: 4px; background: var(--sg-canvas); pointer-events: none; }
+.board-card[data-picked] > .board-card-check { border-color: var(--sg-accent); background: var(--sg-accent); color: var(--sg-accent-ink); }
+
+/* Held: over everything, slightly turned, and flat again where it lands. */
+.board-ghost { rotate: 1.5deg; border-color: var(--sg-accent); box-shadow: var(--sg-shadow-lg); cursor: grabbing; }
+.board-landing .board-ghost { rotate: 0deg; transition: rotate var(--sg-t-in) var(--sg-ease); }
+.board-carrying, .board-carrying * { cursor: grabbing !important; }
+
+/* 3. A card written in place */
+.board-quick { flex-shrink: 0; padding: 7px; border: 1px solid var(--sg-accent); border-radius: 8px; background: var(--sg-surface); }
+.board-quick textarea { display: block; width: 100%; padding: 2px 4px; border: 0; outline: 0; resize: none; background: none; line-height: 1.25rem; color: var(--sg-ink); @media not (pointer: coarse) { font-size: 0.875rem; } }
+.board-quick textarea::placeholder { color: var(--sg-ink-faint); }
+.board-quick-hint { display: flex; align-items: center; gap: 6px; margin: 4px; font-size: 0.6875rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.board-quick-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.board-empty { display: flex; flex-shrink: 0; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 6rem; border: 1px dashed var(--sg-line-strong); border-radius: 8px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.board-empty { @variant hover { border-color: var(--sg-ink-faint); color: var(--sg-ink); } }
+.board-empty:focus-visible { outline-offset: -2px; }
+
+/* 4. What is picked, under the lanes; the foot of the open card is the same line. */
+.board-foot { display: flex; flex-shrink: 0; align-items: center; gap: 8px; min-height: calc(3.25rem + 1px); padding: 8px 16px; border-top: 1px solid var(--sg-line); background: var(--sg-surface); }
+
+/* 5. The open card */
+.board-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sg-line-strong) transparent; }
+.board-body[data-over] { box-shadow: inset 0 0 0 2px var(--sg-accent); }
+.board-text { padding: 20px 16px 16px; }
+.board-text > h3 { margin: 0; font-size: 1rem; line-height: 1.5rem; font-weight: 600; color: var(--sg-ink); overflow-wrap: anywhere; }
+.board-prose { margin-top: 8px; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); overflow-wrap: anywhere; }
+/* Beside its board, the text of a card is one of its facts: it does not take the size of a thread. */
+.board-prose .sg-reading { font-size: inherit; line-height: inherit; }
+
+/* What a card carries, one line each; what a line holds stands under it, 28 px further in. */
+.board-line { position: relative; display: flex; align-items: center; gap: 12px; min-height: 2.75rem; padding: 4px 12px 4px 16px; border-top: 1px solid var(--sg-line); font-size: 0.8125rem; line-height: 1.25rem; }
+.board-line-last { border-bottom: 1px solid var(--sg-line); }
+.board-line > svg:first-child { flex-shrink: 0; color: var(--sg-ink-faint); }
+.board-line-name { display: inline-flex; flex-shrink: 0; align-items: center; width: 6.75rem; font-weight: 500; color: var(--sg-ink); }
+.board-line-name > [data-info] { margin: calc((1.25rem - var(--desk-info)) / 2) calc((0.875rem - var(--desk-info)) / 2) calc((1.25rem - var(--desk-info)) / 2) calc(4px + (0.875rem - var(--desk-info)) / 2); }
+.board-line-value { flex: 1; min-width: 0; color: var(--sg-ink-soft); }
+.board-line-none { color: var(--sg-ink-faint); }
+.board-line > :is(button, a, span)[data-glyph] { margin: 0 -2px; }
+.board-in { min-height: 2.5rem; padding-left: 44px; }
+.board-in > .board-line-name { width: auto; min-width: 6.75rem; font-weight: 400; color: var(--sg-ink-soft); }
+@media (pointer: coarse) { .board-in { min-height: 2.75rem; } }
+/* Another card, a file, a pull request: its words are the way to it. */
+.board-go { display: inline-flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 1.75rem; border-radius: 4px; color: var(--sg-ink-soft); text-align: left; }
+.board-go { @variant hover { color: var(--sg-ink); } }
+.board-go > .truncate { min-width: 0; }
+.board-go > .board-number { flex-shrink: 0; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }
+.board-thumb { display: grid; flex-shrink: 0; place-items: center; width: 28px; height: 28px; border-radius: 4px; background: var(--sg-surface-high); color: var(--sg-ink-faint); object-fit: cover; }
+
+/* The words of a card: a note to write first, then what was said and where it went. */
+.board-write { padding: 16px; border-bottom: 1px solid var(--sg-line); }
+.board-write-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.board-write-foot > :first-child { margin-right: auto; }
+.board-note { position: relative; display: flex; gap: 12px; padding: 16px; border-bottom: 1px solid var(--sg-line); font-size: 0.875rem; line-height: 1.25rem; }
+.board-note-mark { display: grid; flex-shrink: 0; place-items: center; width: 16px; height: 20px; color: var(--sg-ink-soft); }
+.board-note-by { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-weight: 500; color: var(--sg-ink); }
+.board-note-by time, .board-moved time { font-size: 0.6875rem; line-height: 1rem; font-weight: 400; color: var(--sg-ink-faint); white-space: nowrap; }
+.board-note-words { margin: 4px 0 0; color: var(--sg-ink-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.board-note > [data-glyph] { margin: -4px -4px -4px 0; opacity: 0; }
+.board-note:is(:hover, :focus-within) > [data-glyph] { opacity: 1; }
+@media (hover: none) { .board-note > [data-glyph] { opacity: 1; } }
+.board-moved { display: flex; align-items: center; gap: 13px; padding: 10px 16px 10px 17px; border-bottom: 1px solid var(--sg-line); font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.board-moved > :nth-child(2) { flex: 1; min-width: 0; }
+
+.board-line-tag { height: 1.25rem; padding: 0 8px; border-radius: 10px; font-size: 0.75rem; }
+.board-prompt { min-height: 1.75rem; margin-top: 4px; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+.board-prompt { @variant hover { color: var(--sg-accent-text); } }
+.board-key { display: grid; flex-shrink: 0; place-items: center; width: var(--sg-control-low); height: var(--sg-control-low); border-radius: 6px; color: var(--sg-ink-soft); }
+.board-key { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+.board-player { padding: 0 16px 12px 44px; }
+.board-player > audio { display: block; width: 100%; height: 40px; }
+.board-player > video { display: block; width: 100%; max-height: 16rem; border-radius: 6px; background: black; }
+.board-trouble { padding: 8px 12px 8px 44px; border-top: 1px solid var(--sg-line); }
+.board-none { padding: 16px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+.board-note-me { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--sg-line-strong); border-radius: 50%; background: var(--sg-surface-high); font-size: 0.6875rem; line-height: 1; font-weight: 500; }
+
+/* Its sessions: 44 px each, the whole line opens one. */
+.board-sessions { padding: 8px 0; }
+.board-session { position: relative; display: flex; align-items: center; gap: 8px; min-height: 2.75rem; padding: 0 16px; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.board-session { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+.board-session:has(.desk-open:focus-visible) { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
+.board-session-tree { display: inline-flex; flex-shrink: 1; align-items: center; gap: 6px; min-width: 3rem; max-width: 45%; font-family: var(--font-mono); font-size: 0.75rem; color: var(--sg-ink-faint); }
+
+/* 6. Windows */
+/* One choice in a long list, under the field that narrows it: a tag, another card. */
+.board-pick-find { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 2.5rem; padding: 0 12px; border-bottom: 1px solid var(--sg-line); color: var(--sg-ink-faint); }
+.board-pick-find > input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; line-height: 1.25rem; color: var(--sg-ink); @media not (pointer: coarse) { font-size: 0.875rem; } }
+.board-pick-find > input::placeholder { color: var(--sg-ink-faint); }
+.board-pick { min-height: 0; max-height: 20rem; padding: 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sg-line-strong) transparent; }
+.board-pick > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 2.25rem; padding: 0 8px; border-radius: 6px; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); text-align: left; outline-offset: -2px; }
+.board-pick > button { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+.board-pick > button[aria-disabled='true'], .board-pick > button:disabled { opacity: 0.45; }
+.board-pick > button[aria-selected='true'] { background: color-mix(in oklch, var(--sg-accent-wash) 55%, transparent); color: var(--sg-ink); }
+.board-pick > p { padding: 8px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-faint); }
+.board-pick-steady { height: 14.5rem; max-height: none; margin: 0 -4px; padding: 0; }
+@media (pointer: coarse) { .board-pick > button, .board-pick-find { min-height: 2.75rem; } }
+/* What was asked the last times, to take again. */
+.board-recent { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 8px 0 0 -6px; }
+.board-recent > button { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 1.5rem; padding: 0 6px; border-radius: 6px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.board-recent > button { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+.board-recent > button > svg { flex-shrink: 0; }
+@media (pointer: coarse) { .board-recent > button { height: 2.25rem; } }
+
+/* Settings of a window, a line each, on the window itself: neither card nor rule around them. */
+.board-sets { min-width: 0; }
+.board-sets .desk-card { display: contents; }
+.board-sets .desk-card > * + * { border-top: 0; }
+.board-sets .desk-row { min-height: 2.75rem; gap: 12px; padding: 4px 0; }
+.board-sets .desk-row-main { padding-block: 0; }
+.board-sets .desk-row-title, .board-sets > .desk-long .desk-row-title { font-weight: 400; }
+.board-sets .desk-row-ends { margin-right: 0; }
+.board-sets .desk-row-field:not(.desk-row-fit) { width: 16.25rem; }
+.board-sets .desk-field-row[data-wrong] { padding-block: 4px; }
+.board-sets .desk-long { gap: 4px; padding: 8px 0; }
+.board-sets > .desk-text { margin: 0 0 8px; }
+.board-sets > .desk-cause { padding-inline: 0; }
+.board-sets-say { display: flex; gap: 8px; padding: 0 0 8px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-soft); }
+.board-sets-say > svg { flex-shrink: 0; margin-top: 1px; color: var(--sg-caution-text); }
+.board-sets-more { position: relative; display: flex; align-items: center; gap: 8px; min-height: 2.75rem; font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.board-sets-more { @variant hover { color: var(--sg-ink); } }
+.board-sets-more > button:first-child { outline: none; text-align: left; }
+.board-sets-more > button:first-child::after { content: ''; position: absolute; inset: 0; border-radius: 6px; }
+.board-sets-more > button:first-child:focus-visible::after { outline: 2px solid var(--sg-accent); }
+.board-sets-more > [data-info] { position: relative; margin: calc((1.25rem - var(--desk-info)) / 2) calc((0.875rem - var(--desk-info)) / 2); }
+.board-sets-more > svg { flex-shrink: 0; margin-left: auto; color: var(--sg-ink-faint); transition: rotate var(--sg-t-touch) ease-out; pointer-events: none; }
+/* How a link stands with GitHub, and the way to ask again. */
+.board-sync { display: flex; align-items: center; gap: 12px; min-height: 2.75rem; padding: 7px 12px; border: 1px solid var(--sg-line); border-radius: 8px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }
+.board-sync[data-bad] { border-color: color-mix(in oklch, var(--sg-caution) 40%, var(--sg-line)); }
+.board-sync > svg { flex-shrink: 0; }
+.board-unlink { flex-wrap: wrap; }
+/* The tags of a project: 52 px each, rewritten in place. */
+.board-tag-rows > li { border-bottom: 1px solid var(--sg-line); }
+.board-tag-row { display: flex; align-items: center; gap: 4px; min-height: 3.25rem; padding: 7px 0; }
+.board-tag-row > [data-glyph]:first-child { margin-left: -7px; }
+.board-tag-row > [data-glyph]:last-child { margin-right: -6px; }
+.board-tag-words { flex: 1; min-width: 0; margin: 0 8px 0 4px; }
+.board-tag-hue { width: 14px; height: 14px; border-radius: 50%; }
+.board-tag-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+
+@media (forced-colors: active) {
+  .board-tag-hue { forced-color-adjust: none; }
+  .board-card:is([data-open], [data-picked], [data-lift], [data-run]), .board-lane[data-lit] { border-color: Highlight; }
+  .board-mark, .board-card-live { background: Highlight; forced-color-adjust: none; }
+  .board-card-keys { box-shadow: none; }
+}

@@ -56,19 +56,19 @@ A setting with two states (for example web search) becomes a switch you click. O
 
 ## Choose what the status line shows
 
-The status line is the strip under the composer. It shows only what the CLI reports, and an item the CLI does not report hides itself. Hover a figure for its detail, or click it to open its source (usage, details, the panel's agents tab). When the line is too narrow, a +N badge lists the rest; on a touch screen, tapping the line opens the full list.
+The status line is the strip under the composer. On a computer it starts with the MCP servers and the skills of the session, then says in one sentence what the session does: at rest, the step under way and for how long, or that it waits for your answer, in which case a click goes to the request. The items you choose are at the other end. It shows only what the CLI reports, and an item the CLI does not report hides itself. Hover a figure for its detail, or click it to open its source (usage, details, the panel's agents tab). When the line is too narrow, a +N badge lists the rest; on a touch screen, tapping the line opens the full list.
 
 1. Click the sliders icon at the end of the line ({{ui:statusBar.configure}}), or {{ui:statusBar.sheet.customize}} on a phone.
 2. Switch items on or off, and drag them to reorder.
 3. For account quota and context, choose the format ({{ui:statusBar.format.bar}}, {{ui:statusBar.format.ring}} or {{ui:statusBar.format.text}}). For quota, choose whether to show the {{ui:statusBar.windows.busiest}} window or {{ui:statusBar.windows.all}}.
-4. Use the preview agent picker to see what each CLI would report. A line tells which chosen items an agent does not report.
+4. On a computer, the line itself changes as you choose. On a phone, use the preview's agent picker to see what each CLI would report. A note tells which chosen items an agent does not report.
 5. {{ui:statusBar.settings.reset}} brings the default line back.
 
 Changes apply at once, to your account and all your sessions. The items:
 
 | Item | Shows |
 | --- | --- |
-| {{ui:statusBar.item.cli.name}} | CLI logo, session loaded or idle |
+| {{ui:statusBar.item.cli.name}} | CLI logo, session loaded or idle. Always shown at the start of the line on a computer |
 | {{ui:statusBar.item.quota.name}} | Usage windows reported by the CLI (not for OpenCode) |
 | {{ui:statusBar.item.context.name}} | How full the context window is |
 | {{ui:statusBar.item.tokens.name}} | Input, output and cache |
@@ -82,11 +82,11 @@ Changes apply at once, to your account and all your sessions. The items:
 | {{ui:statusBar.item.files.name}} | By this session |
 | {{ui:statusBar.item.tools.name}} | With errors |
 | {{ui:statusBar.item.previews.name}} | Dev servers started by the session |
-| {{ui:statusBar.item.shortcuts.name}} | On computers only; first to go when space runs out |
+| {{ui:statusBar.item.shortcuts.name}} | On computers only, off until you turn it on; first to go when space runs out |
 
 When the CLI says where it compacts on its own (Claude Code and OpenCode 2 do; OpenCode from its first answer on a model), the context gauge marks that point with a tick and its percentage counts up to it: 100 % means auto-compaction. Hover the gauge for the tokens used, the threshold and the window. The ring beside the composer, session rows and session previews give the same percentage.
 
-By default the line shows the CLI, quota, tokens, running agents and the shortcut reminder. For quotas and limits, see [usage limits](usage-limits.md) and [consumption](consumption.md).
+By default the line shows the CLI, quota, tokens and running agents. For quotas and limits, see [usage limits](usage-limits.md) and [consumption](consumption.md).
 
 ## Dictate a prompt
 

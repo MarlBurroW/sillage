@@ -1,5 +1,5 @@
 import { CloudOff, RotateCw, SearchX } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { formatTime } from '../../lib/dates'
 import { giveFocus } from '../../lib/focus-ring'
 import { focusAfter } from '../../lib/frame-focus'
@@ -33,11 +33,15 @@ export interface StateQuery<T = unknown> {
  * Data already shown stays while a refresh runs, and when it fails: a line above it then says since
  * when it stands still.
  */
-export function PageState<T>({ query, rows = 3, tall = false, bones, failed, icon, empty, filter, children }: {
+export function PageState<T>({ query, rows = 3, tall = false, titled = false, table = false, bones, failed, icon, empty, filter, children }: {
   query: StateQuery<T>
   /** How many lines are to come, and whether they have two lines of text. */
   rows?: number
   tall?: boolean
+  /** Their group has a name over it. */
+  titled?: boolean
+  /** They come in a DataTable, under its head: `'titled'` when the group has a name over it, `'headless'` when that name is its only head. */
+  table?: boolean | 'titled' | 'headless'
   /** The outline of what is to come, when it is not a list. */
   bones?: ReactNode
   /** « Unable to load the secrets » : what is missing, in the page's own words. */
@@ -60,7 +64,7 @@ export function PageState<T>({ query, rows = 3, tall = false, bones, failed, ico
     return <>{query.isError ? <StaleLine query={query} /> : null}{shown}</>
   }
   if (query.isError || (failure !== null && query.errorUpdateCount !== 0)) return <LoadFailed title={failed} error={query.error ?? failure} icon={icon} retry={query.refetch} />
-  return bones ? <Bones>{bones}</Bones> : <ListBones rows={rows} tall={tall} />
+  return bones ? <Bones>{bones}</Bones> : <ListBones rows={rows} tall={tall} titled={titled} table={table} />
 }
 
 export function NoMatch({ text, onClear }: { text: string; onClear: () => void }) {
@@ -74,6 +78,7 @@ export function NoMatch({ text, onClear }: { text: string; onClear: () => void }
   return <StateTile icon={<SearchX size={22} />} title={t('desk.state.noMatch', { text })} action={<Button variant="secondary" size="sm" onClick={clear}>{t('desk.state.clearSearch')}</Button>} />
 }
 
+/** `error`: a failure of the server or a kept copy of one, whose words are shown; without words, that the server is out of reach. */
 export function LoadFailed({ title, error, icon, retry }: { title: string; error?: unknown; icon?: ReactNode; retry: () => unknown }) {
   const t = useTranslate()
   const { busy, run } = useRetry(retry)
@@ -85,7 +90,7 @@ export function LoadFailed({ title, error, icon, retry }: { title: string; error
   }, [])
   return (
     // lib/api.ts already words every failure for a reader.
-    <StateTile ref={tile} alert icon={icon ?? <CloudOff size={22} />} title={title} text={error instanceof Error ? error.message : t('error.unreachable')}
+    <StateTile ref={tile} alert icon={icon ?? <CloudOff size={22} />} title={title} text={typeof error === 'object' && error && 'message' in error ? String(error.message) : t('error.unreachable')}
       // Not `disabled` while it tries: a disabled button loses the focus, and with it one's place.
       action={<Button variant="secondary" size="sm" icon={<RotateCw size={16} className={cx(busy && 'motion-safe:animate-spin')} />} aria-busy={busy || undefined} onClick={run}>{t('editor.retry')}</Button>} />
   )
@@ -98,7 +103,8 @@ export function StaleLine({ query }: { query: Pick<StateQuery, 'dataUpdatedAt' |
   return (
     <p role="status" className="desk-stale">
       <CloudOff size={14} aria-hidden="true" />
-      <span className="truncate">{t('desk.state.stale', { time: formatTime(query.dataUpdatedAt) })}</span>
+      {/* Kept on the device by the last visit, it has no time of its own (lib/local-store.ts). */}
+      <span className="truncate">{query.dataUpdatedAt ? t('desk.state.stale', { time: formatTime(query.dataUpdatedAt) }) : t('desk.state.stale.kept')}</span>
       <Button variant="ghost" size="low" aria-busy={busy || undefined} onClick={run}>{t('editor.retry')}</Button>
     </p>
   )
@@ -117,19 +123,28 @@ export function Bone({ className }: { className?: string }) {
 const WIDTHS = ['w-2/5', 'w-1/3', 'w-1/2', 'w-1/4']
 
 /** The lines to come, at their own size: nothing moves when they arrive. */
-export function ListBones({ label, rows = 3, tall = false }: { label?: string; rows?: number; tall?: boolean }) {
+export function ListBones({ label, rows = 3, tall = false, titled = false, table = false }: { label?: string; rows?: number; tall?: boolean; titled?: boolean; table?: boolean | 'titled' | 'headless' }) {
+  const lines = Array.from({ length: rows }, (_, row) => {
+    const words = (
+      <span className="desk-row-main">
+        <span className="flex h-5 items-center"><Bone className={cx('h-3', WIDTHS[row % WIDTHS.length])} /></span>
+        {tall ? <span className="flex h-4 items-center"><Bone className="h-2.5 w-3/5" /></span> : null}
+      </span>
+    )
+    return table
+      ? <div key={row} className="desk-tr"><Bone className="size-4" />{words}</div>
+      : <div key={row} className="desk-row" data-tall={tall ? '' : undefined}><span className="desk-row-icon"><Bone className="size-4" /></span>{words}</div>
+  })
   return (
     <Bones label={label}>
+      {titled || typeof table === 'string' ? <div className="desk-group-head"><Bone className="h-2.5 w-24" /></div> : null}
       <div className="desk-card">
-        {Array.from({ length: rows }, (_, row) => (
-          <div key={row} className="desk-row" data-tall={tall ? '' : undefined}>
-            <span className="desk-row-icon"><Bone className="size-4" /></span>
-            <span className="desk-row-main">
-              <span className="flex h-5 items-center"><Bone className={cx('h-3', WIDTHS[row % WIDTHS.length])} /></span>
-              {tall ? <span className="flex h-4 items-center"><Bone className="h-2.5 w-3/5" /></span> : null}
-            </span>
+        {table ? (
+          <div className="desk-table" data-tall={tall ? '' : undefined} style={{ '--desk-columns': '1rem minmax(0, 1fr)' } as CSSProperties}>
+            {table === 'headless' ? null : <div className="desk-tr" data-head=""><span /><Bone className="h-2.5 w-20" /></div>}
+            {lines}
           </div>
-        ))}
+        ) : lines}
       </div>
     </Bones>
   )

@@ -1,12 +1,22 @@
 import type { ReactNode } from 'react'
 import { browserError, launchError, type BrowserError } from '../../lib/browsers'
 import { useTranslate } from '../../lib/i18n'
-import { Banner, InfoHint } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Banner, InfoHint, PageNotice } from '../ui'
 
 /** A browser's error in the reader's language; behind an icon, the server's own words where they name what to fix. */
-export function BrowserErrorBanner({ error }: { error: BrowserError }) {
+export function BrowserErrorBanner({ error, line = false }: {
+  error: BrowserError
+  /** On larger screens, a line of the tool that shows this browser rather than a block among others. */
+  line?: boolean
+}) {
   const t = useTranslate()
   const { text, detail } = browserError(error, t)
+  if (!usePhoneLayout()) return (
+    <PageNotice tone="critical" box={!line} data-browser-error={error.code}>
+      {text}{detail ? <InfoHint label={t('browser.error.details')}>{detail}</InfoHint> : null}
+    </PageNotice>
+  )
   return (
     // Left-aligned even inside a centred empty state.
     <div className="w-full shrink-0 text-left" data-browser-error={error.code}>

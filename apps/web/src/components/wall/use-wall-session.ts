@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { closeOverWall, openOverWall } from '../../lib/activity'
+import { announceWall, closeOverWall, openOverWall } from '../../lib/activity'
 import { UNDER_WAY_MS } from './window-motion'
 
 /** A window in front of the wall, and the session it shows. */
-interface WallWindow {
+export interface WallWindow {
   /** Tells it from the others: it may show several sessions in a row. */
   key: number
   id: string
@@ -73,6 +73,10 @@ export function useWallSession() {
     setAnnounced((ids) => [...ids, id])
     openOverWall(id, navigate.current)
   }, [])
+
+  // The list beside the wall lights the row of the session in front, and opens another one, as fast as the wall itself.
+  const ahead = isAhead(front) ? front.id : null
+  useLayoutEffect(() => announceWall(ahead, open), [ahead, open])
 
   const arrived = useCallback((key: number) => setWindows((current) =>
     current.map((one) => one.key === key && one.phase === 'opening' ? { ...one, phase: 'open' } : one)), [])

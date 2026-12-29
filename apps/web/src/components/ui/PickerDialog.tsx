@@ -1,10 +1,10 @@
-import { foldForMatch } from '@sillage/protocol'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
 import { useScrolledPart } from '../../lib/scrolled-part'
 import { fieldAttributes } from '../../lib/field-kind'
+import { hasWords, typedWords } from '../../lib/typed-words'
 import { cx } from './cx'
 import { useFinePointer } from './InfoHint'
 import * as Sheet from './Sheet'
@@ -30,7 +30,7 @@ export interface PickerGroup {
  * One choice among too many for a menu, thousands at times: a window with a search field, where a
  * click chooses and closes. Select and Segmented show a few choices without one.
  */
-export function PickerDialog({ open, onOpenChange, title, search, groups, action, value, onPick }: {
+export function PickerDialog({ open, onOpenChange, title, search, groups, action, value, onPick, width }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
@@ -41,6 +41,8 @@ export function PickerDialog({ open, onOpenChange, title, search, groups, action
   action?: (choice: PickerChoice) => ReactNode
   value: string
   onPick: (value: string) => void
+  /** `parts` for choices described at length; `form` unless told. A phone gives its whole width. */
+  width?: 'form' | 'parts'
 }) {
   const fine = useFinePointer()
   const field = useRef<HTMLInputElement>(null)
@@ -50,6 +52,7 @@ export function PickerDialog({ open, onOpenChange, title, search, groups, action
       <Sheet.Content
         aria-describedby={undefined}
         size="tall"
+        width={width}
         dirty={false}
         // Ready to search, except on touch: the keyboard would cover the list before anything was asked.
         onOpenAutoFocus={(event) => {
@@ -104,13 +107,10 @@ function Choices({ field, search, groups, action, value, onPick }: {
   const t = useTranslate()
   const [query, setQuery] = useState('')
   const { placed, rows, height } = useMemo(() => {
-    const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
-    if (terms.length === 0) return place(groups.filter((group) => group.choices.length > 0))
+    const words = typedWords(query)
+    if (words.length === 0) return place(groups.filter((group) => group.choices.length > 0))
     return place(groups
-      .map((group) => ({ ...group, choices: group.choices.filter((choice) => {
-        const text = foldForMatch([choice.label, choice.detail, choice.aside, choice.keywords, group.title].filter(Boolean).join(' '))
-        return terms.every((term) => text.includes(term))
-      }) }))
+      .map((group) => ({ ...group, choices: group.choices.filter((choice) => hasWords(words, choice.label, choice.detail, choice.aside, choice.keywords, group.title)) }))
       .filter((group) => group.choices.length > 0))
   }, [groups, query])
 

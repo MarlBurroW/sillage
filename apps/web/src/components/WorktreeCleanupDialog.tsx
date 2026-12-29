@@ -1,52 +1,26 @@
-import { useEffect, useState } from 'react'
 import type { WorktreeStatusDto } from '@sillage/protocol'
-import { ApiRequestError } from '../lib/api'
-import { useUpdateCard } from '../lib/cards'
-import { translate, useTranslate } from '../lib/i18n'
-import { useCleanWorktree, useWorktreeCleanupPlan } from '../lib/worktrees'
+import { useTranslate } from '../lib/i18n'
+import { usePhoneLayout } from '../lib/viewport'
+import { treeFigure } from '../lib/worktrees'
 import { Banner, ConfirmDialog, Switch, cx } from './ui'
+import { CleanWindow } from './worktrees/CleanWindow'
+import { useTreeCleanup } from './worktrees/use-cleanup'
 
-function plural(prefix: 'worktrees.modified' | 'worktrees.untracked' | 'worktrees.clean.sessions' | 'worktrees.clean.services' | 'worktrees.clean.terminals', count: number): string {
-  return translate(`${prefix}.${count > 1 ? 'many' : 'one'}`, { count })
-}
-
-/**
- * Cleanup confirmation explains losses and independently optional accompanying actions. Reread
- * plans on opening because active processes and sessions change. Move cards to Done through normal
- * client board actions, preserving human column choices and standard GitHub synchronization.
- */
-export function WorktreeCleanupDialog({
-  projectId,
-  tree,
-  base,
-  onClose,
-}: {
+export interface CleanupProps {
   projectId: string
   tree: WorktreeStatusDto
   base: string | null
   onClose: () => void
-}) {
-  const t = useTranslate()
-  const { data: plan, isPending: loading, error: planError } = useWorktreeCleanupPlan(projectId, tree.path)
-  const clean = useCleanWorktree(projectId)
-  const updateCard = useUpdateCard(projectId)
-  const [deleteBranch, setDeleteBranch] = useState(true)
-  const [archiveSessions, setArchiveSessions] = useState(true)
-  const [stopServices, setStopServices] = useState(true)
-  const [cardDone, setCardDone] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // Offer Done for open cards without imposing it: unchecked by default.
-  useEffect(() => { setCardDone(false) }, [plan?.card?.id])
+}
 
-  const lost: string[] = []
-  if (plan) {
-    if (plan.modified > 0) lost.push(plural('worktrees.modified', plan.modified))
-    if (plan.untracked > 0) lost.push(plural('worktrees.untracked', plan.untracked))
-    if (plan.state === 'unmerged' && plan.ahead > 0 && base) {
-      lost.push(translate(plan.ahead > 1 ? 'worktrees.clean.lostCommits.many' : 'worktrees.clean.lostCommits.one', { count: plan.ahead, base }))
-    }
-  }
-  const destructive = lost.length > 0 || (plan?.state === 'dirty')
+/** Cleanup confirmation explains losses and independently optional accompanying actions. */
+export function WorktreeCleanupDialog(props: CleanupProps) {
+  return usePhoneLayout() ? <PhoneCleanup {...props} /> : <CleanWindow {...props} />
+}
+
+function PhoneCleanup({ projectId, tree, base, onClose }: CleanupProps) {
+  const t = useTranslate()
+  const { plan, loading, planError, lost, destructive, error, run, busy, deleteBranch, setDeleteBranch, archiveSessions, setArchiveSessions, stopServices, setStopServices, cardDone, setCardDone } = useTreeCleanup(projectId, tree, base, onClose)
 
   return (
     <ConfirmDialog
@@ -55,24 +29,9 @@ export function WorktreeCleanupDialog({
       title={t('worktrees.clean.title', { name: tree.name })}
       confirmLabel={t('worktrees.clean.confirm')}
       tone={destructive ? 'critical' : 'accent'}
-      // Busy only while something is being done: a preview that is loading or failed must leave
-      // Cancel and Escape working, and only the confirmation waits for a plan.
-      busy={clean.isPending || updateCard.isPending}
+      busy={busy}
       confirmDisabled={!plan}
-      onConfirm={() => {
-        if (!plan) return
-        setError(null)
-        clean.mutate(
-          { path: plan.path, deleteBranch: deleteBranch && plan.branchDeletable, archiveSessions, stopServices },
-          {
-            onSuccess: () => {
-              if (cardDone && plan.card) updateCard.mutate({ id: plan.card.id, column: 'done' })
-              onClose()
-            },
-            onError: (err) => setError(err instanceof ApiRequestError ? err.message : String(err)),
-          },
-        )
-      }}
+      onConfirm={run}
     >
       {!plan ? (
         planError ? <Banner>{t('worktrees.clean.failed', { message: planError.message })}</Banner> :
@@ -100,7 +59,7 @@ export function WorktreeCleanupDialog({
             ) : null}
             {plan.conversations.length > 0 ? (
               <CleanupChoice
-                label={plural('worktrees.clean.sessions', plan.conversations.length)}
+                label={treeFigure('worktrees.clean.sessions', plan.conversations.length)}
                 detail={plan.conversations.map((c) => c.title).join(', ')}
                 checked={archiveSessions}
                 onChange={setArchiveSessions}
@@ -108,7 +67,7 @@ export function WorktreeCleanupDialog({
             ) : null}
             {plan.services.length > 0 ? (
               <CleanupChoice
-                label={plural('worktrees.clean.services', plan.services.length)}
+                label={treeFigure('worktrees.clean.services', plan.services.length)}
                 detail={plan.services.map((s) => s.label).join(', ')}
                 checked={stopServices}
                 onChange={setStopServices}
@@ -124,7 +83,7 @@ export function WorktreeCleanupDialog({
             ) : null}
           </ul>
           {plan.terminals > 0 ? (
-            <p className="text-ink-faint">{plural('worktrees.clean.terminals', plan.terminals)}</p>
+            <p className="text-ink-faint">{treeFigure('worktrees.clean.terminals', plan.terminals)}</p>
           ) : null}
           {error ? <Banner>{t('worktrees.clean.failed', { message: error })}</Banner> : null}
         </>

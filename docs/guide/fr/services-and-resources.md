@@ -1,5 +1,5 @@
 ---
-source: d3ce75548c00
+source: 05e647bce53b
 title: Voir ce qui tourne sur l’hôte et ce que ça coûte
 nav: Services et ressources
 summary: La page Services liste les processus lancés par Sillage, avec leurs ports, et permet de les arrêter ; la page Ressources montre processeur, mémoire, disque et réseau, et quelles sessions les utilisent.
@@ -23,7 +23,7 @@ Ouvre l’onglet {{ui:services.title}} de {{ui:supervision.title}}. La page se r
 - **{{ui:services.launchers.title}}** : chaque agent et chaque terminal que Sillage fait tourner, avec les commandes que chacun a lancées. Une commande forme une seule entrée avec tout son arbre de processus replié (`npm run dev` et ses dix workers font une ligne), avec le nombre de processus, les ports d’écoute et la mémoire. Les serveurs MCP d’un agent sont comptés comme des outils, jamais listés comme commandes et jamais arrêtables ici.
 - **{{ui:services.detached.title}}** : les commandes dont le lanceur s’est terminé mais que le service Sillage retient encore.
 
-Une entrée montre une ligne de commande raccourcie, le numéro du processus, la durée, la mémoire, les ports, et un lien vers la conversation ou le terminal du projet qui l’a lancée ({{ui:services.conversation}}). Les lignes de commande sont réduites pour être lisibles : l’enveloppe du CLI est retirée, et les valeurs qui ressemblent à des secrets (tokens, mots de passe, en-têtes d’autorisation) sont masquées.
+Une entrée montre une ligne de commande raccourcie, la durée, la mémoire, les ports, et un lien vers la conversation ou le terminal du projet qui l’a lancée ({{ui:services.conversation}}). Sur un ordinateur, clique sur une ligne pour voir la commande entière, le numéro du processus, le dossier et le journal. Les lignes de commande sont réduites pour être lisibles : l’enveloppe du CLI est retirée, et les valeurs qui ressemblent à des secrets (tokens, mots de passe, en-têtes d’autorisation) sont masquées.
 
 L’onglet {{ui:services.tab.browsers}} liste les navigateurs que les agents ont ouverts, avec leur profil, leurs onglets et leur conversation : {{ui:browsers.watch}} en montre un, {{ui:browser.close}} le ferme. Vois les [navigateurs](browsers.md).
 
@@ -43,12 +43,12 @@ La vue suit la filiation des processus, pas les dossiers : seuls les descendants
 
 ## Voir ce que fait la machine
 
-Ouvre l’onglet {{ui:resources.title}} de {{ui:supervision.title}}. Une ligne indique que les chiffres sont en direct, avec leur intervalle, ou prévient que la connexion est perdue et que les chiffres peuvent être périmés.
+Ouvre l’onglet {{ui:resources.title}} de {{ui:supervision.title}}. La page indique que les chiffres sont en direct, avec leur intervalle, ou prévient que la connexion est perdue et que les chiffres peuvent être périmés.
 
 - **{{ui:resources.machine}}** : des jauges pour {{ui:resources.cpu.title}}, {{ui:resources.memory.title}} (utilisée, cache, libre, swap), disque et {{ui:resources.network.title}} (reçu et envoyé), chacune avec deux minutes d’historique. Survole un graphique pour lire la valeur sous le pointeur.
 - **{{ui:resources.envelope.sessions}}** : ce que tiennent ensemble les CLI, les terminaux et tout ce qu’ils lancent, face à [leur limite](#limiter-la-memoire-des-sessions). Un bandeau prévient quand elle est proche. Sans systemd utilisateur, le serveur partage une même enveloppe de mémoire avec eux et le bloc s’appelle {{ui:resources.envelope.title}} : près du plafond, le système ralentit tout ce qui est dedans, serveur compris.
 - **{{ui:resources.heap.title}}** : la mémoire du serveur lui-même, sans les agents, face à la limite qui le fait redémarrer. Si Sillage en a manqué, un bandeau dit aux administrateurs quand, et {{ui:resources.heap.raise}} donne le changement exact pour ton installation, prêt à copier. Desktop ne fixe pas de limite, il montre donc seulement le chiffre.
-- **{{ui:resources.consumers.title}}** : chaque session compte son CLI et tout ce qu’elle a lancé (shells, tests, navigateurs), à côté des apps, des terminaux et de Sillage lui-même. Filtre par {{ui:resources.consumers.sessions}}, {{ui:resources.consumers.apps}} ou {{ui:resources.consumers.outside}}, et trie en cliquant sur la colonne {{ui:resources.consumers.memory}} ou {{ui:resources.consumers.cpu}}.
+- **{{ui:resources.consumers.title}}** : chaque session compte son CLI et tout ce qu’elle a lancé (shells, tests, navigateurs), à côté des apps, des terminaux et de Sillage lui-même. Filtre par {{ui:resources.consumers.sessions}}, {{ui:resources.consumers.apps}} ou {{ui:resources.consumers.outside}}, et trie en cliquant sur la colonne {{ui:resources.consumers.memory}} ou {{ui:resources.consumers.cpu}}. L’ordre attend que le pointeur quitte la liste : {{ui:resources.consumers.resort}} la remet en ordre tout de suite.
 
 Un bandeau prévient quand le disque est presque plein : garde de la place, car les journaux, les sauvegardes et les builds échouent sous la marge indiquée. Les administrateurs ont {{ui:resources.disk.see}}, qui mesure ce qui remplit le disque (la base de Sillage, les worktrees, les pièces jointes, les CLI installés, les plus gros dossiers du répertoire personnel) et renvoie vers la gestion du stockage ; vois [stockage et sauvegarde](storage-and-backup.md).
 

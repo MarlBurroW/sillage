@@ -45,11 +45,11 @@ On first sign-in, the person goes through their own first run. It opens on **You
 
 ## Edit, promote or delete an account
 
-The list **Accounts on this instance** shows each account's role, how many projects, conversations and open sessions it has.
+The list **Accounts on this instance** shows each account's role, how many projects, conversations and open sessions it has. On a computer, the actions are in the menu at the end of its line.
 
 - **Edit** changes the display name, the username or sets a new password. A new password closes all the account's sessions.
-- **Make admin** or **Remove role** changes the role. You cannot remove your own role, and the last administrator cannot lose theirs: remove it from another administrator account.
-- **Delete** removes an account. It is refused while the account still owns projects or conversations, and you cannot delete yourself.
+- The same menu gives or removes the administrator role (**Make admin** and **Remove role** on a phone). You cannot remove your own role, and the last administrator cannot lose theirs: remove it from another administrator account.
+- **Delete** removes an account. While the account still owns projects or conversations, Sillage says what they are instead, and you cannot delete yourself.
 
 ## Change your own profile and password
 

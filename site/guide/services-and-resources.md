@@ -19,7 +19,7 @@ Open the **Services** tab of **Monitoring**. The page refreshes every five secon
 - ****Agents and terminals****: every agent and terminal Sillage runs, with the commands each started. A command is one entry with its whole process tree folded in (`npm run dev` and its ten workers make one line), with the number of processes, listening ports and memory. An agent's MCP servers are counted as tools, never listed as commands and never stopped here.
 - ****Detached processes****: commands whose launcher has ended but which the Sillage service still holds.
 
-An entry shows a shortened command line, the process ID, elapsed time, memory, ports, and a link to the project's conversation or terminal that started it (**Open conversation**). Command lines are reduced for reading: the CLI's wrapping is removed, and values that look like secrets (tokens, passwords, authorization headers) are masked.
+An entry shows a shortened command line, elapsed time, memory, ports, and a link to the project's conversation or terminal that started it (**Open conversation**). On a computer, click a line for the whole command, the process ID, the folder and the log. Command lines are reduced for reading: the CLI's wrapping is removed, and values that look like secrets (tokens, passwords, authorization headers) are masked.
 
 The **Browsers** tab lists the browsers agents have open, with their profile, tabs and conversation: **Watch live** shows one, **Close the browser** closes it. See [browsers](browsers.md).
 
@@ -39,12 +39,12 @@ The view follows process ancestry, not folders: only descendants of the Sillage 
 
 ## See what the machine is doing
 
-Open the **Resources** tab of **Monitoring**. A line says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
+Open the **Resources** tab of **Monitoring**. The page says the figures are live, with their interval, or warns that the connection was lost and figures may be stale.
 
 - ****Machine****: gauges for **Processor**, **Memory** (used, cache, free, swap), disk and **Network** (received and sent), each with two minutes of history. Hover a graph for the value under the pointer.
 - ****Sessions and terminals****: what the CLIs, the terminals and everything they start hold together, against [their limit](#limit-the-memory-of-sessions). A banner warns when it is close. Without a user systemd, the server shares one memory envelope with them and the block is called **Sillage and its sessions**: near its ceiling, the system slows everything inside, the server included.
 - ****Sillage server****: the memory of the server itself, without the agents, against the limit that restarts it. If Sillage ran out of it, a banner tells administrators when, and **Raise the limit** gives the exact change for your installation, ready to copy. Desktop sets no limit of its own, so it only shows the figure.
-- ****Who uses what****: each session counts its CLI and everything it started (shells, tests, browsers), next to apps, terminals and Sillage itself. Filter by **Sessions**, **Apps** or **Outside Sillage**, and sort by clicking the **Memory** or **Processor** column.
+- ****Who uses what****: each session counts its CLI and everything it started (shells, tests, browsers), next to apps, terminals and Sillage itself. Filter by **Sessions**, **Apps** or **Outside Sillage**, and sort by clicking the **Memory** or **Processor** column. The order waits until the pointer leaves the list: **Sort again** puts it in order at once.
 
 A banner warns when the disk is almost full: keep room, since logs, backups and builds fail below the margin shown. Administrators get **See what fills it**, which measures what fills the disk (Sillage's database, worktrees, attachments, installed CLIs, the largest folders of the home) and links to storage management; see [storage and backup](storage-and-backup.md).
 

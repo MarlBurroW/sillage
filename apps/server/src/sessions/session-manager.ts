@@ -280,7 +280,10 @@ export class SessionManager {
       .where(eq(conversations.id, conversationId))
       .run()
 
-    this.broadcastStatus(conversationId, managed.status, true)
+    // A CLI that starts has no turn yet, and may report its tasks before it is given the message that
+    // woke it: `announce` has opened that turn and said so, which this must not take back.
+    const announced = managed.status === 'idle' && this.pendingDeliveries.has(conversationId)
+    this.broadcastStatus(conversationId, announced ? 'running' : managed.status, true)
     if (this.outdated.has(managed.runner)) detach(this.stopOutdated(conversationId), 'stopping an outdated runner')
   }
 

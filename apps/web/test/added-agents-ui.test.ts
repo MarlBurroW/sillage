@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { afterEach, test } from 'node:test'
-import { createElement, createRef, type ComponentProps, type ReactNode } from 'react'
+import { createElement, createRef, Fragment, type ComponentProps, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -31,11 +31,11 @@ installLayout()
 registerHooks({
   load: (url, context, next) => (/\.(css|bin)(\?|$)/.test(url) ? { format: 'module', source: 'export default ""', shortCircuit: true } : next(url, context)),
 })
-const { AgentTiles } = await import('../src/components/AgentTiles')
+const { AgentPills } = await import('../src/routes/draft/desk-parts')
 const { ModelChoice, useAgentChoice } = await import('../src/components/chat/agent-choice')
 const { acpSettings } = await import('../src/components/chat/cli-settings/acp')
 const { Composer } = await import('../src/components/chat/Composer')
-const { ComposerQuickSettings, ComposerSettingsButton } = await import('../src/components/chat/ComposerSettings')
+const { ComposerQuickSettings, ComposerSettingsButton, PinnedSettings } = await import('../src/components/chat/ComposerSettings')
 const { McpControl } = await import('../src/components/chat/McpControl')
 const { SettingsPanel } = await import('../src/components/chat/SettingsPanel')
 const { TooltipProvider } = await import('../src/components/ui/Tooltip')
@@ -67,24 +67,25 @@ const MODEL = select('model', 'k3', ['k3', 'k4'])
 const EFFORT = select('effort', 'deep', ['deep', 'light'])
 const MODE = select('mode', 'auto', ['auto', 'plan'])
 
-test('the tiles show an added agent after the six, its name whole for whoever cannot see it cut', () => {
+test('a new conversation offers an added agent after the six, its name whole for whoever cannot see it cut', () => {
   const long = 'Agent of the platform team for reviews of very long branches'
   assert.equal(long.length, 60)
   const availability = [added('acp-long', { label: long, state: 'sign_in_required' }), added('acp-kimi', { label: 'Kimi', state: 'not_found' }, false)]
   rememberAgents({ agents: availability })
-  const tiles = html(createElement(AgentTiles, {
-    name: 'agent', agents: [...builtinAgentSchema.options, 'acp-long', 'acp-kimi'], value: 'acp-long', onChange: () => {}, availability, lastUsed: {},
+  const row = html(createElement(AgentPills, {
+    draft: { agents: [...builtinAgentSchema.options, 'acp-long', 'acp-kimi'], agent: 'acp-long', setAgent: () => {}, availability: { agents: availability }, lastUsed: {} },
   }))
-  const labels = tiles.split('<label').slice(1).map((tile) => tile.split('</label>')[0]!)
-  assert.equal(labels.length, 8)
-  const [longTile, kimiTile] = labels.slice(6)
-  assert.ok(longTile!.includes(`aria-label="${long}"`))
-  assert.match(longTile!, new RegExp(`class="[^"]*truncate[^"]*">${long}<`))
-  // Not signed in, as far as its last check knows: marked, and still a choice.
-  assert.ok(longTile!.includes('bg-caution') && !/<input[^>]* disabled/.test(longTile!))
-  assert.ok(!kimiTile!.includes('bg-caution') && /<input[^>]* disabled/.test(kimiTile!))
-  // The line under the tiles: its name, no vendor, never used.
-  assert.equal(text(tiles.slice(tiles.indexOf('<p '))), `A ${long} ${translate('draft.agent.neverUsed')}`)
+  const pills = row.split('<button').slice(1).map((pill) => pill.split('</button>')[0]!)
+  assert.equal(pills.length, 8)
+  const [longPill, kimiPill] = pills.slice(6)
+  // Not signed in, as far as its last check knows: said, and still a choice.
+  assert.ok(longPill!.includes(`aria-label="${long}, ${translate('start.agent.toSignIn')}"`))
+  assert.match(longPill!, new RegExp(`class="truncate">${long}<`))
+  assert.ok(longPill!.includes('aria-checked="true"') && longPill!.includes('tabindex="0"'))
+  // One that is not there can be picked too: what repairs it takes the place of the choices it makes useless.
+  assert.ok(kimiPill!.includes(`aria-label="Kimi, ${translate('start.agent.off')}"`))
+  assert.ok(pills.every((pill) => !/ disabled/.test(pill)))
+  assert.equal(pills.filter((pill) => pill.includes('tabindex="0"')).length, 1)
 })
 
 test('a handoff leaves the model of an added agent to it, and asks for none when it has none', () => {
@@ -116,11 +117,12 @@ test('a handoff leaves the model of an added agent to it, and asks for none when
   assert.deepEqual(choose('codex', undefined).choice.launchConfig, { ...defaultConfigFor('codex'), model: 'k3' })
 })
 
-function toolbar(options: AcpOption[], narrow: boolean, { concentration = false, pinned = [] as string[] } = {}) {
+function toolbar(options: AcpOption[], narrow: boolean, { alone = false, pinned = [] as string[] } = {}) {
   const { groups, summary } = acpSettings({ config: defaultConfigFor('acp-goose') as AcpAgentConfig, change: () => {}, t: translate, catalog: undefined, agentOptions: options })
-  const props = { groups, summary, pinned, narrow, concentration, inputRef: createRef<HTMLTextAreaElement>() }
+  const props = { groups, summary, pinned, narrow, alone, inputRef: createRef<HTMLTextAreaElement>() }
   const buttons = (markup: string) => [...markup.matchAll(/<button[^>]* aria-label="([^"]*)"/g)].map((match) => match[1]!)
-  const quick = html(createElement(ComposerQuickSettings, props))
+  // A computer has the pinned settings beside the model, for as long as its line has the room.
+  const quick = html(createElement(Fragment, null, createElement(ComposerQuickSettings, props), narrow ? null : createElement(PinnedSettings, props)))
   return { quick: buttons(quick), shown: text(quick), all: html(createElement(ComposerSettingsButton, props)) }
 }
 const quick = (setting: string, value: string) => translate('composer.settings.quick', { setting, value })
@@ -130,11 +132,11 @@ test('the mode of an added agent stays beside its model, unpinned and on a phone
   for (const narrow of [false, true]) {
     const { quick, shown } = toolbar([MODEL, EFFORT, MODE], narrow)
     assert.deepEqual(quick, chips)
-    // The values alone: a phone would cut the words before them.
-    assert.equal(shown, 'K3 · DEEP AUTO')
+    // The values alone: what they are is in the names above.
+    assert.equal(shown, 'K3 DEEP AUTO')
   }
   // Focus mode keeps one button, which says it.
-  assert.equal(text(toolbar([MODEL, EFFORT, MODE], false, { concentration: true }).all), 'AUTO')
+  assert.equal(text(toolbar([MODEL, EFFORT, MODE], false, { alone: true }).all), 'AUTO')
   // Pinned by an older version, or by hand: once is enough.
   assert.deepEqual(toolbar([MODEL, EFFORT, MODE], false, { pinned: ['mode'] }).quick, chips)
 })
@@ -180,13 +182,15 @@ test('the servers given to an added agent say what is known of each, and none co
 
 test('the panel of every setting keeps the mode among those of the composer, with nothing to pin', () => {
   const { groups } = acpSettings({ config: defaultConfigFor('acp-goose') as AcpAgentConfig, change: () => {}, t: translate, catalog: undefined, agentOptions: [MODEL, MODE, select('other', 'short', ['short', 'long'])] })
-  const panel = (shown: typeof groups) => html(createElement(SettingsPanel, { groups: shown, pinned: [], onPinnedChange: () => {}, extra: 'servers', onDone: () => {}, onClose: () => {} }))
-  const [composer, others] = panel(groups).split(translate('composer.settings.otherSection'))
-  assert.ok(text(composer!).includes('Mode Agent’s choice: AUTO'), text(composer!))
+  const servers = createElement(McpControl, { presentation: 'panel', servers: [], inventory: [], selected: [], onSelectedChange: () => {}, sillage: true, onSillageChange: () => {}, strict: null, onStrictChange: () => {} })
+  const panel = (shown: typeof groups) => html(createElement(SettingsPanel, { groups: shown, pinned: [], onPinnedChange: () => {}, extra: servers, onDone: () => {}, onClose: () => {} }))
+  assert.ok(text(panel(groups)).includes('Mode Agent’s choice: AUTO'), text(panel(groups)))
   const pin = (setting: string) => translate('composer.settings.pin', { setting })
-  assert.ok(others!.includes(pin('other')) && !panel(groups).includes(pin('Mode')))
-  // An agent without any option: the servers alone, under no empty heading.
-  assert.ok(!panel([]).includes(translate('composer.settings.pinnedSection')))
+  assert.ok(panel(groups).includes(pin('other')) && !panel(groups).includes(pin('Mode')))
+  // Nothing is pinned: one list, under no heading. An agent without any option has its servers alone.
+  for (const shown of [groups, []]) assert.ok(!panel(shown).includes(translate('composer.settings.pinnedSection')))
+  // Its servers are counted on their line, Sillage among them.
+  assert.ok(text(panel(groups)).includes(translate('composer.mcp.count.one', { count: 1 })), text(panel(groups)))
 })
 
 function composer(client: QueryClient, props: Partial<ComponentProps<typeof Composer>> = {}): string {
@@ -215,7 +219,7 @@ test('a composer that shows no setting still says the mode of an added agent, an
   assert.ok(six.includes(translate('composer.attach.label')))
   const mode = quick('Mode', 'Agent’s choice: AUTO')
   assert.deepEqual(buttons('acp-goose').filter((label) => !six.includes(label)), [mode])
-  assert.match(composer(client, { config: defaultConfigFor('claude'), plain: true }), /class="flex min-w-0 items-center gap-1 hidden"><\/div>/, 'the row of settings stays away')
+  assert.doesNotMatch(composer(client, { config: defaultConfigFor('claude'), plain: true }), /data-(?:model|settings)-key|composer-pin/, 'the settings stay away')
 })
 
 test('a list that cannot be read is only told where the composer needs it', () => {

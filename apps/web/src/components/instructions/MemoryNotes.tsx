@@ -7,7 +7,7 @@ import { useAllConversations } from '../../lib/conversations'
 import { formatMoment } from '../../lib/dates'
 import { formatCount } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
-import { changedLines, memoryParts, memorySummary, noteFile, useDeleteMemoryFile, useProjectMemory, useWriteMemoryFile } from '../../lib/memory'
+import { changedLines, memoryParts, memorySummary, noteFile, useDeleteMemoryFile, useNoteDraft, useOpenNote, useProjectMemory, useWriteMemoryFile } from '../../lib/memory'
 import { Markdown } from '../chat/Markdown'
 import { FormDialog } from '../settings/SettingsKit'
 import { Button, ConfirmDialog, FieldError, FieldLabel, IconButton, Input, ListCard, ListRow, NothingHere, PageNotice, StateTile, Tag, TextArea, TextPreview } from '../ui'
@@ -20,9 +20,13 @@ import * as Sheet from '../ui/Sheet'
 export function MemoryNotes({ projectId, files, canEdit }: { projectId: string | null; files: MemoryFileDto[]; canEdit: boolean }) {
   const t = useTranslate()
   const remove = useDeleteMemoryFile(projectId)
-  const [open, setOpen] = useState<string | null>(null)
+  const { open, setOpen, drafts, setDraft } = useOpenNote(projectId)
   const [deleting, setDeleting] = useState<string | null>(null)
   const note = files.find((file) => file.file === open)
+  const close = () => {
+    if (open) setDraft(open, null)
+    setOpen(null)
+  }
   return (
     <>
       <ListCard aria-label={t('memory.title')} oneStop>
@@ -35,8 +39,8 @@ export function MemoryNotes({ projectId, files, canEdit }: { projectId: string |
           )
         })}
       </ListCard>
-      <Sheet.Root open={note !== undefined} onOpenChange={(next) => { if (!next) setOpen(null) }}>
-        {note ? <NoteWindow key={note.file} projectId={projectId} note={note} canEdit={canEdit} onDone={() => setOpen(null)} /> : null}
+      <Sheet.Root open={note !== undefined} onOpenChange={(next) => { if (!next) close() }}>
+        {note ? <NoteWindow key={note.file} projectId={projectId} note={note} draft={drafts[note.file] ?? null} onDraft={(draft) => setDraft(note.file, draft)} canEdit={canEdit} onDone={close} /> : null}
       </Sheet.Root>
       <ConfirmDialog open={deleting !== null} onOpenChange={(next) => { if (!next) setDeleting(null) }} title={t('memory.delete.title', { file: deleting ?? '' })} confirmLabel={t('memory.delete.confirm')}
         tone="critical" busy={remove.isPending} onConfirm={() => deleting && remove.mutate(deleting, { onSuccess: () => setDeleting(null) })}>
@@ -47,10 +51,10 @@ export function MemoryNotes({ projectId, files, canEdit }: { projectId: string |
   )
 }
 
-function NoteWindow({ projectId, note, canEdit, onDone }: { projectId: string | null; note: MemoryFileDto; canEdit: boolean; onDone: () => void }) {
+function NoteWindow({ projectId, note, draft, onDraft, canEdit, onDone }: { projectId: string | null; note: MemoryFileDto; draft: string | null; onDraft: (draft: string) => void; canEdit: boolean; onDone: () => void }) {
   const t = useTranslate()
   const write = useWriteMemoryFile(projectId)
-  const [text, setText] = useState(note.content)
+  const text = draft ?? note.content
   const [view, setView] = useState<'write' | 'read'>(canEdit ? 'write' : 'read')
   const { header, body } = memoryParts(text)
   const read = (
@@ -65,7 +69,7 @@ function NoteWindow({ projectId, note, canEdit, onDone }: { projectId: string | 
         tabs={canEdit ? [{ value: 'write', label: t('board.editor.write'), icon: <Pencil size={16} /> }, { value: 'read', label: t('board.editor.preview'), icon: <Eye size={16} /> }] : undefined} />
       <Sheet.Body className="flex flex-col gap-4">
         {canEdit ? <Sheet.Panes value={view} panes={{
-          write: <TextArea code tall aria-label={t('memory.note.text', { file: note.file })} maxLength={MAX_MEMORY_FILE_CHARS} value={text} onChange={(event) => setText(event.target.value)} />,
+          write: <TextArea code tall aria-label={t('memory.note.text', { file: note.file })} maxLength={MAX_MEMORY_FILE_CHARS} value={text} onChange={(event) => onDraft(event.target.value)} />,
           read,
         }} /> : read}
         {write.error ? <PageNotice box tone="critical">{write.error.message}</PageNotice> : null}
@@ -83,7 +87,7 @@ export function AddNote({ projectId, open, onOpenChange }: { projectId: string |
   const t = useTranslate()
   const { data } = useProjectMemory(projectId)
   const write = useWriteMemoryFile(projectId)
-  const [draft, setDraft] = useState({ name: '', text: '' })
+  const [draft, setDraft] = useNoteDraft(projectId)
   const file = noteFile(draft.name)
   const taken = data?.files.some((entry) => entry.file === file)
   const close = (next: boolean) => {
@@ -96,7 +100,7 @@ export function AddNote({ projectId, open, onOpenChange }: { projectId: string |
       onSubmit={() => { if (file) write.mutate({ file, content: draft.text }, { onSuccess: () => close(false) }) }}>
       <div>
         <FieldLabel htmlFor="note-name" hint={t('memory.add.name.hint')}>{t('memory.add.name')}</FieldLabel>
-        <Input id="note-name" name="name" kind="code" className="font-mono text-13" invalid={taken} aria-describedby={taken ? 'note-name-error' : undefined} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+        <Input id="note-name" name="name" kind="code" className="font-mono pointer-fine:text-13!" invalid={taken} aria-describedby={taken ? 'note-name-error' : undefined} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
         {taken ? <FieldError id="note-name-error">{t('memory.add.taken', { file: file ?? '' })}</FieldError> : null}
       </div>
       <div>

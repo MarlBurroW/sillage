@@ -1,23 +1,22 @@
 import { CARD_CLOSED_COLUMNS, CARD_COLUMNS, conversationPath, type PullRequestDetailDto, type PullRequestRef } from '@sillage/protocol'
 import { Plus, SquareKanban } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cardHref } from '../../lib/card-refs'
 import { useCards, useCreateCard } from '../../lib/cards'
 import { useTranslate } from '../../lib/i18n'
 import { useLinkPullRequestCard, usePullRequestLinks } from '../../lib/pull-request-inbox'
-import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
 import { columnLabel } from '../board/columns'
-import { Banner, IconButton, cx } from '../ui'
+import { Banner, IconButton, Tooltip } from '../ui'
 import { PickerDialog, type PickerGroup } from '../ui/PickerDialog'
+import { SIDE_LINE, SideSection } from './SideSection'
 
-const CHIP = 'inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-ink-soft hover:border-line-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11'
 const NEW_CARD = ''
 
 /**
- * What works on this pull request in Sillage, above its tabs: the sessions started on it, the cards
- * it belongs to. On a phone another card is linked from « ⋯ » too, hence `picking` held by the page.
+ * What works on this pull request in Sillage, above its tabs, on a phone: the sessions started on it,
+ * the cards it belongs to. Another card is linked from « ⋯ » too, hence `picking` held by the page.
  */
 export function PullLinks({ pull, refOf, picking, onPicking: setPicking }: {
   pull: PullRequestDetailDto
@@ -26,13 +25,12 @@ export function PullLinks({ pull, refOf, picking, onPicking: setPicking }: {
   onPicking: (picking: boolean) => void
 }) {
   const t = useTranslate()
-  const phone = usePhoneLayout()
   const { data } = usePullRequestLinks(refOf)
   const { projectId } = pull
   if (!data || (!projectId && data.cards.length + data.sessions.length === 0)) return null
-  const chip = phone ? 'tab-chip max-w-full' : cx(CHIP, 'md:max-w-72')
+  const chip = 'tab-chip max-w-full'
   return (
-    <div data-pull-links className={phone ? 'tab-chips flex flex-wrap gap-x-2 px-4 pb-2' : 'flex flex-wrap items-center gap-1.5 px-4 py-2.5 md:px-6'}>
+    <div data-pull-links className="tab-chips flex flex-wrap gap-x-2 px-4 pb-2">
       {data.sessions.map((session) => (
         <Link key={session.id} to={conversationPath(session)} title={session.title} className={chip}>
           <AgentIcon agent={session.agent} size={13} /><span className="truncate">{session.title}</span>
@@ -44,11 +42,38 @@ export function PullLinks({ pull, refOf, picking, onPicking: setPicking }: {
         </Link>
       ))}
       {projectId ? <>
-        {data.cards.length > 0
-          ? phone ? null : <IconButton size="sm" label={t('pulls.card.link')} className="pointer-coarse:size-11" onClick={() => setPicking(true)}><Plus size={15} /></IconButton>
-          : <button type="button" onClick={() => setPicking(true)} className={phone ? chip : cx(CHIP, 'border-dashed')}><SquareKanban size={13} className="shrink-0" />{t('pulls.card.link')}</button>}
+        {data.cards.length > 0 ? null
+          : <button type="button" onClick={() => setPicking(true)} className={chip}><SquareKanban size={13} className="shrink-0" />{t('pulls.card.link')}</button>}
         <CardPicker pull={pull} refOf={refOf} projectId={projectId} linked={data.cards.map((card) => card.id)} open={picking} onOpenChange={setPicking} />
       </> : null}
+    </div>
+  )
+}
+
+/** The same on larger screens, in the block beside the discussion. */
+export function LinkedInSillage({ pull, refOf }: { pull: PullRequestDetailDto; refOf: PullRequestRef }) {
+  const t = useTranslate()
+  const { data } = usePullRequestLinks(refOf)
+  const [picking, setPicking] = useState(false)
+  const { projectId } = pull
+  const linked = (data?.cards.length ?? 0) + (data?.sessions.length ?? 0)
+  if (!data || (!projectId && linked === 0)) return null
+  return (
+    <div data-pull-links="" className="min-w-0">
+      <SideSection title={t('pulls.inSillage')} aside={projectId && linked > 0 ? <IconButton size="sm" label={t('pulls.card.link')} aria-haspopup="dialog" onClick={() => setPicking(true)}><Plus size={16} /></IconButton> : null}>
+        {data.sessions.map((session) => (
+          <li key={session.id}><Tooltip label={session.title} side="left"><Link to={conversationPath(session)} className={SIDE_LINE}>
+            <AgentIcon agent={session.agent} size={14} /><span className="truncate">{session.title}</span>
+          </Link></Tooltip></li>
+        ))}
+        {data.cards.map((card) => (
+          <li key={card.id}><Tooltip label={`${card.title}, ${columnLabel(card.column)}`} side="left"><Link to={cardHref(card.projectId, card.number)} className={SIDE_LINE}>
+            <SquareKanban size={14} aria-hidden="true" className="shrink-0 text-ink-faint" /><span className="shrink-0 text-ink-faint tabular-nums">#{card.number}</span><span className="truncate">{card.title}</span>
+          </Link></Tooltip></li>
+        ))}
+        {linked === 0 ? <li><button type="button" aria-haspopup="dialog" onClick={() => setPicking(true)} className={SIDE_LINE}><SquareKanban size={14} aria-hidden="true" className="shrink-0 text-ink-faint" />{t('pulls.card.link')}</button></li> : null}
+      </SideSection>
+      {projectId ? <CardPicker pull={pull} refOf={refOf} projectId={projectId} linked={data.cards.map((card) => card.id)} open={picking} onOpenChange={setPicking} /> : null}
     </div>
   )
 }

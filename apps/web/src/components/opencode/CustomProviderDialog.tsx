@@ -1,14 +1,13 @@
 import { Radar } from 'lucide-react'
 import { useId, useState } from 'react'
 import { OPENCODE_CUSTOM_KINDS, OPENCODE_RUNTIME_KINDS, type OpencodeCustomKind, type OpencodeCustomProviderDto } from '@sillage/protocol'
-import { ApiRequestError } from '../../lib/api'
+import { refusalOf } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { providerIdFrom, useProbeOpencodeEndpoint, useSaveOpencodeCustomProvider } from '../../lib/opencode-providers'
 import { fieldAttributes } from '../../lib/field-kind'
+import { usePhoneLayout } from '../../lib/viewport'
 import { FormDialog } from '../settings/SettingsKit'
-import { Banner, Button, Field, PasswordField, Select, inputClass, cx } from '../ui'
-
-const errorOf = (error: unknown): string | null => (error instanceof ApiRequestError ? error.message : null)
+import { Banner, Button, Field, FieldLabel, PasswordField, RowCause, Select, TextArea, inputClass, cx } from '../ui'
 
 /** Where each kind usually listens, as a model for the address to type. */
 const ADDRESS_EXAMPLES: Record<OpencodeCustomKind, string> = {
@@ -47,6 +46,7 @@ export function CustomProviderDialog({ open, onClose, editing, taken }: {
   const t = useTranslate()
   const save = useSaveOpencodeCustomProvider()
   const probe = useProbeOpencodeEndpoint()
+  const phone = usePhoneLayout()
   const modelsId = useId()
   const kinds = OPENCODE_CUSTOM_KINDS.filter((kind) => !isRuntime(kind) || !taken.includes(kind))
   const [kind, setKind] = useState<OpencodeCustomKind>(editing?.kind ?? 'openai')
@@ -71,6 +71,11 @@ export function CustomProviderDialog({ open, onClose, editing, taken }: {
     ...(key.trim() ? { key: key.trim() } : {}),
   }, { onSuccess: onClose })
 
+  const failure = refusalOf(probe.error) ?? refusalOf(save.error)
+  const found = probe.data
+    ? t(probe.data.models.length === 1 ? 'opencodeProviders.custom.models.found.one' : 'opencodeProviders.custom.models.found.other', { count: probe.data.models.length })
+    : t(runtime ? 'opencodeProviders.custom.models.runtime' : 'opencodeProviders.custom.models.hint')
+
   return (
     <FormDialog
       open={open}
@@ -80,6 +85,9 @@ export function CustomProviderDialog({ open, onClose, editing, taken }: {
       submitLabel={t(editing ? 'common.save' : 'opencodeProviders.custom.add.action')}
       busy={save.isPending}
       submitDisabled={!ready}
+      missing={phone || ready ? null : !runtime && !id ? { text: t('opencodeProviders.custom.missing.name') }
+        : !addressValid ? { text: t('opencodeProviders.custom.missing.address') }
+          : !runtime && !duplicate ? { text: t('opencodeProviders.custom.missing.models') } : null}
       onSubmit={submit}
     >
       {editing ? null : (
@@ -118,12 +126,12 @@ export function CustomProviderDialog({ open, onClose, editing, taken }: {
       />
       <PasswordField
         label={t('opencodeProviders.custom.key.label')}
-        hint={t(editing ? 'opencodeProviders.custom.key.hint.edit' : 'opencodeProviders.custom.key.hint')}
+        explain={t(editing ? 'opencodeProviders.custom.key.hint.edit' : 'opencodeProviders.custom.key.hint')}
         value={key}
         onChange={(event) => setKey(event.target.value)}
         autoComplete="off"
       />
-      <div className="flex flex-col gap-1.5">
+      {phone ? <div className="flex flex-col gap-1.5">
         <div className="flex items-center gap-2">
           {runtime
             ? <span className="text-sm font-medium text-ink-soft">{t('opencodeProviders.custom.models.label')}</span>
@@ -144,13 +152,19 @@ export function CustomProviderDialog({ open, onClose, editing, taken }: {
             className={cx(inputClass, 'resize-y py-2 font-mono text-xs')}
           />
         )}
-        <p role="status" className="text-xs text-ink-faint">
-          {probe.data
-            ? t(probe.data.models.length === 1 ? 'opencodeProviders.custom.models.found.one' : 'opencodeProviders.custom.models.found.other', { count: probe.data.models.length })
-            : t(runtime ? 'opencodeProviders.custom.models.runtime' : 'opencodeProviders.custom.models.hint')}
-        </p>
-      </div>
-      {errorOf(probe.error) ?? errorOf(save.error) ? <Banner>{errorOf(probe.error) ?? errorOf(save.error)}</Banner> : null}
+        <p role="status" className="text-xs text-ink-faint">{found}</p>
+      </div> : (
+        <div>
+          <FieldLabel htmlFor={runtime ? undefined : modelsId} action={(
+            <Button type="button" size="low" variant="secondary" icon={<Radar size={14} />} busy={probe.isPending} disabled={!addressValid} onClick={detect}>
+              {t('opencodeProviders.custom.models.detect')}
+            </Button>
+          )}>{t('opencodeProviders.custom.models.label')}</FieldLabel>
+          {runtime ? null : <TextArea code id={modelsId} rows={4} value={models} onChange={(event) => setModels(event.target.value)} placeholder={t('opencodeProviders.custom.models.placeholder')} aria-describedby={`${modelsId}-found`} />}
+          <p role="status" id={`${modelsId}-found`} className={runtime ? 'text-xs text-ink-faint' : 'mt-1.5 text-xs text-ink-faint'}>{found}</p>
+        </div>
+      )}
+      {!failure ? null : phone ? <Banner>{failure}</Banner> : <RowCause live tone="critical">{failure}</RowCause>}
     </FormDialog>
   )
 }

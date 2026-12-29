@@ -55,6 +55,10 @@ async function ready(url, child) {
   }
   throw new Error(`Server did not start: ${child.diagnostics}`)
 }
+/** Opens the form of a server: the button of the page's bar on a computer, « Nouveau serveur », and that of a phone's header. */
+const declareServer = (page) => page.locator('main').getByRole('button', { name: /^(Nouveau serveur|Déclarer un serveur)$/ }).first().click()
+/** Its field alone: on a computer the information beside its label has the same name. */
+const tokenField = (page) => page.getByLabel('Valeur du jeton', { exact: true }).and(page.locator('input'))
 async function exercise(context, base, profile) {
   page = await context.newPage()
   const errors = []
@@ -65,7 +69,7 @@ async function exercise(context, base, profile) {
   for (const [label, viewport] of [['wide', { width: 1920, height: 1080 }], ['phone', { width: 390, height: 844 }]]) {
     await page.setViewportSize(viewport)
     await page.goto(`${base}/settings/mcp`)
-    await page.getByRole('button', { name: 'Déclarer un serveur' }).first().click()
+    await declareServer(page)
     await page.getByRole('textbox', { name: 'Nom', exact: true }).fill(`${name}-${label}`)
     await page.getByRole('combobox', { name: 'Transport' }).click()
     await page.getByRole('option', { name: 'HTTP', exact: true }).click()
@@ -75,7 +79,7 @@ async function exercise(context, base, profile) {
     // A stored secret exists: pasting is the explicit second choice.
     await page.getByRole('combobox', { name: 'Jeton', exact: true }).click()
     await page.getByRole('option', { name: 'Coller un jeton…' }).click()
-    await page.getByLabel('Valeur du jeton', { exact: true }).fill('pasted-token')
+    await tokenField(page).fill('pasted-token')
     await page.screenshot({ path: join(shots, `${profile}-${label}-bearer.png`), fullPage: true })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     const created = page.waitForResponse(response => response.url().endsWith('/api/mcp/servers') && response.request().method() === 'POST')
@@ -92,7 +96,7 @@ async function exercise(context, base, profile) {
   await page.goto(`${base}/settings/mcp`)
   const card = page.locator('li', { has: page.getByText(`${name}-wide`, { exact: true }) })
   await card.getByRole('button', { name: 'Modifier' }).click()
-  assert.equal(await page.getByLabel('Valeur du jeton', { exact: true }).inputValue(), 'pasted-token')
+  assert.equal(await tokenField(page).inputValue(), 'pasted-token')
   assert.equal(await page.getByRole('textbox', { name: 'En-tête' }).count(), 0)
   await page.getByRole('combobox', { name: 'Jeton', exact: true }).click()
   await page.getByRole('option', { name: `${profile.toUpperCase()}_TOKEN` }).click()
@@ -103,7 +107,7 @@ async function exercise(context, base, profile) {
   assert.deepEqual(patched.transport.headers, { Authorization: `Bearer {{secret.${profile.toUpperCase()}_TOKEN}}` })
 
   // Enter saves what is typed, and takes no argument out.
-  await page.getByRole('button', { name: 'Déclarer un serveur' }).first().click()
+  await declareServer(page)
   await page.getByRole('textbox', { name: 'Nom', exact: true }).fill(`local-${profile}`)
   await page.getByLabel(t('mcp.command.label'), { exact: true }).fill('sillage-no-such-server')
   const args = page.getByLabel(t('mcp.args.placeholder'), { exact: true })

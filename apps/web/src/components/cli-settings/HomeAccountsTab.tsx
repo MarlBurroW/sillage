@@ -1,14 +1,18 @@
-import { IdCard, LogOut, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Ellipsis, IdCard, KeyRound, LogOut, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isHostLoginAgent } from '@sillage/protocol'
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, Field, IconButton } from '../ui'
-import { FormDialog, GroupAction, SettingsGroup, SettingsRow } from '../settings/SettingsKit'
+import { AccountSignIn } from '../settings/AccountSignIn'
+import { Badge, Banner, Button, ConfirmDialog, ContextMenuItem, EmptyState, Field, IconButton, ListRow, Menu, MenuItem, RowCause, Tag } from '../ui'
+import { SettingsList } from '../settings/SettingsList'
+import { FormDialog, GroupAction, SettingsGroup, SettingsRow, SettingsStack } from '../settings/SettingsKit'
 import { HostLoginGroup } from '../HostCliLogin'
 import { ANTIGRAVITY_METHODS, LoginControls } from '../AccountLogin'
-import { ApiRequestError } from '../../lib/api'
+import { refusalOf } from '../../lib/api'
 import { formatDateTime } from '../../lib/dates'
+import { usePhoneLayout } from '../../lib/viewport'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import {
+  ACCOUNT_SOURCES,
   useAgentAccounts,
   useCreateAgentAccount,
   useDeleteAgentAccount,
@@ -26,9 +30,6 @@ import {
  * to do and waits for completion. No secrets return here, at most an email, a login and a plan.
  * Claude's page stays apart: its accounts are created from a token once signed in.
  */
-
-const errorOf = (error: unknown): string | null =>
-  error instanceof ApiRequestError ? error.message : null
 
 type Translate = ReturnType<typeof useTranslate>
 
@@ -91,7 +92,8 @@ const PAGES: { [A in HomeAccountAgent]: PageText<A> } = {
 export function HomeAccountsTab<A extends HomeAccountAgent>({ agent }: { agent: A }) {
   const t = useTranslate()
   const page: PageText<A> = PAGES[agent]
-  const { accounts = [] } = useAgentAccounts(agent)
+  const phone = usePhoneLayout()
+  const { accounts = [], query } = useAgentAccounts(agent)
   const create = useCreateAgentAccount()
   const [adding, setAdding] = useState(false)
   const [label, setLabel] = useState('')
@@ -106,41 +108,50 @@ export function HomeAccountsTab<A extends HomeAccountAgent>({ agent }: { agent: 
     setAdding(true)
   }
 
+  const hint = <>{t(page.description)}<br /><br />{t(page.banner)}</>
   return (
-    <div className="flex flex-col gap-4">
+    <SettingsStack>
       {isHostLoginAgent(agent) ? <HostLoginGroup agent={agent} /> : null}
 
-      {/* The heading stays when the list is empty: its hint and Add button are the way in. */}
+      {!phone ? (
+        <SettingsList query={query} title={t('accounts.existing.title')} count={accounts.length} hint={hint} failed={t('accounts.loadError')}
+          action={<Button size="low" variant="ghost" icon={<Plus size={14} />} onClick={openForm}>{t('accounts.create.open')}</Button>}
+          empty={accounts.length === 0 && { icon: <IdCard />, title: t('accounts.empty.title'), text: t(page.empty), action: <Button size="sm" icon={<Plus size={16} />} onClick={openForm}>{t('accounts.create.open')}</Button> }}>
+          {() => accounts.map((account) => <AccountRow key={account.id} agent={agent} account={account} onSignIn={() => setSigningIn(account.id)} />)}
+        </SettingsList>
+      ) : (
+      /* The heading stays when the list is empty: its hint and Add button are the way in. */
       <SettingsGroup
         title={t('accounts.existing.title')}
         count={accounts.length}
-        hint={<>{t(page.description)}<br /><br />{t(page.banner)}</>}
+        hint={hint}
         action={<GroupAction icon={<Plus size={15} />} label={t('accounts.create.open')} onClick={openForm} />}
       >
         {accounts.length === 0 ? (
           <li><EmptyState icon={<IdCard size={22} />} title={t('accounts.empty.title')} description={t(page.empty)} /></li>
         ) : accounts.map((account) => <AccountRow key={account.id} agent={agent} account={account} onSignIn={() => setSigningIn(account.id)} />)}
       </SettingsGroup>
+      )}
 
       <FormDialog
         open={adding}
         onOpenChange={setAdding}
         title={t('accounts.create.title')}
-        submitLabel={create.isPending ? t('accounts.create.pending') : t('accounts.create.action')}
+        submitLabel={create.isPending ? t('accounts.create.pending') : t(phone ? 'accounts.create.action' : 'signIn.createAndSignIn')}
         busy={create.isPending}
         submitDisabled={!label.trim()}
+        missing={!label.trim() && { text: t('signIn.nameAccount') }}
         initialFocus="field"
         onSubmit={() => create.mutate({ agent, label: label.trim() }, { onSuccess: (account) => { setAdding(false); setSigningIn(account.id) } })}
       >
-        <Field label={t('accounts.label.label')} hint={t('accounts.label.hint')} value={label}
+        <Field label={t('accounts.label.label')} explain={t('accounts.label.hint')} value={label}
           onChange={(event) => setLabel(event.target.value)} maxLength={60} autoFocus required />
-        {errorOf(create.error) ? <Banner>{errorOf(create.error)}</Banner> : null}
+        {refusalOf(create.error) ? <Banner>{refusalOf(create.error)}</Banner> : null}
       </FormDialog>
 
-      {signingInAccount ? (
-        <SignInDialog agent={agent} account={signingInAccount} onClose={() => setSigningIn(null)} />
-      ) : null}
-    </div>
+      {!signingInAccount ? null : phone ? <SignInDialog agent={agent} account={signingInAccount} onClose={() => setSigningIn(null)} />
+        : <AccountSignIn agent={agent} account={signingInAccount} onClose={() => setSigningIn(null)} />}
+    </SettingsStack>
   )
 }
 
@@ -154,11 +165,66 @@ function AccountRow<A extends HomeAccountAgent>({ agent, account, onSignIn }: { 
   const [confirming, setConfirming] = useState(false)
   const [label, setLabel] = useState(account.label)
   const ready = account.status === 'ready'
+  const phone = usePhoneLayout()
 
   const openEdit = () => {
     setLabel(account.label)
     rename.reset()
     setEditing(true)
+  }
+  const dialogs = (
+    <>
+      <FormDialog
+        open={editing}
+        onOpenChange={setEditing}
+        title={t('accounts.edit.title', { label: account.label })}
+        submitLabel={rename.isPending ? t('accounts.edit.pending') : t('accounts.edit.action')}
+        busy={rename.isPending}
+        submitDisabled={!label.trim() || label.trim() === account.label}
+        initialFocus="field"
+        onSubmit={() => rename.mutate({ id: account.id, label: label.trim() }, { onSuccess: () => setEditing(false) })}
+      >
+        <Field label={t('accounts.label.label')} value={label} onChange={(event) => setLabel(event.target.value)}
+          maxLength={60} autoFocus required />
+        {refusalOf(rename.error) ? <Banner>{refusalOf(rename.error)}</Banner> : null}
+      </FormDialog>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('accounts.delete.title', { label: account.label })}
+        confirmLabel={t('accounts.delete.confirm')}
+        tone="critical"
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate(account.id)}
+      >
+        {t(page.deleteBody)}
+        {!phone && refusalOf(remove.error) ? <RowCause live tone="critical">{refusalOf(remove.error)}</RowCause> : null}
+      </ConfirmDialog>
+    </>
+  )
+
+  if (!phone) {
+    const actions = (Item: typeof MenuItem | typeof ContextMenuItem) => <>
+      <Item icon={<Pencil size={16} />} onSelect={openEdit}>{t('accounts.action.edit')}</Item>
+      {ready ? <Item icon={<LogOut size={16} />} onSelect={() => logout.mutate()}>{t('accounts.action.logout')}</Item> : null}
+      <Item icon={<Trash2 size={16} />} tone="critical" onSelect={() => setConfirming(true)}>{t('accounts.action.delete')}</Item>
+    </>
+    return <>
+      <ListRow
+        icon={ready && ACCOUNT_SOURCES[agent].toSummary(account).kind === 'apiKey' ? <KeyRound size={16} /> : <IdCard size={16} />}
+        title={account.label}
+        tag={<Tag tone={ready ? 'positive' : undefined}>{t(ready ? page.ready?.(account) ?? 'accounts.status.ready' : 'accounts.status.pending')}</Tag>}
+        detail={(ready ? page.identity(account, t) : null) ?? t('accounts.updatedAt', { date: formatDateTime(account.updatedAt) })}
+        menu={actions(ContextMenuItem)}
+        below={refusalOf(logout.error) ? <RowCause live tone="critical">{refusalOf(logout.error)}</RowCause> : undefined}
+        trailing={<>
+          {ready ? null : <Button size="sm" variant="secondary" onClick={onSignIn}>{t('accounts.login.open')}</Button>}
+          <Menu trigger={<IconButton size="sm" label={t('accounts.actions', { label: account.label })}><Ellipsis size={16} /></IconButton>}>{actions(MenuItem)}</Menu>
+        </>}
+      />
+      {dialogs}
+    </>
   }
 
   return (
@@ -181,33 +247,7 @@ function AccountRow<A extends HomeAccountAgent>({ agent, account, onSignIn }: { 
       <IconButton label={t('accounts.action.delete')} onClick={() => setConfirming(true)} className="hover:text-critical">
         <Trash2 size={15} />
       </IconButton>
-
-      <FormDialog
-        open={editing}
-        onOpenChange={setEditing}
-        title={t('accounts.edit.title', { label: account.label })}
-        submitLabel={rename.isPending ? t('accounts.edit.pending') : t('accounts.edit.action')}
-        busy={rename.isPending}
-        submitDisabled={!label.trim() || label.trim() === account.label}
-        initialFocus="field"
-        onSubmit={() => rename.mutate({ id: account.id, label: label.trim() }, { onSuccess: () => setEditing(false) })}
-      >
-        <Field label={t('accounts.label.label')} value={label} onChange={(event) => setLabel(event.target.value)}
-          maxLength={60} autoFocus required />
-        {errorOf(rename.error) ? <Banner>{errorOf(rename.error)}</Banner> : null}
-      </FormDialog>
-
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t('accounts.delete.title', { label: account.label })}
-        confirmLabel={t('accounts.delete.confirm')}
-        tone="critical"
-        busy={remove.isPending}
-        onConfirm={() => remove.mutate(account.id)}
-      >
-        {t(page.deleteBody)}
-      </ConfirmDialog>
+      {dialogs}
     </SettingsRow>
   )
 }

@@ -5,6 +5,7 @@ import { useResolveFeatureProposal } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
 import { FEATURE_ICONS } from '../features/feature-meta'
 import { FeatureSetupDialog, useSetupDone } from '../features/FeatureSetup'
+import { usePhoneLayout } from '../../lib/viewport'
 import { Button } from '../ui'
 import { RequestActions, RequestCard, useRequestAnswer } from './RequestCard'
 
@@ -19,6 +20,7 @@ export function FeatureProposalCard({ conversationId, item, canDecide }: { conve
   const resolve = useResolveFeatureProposal(conversationId)
   const { answer, button, error } = useRequestAnswer<'accepted' | 'declined'>()
   const [setting, setSetting] = useState(false)
+  const phone = usePhoneLayout()
   const id = isFeatureId(item.feature) ? item.feature : null
   const setup = id ? featureSpec(id).setup : undefined
   // Read only where it can matter: on the owner's card, until they decline.
@@ -31,7 +33,9 @@ export function FeatureProposalCard({ conversationId, item, canDecide }: { conve
     await resolve.mutateAsync({ requestId: item.id, outcome: 'accepted' })
     if (setup && done === false) setSetting(true)
   })
-  return (
+  // Said yes to, and still to be set up.
+  const toSetUp = item.status === 'accepted' && canDecide && setup && done === false
+  return <>
     <RequestCard
       data-feature-proposal={id}
       icon={FEATURE_ICONS[id]}
@@ -42,6 +46,7 @@ export function FeatureProposalCard({ conversationId, item, canDecide }: { conve
       canAnswer={canDecide}
       // Asked for, the title already says it is on.
       outcome={item.asked ? null : { label: t(item.status === 'accepted' ? 'features.proposal.status.accepted' : 'request.status.declined'), positive: item.status === 'accepted' }}
+      aside={toSetUp && !phone ? <Button size="low" variant="secondary" onClick={() => setSetting(true)} data-feature-proposal-setup>{t('features.setup.todo')}</Button> : undefined}
       error={error}
     >
       {pending && canDecide ? (
@@ -53,12 +58,12 @@ export function FeatureProposalCard({ conversationId, item, canDecide }: { conve
           </Button>
         </RequestActions>
       ) : null}
-      {item.status === 'accepted' && canDecide && setup && done === false ? (
+      {toSetUp && phone ? (
         <RequestActions>
           <Button size="sm" variant="secondary" onClick={() => setSetting(true)} data-feature-proposal-setup>{t('features.setup.todo')}</Button>
         </RequestActions>
       ) : null}
-      {setup ? <FeatureSetupDialog setup={setup} title={label} open={setting} onOpenChange={setSetting} /> : null}
     </RequestCard>
-  )
+    {setup ? <FeatureSetupDialog setup={setup} title={label} open={setting} onOpenChange={setSetting} /> : null}
+  </>
 }

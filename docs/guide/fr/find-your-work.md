@@ -1,5 +1,5 @@
 ---
-source: 36b6c89653d2
+source: 29b69b1b75e2
 title: Retrouver conversations, fichiers et commandes
 nav: Recherche et palette
 summary: Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.
@@ -17,16 +17,16 @@ related: [conversations, projects, board, session-wall, appearance-and-preferenc
 
 Appuie sur <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>Cmd</kbd> <kbd>K</kbd> sur Mac), ou clique sur {{ui:shell.search}} en haut du rail. {{ui:search.empty.start}}
 
-Avant de taper, la palette place en premier ce qui t'attend ({{ui:search.group.attention}}) : les sessions qui demandent une réponse, celles qui ont échoué sans que tu l'aies vu, et les décisions ouvertes. Viennent ensuite tes conversations récentes et des raccourcis.
+Avant de taper, la palette place en premier ce qui t'attend ({{ui:search.group.attention}}) : les sessions qui demandent une réponse, celles qui ont échoué sans que tu l'aies vu, et les décisions ouvertes. Viennent ensuite tes conversations récentes, les commandes de la conversation ouverte, les actions et les pages du projet, puis tes autres projets. Sur un ordinateur, chaque groupe montre quelques lignes ; clique sur « Afficher … de plus », ou appuie sur <kbd>→</kbd> à sa dernière ligne, pour voir le reste.
 
-Tape pour filtrer. Les résultats sont classés par nature : d'abord les éléments nommés (projets, conversations, cartes, automatisations, skills, serveurs MCP, réglages, actions, commandes), puis les fichiers, puis les extraits de messages.
+Tape pour filtrer ; les pages de Sillage répondent aussi à des mots de tous les jours, comme « paramètres » ou « tâches ». Les résultats sont classés par nature : d'abord les éléments nommés (projets, conversations, cartes, automatisations, skills, serveurs MCP, réglages, actions, commandes), puis les fichiers, puis les extraits de messages.
 
 - **Messages** : à partir de trois caractères, la palette cherche dans le texte de tes conversations, le dernier mot étant pris comme début de mot. Les extraits montrent la correspondance ; ouvre-en un pour aller dans le fil. La recherche couvre ce que toi et les agents avez écrit, pas les titres de conversations (ceux-ci se filtrent pendant que tu tapes), et laisse de côté les conversations archivées.
 - **Portée** : dans un projet, la palette cherche d'abord dans ce projet et affiche une pastille à son nom. Appuie sur <kbd>Tab</kbd> quand le texte tapé nomme un projet pour restreindre la recherche à lui ; sinon, <kbd>Tab</kbd> passe d'un groupe de résultats au suivant. Appuie sur <kbd>Retour arrière</kbd> au début du champ, ou de nouveau sur <kbd>Ctrl</kbd> <kbd>K</kbd>, pour chercher partout ; {{ui:search.widen}} liste les résultats des autres projets quand rien ne correspond ici.
-- **Préfixes** : commence par `>` pour les commandes, `#` pour les cartes et `/` pour les fichiers.
+- **Préfixes** : commence par `>` pour les commandes, `#` pour les cartes et `/` pour les fichiers, ou clique sur ces boutons au pied de la palette. Le pied dit aussi ce que font les touches avec la ligne choisie.
 - **Ouvrir à côté** : <kbd>Ctrl</kbd> <kbd>Entrée</kbd> ouvre le résultat dans un nouvel onglet (une nouvelle fenêtre sur Desktop).
-- **Créer** : dans un projet, un texte de trois caractères ou plus propose {{ui:search.create.session}} et {{ui:search.create.card}} à partir de lui.
-- **Actions sur la conversation ouverte** : quand une conversation est ouverte, la palette liste ses actions : la renommer, l'archiver, la lier à une carte, la ranger dans un topic, l'exporter, ouvrir un onglet du panneau, etc. Elle lance aussi les actions du projet et applique un thème d’apparence.
+- **Créer** : dans un projet, un texte de trois caractères ou plus propose {{ui:search.create.session}} et {{ui:search.create.card}} à partir de lui. Quand rien n’est trouvé, aucune ligne n’est choisie : <kbd>Entrée</kbd> ne crée rien par surprise.
+- **Actions sur la conversation ouverte** : quand une conversation est ouverte, la palette liste ses actions : la renommer, l'archiver, la lier à une carte, la ranger dans un topic, l'exporter, ouvrir un onglet du panneau, etc. Elle lance aussi les actions du projet et applique un thème d’apparence. <kbd>Échap</kbd> revient d’un pas à la fois : l’étape en cours, puis le texte, puis la palette.
 
 La recherche de messages ne voit que ce que tu peux ouvrir : tes discussions personnelles, et les conversations de tes propres projets et des projets partagés.
 
@@ -51,6 +51,7 @@ Appuie sur <kbd>?</kbd>, ou cherche « {{ui:shortcuts.title}} » dans la palette
 | <kbd>Maj</kbd> <kbd>F10</kbd> | {{ui:shortcuts.openMenu}} |
 | <kbd>Ctrl</kbd> <kbd>,</kbd> | {{ui:shortcuts.settings}} |
 | <kbd>/</kbd> | {{ui:shortcuts.focusComposer}} |
+| <kbd>Ctrl</kbd> <kbd>Entrée</kbd> | {{ui:shortcuts.openAside}} (sur une ligne d’une liste) |
 | <kbd>?</kbd> | {{ui:shortcuts.help}} |
 
 <kbd>/</kbd> et <kbd>?</kbd> ne font rien quand tu tapes dans un champ. Les terminaux et l'éditeur de code gardent ces touches pour eux, et rien ne répond derrière une fenêtre ouverte. Changer de session suit l'ordre et le filtre de la colonne.
@@ -64,7 +65,7 @@ Sélectionner un projet dans le rail liste ses sessions dans la colonne. Activit
 
 Dans la colonne d'un projet :
 
-1. Clique sur {{ui:shell.sessions.filter}} (la loupe à côté du titre), puis tape dans {{ui:shell.sessions.search}}. Le filtre porte sur les titres et sur les noms de worktree ou de branche. {{ui:shell.sessions.clear}} le vide, <kbd>Échap</kbd> le ferme.
+1. Clique sur {{ui:shell.sessions.filter}} (la loupe à côté du titre), puis tape dans le champ qui prend la place du titre. Le filtre porte sur les titres, les topics et les noms de worktree ou de branche. <kbd>Échap</kbd> ou {{ui:shell.sessions.clear}} rend la liste entière.
 2. Les sessions rangées sous des topics se replient et se déplient ; le filtre ouvre les groupes qui correspondent. Vois les [topics](topics.md).
 3. Les sessions archivées sont au bas de la colonne sous « Archivées », repliées. Ouvre ce pli pour les lire, et utilise {{ui:shell.conversation.unarchive}} sur une ligne pour en ramener une.
 4. {{ui:shell.refresh}} recharge la liste depuis le menu `…` de la colonne.

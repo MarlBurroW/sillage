@@ -5,13 +5,13 @@ import { disabledAgents, startStack, t } from './checks/harness.mjs'
 import { pinRailEntries } from './checks/toolbar.mjs'
 
 /**
- * Every automation in one place (card:341): the rail's Automations space and its column grouped by
- * project, the page's project filter, a task's own page kept in that space, the project's view
- * filtered with its way to all of them, the address notifications use for a scheduled task (it
- * used to say the automation no longer existed), creating from the column in a chosen project,
- * the palette leading to the task, and the phone. Personal automations (card:342) head the
- * column and the page in a group of their own, have their filter, are created from the same menu
- * outside every project, and keep their page in the space. No agent runs: tasks are cron-dated.
+ * Every automation in one place (card:341): the rail's Automations space, a page alone with every
+ * project's tasks under its name and a filter by project, a task's own page in its project (the
+ * space's address for it leads there), the project's view filtered with its way to all of them, the address notifications use for a scheduled
+ * task (it used to say the automation no longer existed), creating from the page in a chosen project,
+ * the palette leading to the task, and the phone. Personal automations (card:342) have a group of
+ * their own, their filter, are created from the same window outside every project, and keep their
+ * page in the space. No agent runs: tasks are cron-dated.
  */
 const shots = process.env.SILLAGE_SHOTS ?? '/var/tmp/sillage-automations-overview-shots'
 await mkdir(shots, { recursive: true })
@@ -52,104 +52,99 @@ try {
   const rail = page.locator('[data-nav-rail]')
   await rail.locator('[data-nav-space="automations"]').click()
   await page.waitForURL('**/automations')
-  const column = page.locator('[data-nav-column="automations"] [data-sidebar-automations]')
-  await column.waitFor()
   await rail.locator('[data-nav-space="automations"][aria-current="page"]').waitFor()
-  // The column: the personal tasks first, then every project's tasks under it, in the rail's order.
-  await column.locator('[data-automation-project="Atlas API"] [data-automation="Rapport de dépendances"]').waitFor()
-  await column.locator(`[data-automation-project="${personal}"] [data-automation="Revue de mes notes"]`).waitFor()
-  assert.deepEqual(await column.locator('[data-automation-project]').evaluateAll((nodes) => nodes.map((node) => node.dataset.automationProject)), [personal, 'Nimbus', 'Atlas API'])
-  // The page: the same groups, each task's card under its project.
+  // Every task under the name of its project, the personal ones in a group of their own. No column repeats them.
   const main = page.locator('main')
+  const line = (name) => main.locator(`[data-schedule="${name}"]`)
   await main.locator('[data-automation-group="Nimbus"] [data-schedule="CLI release watch"]').waitFor()
   await main.locator('[data-automation-group="Atlas API"] [data-schedule="Rapport de dépendances"]').waitFor()
   await main.locator(`[data-automation-group="${personal}"] [data-schedule="Revue de mes notes"]`).waitFor()
-  assert.equal(await main.locator('[data-automation-group]').first().getAttribute('data-automation-group'), personal)
+  assert.deepEqual(await main.locator('[data-automation-group]').evaluateAll((nodes) => nodes.map((node) => node.dataset.automationGroup)), [personal, 'Nimbus', 'Atlas API'])
+  assert.equal(await page.locator('[data-nav-column]').count(), 0)
   await page.screenshot({ path: join(shots, 'all-automations.png') })
 
-  // A project's heading in the column filters the page, and says which one is shown.
-  await column.locator('[data-automation-project="Atlas API"]').getByRole('link', { name: /Atlas API/ }).click()
+  // The strip's filter keeps one project, and says which; it offers the personal tasks too, and brings every task back.
+  const filter = main.locator('[data-automation-filter]')
+  const only = async (name) => { await filter.click(); await page.getByRole('menuitem', { name, exact: true }).click() }
+  await only('Atlas API')
   await page.waitForURL(`**/automations?project=${atlas.id}`)
-  await main.locator('[data-schedule="CLI release watch"]').waitFor({ state: 'detached' })
-  await main.locator('[data-automation-group]').first().waitFor({ state: 'detached' })
-  await main.locator('[data-schedule="Rapport de dépendances"]').waitFor()
-  await column.locator('[data-automation-project="Atlas API"] .nav-heading-link[aria-current="page"]').waitFor()
-  // The page's filter offers the personal tasks too, and brings every task back.
-  await main.getByRole('combobox').click()
-  await page.getByRole('option', { name: personal, exact: true }).click()
+  await line('CLI release watch').waitFor({ state: 'detached' })
+  await line('Rapport de dépendances').waitFor()
+  await filter.getByText('Atlas API', { exact: true }).waitFor()
+  await only(personal)
   await page.waitForURL('**/automations?project=personal')
-  await main.locator('[data-schedule="Rapport de dépendances"]').waitFor({ state: 'detached' })
-  await main.locator('[data-schedule="Revue de mes notes"]').waitFor()
-  await column.locator(`[data-automation-project="${personal}"] .nav-heading-link[aria-current="page"]`).waitFor()
-  await main.getByRole('combobox').click()
-  await page.getByRole('option', { name: t('schedule.filter.all'), exact: true }).click()
+  await line('Rapport de dépendances').waitFor({ state: 'detached' })
+  await line('Revue de mes notes').waitFor()
+  await only(t('automations.project.all'))
   await page.waitForURL((url) => url.pathname === '/automations' && !url.searchParams.has('project'))
-  await main.locator('[data-schedule="CLI release watch"]').waitFor()
+  await line('CLI release watch').waitFor()
 
   // A personal task's page says it belongs to no project, and leads back to the space.
-  await column.locator('[data-automation="Revue de mes notes"]').click()
+  const back = () => main.locator('header').getByRole('link', { name: t('schedule.title'), exact: true }).click()
+  await line('Revue de mes notes').getByRole('link', { name: /^Revue de mes notes/ }).click()
   await page.waitForURL(`**/automations/${notes.id}`)
-  await main.locator('header').getByText(t('schedule.personal.one'), { exact: true }).waitFor()
-  await main.locator('[data-schedule="Revue de mes notes"]').waitFor()
+  await main.locator('header').getByText(t('automations.task.personal'), { exact: true }).waitFor()
+  await main.getByRole('heading', { name: 'Revue de mes notes', level: 1 }).waitFor()
   await page.screenshot({ path: join(shots, 'personal-task.png') })
-  await main.getByRole('link', { name: t('automation.back'), exact: true }).click()
+  await back()
   await page.waitForURL((url) => url.pathname === '/automations')
 
-  // A task's page stays in the space: the column remains, its row marked, the history open.
-  await column.locator('[data-automation="CLI release watch"]').click()
-  await page.waitForURL(`**/automations/${watch.id}`)
-  await column.locator('[data-automation="CLI release watch"][aria-current="page"]').waitFor()
-  const card = main.locator('[data-schedule="CLI release watch"]')
-  await card.locator('button[aria-expanded="true"]').filter({ hasText: t('schedule.history', { count: watch.runs.length }) }).waitFor()
+  // A project's task has one page, in its project, with every run and its session.
+  await line('CLI release watch').getByRole('link', { name: /^CLI release watch/ }).click()
+  await page.waitForURL(`**/p/${nimbus.id}/schedules/${watch.id}`)
+  await page.locator(`[data-nav-column="project:${nimbus.id}"]`).waitFor()
   assert.ok(watch.runs.length > 0, 'the demo watch has runs')
-  await card.locator(`a[href="/p/${nimbus.id}/c/${watch.runs[0].conversationId}"]`).waitFor()
+  await main.locator('[data-run-line]').first().waitFor()
+  assert.equal(await main.locator('[data-run-line]').count(), watch.runs.length)
+  await main.locator(`a[href="/p/${nimbus.id}/c/${watch.runs[0].conversationId}"]`).waitFor()
   await page.screenshot({ path: join(shots, 'task-page.png') })
-  await main.getByRole('link', { name: t('automation.back'), exact: true }).click()
+  // Back from the page is back to the list it was opened from.
+  await page.goBack()
   await page.waitForURL((url) => url.pathname === '/automations')
+  // Its address in the space, kept in bookmarks, leads to that same page.
+  await page.goto(`/automations/${watch.id}`)
+  await page.waitForURL(`**/p/${nimbus.id}/schedules/${watch.id}`)
 
   // The address a failure notification gives a scheduled task shows it, inside its project.
   await page.goto(`/p/${nimbus.id}/schedules/${watch.id}`)
-  await main.locator('[data-schedule="CLI release watch"]').waitFor()
+  await main.getByRole('heading', { name: 'CLI release watch', level: 1 }).waitFor()
   assert.equal(await main.getByText(t('automation.notFound'), { exact: true }).count(), 0)
   await page.locator(`[data-nav-column="project:${nimbus.id}"]`).waitFor()
-  await main.getByRole('link', { name: t('automation.back'), exact: true }).click()
+  await back()
   await page.waitForURL(`**/p/${nimbus.id}/schedules`)
   // The project's view lists its own, and leads to all of them.
-  await main.locator('[data-all-automations]').waitFor()
-  await main.locator('[data-schedule="CLI release watch"]').waitFor()
-  assert.equal(await main.locator('[data-schedule="Rapport de dépendances"]').count(), 0)
+  await line('CLI release watch').waitFor()
+  assert.equal(await line('Rapport de dépendances').count(), 0)
   await main.locator('[data-all-automations]').click()
   await page.waitForURL('**/automations')
 
-  // Creating from the column asks for the project first, then opens the form for it.
-  await page.locator('[data-nav-column] .nav-column-head').getByRole('button', { name: t('schedule.new'), exact: true }).click()
-  const menu = page.getByRole('menu')
-  await menu.getByText(t('schedule.new.inProject'), { exact: true }).waitFor()
-  await menu.getByRole('menuitem', { name: 'Docs', exact: true }).click()
+  // Creating from here asks where it goes, in the window that writes it.
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel(t('schedule.form.name'), { exact: true }).fill('Relecture des liens')
-  await dialog.getByLabel(t('schedule.form.prompt'), { exact: true }).fill('Vérifie les liens cassés de la documentation.')
-  await page.waitForURL((url) => url.pathname === '/automations' && !url.searchParams.has('new'))
+  const place = async (name) => {
+    await main.locator('[data-new-automation]').click()
+    await dialog.getByRole('combobox', { name: t('automations.form.place') }).click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  await place('Docs')
+  await dialog.getByRole('textbox', { name: t('schedule.form.name'), exact: true }).fill('Relecture des liens')
+  await dialog.getByRole('textbox', { name: t('schedule.form.prompt'), exact: true }).fill('Vérifie les liens cassés de la documentation.')
   const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(`/api/projects/${docs.id}/schedules`))
-  await dialog.getByRole('button', { name: t('schedule.form.create'), exact: true }).click()
+  await dialog.getByRole('button', { name: t('automations.form.create'), exact: true }).click()
   assert.ok((await saved).ok())
   await dialog.waitFor({ state: 'hidden' })
-  await column.locator('[data-automation-project="Docs"] [data-automation="Relecture des liens"]').waitFor()
+  await main.locator('[data-automation-group="Docs"] [data-schedule="Relecture des liens"]').waitFor()
 
-  // The same menu makes a personal one, outside every project: the form says where it goes.
-  await page.locator('[data-nav-column] .nav-column-head').getByRole('button', { name: t('schedule.new'), exact: true }).click()
-  await page.getByRole('menu').getByRole('menuitem', { name: new RegExp(t('schedule.new.personal')) }).click()
-  await page.waitForURL((url) => url.pathname === '/automations' && !url.searchParams.has('new'))
-  await dialog.locator('[data-schedule-place]').filter({ hasText: t('schedule.personal.one') }).waitFor()
-  await dialog.getByLabel(t('schedule.form.name'), { exact: true }).fill('Tri du courrier')
-  await dialog.getByLabel(t('schedule.form.prompt'), { exact: true }).fill('Trie mes courriels du jour.')
+  // The same window makes a personal one, outside every project.
+  await place(t('automations.form.place.personal'))
+  await dialog.getByRole('textbox', { name: t('schedule.form.name'), exact: true }).fill('Tri du courrier')
+  await dialog.getByRole('textbox', { name: t('schedule.form.prompt'), exact: true }).fill('Trie mes courriels du jour.')
   await page.screenshot({ path: join(shots, 'personal-form.png') })
   const personalSaved = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/schedules')
-  await dialog.getByRole('button', { name: t('schedule.form.create'), exact: true }).click()
+  await dialog.getByRole('button', { name: t('automations.form.create'), exact: true }).click()
   const mail = await (await personalSaved).json()
   assert.equal(mail.projectId, null)
   await dialog.waitFor({ state: 'hidden' })
-  await column.locator(`[data-automation-project="${personal}"] [data-automation="Tri du courrier"]`).waitFor()
+  await main.locator(`[data-automation-group="${personal}"] [data-schedule="Tri du courrier"]`).waitFor()
 
   // The palette finds a task by name and opens it, not its project's list.
   await page.keyboard.press('Control+k')
@@ -158,14 +153,14 @@ try {
   await palette.getByRole('option').filter({ hasText: 'Rapport de dépendances' }).first().waitFor()
   await page.keyboard.press('Enter')
   await page.waitForURL(`**/p/${atlas.id}/schedules/${report.id}`)
-  await main.locator('[data-schedule="Rapport de dépendances"]').waitFor()
+  await main.getByRole('heading', { name: 'Rapport de dépendances', level: 1 }).waitFor()
   // A personal one opens in the Automations space: it has no project to open in.
   await page.keyboard.press('Control+k')
   await palette.getByRole('combobox').fill('Revue de mes notes')
   await palette.getByRole('option').filter({ hasText: 'Revue de mes notes' }).first().waitFor()
   await page.keyboard.press('Enter')
   await page.waitForURL(`**/automations/${notes.id}`)
-  await main.locator('[data-schedule="Revue de mes notes"]').waitFor()
+  await main.getByRole('heading', { name: 'Revue de mes notes', level: 1 }).waitFor()
 
   // On a phone, the space is a list: a row opens the task, and the chevron comes back.
   const phone = await stack.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })

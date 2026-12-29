@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { chooseProjectsFolder } from './checks/new-project.mjs'
 
 // First run end to end: empty database, first account created in the browser, the welcome and
 // agents steps, then the welcome conversation it opens; an invited member on a phone; the Desktop
@@ -233,7 +234,7 @@ try {
   assert.ok(defaults.ok(), await defaults.text())
   await page.goto(`${base}/projects/new?mode=sample`)
   await page.getByRole('radio', { name: /Projet d’essai/, checked: true }).waitFor()
-  await page.getByLabel('Dossier des projets').fill(join(data, 'projects'))
+  await chooseProjectsFolder(page, join(data, 'projects'))
   await page.getByRole('button', { name: 'Créer le projet d’essai' }).click()
   await page.waitForURL(/\/p\/[^/]+\/c\/new$/)
   await page.screenshot({ path: '/tmp/sillage-onboarding-project.png' })

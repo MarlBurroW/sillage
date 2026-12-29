@@ -16,24 +16,28 @@ déplacer. Ouvre-le depuis la barre des vues du projet, sous **Board**.
 
 Une carte est toujours dans l’une de cinq colonnes : **À faire**,
 **En cours**, **À vérifier**, **Terminé** et
-**Abandonné**. Les deux dernières sont des colonnes de sortie, affichées par
-défaut ; **Abandonné** n’apparaît que si elle contient des cartes. Dès qu’elles en
-contiennent, **Terminées** dans l’en-tête du board les replie et les rouvre. Sur un écran
-étroit, le board montre une colonne à la fois, avec des onglets.
+**Abandonné**. **Abandonné** n’apparaît que si elle contient des
+cartes. **Replier la colonne**, en haut d’une colonne, n’en laisse qu’une bande avec son nom et son
+nombre de cartes ; clique sur la bande pour la rouvrir. Les colonnes que tu replies le restent dans ce
+projet, pour toi seulement, et **Abandonné** commence repliée. Une colonne repliée
+reçoit quand même une carte que tu y déposes, et s’ouvre d’elle-même quand une recherche y trouve
+quelque chose. Sur un téléphone, le board montre une colonne à la fois, avec des onglets.
 
-Déplace une carte en la faisant glisser, ou en choisissant la colonne dans le menu en haut de son
-panneau. Sur un écran tactile, garde le doigt posé sur la carte, puis déplace-le : sur l’onglet d’une
-colonne, la carte y va, et la colonne s’ouvre si tu attends ; au-dessus des onglets, elle revient à sa
-place. Tenue sans bouger, une carte ouvre un menu avec **Ouvrir la carte**,
-**Sélectionner** et **Déplacer vers**.
+Déplace une carte en la faisant glisser, ou avec **Déplacer vers** dans son menu (clic droit).
+Au clavier, va sur la carte avec les flèches, prends-la avec <kbd>Espace</kbd>, porte-la avec les
+flèches et pose-la avec <kbd>Espace</kbd> ; <kbd>Échap</kbd> la remet à sa place. Sur un écran tactile,
+garde le doigt posé sur la carte, puis déplace-le. Sur un téléphone, sur l’onglet d’une colonne, la
+carte y va, et la colonne s’ouvre si tu attends ; au-dessus des onglets, elle revient à sa place. Tenue
+sans bouger, une carte ouvre son menu.
 
 Dans une colonne, **Ordre des cartes** choisit
 l’ordre : **Ordre manuel** (celui où tu poses les cartes), **Arrivées récentes en tête** ou
 **Arrivées anciennes en tête**. Ce choix n’appartient qu’à toi. Réordonner dans une colonne marche en
 ordre manuel ; glisser une carte vers une autre colonne marche dans tous les ordres. Le glisser est
-coupé tant qu’une recherche ou un filtre est actif.
+coupé tant qu’une recherche ou un filtre est actif. Les filtres s’effacent quand tu quittes le board,
+l’ordre reste.
 
-La recherche trouve les cartes par numéro, titre ou description ; `#18` trouve la carte 18 et, sur
+La recherche trouve les cartes par numéro, titre, description ou tag ; `#18` trouve la carte 18 et, sur
 un board relié à GitHub, l’issue 18 aussi.
 
 ## Créer et modifier une carte
@@ -45,9 +49,12 @@ un board relié à GitHub, l’issue 18 aussi.
    entre une carte locale et une issue.
 3. Clique sur **Créer la carte**. Les fichiers s’ajoutent une fois la carte créée.
 
-Clique sur une carte pour l’ouvrir dans un panneau à droite, avec trois onglets :
+Clique sur une carte pour l’ouvrir dans le panneau, à côté du board, qui reste utilisable : clique sur
+une autre carte et elle prend sa place. <kbd>Entrée</kbd> fait de même au clavier, et <kbd>Échap</kbd>
+ferme le panneau. La carte a trois onglets :
 **Détails** (description, tags, relations, pièces jointes),
-**Activité** (notes) et **Sessions**. Clique sur
+**Activité** (notes) et **Sessions**. **Copier le lien**,
+dans son menu **Plus**, donne une adresse qui ouvre le board avec cette carte. Clique sur
 **Modifier la carte** pour changer le titre ou la description, puis sur **Enregistrer** (ou
 <kbd>Ctrl</kbd>+<kbd>Entrée</kbd>). La description est en Markdown. Écris `card:12` pour référencer
 une autre carte : la référence devient un lien, et la carte visée la liste sous
@@ -60,7 +67,7 @@ titre. Le champ l’affiche `#12`, teinté, avec l’aperçu de la carte au surv
 Les notes de l’onglet **Activité** gardent ce que la session suivante ne retrouvera pas
 seule : une décision, une contrainte, une impasse. Toi et les agents les ajoutez avec
 **Ajouter une note**. Les pièces jointes vont jusqu’à 20 Mo par fichier et les agents peuvent
-les lire.
+les lire : dépose les fichiers n’importe où sur la carte, ou colle-les.
 
 Supprimer une carte garde ses conversations. Le propriétaire du projet peut supprimer n’importe quelle
 carte ; les autres membres suppriment celles qu’ils ont créées.
@@ -77,7 +84,7 @@ lisent pour savoir quand l’appliquer. Une carte en porte huit au plus.
 1. Ouvre une carte et clique sur **Ajouter des tags** (ou **Modifier les tags**).
 2. Choisis un tag, ou tape un nouveau nom et crée-le.
 
-Pour filtrer le board, ouvre le menu des tags dans la barre d’outils (**Tags**) et
+Pour filtrer le board, ouvre **Tags** à côté de la recherche et
 coche un ou plusieurs tags. **Tags du board**, dans le même menu, ouvre le catalogue :
 renomme un tag, change sa couleur, fusionne-le dans un autre (**Fusionner dans**) ou
 supprime-le. Le supprimer l’enlève de ses cartes ; les cartes restent.
@@ -88,8 +95,8 @@ les tags existants.
 
 ## Relier des cartes entre elles
 
-Les relations disent comment deux cartes dépendent l’une de l’autre. Ouvre une carte, va à la section
-**Relations** de **Détails**, clique sur **Ajouter une relation**,
+Les relations disent comment deux cartes dépendent l’une de l’autre. Ouvre une carte, va à
+**Relations** dans **Détails**, clique sur **Ajouter une relation**,
 choisis le type, trouve l’autre carte par son numéro ou son titre, puis clique sur
 **Ajouter le lien**.
 
@@ -102,7 +109,7 @@ Sillage, même pour les cartes issues de GitHub, et elles ne bloquent rien.
 
 ## Lier des pull requests GitHub
 
-Quand le dépôt du projet est sur GitHub, une carte a aussi une section **Pull requests**. **Lier une pull request** y rattache une pull request ouverte et montre son état. Voir [Relire les pull requests GitHub](review-pull-requests.md).
+Quand le dépôt du projet est sur GitHub, une carte a aussi une ligne **Pull requests**. **Lier une pull request** y rattache une pull request ouverte et montre son état. Voir [Relire les pull requests GitHub](review-pull-requests.md).
 
 ## Afficher les issues GitHub d’un dépôt
 
@@ -130,7 +137,7 @@ qui ne connaît que ouvert et fermé. **Terminé** ferme l’issue,
 
 Une fois relié, un filtre (**Origine des cartes**) montre les cartes
 **Toutes**, **Locales** ou **GitHub**.
-Clique sur le bouton du dépôt dans l’en-tête pour rouvrir la boîte de dialogue,
+Clique sur le nom du dépôt au-dessus du board pour rouvrir la fenêtre,
 **Synchroniser** ou (le propriétaire) **Délier**. Délier ne change rien
 sur GitHub : les cartes GitHub sans sessions, fichiers ni notes locales quittent le board, les autres
 restent comme cartes locales, et **Garder toutes les cartes GitHub, en cartes locales** les garde toutes.
@@ -140,17 +147,17 @@ GitHub et **Ne plus suivre l'issue**. Une carte locale peut être envoyée avec
 **Publier sur GitHub** : elle devient une issue, publique si le dépôt l’est. Une note sur une
 carte liée à une issue peut aussi être publiée en commentaire de l’issue, publique si le dépôt l’est.
 
-L’onglet **Maintenance** de la même boîte de dialogue fait ouvrir des sessions par
+L’onglet **Maintenance** de la même fenêtre fait ouvrir des sessions par
 les nouvelles issues et les commentaires ; il est traité dans
 [webhooks et issues](webhooks-and-issues.md).
 
 ## Lancer une session depuis une carte
 
-1. Clique sur le bouton de lancement d’une carte (ou sur **Lancer une session** /
-   **Nouvelle session** dans le panneau de la carte). Les colonnes de sortie ne le proposent
-   que dans le panneau.
+1. Clique sur le bouton de lancement d’une carte, qui apparaît quand tu la survoles (ou sur
+   **Lancer une session** / **Nouvelle session** au pied de la carte ouverte).
+   **Terminé** et **Abandonné** ne le proposent que sur la carte ouverte.
 2. Choisis le **CLI** (quand plusieurs sont installés), puis le modèle et l’effort.
-   Le panneau se rouvre sur tes derniers choix.
+   La fenêtre se rouvre sur tes derniers choix.
 3. Dans un projet Git, choisis le **Dossier de travail** : **Worktree de la carte**
    (par défaut : un [worktree](worktrees.md) par carte, pour que les sessions en parallèle ne
    partagent pas de dossier ; une carte qui en a déjà un le reprend) ou
@@ -171,8 +178,8 @@ Pour lancer plusieurs cartes d’un coup, clique sur **Sélectionner**, choisis 
 n’arrête pas les autres, et les échecs sont listés.
 
 Une carte indique quand une session y travaille, combien de sessions et de cartes liées elle a, et
-l’état des worktrees utilisés. Enregistre d’abord les modifications en attente : le bouton de lancement
-les attend.
+l’état des worktrees utilisés. Pendant que tu modifies son texte, **Enregistrer** prend la place
+des boutons de lancement.
 
 ## Rattacher une session à une carte
 
@@ -187,7 +194,8 @@ issues liées ; le propriétaire du projet peut désactiver cette famille d’ou
 
 ## Voir la carte à côté de la conversation
 
-Une session rattachée affiche le numéro et le titre de la carte dans son en-tête, et l’onglet
-**Carte** du panneau latéral contient la carte entière : modifie-la, ajoute des notes,
-change sa colonne. Le bouton carte de l’en-tête l’affiche ou la masque, et **Changer**
-la remplace par une autre.
+Une session rattachée affiche le numéro et le titre de la carte dans son en-tête, et
+**Carte**, dans le panneau latéral, contient la carte entière : modifie-la, ajoute des
+notes, change sa colonne. Le bouton carte de l’en-tête l’affiche ou la masque. Pour la remplacer par une
+autre, **Changer de carte** est dans le menu **Plus** de la carte
+(**Changer** sur un téléphone).

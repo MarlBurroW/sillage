@@ -209,6 +209,27 @@ const measure = (card) => {
   }
 }
 
+/** What an answer leaves in the thread off a phone: one line, how it ended and what was answered on it, that opens on what was asked. */
+async function past(card, { card: { key, exit, told }, state }, name, shot) {
+  assert.equal(await page(card).locator('.sg-request').count(), 0, `${name}: no card left`)
+  const line = card.locator('.step-line')
+  assert.equal(Math.round((await card.locator('.step-top').boundingBox()).height), 36, `${name}: one line, as high as a step`)
+  assert.equal(await line.locator('.text-positive').count(), state === 'answer' ? 1 : 0, `${name}: ticked when the answer was yes`)
+  const said = await line.innerText()
+  if (state === 'refusal' && exit === 'Refuser') assert.match(said, /Refusé/, name)
+  if (told?.[state]) assert.ok(said.includes(told[state]), `${name}: ${said}`)
+  if (await line.getAttribute('aria-expanded') !== null) {
+    await line.click()
+    await card.locator('.step-body').waitFor()
+    assert.equal(await card.locator('.sg-request-actions').count(), 0, `${name}: no answer left to give`)
+    const strays = await card.locator('.step-body').evaluate((body) => { const edge = body.getBoundingClientRect(); return [...body.querySelectorAll('*')].filter((node) => node.checkVisibility() && (node.getBoundingClientRect().left < edge.left - 0.5 || node.getBoundingClientRect().right > edge.right + 0.5) && !node.closest('.sg-request-well')).map((node) => node.tagName) })
+    assert.deepEqual(strays, [], `${name}: opened, it keeps to the edges of the thread`)
+  }
+  const { x, y, width, height } = await card.boundingBox()
+  await page(card).screenshot({ path: shot, clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: width + 24, height: height + 24 } })
+}
+const page = (locator) => locator.page()
+
 try {
   await mkdir(shots, { recursive: true })
   const apiPort = await freePort()
@@ -256,7 +277,9 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     const show = async (fixture) => {
       await page.goto(`${base}/p/${project.id}/c/${fixture.id}`)
-      const card = page.locator('.sg-request')
+      // Off a phone, one that was answered is a line of the thread, like the steps around it.
+      const past = fixture.state !== 'pending' && options.viewport.width >= 640
+      const card = page.locator(past ? '.sg-request-past' : '.sg-request')
       await card.waitFor()
       // The account's synced appearance wins over this browser's stored theme.
       await page.evaluate((theme) => { document.documentElement.dataset.theme = theme }, theme)
@@ -280,6 +303,10 @@ try {
     for (const fixture of fixtures) {
       const name = `${fixture.card.key} ${fixture.state} (${view}, ${theme})`
       const card = await show(fixture)
+      if (!phone && fixture.state !== 'pending') {
+        await past(card, fixture, name, join(shots, `${fixture.card.key}-${fixture.state}-${view}-${theme}.png`))
+        continue
+      }
       const seen = await card.evaluate(measure)
       const { x, y, width, height } = await card.boundingBox()
       await card.page().screenshot({ path: join(shots, `${fixture.card.key}-${fixture.state}-${view}-${theme}.png`), clip: { x: Math.max(0, x - 12), y: Math.max(0, y - 12), width: Math.min(width + 24, options.viewport.width), height: height + 36 } })
@@ -295,7 +322,7 @@ try {
       // The rim says an answer is expected, and nothing else.
       assert.equal(seen.awaiting, pending, `${name}: rim`)
       if (phone) assert.equal(seen.glow, pending, `${name}: a line for a rim, and a light in its corner`)
-      else assert.equal(seen.layers, pending ? 3 : 1, `${name}: rim, glow and surface`)
+      else assert.equal(seen.layers, 3, `${name}: rim, glow and surface`)
       if (!pending) {
         assert.equal(seen.buttons.length, 0, `${name}: no answer left to give`)
         assert.equal(seen.badge?.positive, fixture.state === 'answer', `${name}: badge ${JSON.stringify(seen.badge)}`)
@@ -512,11 +539,11 @@ try {
     const single = await show(find('question'))
     await single.getByRole('button', { name: 'Envoyer', exact: true }).click()
     await single.getByRole('alert').getByText('Choisis une réponse ou écris la tienne.').waitFor()
-    await single.getByRole('button', { name: /^Open-Meteo/ }).click()
+    await single.getByRole('radio', { name: /Open-Meteo Gratuit/ }).click()
     assert.equal(await single.getByRole('alert').count(), 0, 'choosing clears the reminder')
     const several = await show(find('question-several'))
     await several.getByText('Il continue son travail en attendant.').waitFor()
-    await several.getByRole('button', { name: 'Unitaires' }).click()
+    await several.getByRole('checkbox', { name: 'Unitaires' }).click()
     await several.getByRole('button', { name: 'Envoyer', exact: true }).click()
     await several.getByText('Il reste une question sans réponse.').waitFor()
     assert.equal(await several.getByRole('textbox').evaluate((node) => node === document.activeElement), true, 'the field left empty gets the focus')
@@ -550,23 +577,28 @@ try {
     const http = await show(find('mcp'))
     assert.equal((await http.locator('.sg-request-well').first().innerText()).trim(), 'https://mcp.linear.app/mcp\nAuthorization: Bearer {{secret.LINEAR_API_KEY}}')
 
-    // Answered: the answer shows, what it was picked from is one click away.
+    // Answered: the answer is on the line, and what it was picked from opens under it.
     const answered = await show(find('question', 'answer'))
+    await answered.locator('.step-line').getByText('Open-Meteo').waitFor()
+    assert.equal(await answered.getByRole('radio', { name: /Météo-France/ }).count(), 0)
+    await answered.locator('.step-line').click()
     await answered.locator('[data-request-answer]').getByText('Open-Meteo', { exact: true }).waitFor()
-    assert.equal(await answered.getByRole('button', { name: /^Météo-France/ }).count(), 0)
     await answered.getByText('Voir les choix (3)').click()
-    await answered.getByRole('button', { name: /^Météo-France/ }).waitFor()
+    await answered.getByRole('radio', { name: /^Météo-France/ }).waitFor()
     const sent = await show(find('elicitation', 'answer'))
+    await sent.locator('.step-line').click()
     assert.equal((await sent.locator('[data-request-answer]').innerText()).replace(/\s+/g, ' '), 'Équipe Web Urgent Non')
     const plan = await show(find('plan', 'answer'))
     assert.equal(await plan.getByText('Mode hors ligne').isVisible(), false)
-    await plan.getByText('Lire le plan').click()
+    await plan.locator('.step-line').click()
     await plan.getByText('Mode hors ligne').waitFor()
-    await plan.getByText('Lire le plan').click()
+    await plan.locator('.step-line').click()
     assert.equal(await plan.getByText('Mode hors ligne').isVisible(), false)
+    // Closed, the search of the conversation still finds what it holds, and opens it.
     await page.getByRole('button', { name: 'Rechercher dans la conversation' }).first().click()
     await page.keyboard.type('coupe le réseau')
     await plan.getByText('coupe le réseau').waitFor()
+    assert.equal(await plan.locator('.step-line').getAttribute('aria-expanded'), 'true')
     await context.close()
   }
 

@@ -79,7 +79,7 @@ export async function checkDownloads({ page, context, base, project, hero, data 
   await page.goto(`${base}/p/${project.id}/board`)
   await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
   const panel = page.locator('[data-panel="workspace"]')
-  await panel.getByRole('button', { name: 'Afficher l’IDE en plein écran', exact: true }).click()
+  await panel.getByRole('button', { name: 'Plein écran', exact: true }).click()
   // The header only shows its quick-open button while the explorer is hidden: use the shortcut,
   // which the panel takes from wherever focus sits inside it.
   const quickOpen = async () => {
@@ -93,10 +93,11 @@ export async function checkDownloads({ page, context, base, project, hero, data 
     const picker = page.getByRole('dialog', { name: 'Ouvrir un fichier', exact: true })
     await picker.getByRole('combobox').fill(path)
     await picker.getByRole('option', { name: path, exact: true }).click()
-    await panel.locator('[data-editor-file]').filter({ visible: true }).waitFor()
+    // It takes the keyboard once it is there, which would close a menu opened in the meantime.
+    await page.waitForFunction((path) => document.activeElement?.closest('[data-editor-file]')?.getAttribute('data-editor-file') === path, path)
   }
   const expectDownload = async (name, action) => {
-    const pending = page.waitForEvent('download')
+    const pending = page.waitForEvent('download').catch((error) => { throw new Error(`${name} never downloaded`, { cause: error }) })
     await action()
     const download = await pending
     assert.equal(download.suggestedFilename(), name)
@@ -108,7 +109,15 @@ export async function checkDownloads({ page, context, base, project, hero, data 
   await openFile('ui-downloads/note.txt')
   const code = panel.locator('.cm-content')
   await code.fill('Brouillon local, à conserver.')
-  await expectDownload('note.txt', () => panel.getByRole('button', { name: 'Télécharger la version enregistrée de ui-downloads/note.txt', exact: true }).click())
+  // The file that is open, whatever it is, from the menu of the files; one with nothing to show, from where it says so.
+  const downloadOpen = async (label) => {
+    const open = () => panel.getByRole('button', { name: 'Actions de l’explorateur', exact: true }).click()
+    const entry = page.getByRole('menuitem', { name: label })
+    await open()
+    // The browser's own reader of a PDF takes the keyboard once its page is drawn, which closes a menu opened a moment before.
+    await entry.click({ timeout: 3000 }).catch(async () => { await open(); await entry.click() })
+  }
+  await expectDownload('note.txt', () => downloadOpen(/^Télécharger la version enregistrée/))
   assert.equal(await code.innerText(), 'Brouillon local, à conserver.')
   assert.equal(await panel.getByRole('button', { name: 'Enregistrer', exact: true }).isEnabled(), true)
 
@@ -121,7 +130,9 @@ export async function checkDownloads({ page, context, base, project, hero, data 
   for (const name of ['image.svg', 'document.pdf', binaryName, 'vide.txt']) {
     const path = `ui-downloads/${name}`
     await openFile(path)
-    await expectDownload(name, () => panel.getByRole('button', { name: `Télécharger ${path}`, exact: true }).click())
+    await expectDownload(name, () => name === binaryName
+      ? panel.locator(`[data-editor-file=${JSON.stringify(path)}]`).getByRole('button', { name: 'Télécharger', exact: true }).click()
+      : downloadOpen(/^Télécharger/))
   }
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
@@ -136,7 +147,7 @@ export async function checkDownloads({ page, context, base, project, hero, data 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  await panel.getByRole('button', { name: 'Quitter le plein écran', exact: true }).click()
+  await panel.getByRole('button', { name: /^Quitter le plein écran/ }).click()
   await panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).click()
   await panel.waitFor({ state: 'hidden' })
   console.log('OK : téléchargements via les deux menus et l’éditeur, images/PDF/binaire, brouillon préservé et mobile.')

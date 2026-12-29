@@ -29,8 +29,8 @@ function helpers() {
   const buttons = () => [...main()?.querySelectorAll('button') ?? []]
     .filter((node) => shown(node) && !node.matches(NOT) && !node.disabled && !node.closest('[inert]') && !(node.hasAttribute('aria-expanded') && !node.hasAttribute('aria-haspopup')))
   const FIELD = 'input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [type=hidden]), textarea, [contenteditable=true], [role=combobox], [data-select], [role=spinbutton]'
-  const TEXT = 'textarea, input:is([type=text], [type=url], [type=email], [type=password], :not([type])):not([role=combobox], [role=searchbox], [enterkeyhint=search])'
-  /** A field whose words would be missed: not the search of a list, which stands beside its magnifier, nor what is applied as it is typed. */
+  const TEXT = 'textarea, input:is([type=text], [type=url], [type=email], [type=password], :not([type])):not([role=combobox], [role=searchbox], [role=spinbutton], [enterkeyhint=search])'
+  /** A field whose words would be missed: not the search of a list, which stands beside its magnifier, nor what is applied as it is typed, nor a number, which holds no words. */
   const texts = (layer) => [...layer?.querySelectorAll(TEXT) ?? []].filter((node) => usable(node) && !node.closest('[role=search], [data-kept]') && !node.parentElement.querySelector(':scope > .lucide-search'))
   const usable = (node) => shown(node) && !node.disabled && !node.readOnly && !node.closest('[inert]')
   const name = (node) => window.__frame.name(node)
@@ -97,10 +97,23 @@ function helpers() {
 
 export async function prepareWindows(context) { await context.addInitScript(helpers) }
 
-/** Until something is open over the page, or for as long as a press takes to answer. */
+/** The parts of the application a page is waiting for, a window's own among them. */
+const coming = new WeakMap()
+function followParts(page) {
+  if (coming.has(page)) return
+  const parts = new Set()
+  coming.set(page, parts)
+  page.on('request', (request) => { if (request.resourceType() === 'script') parts.add(request) })
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => { parts.delete(request) })
+}
+
+/**
+ * Until something is open over the page, or for as long as a press takes to answer: longer while a
+ * part of the application is on its way, or its window would open over the next button and count for it.
+ */
 async function opened(page, what, most = 600) {
-  const until = Date.now() + most
-  while (Date.now() < until) {
+  const start = Date.now()
+  while (Date.now() < start + most || coming.get(page)?.size && Date.now() < start + 10_000) {
     const found = await page.evaluate((what) => window.__open[what](), what).catch(() => null)
     if (found) return found
     await delay(25)
@@ -112,6 +125,7 @@ export async function measureWindows(page, screen, { log = () => {} } = {}) {
   const misses = []
   const windows = []
   const open = () => visit(page, screen.path)
+  followParts(page)
   await open()
   const address = page.url()
   const clean = async () => {

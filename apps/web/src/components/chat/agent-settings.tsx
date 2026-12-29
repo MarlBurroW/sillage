@@ -1,5 +1,5 @@
 import { useCliSignInLabel } from '../../lib/account-name'
-import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { builtinRow, configAccount, DEFAULT_CLI_OPTIONS, isAcpConfig, type AcpOption, type AgentConfig, type AgentConfigOf, type BuiltinAgent, type McpServerStatus } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels, useRefreshAgentModels } from '../../lib/agents'
@@ -61,7 +61,7 @@ function settingsFor(ctx: SettingsContext<AgentConfig>): SettingsModel | null {
   return builtinRow(rows, config.agent)?.(ctx) ?? null
 }
 
-interface AgentSettings {
+export interface AgentSettings {
   /** Categories in expected adjustment order. */
   groups: SettingGroup[]
   /** Full-access advertised values and permission states that must remain visible. */
@@ -69,11 +69,12 @@ interface AgentSettings {
   /** Rendered MCP servers and strict isolation controls. */
   mcp: ReactElement<McpControlProps> | null
   /** The same MCP controls expanded in the composer's full view. */
-  mcpPanel: ReactNode
+  mcpPanel: ReactElement<McpControlProps> | null
   /** When the CLI does not respond, model choices reduce to the saved setting. */
   catalogError: Error | null
   /** Rereads the catalog past the server cache, offered next to the unavailable notice. */
   refreshCatalog: () => void
+  catalogRefreshing: boolean
 }
 
 interface AgentSettingsParams {
@@ -107,6 +108,33 @@ const NO_INVENTORY: McpServerStatus[] = []
 const NO_GROUPS: SettingGroup[] = []
 const NO_SUMMARY: SummarySegment[] = []
 
+/**
+ * The models of the chosen CLI, read again on demand, and what is wrong when they cannot be: said by
+ * whoever shows the settings, or by the page around them.
+ */
+export function useModelCatalog({ config, agentOptions, probeModels = true }: Pick<AgentSettingsParams, 'config' | 'agentOptions' | 'probeModels'>) {
+  const account = useCatalogAccount(config.agent, configAccount(config))
+  // Probe only the selected agent: each probe starts its corresponding server-side CLI. Codex and
+  // Antigravity list the models of the signed-in plan, so the chosen account selects the catalog.
+  const { data: catalog, error, isFetching } = useAgentModels(config.agent, probeModels, account)
+  // A list that lags a login or plan change should not wait an hour of cache: the model panel can reread it.
+  const refetch = useRefreshAgentModels(config.agent, account)
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = useCallback(() => {
+    setRefreshing(true)
+    void refetch().catch(() => undefined).finally(() => setRefreshing(false))
+  }, [refetch])
+  // What its session offers replaces the list of an added agent, and one that is off or gone is not asked for it.
+  const listMatters = !isAcpConfig(config) || (probeModels && !agentOptions)
+  return {
+    catalog,
+    // Lost by the network, the list is asked for again as soon as the server is back: nothing to say yet.
+    error: listMatters && !(error instanceof TypeError && isFetching) ? error : null,
+    refresh,
+    refreshing: refreshing || isFetching,
+  }
+}
+
 export function useAgentSettings({
   config,
   onConfigChange,
@@ -123,18 +151,8 @@ export function useAgentSettings({
    * a choice; otherwise CLI login is implicit.
    */
   const { summaries: accountList } = useAgentAccounts(isExtraAccountAgent(config.agent) ? config.agent : null)
-  const catalogAccount = useCatalogAccount(config.agent, configAccount(config))
-  // Probe only the selected agent: each probe starts its corresponding server-side CLI. Codex and
-  // Antigravity list the models of the signed-in plan, so the chosen account selects the catalog.
-  const { data: catalog, error: catalogError, isFetching: catalogFetching } = useAgentModels(config.agent, probeModels, catalogAccount)
-  // A list that lags a login or plan change should not wait an hour of cache: the model panel can reread it.
-  const refetchCatalog = useRefreshAgentModels(config.agent, catalogAccount)
-  const [catalogRefreshing, setCatalogRefreshing] = useState(false)
-  const refreshCatalog = useCallback(() => {
-    setCatalogRefreshing(true)
-    void refetchCatalog().catch(() => undefined).finally(() => setCatalogRefreshing(false))
-  }, [refetchCatalog])
-  const catalogRefresh = useMemo(() => ({ run: refreshCatalog, busy: catalogRefreshing || catalogFetching }), [refreshCatalog, catalogRefreshing, catalogFetching])
+  const { catalog, error: catalogError, refresh: refreshCatalog, refreshing: catalogRefreshing } = useModelCatalog({ config, agentOptions, probeModels })
+  const catalogRefresh = useMemo(() => ({ run: refreshCatalog, busy: catalogRefreshing }), [refreshCatalog, catalogRefreshing])
 
   // Choices write through the caller's latest callback. Callers often pass an inline function: as
   // a dependency it would rebuild every category on each render of the composer.
@@ -170,7 +188,8 @@ export function useAgentSettings({
     // For deleted accounts still referenced by conversations, the server falls back to CLI login;
     // explain that rather than showing an empty selector.
     if (chosen && !accounts.some((account) => account.id === chosen)) {
-      known.push({ value: chosen, label: t('composer.account.missing'), hint: t('composer.select.saved') })
+      // Not deleted before the list says so: it is still being read, and its name comes with it.
+      known.push(accountList ? { value: chosen, label: t('composer.account.missing'), hint: t('composer.select.saved') } : { value: chosen, label: t('composer.skills.loading') })
     }
     return known
   }, [accountList, config, cliSignIn, t])
@@ -243,8 +262,6 @@ export function useAgentSettings({
       ) : null,
     [model, strictMcp, mcpServers, mcpInventory, config, change, sillageAvailable, disabled],
   )
-  // What its session offers replaces the list of an added agent, and one that is off or gone is not asked for it.
-  const listMatters = !isAcpConfig(config) || (probeModels && !agentOptions)
   const mcpPanel = useMemo(() => (mcp ? cloneElement(mcp, { presentation: 'panel' }) : null), [mcp])
 
   return {
@@ -252,8 +269,8 @@ export function useAgentSettings({
     summary: model?.summary ?? NO_SUMMARY,
     mcp,
     mcpPanel,
-    // Lost by the network, the list is asked for again as soon as the server is back: nothing to say yet.
-    catalogError: listMatters && !(catalogError instanceof TypeError && catalogFetching) ? catalogError : null,
+    catalogError,
     refreshCatalog,
+    catalogRefreshing,
   }
 }

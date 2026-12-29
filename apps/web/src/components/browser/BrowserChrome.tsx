@@ -17,7 +17,7 @@ import { SiteIcon } from './SiteIcon'
  */
 
 /** What a tab shows: its title, else its host, else that it is new. */
-function tabLabel(tab: BrowserTabDto, blank: string): string {
+export function tabLabel(tab: BrowserTabDto, blank: string): string {
   if (tab.title && tab.title !== tab.url) return tab.title
   try {
     const url = new URL(tab.url)
@@ -158,10 +158,16 @@ interface Completion {
  * host that starts with what was typed completes inline, as desktop browsers do. Focused on a
  * blank tab, it lists the followed sites and most visited pages straight away.
  */
-function AddressField({ url, profileId, onNavigate, inputRef }: {
+export function AddressField({ desk = false, locked = false, url, profileId, onNavigate, onLeave, inputRef }: {
+  /** Drawn as the search of a strip. */
+  desk?: boolean
+  /** Read only, while someone else drives. */
+  locked?: boolean
   url: string | undefined
   profileId: string | null
   onNavigate: (url: string) => void
+  /** The address is sent, or given up: whoever draws the page gives it the focus. */
+  onLeave?: () => void
   inputRef?: RefObject<HTMLInputElement | null>
 }) {
   const t = useTranslate()
@@ -207,9 +213,13 @@ function AddressField({ url, profileId, onNavigate, inputRef }: {
     if (field && completion && field.value === completion.value) field.setSelectionRange(completion.typed.length, completion.value.length)
   }, [completion, address])
 
+  const leave = () => {
+    own.current?.blur()
+    onLeave?.()
+  }
   const go = (target: string) => {
     onNavigate(target)
-    own.current?.blur()
+    leave()
   }
   const submit = () => {
     const chosen = suggestions[highlight]
@@ -242,7 +252,7 @@ function AddressField({ url, profileId, onNavigate, inputRef }: {
         setHighlight(-1)
       } else {
         setAddress(shownAddress(url))
-        own.current?.blur()
+        leave()
       }
     }
   }
@@ -252,16 +262,17 @@ function AddressField({ url, profileId, onNavigate, inputRef }: {
   const Icon = editing || (!secure && !plain) ? Search : secure ? Lock : LockOpen
 
   return (
-    <form className="relative" onSubmit={(event) => { event.preventDefault(); submit() }}>
-      <label className="relative flex items-center">
-        <Icon size={13} aria-label={editing ? undefined : secure ? t('browser.secure') : plain ? t('browser.notSecure') : undefined}
-          className={cx('pointer-events-none absolute left-3', plain && !editing ? 'text-caution' : 'text-ink-faint')} />
+    <form className={desk ? 'browser-address' : 'relative'} onSubmit={(event) => { event.preventDefault(); if (!locked) submit() }}>
+      <label className={desk ? 'desk-search' : 'relative flex items-center'}>
+        <Icon size={desk ? 14 : 13} aria-label={editing ? undefined : secure ? t('browser.secure') : plain ? t('browser.notSecure') : undefined}
+          className={cx(!desk && 'pointer-events-none absolute left-3', plain && !editing ? 'text-caution' : 'text-ink-faint')} />
         <input
           ref={(element) => {
             own.current = element
             if (inputRef) inputRef.current = element
           }}
           name="address"
+          readOnly={locked}
           role="combobox"
           aria-expanded={suggestions.length > 0}
           aria-controls="browser-suggestions"
@@ -271,6 +282,7 @@ function AddressField({ url, profileId, onNavigate, inputRef }: {
           placeholder={t('browser.address.placeholder')}
           value={address}
           onFocus={(event) => {
+            if (locked) return
             setEditing(true)
             // The full address to edit, selected as a browser does; a blank tab suggests at once.
             const full = url && url !== 'about:blank' ? url : ''
@@ -295,13 +307,13 @@ function AddressField({ url, profileId, onNavigate, inputRef }: {
           autoCorrect="off"
           enterKeyHint="go"
           autoComplete="off"
-          className="h-8 w-full min-w-0 rounded-full border border-transparent bg-sunken pr-3 pl-8 text-sm text-ink placeholder:text-ink-faint hover:border-line focus:border-accent focus:bg-surface focus:outline-none"
+          className={desk ? undefined : 'h-8 w-full min-w-0 rounded-full border border-transparent bg-sunken pr-3 pl-8 text-sm text-ink placeholder:text-ink-faint hover:border-line focus:border-accent focus:bg-surface focus:outline-none'}
           data-browser-address
         />
       </label>
       {suggestions.length > 0 ? (
         <ul id="browser-suggestions" role="listbox" aria-label={t('browser.suggestions')} data-browser-suggestions
-          className="surface absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-line py-1 shadow-pop">
+          className={desk ? 'browser-suggestions' : 'surface absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-line py-1 shadow-pop'}>
           {suggestions.map((suggestion, index) => (
             <SuggestionRow key={suggestion.url} id={`browser-suggestion-${index}`} suggestion={suggestion} active={index === highlight}
               onPick={(event) => { event.preventDefault(); go(suggestion.url) }} onHover={() => setHighlight(index)} />
@@ -324,7 +336,7 @@ function SuggestionRow({ id, suggestion, active, onPick, onHover }: {
   return (
     // A press rather than a click: the field keeps its focus, and the list its place, until then.
     <li id={id} role="option" aria-selected={active} onMouseDown={onPick} onMouseEnter={onHover} data-browser-suggestion
-      className={cx('flex cursor-default items-center gap-3 px-3 py-1.5 text-sm', active && 'bg-accent-wash')}>
+      className={cx('browser-suggestion flex cursor-default items-center gap-3 px-3 py-1.5 text-sm', active && 'bg-accent-wash')}>
       <SiteIcon host={suggestion.host} />
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
         <span className="truncate text-ink">{suggestion.title || address}</span>

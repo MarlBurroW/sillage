@@ -3,12 +3,12 @@ import { afterEach, beforeEach, mock, test } from 'node:test'
 
 /** An element that knows the marks the gestures look for (`[data-long-press]`, `.sg-terminal`, a tag name). */
 class FakeElement extends EventTarget {
-  constructor(readonly marks: string[], readonly parent: FakeElement | null = null, readonly textContent = '', readonly name: string | null = null) { super() }
+  constructor(readonly marks: string[], readonly parent: FakeElement | null = null, readonly textContent = '', readonly name: string | null = null, readonly drawn = true) { super() }
   matches(selector: string) { return this.marks.some((mark) => selector.split(', ').some((part) => part === mark || part.startsWith(`${mark}:`))) }
   closest(selector: string): FakeElement | null { return this.matches(selector) ? this : this.parent?.closest(selector) ?? null }
   contains(other: FakeElement): boolean { return other === this || (other.parent !== null && this.contains(other.parent)) }
   getAttribute(name: string) { return name === 'data-hold-name' ? this.name : null }
-  querySelectorAll() { return [] }
+  checkVisibility() { return this.drawn }
   getBoundingClientRect() { return { left: 0, top: 100, width: 40, height: 40 } }
 }
 
@@ -18,7 +18,15 @@ const page = Object.assign(new EventTarget(), {
 })
 Object.assign(globalThis, {
   window: page,
-  document: Object.assign(new EventTarget(), { elementFromPoint: () => null }),
+  document: Object.assign(new EventTarget(), {
+    elementFromPoint: () => null,
+    /** One text in each element, its own. */
+    createTreeWalker: (host: FakeElement) => {
+      const walker = { currentNode: null as unknown, nextNode: () => walker.currentNode === null && (walker.currentNode = { data: host.textContent, parentElement: host }) !== null }
+      return walker
+    },
+  }),
+  NodeFilter: { SHOW_TEXT: 4 },
   Element: FakeElement,
   MouseEvent: class extends Event {},
   requestAnimationFrame: () => 0,
@@ -122,6 +130,13 @@ test('an icon says its name while held; a control with words has nothing to add'
   assert.equal(getHeldName(), null)
   pointer('pointerup', labelled, 10, 110)
   assert.equal(click(), true)
+
+  // A narrow bar leaves the words of its button out: only its icon is left to say what it does.
+  const narrowed = new FakeElement(['[data-hold-name]', 'button'], null, 'Nouvelle carte', 'Nouvelle carte', false)
+  pointer('pointerdown', narrowed, 10, 110)
+  mock.timers.tick(LONG_PRESS_MS)
+  assert.equal(getHeldName()?.label, 'Nouvelle carte')
+  pointer('pointerup', narrowed, 10, 110)
 })
 
 test('an explanation shows whatever the text it hangs on', () => {

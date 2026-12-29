@@ -1,29 +1,25 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, GitBranch, Play } from 'lucide-react'
 import { newConversationPath, type CardDto } from '@sillage/protocol'
-import { cardTreeName, cardWorktree, useCardLaunch, type LaunchPlace } from '../../lib/card-launch'
+import { cardTreeName } from '../../lib/card-launch'
 import { useTranslate } from '../../lib/i18n'
-import { useProjects } from '../../lib/projects'
-import { useTopics } from '../../lib/topics'
-import { useAgentLaunch } from '../AgentLaunch'
 import { TopicMark } from '../TopicMark'
-import { pushToast } from '../../lib/toasts'
-import { uuidv4 } from '../../lib/uuid'
 import { returnSends } from '../../lib/viewport'
 import { SettingsSurface } from '../chat/ComposerSettings'
 import { SettingsHeading } from '../chat/SettingsPanel'
 import { Banner, Button, Segmented, Select, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { CARD_TOPIC, NO_TOPIC, useLaunchForm } from './use-launch-form'
 
 /**
- * Starts sessions on cards without leaving the board: the trigger opens a small panel with the CLI,
- * model, working directory and an optional instruction, anchored on desktop and a sheet on touch.
+ * Starts sessions on cards without leaving the board of a phone: the trigger opens a sheet with the
+ * CLI, model, working directory and an optional instruction. Elsewhere it is a window: CardLaunchWindow.
  */
 export function CardLaunch({ projectId, cards, trigger, onLaunched, side = 'bottom' }: {
   projectId: string
   cards: CardDto[]
-  trigger: ReactNode
+  trigger: ReactElement
   /** After every card started; a partial failure keeps the panel open on its errors. */
   onLaunched?: () => void
   side?: 'top' | 'bottom'
@@ -74,10 +70,6 @@ export function CardLaunchSheet({ projectId, cards, open, onClose }: { projectId
   )
 }
 
-/** Launch panel topic choices besides the project's topics. */
-const CARD_TOPIC = '__card__'
-const NO_TOPIC = '__none__'
-
 function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }: {
   projectId: string
   cards: CardDto[]
@@ -88,39 +80,11 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
 }) {
   const t = useTranslate()
   const navigate = useNavigate()
-  const { data: projects } = useProjects()
-  const project = projects?.find((entry) => entry.id === projectId)
-  const isRepository = project !== undefined && project.git !== null
-  const { launch, progress, worktrees } = useCardLaunch(projectId, isRepository)
-  const { config, blocked, usable, memory, remember, controls } = useAgentLaunch({ projectId, busy: progress !== null, inputRef: textarea })
+  const {
+    controls, isRepository, worktrees, single, reused, place, setPlace, topics, topicChoice, setTopicChoice,
+    instruction, setInstruction, recent, failures, progress, busy, ready, submit,
+  } = useLaunchForm({ projectId, cards, textarea, onLaunched })
 
-  const [place, setPlace] = useState<LaunchPlace>(memory.place)
-  const effectivePlace: LaunchPlace = isRepository ? place : 'root'
-  const [instruction, setInstruction] = useState('')
-  const [failures, setFailures] = useState<{ number: number; error: string }[]>([])
-  // Each card's own topic unless chosen here for this launch.
-  const { data: topics = [] } = useTopics(projectId)
-  const [topicChoice, setTopicChoice] = useState<string>(CARD_TOPIC)
-
-  const single = cards.length === 1 ? cards[0]! : null
-  const reused = single ? cardWorktree(single, worktrees) : undefined
-
-  const submit = async () => {
-    if (progress || blocked || !usable || cards.length === 0) return
-    remember({ config, place: effectivePlace, instruction })
-    setFailures([])
-    const outcomes = await launch({ cards, config, place: effectivePlace, instruction,
-      topic: topicChoice === CARD_TOPIC ? undefined : { id: topicChoice === NO_TOPIC ? null : topicChoice } })
-    const started = outcomes.flatMap((outcome) => outcome.conversationId
-      ? [{ conversationId: outcome.conversationId, number: outcome.card.number, title: outcome.card.title }]
-      : [])
-    if (started.length > 0) pushToast({ kind: 'cardLaunch', id: uuidv4(), projectId, sessions: started }, { ttlMs: 8000 })
-    const failed = outcomes.flatMap((outcome) => outcome.error ? [{ number: outcome.card.number, error: outcome.error }] : [])
-    if (failed.length === 0) onLaunched()
-    else setFailures(failed)
-  }
-
-  const busy = progress !== null
   return (
     <>
       <SettingsHeading title={title} onClose={onClose} />
@@ -189,9 +153,9 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
               'placeholder:text-ink-faint focus-visible:border-accent',
             )}
           />
-          {memory.instructions.length > 0 ? (
+          {recent.length > 0 ? (
             <div role="group" aria-label={t('board.launch.recent')} className="flex flex-wrap gap-1">
-              {memory.instructions.map((entry) => (
+              {recent.map((entry) => (
                 <button
                   key={entry}
                   type="button"
@@ -232,7 +196,7 @@ function LaunchPanel({ projectId, cards, title, textarea, onClose, onLaunched }:
           <Button
             size="sm"
             icon={busy ? undefined : <Play size={14} />}
-            disabled={busy || blocked !== null || !usable}
+            disabled={busy || !ready}
             onClick={() => void submit()}
           >
             {progress

@@ -1,6 +1,7 @@
 import { CornerDownRight } from 'lucide-react'
 import { useTranslate } from '../../lib/i18n'
 import { showAgentList, showWorkflow } from '../../lib/panel'
+import { usePhoneLayout } from '../../lib/viewport'
 import { currentPhase, useWorkflowTask, workflowCounts } from '../../lib/workflows'
 import { cx } from '../ui'
 
@@ -11,6 +12,7 @@ import { cx } from '../ui'
  */
 export function WorkflowStrip({ toolCallId }: { toolCallId: string }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const task = useWorkflowTask(toolCallId)
   // Nothing to say without a snapshot: CLIs that omit it keep the bare card.
   if (!task || (!task.workflow && !task.done)) return null
@@ -20,7 +22,7 @@ export function WorkflowStrip({ toolCallId }: { toolCallId: string }) {
     parts.push(t(`toolcall.workflow.ended.${task.outcome ?? 'completed'}`))
   } else if (task.workflow) {
     const phase = currentPhase(task.workflow)
-    if (phase) parts.push(`${t('panel.workflow.phase', phase)} · ${phase.title}`)
+    if (phase) parts.push(`${t('panel.workflow.phase', phase)}${phone ? ' · ' : ' '}${phase.title}`)
   }
   if (task.workflow) {
     const counts = workflowCounts(task.workflow.agents)
@@ -31,6 +33,14 @@ export function WorkflowStrip({ toolCallId }: { toolCallId: string }) {
     if (counts.done > 0) parts.push(t(counts.done > 1 ? 'toolcall.workflow.done.many' : 'toolcall.workflow.done.one', { count: counts.done }))
     if (counts.failed > 0) parts.push(t('toolcall.workflow.failed', { count: counts.failed }))
   }
+
+  const look = task.done ? () => showWorkflow(task.id) : showAgentList
+  if (!phone) return (
+    <div className="step-under">
+      <span className={cx('min-w-0 flex-1', task.outcome === 'failed' ? 'text-critical' : undefined)}>{parts.join(', ')}</span>
+      {task.done && !task.workflow ? null : <button type="button" onClick={look} className="step-key"><CornerDownRight size={14} aria-hidden="true" />{t('toolcall.workflow.view')}</button>}
+    </div>
+  )
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-line px-2.5 py-1.5 text-[0.6875rem]">
@@ -48,7 +58,7 @@ export function WorkflowStrip({ toolCallId }: { toolCallId: string }) {
       {task.done && !task.workflow ? null : (
         <button
           type="button"
-          onClick={task.done ? () => showWorkflow(task.id) : showAgentList}
+          onClick={look}
           className="flex shrink-0 items-center gap-1.5 text-ink-faint hover:text-accent"
         >
           <CornerDownRight size={11} className="shrink-0" />

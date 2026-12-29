@@ -123,7 +123,7 @@
 <li>Copy the address (<span class="ui-path"><span class="ui">Copy the address</span></span>), make a demo link (<span class="ui-path"><span class="ui">Demo link</span></span>, Server) or stop the server (<span class="ui-path"><span class="ui">Stop the server</span></span>).</li>
 </ul>
 <p>The agent can point at a page, such as <code>/settings/profile</code>, and the card, the tab and the address all land on it. Servers the agent did not present get no card, since agents start many that are not meant for you (tests, fixtures, APIs); they stay in the tab's list. When a server the agent presented stops, its card turns into a line saying so, which you can dismiss.</p>
-<p>The <span class="ui-path"><span class="ui">Preview</span></span> tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar offers:</p>
+<p>The <span class="ui-path"><span class="ui">Preview</span></span> tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar, with its <span class="ui-path"><span class="ui">More</span></span> menu, offers:</p>
 <ul>
 <li>the port list: servers of this project, those of the current conversation first;</li>
 <li><span class="ui-path"><span class="ui">Reload</span></span>;</li>
@@ -174,7 +174,7 @@
 <li>Create a wildcard DNS record <code>*.&lt;preview domain&gt;</code> pointing at the server.</li>
 <li>Get a wildcard TLS certificate for the same name (Let's Encrypt issues them with a DNS challenge).</li>
 <li>Add a reverse proxy rule sending <code>pv-*</code> hosts to Sillage's preview port: the main port plus one (7318 by default), or <code>SILLAGE_PREVIEW_PORT</code>. Keep the original <code>Host</code> header and send <code>X-Forwarded-Proto</code>; WebSockets must pass for hot reload.</li>
-<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Previews</span></span> (administrators only, Server only), type the <span class="ui-path"><span class="ui">Domain</span></span> and save. Sillage then checks it, and again each time you open the page or click <span class="ui-path"><span class="ui">Check again</span></span>: it requests a preview host through your public address and names the link that fails: name not found, certificate refused, unreachable, proxy cannot reach Sillage, not routed to Sillage, or listener down.</li>
+<li>Open <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Previews</span></span> (administrators only, Server only), type the <span class="ui-path"><span class="ui">Domain</span></span> and save. Sillage then checks it, and again each time you open the page or click <span class="ui-path"><span class="ui">Check</span></span>: it requests a preview host through your public address and names the link that fails: name not found, certificate refused, unreachable, proxy cannot reach Sillage, not routed to Sillage, or listener down.</li>
 </ol>
 <p>Leave the domain empty to turn previews off. Until it is set, members see a message saying an administrator must set it, and administrators get a link to the settings. Caddy, nginx, Docker Compose and Kubernetes examples are in the <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/previews.md">setup guide</a>.</p>
 <aside class="callout callout-note" data-label="Note">

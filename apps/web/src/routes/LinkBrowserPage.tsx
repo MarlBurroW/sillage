@@ -38,7 +38,7 @@ export function LinkBrowserPage() {
             <p className="text-sm text-ink-soft">{t('linkBrowser.missingText')}</p>
           ) : here.data ? (
             <p className="flex items-center gap-2 text-sm text-ink-soft">
-              <Loader2 size={16} className="animate-spin" />
+              <Loader2 size={16} className="shrink-0 motion-safe:animate-spin" />
               {t('linkBrowser.opening')}
             </p>
           ) : here.data === false ? (
@@ -51,7 +51,7 @@ export function LinkBrowserPage() {
                 </a>
               </div>
               <p className="flex items-center gap-2 text-sm text-ink-soft">
-                <Loader2 size={16} className="animate-spin" />
+                <Loader2 size={16} className="shrink-0 motion-safe:animate-spin" />
                 {t('linkBrowser.waiting')}
               </p>
             </>

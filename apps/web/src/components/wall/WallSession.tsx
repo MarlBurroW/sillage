@@ -3,13 +3,16 @@ import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useR
 import { useCatalogAccount } from '../../lib/agent-accounts'
 import { useAgentInstalled, useAgentModels, useConversationAgent } from '../../lib/agents'
 import { useConversationConfig } from '../../lib/conversation-config'
+import { giveFocus } from '../../lib/focus-ring'
 import { useProjectInstructions } from '../../lib/instructions'
+import { typing } from '../../lib/keys'
 import { useMcpServers } from '../../lib/mcp'
 import { useStatusBar } from '../../lib/status-bar'
 import { useAgentUsage, usageAccountOf } from '../../lib/usage'
 import { ConversationPage } from '../../routes/ConversationPage'
 import { ErrorBoundary, PageCrash } from '../ErrorBoundary'
 import { closeTooltips } from '../ui/Tooltip'
+import type { Wall } from './use-wall'
 import { WindowMotion } from './window-motion'
 
 /** Once drawn, the conversation may still be loading its thread. Past this it says so itself, without the card's picture. */
@@ -49,12 +52,20 @@ function ReadAhead({ conversation }: { conversation: ConversationDto }) {
   return null
 }
 
+/** The windows in front of the wall: one, and for a moment those on their way back when it opens. */
+export function WallSessions({ wall: { windows, conversations, arrived, close, left } }: { wall: Wall }) {
+  return windows.map(({ key, id, phase }) => {
+    const conversation = phase === 'left' ? undefined : conversations.get(id)
+    return conversation ? <WallSession key={key} name={key} conversation={conversation} leaving={phase === 'leaving'} onArrived={arrived} onClose={close} onLeft={left} /> : null
+  })
+}
+
 /**
  * A session brought to the foreground: the conversation itself, composer included, in a window that
  * grows out of the session's card and returns to it. The wall stays behind, and so does the list
  * beside it: another row of it changes what the window shows.
  */
-export function WallSession({ name, conversation, leaving, onArrived, onClose, onLeft }: {
+function WallSession({ name, conversation, leaving, onArrived, onClose, onLeft }: {
   /** Tells this window from the others. */
   name: number
   conversation: ConversationDto
@@ -103,12 +114,14 @@ export function WallSession({ name, conversation, leaving, onArrived, onClose, o
     return () => clearTimeout(timer)
   }, [drawn])
 
-  // Back to the card once the window is gone, unless the reader has moved on to something else.
+  // Back to the card once the window is gone, or to its row beside a wall that has none, unless the reader has moved on to something else.
   useEffect(() => () => {
     const id = current.current
     queueMicrotask(() => {
       if (document.activeElement !== document.body) return
-      document.querySelector<HTMLElement>(`.wall-grid [data-conversation-id="${CSS.escape(id)}"] .wall-tile-title`)?.focus({ preventScroll: true })
+      const name = CSS.escape(id)
+      const card = document.querySelector<HTMLElement>(`.wall-grid [data-conversation-id="${name}"] .wall-tile-title`)
+      giveFocus(card ?? document.querySelector<HTMLElement>(`[data-nav-column] [data-sidebar-session="${name}"] a`), { still: card !== null })
     })
   }, [])
 
@@ -117,10 +130,11 @@ export function WallSession({ name, conversation, leaving, onArrived, onClose, o
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
       const from = event.target
-      // Pressed in the window, nowhere in particular, or on the wall, which keeps the focus an instant
-      // after it got out of reach. Dialogs and the list beside keep their own, and so do the side
-      // panel's fields, its shells and its editor.
-      if (from instanceof Element && from !== document.body && !from.closest('.wall-desk')
+      // Pressed in the window, nowhere in particular, on the wall, which keeps the focus an instant
+      // after it got out of reach, or in the navigation, whose rows brought it there. Dialogs keep
+      // their own, and so do fields beside it and the side panel's fields, its shells and its editor.
+      const beside = from instanceof Element && from.closest('.wall-desk, [data-nav-rail], [data-nav-column]') !== null && !typing(from)
+      if (from instanceof Element && from !== document.body && !beside
         && (!frame.current?.contains(from) || from.closest('[data-panel="workspace"]'))) return
       // Once everyone has had it: a list or a search open in the window closes first.
       setTimeout(() => { if (!event.defaultPrevented) onClose() })

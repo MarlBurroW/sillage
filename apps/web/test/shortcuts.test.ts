@@ -18,6 +18,7 @@ test('each press is one shortcut, on both platforms', () => {
     ['togglePanel', '.', {}],
     ['settings', ',', {}],
     ['find', 'f', {}],
+    ['save', 's', {}],
     ['runAction', 'Enter', {}],
   ]
   for (const [id, key, rest] of presses) {
@@ -108,6 +109,15 @@ test('a second press counts only soon after the first, and a third starts again'
   assert.equal(twice.press(2 * STOP_WINDOW_MS + 11), 'first', 'too late: this one is a first again')
   twice.forget()
   assert.equal(twice.press(2 * STOP_WINDOW_MS + 12), 'first')
+})
+
+test('a press told late counts for nothing when something else was typed after it', () => {
+  // Escape, « a », Escape on a busy page: the letter is heard before the first Escape is told.
+  const twice = createTwice()
+  twice.forget(60)
+  assert.equal(twice.press(0), null)
+  assert.equal(twice.press(120), 'first')
+  assert.equal(twice.press(180), 'second')
 })
 
 test('the next session that waits goes on through the queue, then starts it again', () => {

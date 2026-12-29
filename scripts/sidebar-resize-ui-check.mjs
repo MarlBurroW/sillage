@@ -92,31 +92,17 @@ try {
   await page.goto(`${base}/p/${project.id}/c/${hero.id}`)
   await page.locator('textarea').waitFor()
   await page.waitForTimeout(1000)
-  // Reach the action row through the send button: its group, pushed right by `ml-auto`, is a child of
-  // the row, next to the leading tools and the model chips (`.min-w-0`), which wrap to a row of their own.
-  const threshold = await page.evaluate(() => {
-    const trail = document.querySelector('form button[type="submit"]').closest('.ml-auto')
-    const bar = trail.parentElement
-    const prefs = bar.querySelector('.flex.min-w-0')
-    const lead = bar.querySelector(':scope > div')
-    // Simulate a longer model label so wrapping happens above the compact toolbar breakpoint.
-    prefs.firstElementChild.style.minWidth = `${prefs.firstElementChild.offsetWidth + 160}px`
-    const natural = [...prefs.children].reduce((sum, chip) => sum + chip.offsetWidth, 0) + 4 * Math.max(0, prefs.children.length - 1)
-    const threshold = natural + lead.offsetWidth + trail.offsetWidth + 8
-    bar.style.width = `${threshold - 4}px`
-    return threshold
-  })
-  await page.waitForTimeout(500)
-  assert.ok(threshold > 480, 'Exercise wrapping above the compact breakpoint')
-  // Cross the exact threshold repeatedly in both directions, including the former oscillation band.
-  for (const offset of [20, -1, -4, -8, -20, 0, 20]) {
-    await page.evaluate(width => {
-      document.querySelector('form button[type="submit"]').closest('.ml-auto').parentElement.style.width = `${width}px`
-    }, threshold + offset)
+  // The action row is one line, which gives up words and then keys as it narrows: cross each of its
+  // steps both ways, and stop there once more, where an observer that disagreed with itself would loop.
+  const row = page.locator('.composer-line')
+  const natural = await row.evaluate((node) => node.getBoundingClientRect().width)
+  for (const width of [natural, 620, 560, 500, 440, 380, 440, 500, 560, 620, natural]) {
+    await row.evaluate((node, width) => { node.style.width = `${width}px` }, width)
     await page.waitForTimeout(80)
+    assert.ok(await row.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), `the action row holds in ${width}px`)
     assert.deepEqual(errors, [])
   }
-  await page.evaluate(() => document.querySelector('form button[type="submit"]').closest('.ml-auto').parentElement.style.removeProperty('width'))
+  await row.evaluate((node) => node.style.removeProperty('width'))
   const drag = async (name, xs) => {
     const handle = page.getByRole('separator', { name, exact: true })
     const bounds = await handle.boundingBox()
@@ -137,7 +123,7 @@ try {
   await page.waitForTimeout(300)
   await page.locator('textarea').waitFor({ state: 'visible' })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  console.log('Composer wrapping, both resize handles, and phone layout verified')
+  console.log('Composer action row, both resize handles, and phone layout verified')
   assert.deepEqual(errors, [])
   assert.ok(await page.locator('textarea').count())
   await context.close()

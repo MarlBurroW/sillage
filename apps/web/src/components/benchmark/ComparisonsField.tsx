@@ -1,11 +1,13 @@
 import { Plus, Swords, X } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { MAX_BENCHMARK_COMPARISONS, MAX_BENCHMARK_COMPARISON_TITLE_CHARS, MAX_BENCHMARK_COMPARISON_VARIANTS, type AgentKind } from '@sillage/protocol'
 import { rowTitle, rowsEffortsDiffer, useLineupFacts, type LineupComparison, type LineupRow } from '../../lib/benchmark-lineup'
 import { availabilityOf, useAgentAvailability } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { AgentIcon } from '../AgentIcon'
-import { Button, ConfirmDialog, Field, IconButton, cx } from '../ui'
+import { FormDialog } from '../settings/SettingsKit'
+import { Button, CheckBox, ConfirmDialog, Field, FieldLabel, IconButton, Input, cx } from '../ui'
 
 /**
  * Comparisons to keep with the benchmark (two models of the same range from two vendors, say):
@@ -58,16 +60,43 @@ export function ComparisonsField({ rows, comparisons, onChange }: {
   )
 }
 
-function AddComparisonDialog({ rows, titleOf, onClose, onAdd }: {
+export function AddComparisonDialog({ rows, titleOf, onClose, onAdd }: {
   rows: LineupRow[]
   titleOf: (key: string) => string
   onClose: () => void
   onAdd: (comparison: LineupComparison) => void
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
+  const field = useId()
   const [picked, setPicked] = useState<string[]>([])
   const [title, setTitle] = useState('')
   const toggle = (key: string) => setPicked((current) => (current.includes(key) ? current.filter((entry) => entry !== key) : current.length < MAX_BENCHMARK_COMPARISON_VARIANTS ? [...current, key] : current))
+  if (!phone) return (
+    <FormDialog open width="question" onOpenChange={(open) => { if (!open) onClose() }} title={t('benchmark.lineup.duels.dialogTitle')} hint={t('benchmark.lineup.duels.hint')} submitLabel={t('benchmark.lineup.duels.create')} submitDisabled={picked.length < 2} dirty={picked.length > 0 || title.trim() !== ''}
+      onSubmit={() => onAdd({ title: title.trim() || null, keys: picked })}>
+      <div className="flex flex-col">
+        <FieldLabel optional={t('benchmark.lineup.duelsRange', { max: MAX_BENCHMARK_COMPARISON_VARIANTS })}>{t('benchmark.form.variants')}</FieldLabel>
+        <ul className="bench-ticks" data-comparison-picker="">
+          {rows.map((row, index) => {
+            const checked = picked.includes(row.key)
+            const stuck = !row.config || (!checked && picked.length >= MAX_BENCHMARK_COMPARISON_VARIANTS)
+            return (
+              <li key={row.key}>
+                <CheckBox data-first={index === 0 ? '' : undefined} checked={checked} aria-disabled={stuck || undefined} className={stuck ? 'opacity-45' : undefined} onChange={() => { if (!stuck) toggle(row.key) }}>
+                  <span className="bench-tick"><AgentIcon agent={row.agent} size={16} /><span className="truncate">{titleOf(row.key)}</span></span>
+                </CheckBox>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+      <div className="flex flex-col">
+        <FieldLabel htmlFor={field} optional={t('decision.dialog.optional')}>{t('benchmark.compare.titleLabel')}</FieldLabel>
+        <Input id={field} value={title} autoComplete="off" maxLength={MAX_BENCHMARK_COMPARISON_TITLE_CHARS} placeholder={t('benchmark.lineup.duels.namePlaceholder')} onChange={(event) => setTitle(event.target.value)} />
+      </div>
+    </FormDialog>
+  )
   return (
     <ConfirmDialog
       open
@@ -97,6 +126,7 @@ function AddComparisonDialog({ rows, titleOf, onClose, onAdd }: {
       </ul>
       <Field
         label={t('benchmark.lineup.duels.name')}
+        optional={t('common.optional')}
         value={title}
         maxLength={MAX_BENCHMARK_COMPARISON_TITLE_CHARS}
         placeholder={t('benchmark.lineup.duels.namePlaceholder')}

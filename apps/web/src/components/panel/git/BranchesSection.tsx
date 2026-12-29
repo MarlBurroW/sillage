@@ -11,8 +11,8 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { useContext, useState } from 'react'
-import type { GitActionDto, GitBranchDto, GitRemoteBranchDto, GitRepoStatusDto } from '@sillage/protocol'
+import { useState } from 'react'
+import type { GitBranchDto, GitRemoteBranchDto, GitRepoStatusDto } from '@sillage/protocol'
 import { copyText } from '../../../lib/clipboard'
 import { relativeDate } from '../../../lib/dates'
 import { useNow } from '../../../lib/now'
@@ -23,7 +23,6 @@ import {
   Badge,
   Banner,
   Button,
-  ConfirmDialog,
   IconButton,
   ListRow,
   Menu,
@@ -32,113 +31,32 @@ import {
   Select,
   cx,
 } from '../../ui'
-import { failureNotice, useGitPane } from './context'
-import { AloneSection, Section, useSectionOpen } from './Section'
+import { useGitPane } from './context'
+import { useBranchActions } from './use-branches'
 
 /**
  * Repository branches with create, checkout, merge, and delete. Checkout requires explicit buttons
  * rather than row clicks so browsing cannot accidentally rewrite hundreds of files. Show branches
- * checked out elsewhere as unavailable before Git rejects them.
+ * checked out elsewhere as unavailable before Git rejects them. A sheet of the phone; larger screens
+ * have DeskBranches.
  */
 export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
   const t = useTranslate()
   // Ages move with time even when the panel around stays still: the clock only redraws the rows,
   // which read the time as they draw, since a commit made after its last tick is newer than it.
   useNow()
-  const { scope, notify } = useGitPane()
-  const [open, toggle] = useSectionOpen('branches', false)
-  const alone = useContext(AloneSection)
+  const { scope } = useGitPane()
   const [creating, setCreating] = useState(false)
   const [remoteOpen, setRemoteOpen] = useState(false)
-  const branches = useGitBranches(scope, open)
-  const checkout = useGitAction<{ ref: string }>(scope, 'checkout')
-  const merge = useGitAction<{ ref: string }, GitActionDto>(scope, 'merge')
-  const remove = useGitAction<{ name: string; force: boolean }>(scope, 'branches', { method: 'delete' })
-  const stash = useGitAction<{ includeUntracked: boolean }, GitActionDto>(scope, 'stash')
-  const [deleting, setDeleting] = useState<GitBranchDto | null>(null)
-  const busy = checkout.isPending || merge.isPending || remove.isPending || stash.isPending
-
-  const onError = (error: unknown) => notify(failureNotice(error, t('git.action.failed')))
-
-  const switchTo = (ref: string) =>
-    checkout.mutate(
-      { ref },
-      {
-        onSuccess: () => notify(null),
-        onError: (error) => {
-          const notice = failureNotice(error, t('git.action.failed'))
-          // Usual remedy: stash work, switch, and restore later.
-          if (notice.code === 'git_dirty_worktree') {
-            notice.actions = [
-              {
-                label: t('git.branches.stashAndSwitch'),
-                run: () =>
-                  stash.mutate(
-                    { includeUntracked: true },
-                    { onSuccess: () => switchTo(ref), onError },
-                  ),
-              },
-            ]
-          }
-          notify(notice)
-        },
-      },
-    )
-
-  const mergeInto = (ref: string) =>
-    merge.mutate(
-      { ref },
-      {
-        onSuccess: (result) =>
-          notify(
-            result.conflicts
-              ? { tone: 'critical', text: t('git.notice.conflicts') }
-              : { tone: 'positive', text: result.summary ?? t('git.branches.merged', { name: ref }) },
-          ),
-        onError,
-      },
-    )
-
-  const deleteBranch = (name: string, force: boolean) =>
-    remove.mutate(
-      { name, force },
-      {
-        onSuccess: () => notify(null),
-        onError: (error) => {
-          const notice = failureNotice(error, t('git.action.failed'))
-          if (notice.code === 'git_branch_unmerged' && !force) {
-            notice.actions = [{ label: t('git.branches.deleteForce'), run: () => deleteBranch(name, true) }]
-          }
-          notify(notice)
-        },
-        onSettled: () => setDeleting(null),
-      },
-    )
+  const branches = useGitBranches(scope, true)
+  const { busy, switchTo, mergeInto, setDeleting, dialog } = useBranchActions()
 
   const local = branches.data?.local ?? []
   const remote = branches.data?.remote ?? []
 
   return (
-    <Section
-      title={t('git.branches.title')}
-      count={local.length}
-      open={open}
-      onToggle={toggle}
-      actions={
-        <IconButton
-          label={t('git.action.newBranch')}
-          size="sm"
-          disabled={repo.unborn}
-          onClick={() => {
-            if (!open) toggle()
-            setCreating(true)
-          }}
-        >
-          <Plus size={14} />
-        </IconButton>
-      }
-    >
-      {alone && !creating ? <ListRow className="px-4!" icon={<Plus className="text-accent" />} title={t('git.action.newBranch')} disabled={repo.unborn} onClick={() => setCreating(true)} /> : null}
+    <section aria-label={t('git.branches.title')}>
+      {!creating ? <ListRow className="px-4!" icon={<Plus className="text-accent" />} title={t('git.action.newBranch')} disabled={repo.unborn} onClick={() => setCreating(true)} /> : null}
       {creating ? (
         <CreateBranchForm
           repo={repo}
@@ -206,20 +124,8 @@ export function BranchesSection({ repo }: { repo: GitRepoStatusDto }) {
         </>
       ) : null}
 
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(value) => {
-          if (!value) setDeleting(null)
-        }}
-        title={t('git.branches.delete.title', { name: deleting?.name ?? '' })}
-        confirmLabel={t('git.branches.delete')}
-        tone="critical"
-        busy={remove.isPending}
-        onConfirm={() => deleting && deleteBranch(deleting.name, false)}
-      >
-        <p>{t('git.branches.delete.body')}</p>
-      </ConfirmDialog>
-    </Section>
+      {dialog}
+    </section>
   )
 }
 

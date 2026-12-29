@@ -73,14 +73,60 @@ async function exercise(context, base, profile) {
     ...projects,
     ...Array.from({ length: 45 }, (_, index) => ({ ...projects[0], id: `extra-${index}`, name: `Project with a long descriptive name ${index}` })),
   ] }))
+  /** The list behind one of the limits of Claude Code, in the window of a key. */
+  const allow = async (what, choose) => {
+    await page.getByRole('button', { name: new RegExp(`^${what}, Claude Code : `) }).click()
+    const list = page.getByRole('dialog', { name: `${what}, Claude Code`, exact: true })
+    await choose(list)
+    await page.keyboard.press('Escape')
+    await list.waitFor({ state: 'hidden' })
+  }
+  /** The key filled in the window: made, shown once with what a client needs, changed, then revoked and deleted from its line. */
+  const keyOnLargeScreen = async () => {
+    const answer = page.waitForResponse(response => response.url().endsWith('/api/tokens') && response.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Créer la clé', exact: true }).click()
+    const response = await answer
+    assert.equal(response.status(), 201, await response.text())
+    const { token, secret } = await response.json()
+    assert.deepEqual(token.executionPolicy.agents, [{ agent: 'claude', models: ['alpha', 'beta'], efforts: ['low'], maxBudgetUsd: 2 }])
+    await page.getByRole('heading', { name: 'Ton jeton', exact: true }).waitFor()
+    assert.ok(await page.locator('pre').filter({ hasText: `Authorization: Bearer ${secret}` }).isVisible())
+    // Shown once: a click outside or Escape must not take it away.
+    await page.keyboard.press('Escape')
+    assert.ok(await page.getByRole('heading', { name: 'Ton jeton', exact: true }).isVisible())
+    await page.getByRole('button', { name: 'Terminé', exact: true }).click()
+    const row = page.locator('[data-api-settings] li').filter({ hasText: token.label })
+    const act = async (name) => {
+      await row.getByRole('button', { name: `Actions pour ${token.label}`, exact: true }).click()
+      await page.getByRole('menuitem', { name, exact: true }).click()
+    }
+    await act('Modifier les permissions')
+    await allow('Modèles autorisés', (list) => list.getByRole('checkbox', { name: 'Beta', exact: true }).uncheck())
+    const updated = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().endsWith(`/api/tokens/${token.id}`))
+    await page.getByRole('button', { name: 'Enregistrer les permissions', exact: true }).click()
+    assert.deepEqual((await (await updated).json()).executionPolicy.agents[0].models, ['alpha'])
+    await act('Révoquer')
+    await page.getByRole('dialog').getByRole('button', { name: 'Révoquer', exact: true }).click()
+    await row.getByText(/^révoquée le/).waitFor()
+    await row.getByRole('button', { name: 'Supprimer', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click()
+    await row.waitFor({ state: 'detached' })
+  }
   for (const [name, viewport] of [['wide', { width: 1920, height: 1080 }], ['laptop', { width: 1440, height: 1000 }], ['phone', { width: 390, height: 844 }]]) {
     await page.setViewportSize(viewport)
     await page.goto(`${base}/settings/api`)
     await page.getByRole('heading', { name: 'API et MCP', exact: true }).waitFor()
-    // Both entry points are rows of the "Brancher un client externe" group, always shown.
-    const surfaces = page.getByRole('region', { name: 'Brancher un client externe', exact: true })
+    const phone = name === 'phone'
+    // Both entry points are rows of the "Brancher un client externe" group on a phone, and a tab of
+    // the page on larger screens, with the configuration of the client one chooses.
+    if (!phone) await page.getByRole('tab', { name: 'Brancher un client', exact: true }).click()
+    const surfaces = phone ? page.getByRole('region', { name: 'Brancher un client externe', exact: true }) : page.locator('[data-api-settings]')
     await surfaces.getByText('API REST', { exact: true }).waitFor()
     assert.ok(await surfaces.getByText('Serveur MCP', { exact: true }).isVisible())
+    if (!phone) for (const [client, sample] of [['Codex', '[mcp_servers.sillage]'], ['Fichier JSON', '"mcpServers"'], ['Claude Code', 'claude mcp add --transport http sillage']]) {
+      await surfaces.getByRole('tab', { name: client, exact: true }).or(surfaces.getByRole('radio', { name: client, exact: true })).click()
+      await surfaces.locator('pre').filter({ hasText: sample }).waitFor()
+    }
     await page.screenshot({ path: join(shots, `${profile}-${name}-overview.png`), fullPage: true })
     if (name === 'wide') {
       // Every settings section keeps the same reading width (max-w-4xl), centred in the column
@@ -88,11 +134,12 @@ async function exercise(context, base, profile) {
       const bounds = await page.locator('[data-api-settings]').boundingBox()
       assert.equal(Math.round(bounds.width), 896, `Settings left their reading width: ${bounds.width}`)
       const column = await page.locator('[data-api-settings]').evaluate((node) => {
-        const box = node.closest('.scroll-content').getBoundingClientRect()
+        const box = node.closest('.desk-body').getBoundingClientRect()
         return { left: box.left, right: box.right }
       })
       assert.ok(Math.abs((bounds.x - column.left) - (column.right - bounds.x - bounds.width)) <= 24, `Settings not centred: ${JSON.stringify({ bounds, column })}`)
     }
+    if (!phone) await page.getByRole('tab', { name: /^Clés/ }).click()
     await page.getByRole('button', { name: 'Créer une clé', exact: true }).click()
     await page.getByRole('heading', { name: 'Nouvelle clé d’accès' }).waitFor()
     await page.getByRole('textbox', { name: 'Nom', exact: true }).fill(`${profile} external client`)
@@ -121,17 +168,35 @@ async function exercise(context, base, profile) {
     assert.ok(!(await picker.getByRole('checkbox', { name: 'Beta selector', exact: true }).isChecked()))
     await page.keyboard.press('Escape')
     assert.ok(await page.getByRole('checkbox', { name: /^Outils de projet/ }).isChecked())
-    await page.getByRole('combobox', { name: 'Modèles autorisés', exact: true }).click()
-    await page.getByRole('option', { name: 'Seulement la sélection' }).click()
-    await page.getByRole('checkbox', { name: 'Alpha', exact: true }).check()
-    await page.getByRole('checkbox', { name: 'Beta', exact: true }).check()
-    await page.getByRole('combobox', { name: 'Efforts autorisés', exact: true }).click()
-    await page.getByRole('option', { name: 'Seulement la sélection' }).click()
-    await page.getByRole('checkbox', { name: /^(low|Faible|Bas)$/i }).check()
+    if (phone) {
+      await page.getByRole('combobox', { name: 'Modèles autorisés', exact: true }).click()
+      await page.getByRole('option', { name: 'Seulement la sélection' }).click()
+      await page.getByRole('checkbox', { name: 'Alpha', exact: true }).check()
+      await page.getByRole('checkbox', { name: 'Beta', exact: true }).check()
+      await page.getByRole('combobox', { name: 'Efforts autorisés', exact: true }).click()
+      await page.getByRole('option', { name: 'Seulement la sélection' }).click()
+      await page.getByRole('checkbox', { name: /^(low|Faible|Bas)$/i }).check()
+    } else {
+      // One line per CLI, which says what it allows and opens the list to tick.
+      await allow('Modèles autorisés', async (list) => {
+        await list.getByRole('checkbox', { name: 'Alpha', exact: true }).check()
+        await list.getByRole('searchbox').fill('beta')
+        await page.keyboard.press('Enter')
+      })
+      await page.getByRole('button', { name: 'Modèles autorisés, Claude Code : 2 modèles', exact: true }).waitFor()
+      await allow('Efforts autorisés', (list) => list.getByRole('checkbox', { name: /^(low|Faible|Bas)$/i }).check())
+      await page.getByRole('button', { name: 'Permissions, valeurs par défaut, budget, webhook', exact: true }).click()
+    }
     await page.getByRole('spinbutton', { name: 'Budget maximal par session (USD)' }).fill('2')
     await page.screenshot({ path: join(shots, `${profile}-${name}-permissions.png`), fullPage: true })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    if (name !== 'phone') await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+    if (name === 'wide') {
+      await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+      // What was filled in is not lost by one press.
+      await page.getByRole('button', { name: 'Abandonner', exact: true }).click()
+      await page.getByRole('heading', { name: 'Nouvelle clé d’accès' }).waitFor({ state: 'hidden' })
+    }
+    if (name === 'laptop') await keyOnLargeScreen()
   }
   const created = page.waitForResponse(response => response.url().endsWith('/api/tokens') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Créer le jeton', exact: true }).click()

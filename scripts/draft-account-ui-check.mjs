@@ -80,7 +80,7 @@ try {
 
   // Without extra accounts, nothing is added to the screen.
   await page.goto(`${base}/p/${project.id}/c/new?agent=claude`)
-  await page.getByRole('radiogroup', { name: 'Agent' }).or(page.locator('input[name="draft-agent"]').first()).first().waitFor()
+  await page.getByRole('radiogroup', { name: 'Agent' }).or(page.locator('main [role=radio][data-choice=codex]')).first().waitFor()
   await delay(1500)
   assert.equal(await page.getByRole('radiogroup', { name: 'Compte' }).count(), 0, 'Pas de choix sans compte')
 
@@ -109,7 +109,7 @@ try {
 
   // Selection matches the composer: its “Account” setting reflects it.
   // Codex: signed-in account and CLI sign-in are offered with their usage.
-  await page.locator('input[name="draft-agent"][value="codex"]').check()
+  await page.locator('main [role=radio][data-choice=codex]').click()
   await page.getByRole('radio', { name: /Codex Boîte/ }).waitFor()
   await page.getByRole('radio', { name: /Codex Boîte/ }).getByText(/Clé API · facturée/).waitFor()
   await page.getByRole('radio', { name: /Connexion du CLI/ }).getByText(/%|Pas de limite|pas pu être lu/).first().waitFor({ timeout: 40000 })

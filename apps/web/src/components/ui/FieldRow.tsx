@@ -52,6 +52,7 @@ export function FieldRow({ label, detail, hint, error, status, wide = false, fit
   )
   if (wide) return (
     <Item className="desk-long">
+      {icon ? <span aria-hidden="true" className="desk-row-icon">{icon}</span> : null}
       <div className="flex items-center gap-4">{words}{status}</div>
       {field}
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}

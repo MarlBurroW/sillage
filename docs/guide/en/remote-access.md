@@ -20,7 +20,7 @@ Desktop listens on `127.0.0.1` only. {{ui:settings.title > settings.section.remo
 
 1. Install [Tailscale](https://tailscale.com/download) on this computer and on your devices, and sign them into the same tailnet.
 2. Open {{ui:settings.title > settings.section.remoteAccess}} and turn on {{ui:remoteAccess.toggle.title}}. The switch stays off while Tailscale is missing, not connected, or has HTTPS certificates disabled for the tailnet; the page says which.
-3. Open the address shown under {{ui:remoteAccess.address.title}} on your phone, or scan its QR code. Use {{ui:remoteAccess.address.copy}} to copy it.
+3. Open the address shown under {{ui:remoteAccess.address.title}} on your phone, or scan its QR code. The icon beside the address copies it.
 
 Sillage accepts only the Tailscale account that owns the machine. A device signed into that account is signed into Sillage at once, with no password. Others on the tailnet, and visitors through Funnel, are refused; if the page warns that Funnel is on, turn it off.
 
@@ -69,7 +69,7 @@ Notifications are per device and need HTTPS.
 
 1. On the device, open the installed app (on iPhone, from the Home Screen icon).
 2. Go to {{ui:settings.title > settings.section.notifications}}, tab {{ui:settings.notifications.tab.devices}}.
-3. Click {{ui:push.enable}}.
+3. Click {{ui:push.enable}} ({{ui:push.enable.short}} on a computer).
 4. Check it with {{ui:push.test.title}}: choose a delay, click {{ui:push.test.send}}, and close Sillage to see it arrive.
 5. On the {{ui:settings.notifications.tab.alerts}} tab, the {{ui:push.prefs.column.devices}} column chooses what reaches your devices: decisions, agent requests, finished turns, usage limits, failing scheduled tasks and more. These choices apply to all your devices.
 

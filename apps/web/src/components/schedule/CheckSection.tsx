@@ -6,23 +6,22 @@ import {
   MIN_CHECK_TIMEOUT_SECONDS,
 } from '@sillage/protocol'
 import { ScriptEditor } from '../automation/ScriptEditor'
-import { Banner, Button, Field } from '../ui'
+import { Banner, Button, Field, FieldLabel, NumberField } from '../ui'
 import { useTranslate } from '../../lib/i18n'
 import { useTestScheduleCheck } from '../../lib/schedules'
+import { usePhoneLayout } from '../../lib/viewport'
 import { CheckResult } from './CheckReview'
+import { FormLine } from './FormLine'
 
 /**
  * Pre-turn check in task forms: script, timeout, and server trial without launching work. Test
  * current form text rather than saved text because users need verification before saving.
  */
-export function CheckSection({
-  projectId,
-  taskId,
-  script,
-  timeout,
-  onScriptChange,
-  onTimeoutChange,
-}: {
+export function CheckSection(props: CheckSectionProps) {
+  return usePhoneLayout() ? <CheckFieldset {...props} /> : <CheckLines {...props} />
+}
+
+interface CheckSectionProps {
   /** Null for a personal task. */
   projectId: string | null
   /** Edited task for trial-state copies; absent during creation. */
@@ -32,7 +31,38 @@ export function CheckSection({
   timeout: string
   onScriptChange: (script: string | null) => void
   onTimeoutChange: (timeout: string) => void
-}) {
+}
+
+/** One line until there is a script, then the script with its delay and its trial under it. */
+function CheckLines({ projectId, taskId, script, timeout, onScriptChange, onTimeoutChange }: CheckSectionProps) {
+  const t = useTranslate()
+  const test = useTestScheduleCheck(projectId)
+  const codes = { skip: CHECK_SKIP_EXIT_CODE, notify: CHECK_NOTIFY_EXIT_CODE }
+  if (script === null) return (
+    <FormLine label={t('automations.form.check')} hint={t('automations.form.check.hint', codes)} data-check-section="">
+      <Button type="button" size="low" variant="ghost" icon={<Plus size={14} />} onClick={() => onScriptChange(t('schedule.check.starter'))}>{t('schedule.check.add')}</Button>
+    </FormLine>
+  )
+  return (
+    <div data-check-section="">
+      <FieldLabel hint={t('automations.form.check.contract', codes)} action={
+        <Button type="button" size="low" variant="ghost" onClick={() => { onScriptChange(null); test.reset() }}>{t('schedule.check.remove')}</Button>
+      }>{t('automations.form.check')}</FieldLabel>
+      <ScriptEditor value={script} onChange={onScriptChange} label={t('automations.form.check')} language="check.sh" maxHeight="18rem" className="task-script" />
+      <div className="task-check-foot">
+        <span>{t('automations.form.check.delay')}</span>
+        <NumberField label={t('automations.form.check.delayName')} className="task-amount" unit={t('automations.form.unit.seconds')} value={Number(timeout)} min={MIN_CHECK_TIMEOUT_SECONDS} max={MAX_CHECK_TIMEOUT_SECONDS}
+          onChange={(seconds) => onTimeoutChange(String(Math.trunc(seconds ?? MIN_CHECK_TIMEOUT_SECONDS)))} />
+        <Button type="button" variant="secondary" size="low" className="ml-auto" icon={<FlaskConical size={14} />} busy={test.isPending} disabled={!script.trim()}
+          onClick={() => test.mutate({ script, timeoutSeconds: Number(timeout), taskId })}>{t(test.isPending ? 'schedule.check.testing' : 'schedule.check.test')}</Button>
+      </div>
+      {test.isError ? <Banner>{test.error.message}</Banner> : null}
+      {test.data && !test.isPending ? <CheckResult result={test.data} /> : null}
+    </div>
+  )
+}
+
+function CheckFieldset({ projectId, taskId, script, timeout, onScriptChange, onTimeoutChange }: CheckSectionProps) {
   const t = useTranslate()
   const test = useTestScheduleCheck(projectId)
   const seconds = Number(timeout)

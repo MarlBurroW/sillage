@@ -201,25 +201,30 @@ try {
       await dialog.waitFor()
     }
     const row = (setting) => dialog.getByRole('button', { name: new RegExp(`^${setting} :`) })
+    // On a phone a choice goes back to the overview by itself; on a computer the list stays, and its arrow goes back.
+    const choose = async (option) => {
+      await dialog.getByRole('radio', { name: option }).click()
+      if (!narrow) await dialog.getByRole('button', { name: 'Retour', exact: true }).click()
+    }
     await open()
     await row('Vérification').waitFor()
     assert.match(await row('Vérification').innerText(), /Défaut du CLI/)
     await row('Vérification').click()
     for (const option of ['Défaut du CLI', 'Toi', 'Vérification automatique']) await dialog.getByRole('radio', { name: new RegExp(`^${option}`) }).waitFor()
     await page.screenshot({ path: `${output}/composer-reviewer-${name}.png` })
-    await dialog.getByRole('radio', { name: /^Vérification automatique/ }).click()
+    await choose(/^Vérification automatique/)
     await row('Vérification').waitFor()
     for (let i = 0; i < 60 && !patches.some((config) => config.approvalsReviewer === 'auto_review'); i++) await delay(50)
     assert.equal(patches.at(-1)?.approvalsReviewer, 'auto_review')
     // No approvals, nothing to review: the row goes.
     await row('Approbations').click()
-    await dialog.getByRole('radio', { name: /^Jamais/ }).click()
+    await choose(/^Jamais/)
     await row('Approbations').waitFor()
     assert.equal(await row('Vérification').count(), 0)
     await row('Approbations').click()
-    await dialog.getByRole('radio', { name: /^Sur demande/ }).click()
+    await choose(/^Sur demande/)
     await row('Vérification').waitFor()
-    await page.getByRole('button', { name: 'Terminé', exact: true }).click()
+    await (narrow ? page.getByRole('button', { name: 'Terminé', exact: true }).click() : page.keyboard.press('Escape'))
     await dialog.waitFor({ state: 'hidden' })
     // Like Claude's auto mode, no caution tone: the choice is read out with the settings button.
     if (!narrow) assert.match(await page.getByRole('button', { name: /^Réglages de la conversation,/ }).getAttribute('aria-label'), /Vérification automatique/)

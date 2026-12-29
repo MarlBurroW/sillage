@@ -66,6 +66,9 @@ export function useTreeActions({
   const [uploadInto, setUploadInto] = useState('')
   const picker = useRef<HTMLInputElement>(null)
 
+  /** The name just given, whose line is still to come: under it, the entry is another line, maybe elsewhere in the list. */
+  const named = useRef<string | null>(null)
+
   const error = create.error ?? rename.error
 
   useEffect(() => {
@@ -171,6 +174,7 @@ export function useTreeActions({
     open,
     onCreate: (parent, name, kind) => {
       setTreeDraft(scope, null)
+      named.current = parent ? `${parent}/${name}` : name
       create.mutate(
         { parent, name, kind },
         {
@@ -186,6 +190,7 @@ export function useTreeActions({
       setTreeDraft(scope, null)
       const to = siblingPath(path, name)
       if (name !== nameOf(path)) {
+        named.current = to
         rename.mutate({ from: path, to }, { onSuccess: () => moved(path, to) })
       }
     },
@@ -255,6 +260,12 @@ export function useTreeActions({
       onCopyPaths: (paths, absolute) => current().onCopyPaths(paths, absolute),
       onDrop: (parent, transfer) => current().onDrop(parent, transfer),
       onPickFiles: (parent) => current().onPickFiles(parent),
+      isNamed: (path) => {
+        if (named.current !== path) return false
+        named.current = null
+        const on = document.activeElement
+        return on === null || on === document.body || (list.current?.contains(on) ?? false)
+      },
       rows: () => Array.from(list.current?.querySelectorAll<HTMLElement>('[data-tree-path]') ?? []),
     }
   }, [scope, list])

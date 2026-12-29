@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
-import { deviceTimeZone, formatDate, formatDateTime, formatDayTime, formatMoment, formatShortDate, formatTime, fromLocalInput, homeTimeZone, setDateFormat, toLocalInput } from '../src/lib/dates'
+import './helpers/storage'
+import { compactDuration, compactRelativeDate, deviceTimeZone, formatDate, formatDateTime, formatDayName, formatDayTime, formatFullMoment, formatMoment, formatShortDate, formatTime, fromLocalInput, formatWeekdayTime, homeTimeZone, relativeDate, setDateFormat, toLocalInput } from '../src/lib/dates'
 import { cronToHuman } from '../src/lib/cron'
+import { setLocale } from '../src/lib/i18n'
 
 /** 10 Dec 2026, 23:30 in Paris: already the 11th in Tokyo. */
 const LATE = Date.parse('2026-12-10T22:30:00Z')
@@ -63,4 +65,44 @@ test('cron patterns are told on the account\'s clock', () => {
   assert.match(cronToHuman('30 21 * * *', 'en') ?? '', /21:30/)
   setDateFormat(null, '12h')
   assert.match(cronToHuman('30 21 * * *', 'en') ?? '', /09:30 PM/)
+})
+
+test('a day reads in the middle of a sentence, by its name when it is near', () => {
+  setDateFormat('Pacific/Kiritimati', '24h')
+  const now = Date.now()
+  const day = 24 * 3_600_000
+  assert.deepEqual(formatDayName(now), { text: 'today', near: true })
+  assert.deepEqual(formatDayName(now - day), { text: 'yesterday', near: true })
+  assert.deepEqual(formatDayName(Date.parse('2020-06-01T12:00:00Z')), { text: 'June 2, 2020', near: false })
+  assert.ok(!/\d{4}/.test(formatDayName(now - 3 * day).text))
+  assert.match(formatFullMoment(now), new RegExp(`today.*${formatTime(now)}`))
+  assert.match(formatFullMoment(now - 3 * day), /^[A-Z][a-z]+day.*\d\d:\d\d$/)
+  assert.match(formatWeekdayTime(now - 3 * day), /^[A-Z][a-z]{2} \d\d:\d\d$/)
+})
+
+test('an age is told in whole units gone by, long or short', async (context) => {
+  const now = Date.parse('2026-12-10T15:00:00Z')
+  context.mock.timers.enable({ apis: ['Date'], now })
+  const [minute, hour, day] = [60_000, 3_600_000, 86_400_000]
+  setDateFormat('Europe/Paris', null)
+  // A change of language is also told to the page.
+  Object.assign(globalThis, { document: { documentElement: {} } })
+  await setLocale('fr')
+  try {
+    // Rounded in one place and not in the other, the same pull request was three days old here and two there.
+    assert.equal(relativeDate(now - 2.9 * day), 'il y a 2 jours')
+    assert.match(compactRelativeDate(now - 2.9 * day), /^2\sj$/)
+    assert.equal(relativeDate(now - 59.9 * minute), 'il y a 59 minutes')
+    assert.match(compactRelativeDate(now - 59.9 * minute), /^59\smin$/)
+    assert.equal(relativeDate(now - 20_000), 'à l’instant')
+    assert.match(compactRelativeDate(now - 20_000), /^1\smin$/)
+    assert.equal(relativeDate(now + 90 * minute), 'dans 1 heure')
+    // « hier » is the day before on the calendar, never a day and a half ago that was the one before.
+    assert.equal(relativeDate(now - 1.2 * day), 'hier')
+    assert.equal(relativeDate(now - 1.9 * day), 'il y a 1 jour')
+    assert.equal(relativeDate(now - 5 * hour), 'il y a 5 heures')
+  } finally {
+    await setLocale('en')
+  }
+  assert.equal(compactDuration(3 * hour), '3h')
 })

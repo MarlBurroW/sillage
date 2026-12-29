@@ -20,10 +20,9 @@ Agents see the instructions as a file named SILLAGE.md, which gives them the wei
 AGENTS.md. No such file exists in your repository or anywhere on disk: the text lives in Sillage's
 database, and nothing is added to your repository.
 
-Instructions come in three kinds, each shown as a card with its own icon wherever you edit them, in
-the order agents receive them: {{ui:instructions.tab.global}} (a globe), {{ui:instructions.tab.personal}}
-(a person) and the project's (a folder). Each card gives the length of its text, or
-{{ui:instructions.layer.empty}}.
+Instructions come in three kinds, which agents receive in this order: {{ui:instructions.tab.global}},
+{{ui:instructions.tab.personal}} and the project's. In the settings, each has its tab (a card with its
+icon on a phone and in a conversation).
 
 ## Write your personal instructions
 
@@ -31,7 +30,7 @@ Personal instructions follow your account into every conversation you open, on e
 with every CLI: how agents should talk to you, how you like to work. Each account has its own, and
 nobody else edits yours.
 
-1. Open {{ui:settings.title > settings.section.instructions}}: the {{ui:instructions.tab.personal}} card is selected.
+1. Open {{ui:settings.title > settings.section.instructions}} and choose {{ui:instructions.tab.personal}}.
 2. Write in the editor (Markdown, up to 40,000 characters), with the preview to check the result.
 3. Click {{ui:instructions.save}}.
 
@@ -42,7 +41,7 @@ sessions of each member receive that member's own.
 
 Global instructions reach every session of every project on the instance, whoever opens it.
 
-1. Open {{ui:settings.title > settings.section.instructions}} and select the {{ui:instructions.tab.global}} card.
+1. Open {{ui:settings.title > settings.section.instructions}} and choose {{ui:instructions.tab.global}}.
 2. Write in the editor and click {{ui:instructions.save}}.
 
 Only administrators can edit them; everyone else reads them
@@ -56,9 +55,11 @@ A project's instructions come on top of the global ones, for that project only.
 1. Open {{ui:project.settings.title > project.section.instructions}}, or choose
    {{ui:conversation.instructions}} in the {{ui:toolbar.more}} menu of a conversation's header, which
    opens the same text in a dialog with the three cards: {{ui:instructions.tab.global}},
-   {{ui:instructions.tab.personal}} and {{ui:instructions.tab.project}}. In settings, the third card,
-   {{ui:instructions.tab.projects}}, only points here.
-2. Write the instructions and click {{ui:instructions.save}}.
+   {{ui:instructions.tab.personal}} and {{ui:instructions.tab.project}}. In the settings, the
+   {{ui:instructions.tab.projects}} tab lists your projects, with where each keeps its text: a click on
+   one leads here.
+2. Write the instructions and click {{ui:instructions.save}}. Text you have not saved waits while you
+   look at another page, until you reload Sillage.
 
 Only the project's owner can edit them. Members read them.
 

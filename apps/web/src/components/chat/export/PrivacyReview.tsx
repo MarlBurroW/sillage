@@ -5,7 +5,8 @@ import { exportImageUrl } from '../../../lib/conversation-export'
 import { maskedExcerpt, phraseMasks } from '../../../lib/export-review'
 import { useTranslate } from '../../../lib/i18n'
 import { fieldAttributes } from '../../../lib/field-kind'
-import { Button, Field, IconButton, cx } from '../../ui'
+import { usePhoneLayout } from '../../../lib/viewport'
+import { Button, Field, IconButton, InfoHint, cx } from '../../ui'
 import * as Sheet from '../../ui/Sheet'
 import { CheckField, ExportTabs, textareaClass } from './controls'
 import { ImageViewer } from '../ImageViewer'
@@ -17,6 +18,7 @@ export function PrivacyReview({ draftId, fields, findings, kept, setKept, manual
   tab: 'detected' | 'text' | 'images'; setTab: (tab: 'detected' | 'text' | 'images') => void;
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const [visible, setVisible] = useState(30)
   const [addingPhrase, setAddingPhrase] = useState(false)
   const [viewImage, setViewImage] = useState<number | null>(null)
@@ -34,22 +36,22 @@ export function PrivacyReview({ draftId, fields, findings, kept, setKept, manual
     const ids = findings.filter(other => other.group === finding.group).map(other => other.id)
     setKept(kept.includes(finding.id) ? kept.filter(id => !ids.includes(id)) : [...new Set([...kept, ...ids])])
   }
-  return <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+  return <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 roomy:px-5 roomy:py-4">
     <div className="mx-auto max-w-3xl">
-      <p className="mb-3 text-sm leading-relaxed text-ink-soft">{t('export.privacy.hint')}</p>
+      {phone ? <p className="mb-3 text-sm leading-relaxed text-ink-soft">{t('export.privacy.hint')}</p> : null}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-ink-soft" role="status">{t('export.privacy.summary', { masked: findings.length - kept.length, kept: kept.length, manual: manual.length })}</p>
-        <Button size="sm" variant="secondary" icon={<Plus size={15} />} onClick={() => setAddingPhrase(true)}>{t('export.privacy.addPhrase')}</Button>
+        <p className="text-xs font-medium text-ink-soft roomy:flex roomy:items-center" role="status">{t(phone ? 'export.privacy.summary' : 'export.privacy.figures', { masked: findings.length - kept.length, kept: kept.length, manual: manual.length })}{phone ? null : <InfoHint label={t('export.step.privacy')}>{t('export.privacy.hint')}</InfoHint>}</p>
+        <Button size={phone ? 'sm' : 'low'} variant="secondary" icon={<Plus size={phone ? 15 : 14} />} onClick={() => setAddingPhrase(true)}>{t('export.privacy.addPhrase')}</Button>
       </div>
       <ExportTabs id="export-review" label={t('export.step.privacy')} value={tab} onChange={value => { setTab(value); setVisible(30) }}
         tabs={[{ value: 'detected', label: t('export.privacy.detectedTab', { count: findings.length }) }, { value: 'text', label: t('export.privacy.textTab') },
           ...(images.length ? [{ value: 'images' as const, label: t('export.privacy.imagesTab', { count: images.length }) }] : [])]} />
-      <div id="export-review-panel" role="tabpanel" aria-labelledby={'export-review-' + tab}>
+      <div id="export-review-panel" role="tabpanel" aria-labelledby={(phone ? 'export-review-' : 'export-review-panel-') + tab}>
       {tab !== 'images' && <>
       {tab === 'detected' && !findings.length && <p className="py-8 text-sm text-ink-soft">{t('export.privacy.none')}</p>}
       <div className="divide-y divide-line">
         {shown.slice(0, visible).map(field => <div key={field.id} data-export-field={field.id} className="py-4">
-          <h3 className="mb-1 text-xs font-semibold text-ink-faint">{field.entryId ? t('export.privacy.entry', { number: entries.indexOf(field.entryId) + 1, kind: t(('export.field.' + field.kind) as 'export.field.message') }) : t(('export.field.' + field.kind) as 'export.field.message')}</h3>
+          <h3 className="mb-1 text-xs font-semibold text-ink-faint">{field.entryId ? t(phone ? 'export.privacy.entry' : 'export.privacy.of', { number: entries.indexOf(field.entryId) + 1, kind: t(('export.field.' + field.kind) as 'export.field.message') }) : t(('export.field.' + field.kind) as 'export.field.message')}</h3>
           <p className="mb-3 line-clamp-2 break-words text-sm text-ink-soft">{maskedExcerpt(field, byField.get(field.id) ?? [], manual, t('export.page.mask.manual'))}</p>
           {(byField.get(field.id) ?? []).map(finding => <Finding key={finding.id} field={field} finding={finding} findings={byField.get(field.id) ?? []}
             kept={kept.includes(finding.id)} toggle={() => setKept(kept.includes(finding.id) ? kept.filter(id => id !== finding.id) : [...kept, finding.id])}
@@ -86,12 +88,12 @@ function Finding({ field, finding, findings, kept, toggle, toggleGroup, groupCou
     }
     return text + field.text.slice(cursor, end)
   }
-  return <div data-export-finding={finding.kind} className="mb-3 border-l-2 border-accent/50 bg-sunken p-3">
+  return <div data-export-finding={finding.kind} className="mb-3 border-l-2 border-accent/50 bg-sunken p-3 roomy:mb-2 roomy:px-3 roomy:py-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-xs font-medium text-ink-soft">{t(('export.kind.' + finding.kind) as 'export.kind.secret')}</span>
       <div className="flex items-center gap-3">
         <CheckField checked={!kept} onChange={toggle}>{t('export.privacy.mask')}</CheckField>
-        <button className="min-h-8 text-xs text-accent hover:underline" onClick={() => setReveal(!reveal)}>{t(reveal ? 'export.privacy.hide' : 'export.privacy.reveal')}</button>
+        <button className="min-h-8 text-xs text-accent hover:underline roomy:min-h-7" onClick={() => setReveal(!reveal)}>{t(reveal ? 'export.privacy.hide' : 'export.privacy.reveal')}</button>
       </div>
     </div>
     {kept && <p className="mb-2 text-xs font-semibold text-ink">{t('export.privacy.visible')}</p>}
@@ -102,7 +104,7 @@ function Finding({ field, finding, findings, kept, toggle, toggleGroup, groupCou
     </p>
     {groupCount > 1 && <div className="mt-2 flex flex-wrap items-center gap-x-3 text-xs">
       <span className="text-ink-faint">{t('export.privacy.groupCount', { count: groupCount })}</span>
-      <button className="min-h-11 text-accent hover:underline" onClick={toggleGroup}>{t(kept ? 'export.privacy.maskAll' : 'export.privacy.keepAll')}</button>
+      <button className="min-h-11 text-accent hover:underline roomy:min-h-7" onClick={toggleGroup}>{t(kept ? 'export.privacy.maskAll' : 'export.privacy.keepAll')}</button>
     </div>}
   </div>
 }
@@ -114,7 +116,7 @@ function ManualRedaction({ field, manual, setManual }: { field: ExportField; man
   const [open, setOpen] = useState(false)
   const selected = manual.filter(mask => mask.fieldId === field.id)
   return <details open={open} onToggle={event => setOpen(event.currentTarget.open)} className="text-sm">
-    <summary className="min-h-9 cursor-pointer text-ink-soft">{t('export.privacy.showText')}{selected.length ? ' (' + selected.length + ')' : ''}</summary>
+    <summary className="min-h-9 cursor-pointer text-ink-soft roomy:min-h-7 roomy:text-sm">{t('export.privacy.showText')}{selected.length ? ' (' + selected.length + ')' : ''}</summary>
     {open && <div className="space-y-2 pt-2">
       <p className="text-xs text-ink-faint">{t('export.privacy.manual')}</p>
       <textarea {...fieldAttributes('code')} ref={textarea} readOnly value={field.text} aria-label={t('export.privacy.original')} className={cx(textareaClass, 'min-h-44 font-mono text-xs')}
@@ -128,7 +130,7 @@ function ManualRedaction({ field, manual, setManual }: { field: ExportField; man
       </div>
       {selected.map((mask, index) => <div key={index} className="flex items-center gap-2 text-xs text-ink-faint">
         <span>{t('export.page.mask.manual')} ({mask.end - mask.start})</span><IconButton size="sm" label={t('export.privacy.remove')}
-          onClick={() => setManual(manual.filter(value => value !== mask))}><X size={13} /></IconButton>
+          onClick={() => setManual(manual.filter(value => value !== mask))}><X size={13} className="roomy:size-3.5" /></IconButton>
       </div>)}
     </div>}
   </details>

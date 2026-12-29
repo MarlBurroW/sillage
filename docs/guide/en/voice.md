@@ -59,7 +59,7 @@ Over a loudspeaker, if the agent interrupts itself, turn off {{ui:voice.option.i
 
 {{ui:voice.option.listen}} reads a sentence with your current settings. You can also try voices in {{ui:settings.title > settings.section.voice}} as soon as a text-to-speech provider is connected, even before setting up transcription.
 
-{{ui:voice.options.all}} leads to {{ui:settings.title > settings.section.voice}}, which adds the {{ui:voice.option.cues}}, the transcription model and the providers. Your choices follow your account on every device.
+{{ui:voice.options.all}} leads to {{ui:settings.title > settings.section.voice}}, tab {{ui:voice.tab.mode}}. That page adds the {{ui:voice.option.cues}}, the transcription model and the providers. Your choices follow your account on every device.
 
 ## Speak another language than the interface
 
@@ -85,7 +85,7 @@ The {{ui:voice.provider.live}} label means the text appears as you speak. All si
 
 {{ui:voice.option.cleanup}} has a chat model set technical terms and punctuation right in a dictated text, once you are done. It shows when Mistral or Google is connected, or when the server that listens has a chat model.
 
-{{ui:voice.keys.title}} is where you change a key, edit an address or disconnect a provider. What a disconnected provider did goes to another one, if one is connected.
+{{ui:voice.keys.title}} is where you connect a provider, change its key or disconnect it: on a computer, the menu at the end of its line. What a disconnected provider did goes to another one, if one is connected.
 
 ### Choose the voice model
 
@@ -111,7 +111,7 @@ If your machine is too small, **Groq** listens with a [free quota](https://conso
 
 ### Use another server
 
-In {{ui:voice.jobs.title}}, pick {{ui:voice.provider.custom.title}} to give a job to any server that speaks OpenAI's audio format. Give the {{ui:voice.server.baseUrl}}, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
+Any server that speaks OpenAI's audio format can take a job. Add it with {{ui:voice.servers.add}}, under {{ui:voice.servers.title}} (on a phone, pick {{ui:voice.provider.custom.title}} in {{ui:voice.jobs.title}}). Give the {{ui:voice.server.baseUrl}}, the model and, for the voice, its name. Such a server writes your words only once you are done, each sentence in voice mode and the whole text when you dictate, and its voices cannot be tuned.
 
 ## What leaves your server
 

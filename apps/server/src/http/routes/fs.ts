@@ -111,6 +111,7 @@ export function registerFsRoutes(app: FastifyInstance, ctx: AppContext): void {
       entries: described.filter((entry): entry is FsEntryDto => entry !== null),
       isGitRepo: existsSync(join(path, '.git')),
       looksLikeProject: looksLikeProject(path),
+      empty: names.length === 0,
       truncated,
       roots: [{ label: 'Accueil', path: home }, ...systemRoots()],
     }

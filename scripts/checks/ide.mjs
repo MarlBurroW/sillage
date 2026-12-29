@@ -32,9 +32,11 @@ export async function checkIde({ page, context, base, project }) {
   await panel.locator('.cm-panel input[name="line"]').fill('3')
   await page.keyboard.press('Enter')
   await panel.getByRole('button', { name: /^Ligne 3, colonne 1\./ }).waitFor()
-  await panel.getByRole('button', { name: 'Rechercher dans le fichier', exact: true }).click()
-  await panel.locator('.cm-search input[name="search"]').fill('defineConfig')
+  await panel.locator('[data-editor-file] .tool-status').getByRole('button', { name: 'Plus', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Rechercher dans le fichier/ }).click()
+  await panel.locator('.editor-find').getByRole('searchbox').first().fill('defineConfig')
   await page.keyboard.press('Escape')
+  await panel.locator('.editor-find').waitFor({ state: 'detached' })
   assert.equal(await panel.isVisible(), true)
 
   const large = Array.from({ length: 180 }, (_, i) => `// Ligne ${i + 1}`).join('\n')
@@ -43,7 +45,7 @@ export async function checkIde({ page, context, base, project }) {
   await page.waitForFunction(() => document.querySelector('[data-panel="workspace"] .cm-scroller')?.scrollTop > 500)
   const location = await pos.getAttribute('aria-label')
   const scroll = await panel.locator('.cm-scroller').evaluate(node => node.scrollTop)
-  await page.keyboard.press('Meta+p')
+  await page.keyboard.press('ControlOrMeta+p')
   await input.waitFor()
   await input.fill('index.html')
   await picker.getByRole('option', { name: 'index.html', exact: true }).waitFor()
@@ -73,7 +75,7 @@ export async function checkIde({ page, context, base, project }) {
   console.log('OK : ouverture rapide ⌘/Ctrl P, recherche dans le fichier, ligne, curseur, défilement et annulation conservés.')
 
   await code.evaluate(node => { window.ideCodeNode = node })
-  await panel.getByRole('button', { name: 'Afficher l’IDE en plein écran', exact: true }).click()
+  await panel.getByRole('button', { name: 'Plein écran', exact: true }).click()
   await page.waitForFunction(() => {
     const bounds = document.querySelector('[data-panel="workspace"]').getBoundingClientRect()
     return Math.round(bounds.width) === innerWidth && Math.round(bounds.x) === 0
@@ -81,10 +83,8 @@ export async function checkIde({ page, context, base, project }) {
   const full = await panel.boundingBox()
   assert.equal(Math.round(full.x), 0)
   assert.equal(Math.round(full.height), 900)
-  // Full screen still names the workspace being edited. On the Files tab that subtitle became the
-  // folder switcher in 88ef87da0 (projects can attach extra folders), which names the folder shown.
-  const workspaceFolder = project.workspacePath.split(/[\\/]/).filter(Boolean).at(-1)
-  await panel.getByRole('button', { name: `Changer de dossier · ${workspaceFolder}`, exact: true }).waitFor()
+  // Full screen, the page is no longer there to name what is being edited: the bar does.
+  await panel.locator('.desk-bar').getByText(project.name).first().waitFor()
   assert.equal(await code.evaluate(node => node === window.ideCodeNode), true)
   await panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).focus()
   for (let i = 0; i < 8; i++) {
@@ -97,7 +97,7 @@ export async function checkIde({ page, context, base, project }) {
   await page.keyboard.press('Escape')
   await picker.waitFor({ state: 'hidden' })
   assert.equal(await panel.getAttribute('data-fullscreen'), 'true')
-  await panel.getByRole('button', { name: 'Quitter le plein écran', exact: true }).focus()
+  await panel.getByRole('button', { name: /^Quitter le plein écran/ }).focus()
   await page.getByRole('tooltip').waitFor()
   await page.keyboard.press('Escape')
   await page.getByRole('tooltip').waitFor({ state: 'hidden' })
@@ -111,8 +111,6 @@ export async function checkIde({ page, context, base, project }) {
     assert.ok((await context.request.post(`${base}/api/projects/${project.id}/entries`, { data })).ok())
   }
   for (const path of ['package.json', 'ui-check/package.json', 'src/App.tsx', 'src/components/CityList.tsx', 'src/components/ForecastCard.tsx', 'src/lib/forecast.ts']) await openFile(path)
-  const showTree = panel.getByRole('button', { name: "Afficher l'arborescence", exact: true })
-  if (await showTree.count()) await showTree.click()
   await panel.locator('button[aria-current="true"]').filter({ hasText: 'forecast.ts' }).waitFor()
   const tabs = panel.locator('[data-file-tabs]')
   assert.equal(await tabs.locator('span').filter({ hasText: /^ui-check$/ }).count(), 1, 'Duplicate names show their parent folder')
@@ -127,8 +125,15 @@ export async function checkIde({ page, context, base, project }) {
   await selectedTab.focus()
   await page.keyboard.press('Home')
   assert.equal(await tabs.locator('[data-editor-tab]').first().getAttribute('aria-pressed'), 'true')
-  await panel.getByRole('button', { name: 'Actions des onglets', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'ui-check/package.json', exact: true }).click()
+  // However many are open, the list of them is in the menu of the files.
+  await panel.getByRole('button', { name: 'Actions de l’explorateur', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Fichiers ouverts', exact: true }).click()
+  const listed = page.getByRole('menuitem', { name: 'ui-check/package.json', exact: true })
+  await listed.waitFor()
+  const { x, y, width, height } = await listed.boundingBox()
+  // As a hand does: the list stays open by the way the pointer goes, and a jump has none.
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 10 })
+  await listed.click()
   await panel.locator('[data-editor-file="ui-check/package.json"]').waitFor()
 
   await code.focus()
@@ -163,7 +168,7 @@ export async function checkIde({ page, context, base, project }) {
     const term = panel.locator('.xterm').first()
     await term.waitFor()
     await term.evaluate(node => { window.ideTerminalNode = node })
-    await panel.getByRole('button', { name: 'Afficher l’IDE en plein écran', exact: true }).click()
+    await panel.getByRole('button', { name: 'Plein écran', exact: true }).click()
     await panel.getByRole('button', { name: 'Git', exact: true }).click()
     await panel.getByRole('button', { name: 'Terminaux', exact: true }).click()
     assert.equal(await term.evaluate(node => node === window.ideTerminalNode), true, 'Fullscreen and Git must retain the terminal DOM')

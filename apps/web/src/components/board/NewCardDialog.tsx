@@ -4,21 +4,28 @@ import { useCreateCard } from '../../lib/cards'
 import { useCardDraft } from '../../lib/card-drafts'
 import { useCurrentUser } from '../../lib/session'
 import { useTranslate } from '../../lib/i18n'
-import { Button, ChoiceList, Select } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { Button, ChoiceList, PageNotice, Select } from '../ui'
 import * as Sheet from '../ui/Sheet'
 import { CardEditor } from './CardEditor'
 import { columnLabel } from './columns'
 import { GitHubMark } from './GitHubMark'
 
-export function NewCardDialog({ projectId, link, topicId = null, column: shown = 'todo', open, onClose, onCreated }: {
+interface NewCardProps {
   projectId: string; link: BoardLinkDto | null
   /** The topic the board shows: a card created there belongs to it. */
   topicId?: string | null
   /** The column on the screen of a phone, where the card is expected. */
   column?: CardColumn
   open: boolean; onClose: () => void; onCreated: (card: CardDto) => void
-}) {
-  const t = useTranslate()
+}
+
+export function NewCardDialog(props: NewCardProps) {
+  return usePhoneLayout() ? <PhoneNewCard {...props} /> : <NewCardWindow {...props} />
+}
+
+/** The card being written, kept as a draft, and where it goes. */
+function useNewCard({ projectId, link, topicId = null, column: shown = 'todo', open, onCreated }: NewCardProps) {
   const { data: user } = useCurrentUser()
   const { draft, setDraft, acknowledge } = useCardDraft(user?.id ?? '', `new:${projectId}`)
   const value = draft ?? { title: '', description: '' }
@@ -37,6 +44,13 @@ export function NewCardDialog({ projectId, link, topicId = null, column: shown =
       { onSuccess: (card) => { acknowledge(value); setTarget(null); onCreated(card) } },
     )
   }
+  return { value, setDraft, column, setColumn, where, setTarget, create, submit }
+}
+
+function PhoneNewCard(props: NewCardProps) {
+  const { link, open, onClose } = props
+  const t = useTranslate()
+  const { value, setDraft, column, setColumn, where, setTarget, create, submit } = useNewCard(props)
   return <Sheet.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
     {/* What is typed is kept as a draft: closing loses nothing. */}
     <Sheet.Content width="40rem" busy={create.isPending} dirty={false}>
@@ -65,4 +79,35 @@ export function NewCardDialog({ projectId, link, topicId = null, column: shown =
       </form>
     </Sheet.Content>
   </Sheet.Root>
+}
+
+function NewCardWindow(props: NewCardProps) {
+  const { link, open, onClose } = props
+  const t = useTranslate()
+  const { value, setDraft, column, setColumn, where, setTarget, create, submit } = useNewCard(props)
+  return (
+    <Sheet.Root open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      {/* What is typed is kept as a draft: closing loses nothing. */}
+      <Sheet.Content width="parts" busy={create.isPending} dirty={false}>
+        <form className="contents" onSubmit={(event) => { event.preventDefault(); submit() }}>
+          <Sheet.Header title={t('board.create.title')} hint={t('board.create.filesHint')} busy={create.isPending} />
+          <Sheet.Body className="flex flex-col gap-4">
+            {create.isError ? <PageNotice box tone="critical">{create.error.message}</PageNotice> : null}
+            <CardEditor {...value} titleName="card-title" onChange={setDraft} disabled={create.isPending} />
+            <Select label={t('board.card.column')} value={column} onChange={setColumn} disabled={create.isPending} options={CARD_COLUMNS.map((value) => ({ value, label: columnLabel(value) }))} />
+            {link ? (
+              <ChoiceList across label={t('board.github.create.where')} value={where} onChange={setTarget} options={[
+                { value: 'local', label: t('board.github.create.local'), hint: t('board.github.create.local.hint') },
+                { value: 'github', label: t('board.github.create.github', { repo: link.repo }), hint: t('board.github.create.github.hint'), icon: <GitHubMark size={16} /> },
+              ]} />
+            ) : null}
+          </Sheet.Body>
+          <Sheet.Footer missing={value.title.trim() ? null : { text: t('board.create.missing'), field: 'card-title' }}>
+            <Sheet.Close asChild><Button type="button" variant="ghost" disabled={create.isPending}>{t('common.cancel')}</Button></Sheet.Close>
+            <Button type="submit" busy={create.isPending} disabled={!value.title.trim()}>{t('board.create.submit')}</Button>
+          </Sheet.Footer>
+        </form>
+      </Sheet.Content>
+    </Sheet.Root>
+  )
 }

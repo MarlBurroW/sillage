@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { AgentConfig, ConversationDto } from '@sillage/protocol'
 import { appliedPermissionLabel } from '../../components/chat/agent-settings'
+import { withoutAskedSteps } from '../../lib/asked-step'
 import { buildBackground, type BackgroundWork } from '../../lib/background'
 import { useClaudeAccounts } from '../../lib/claude-accounts'
 import { useTranslate } from '../../lib/i18n'
@@ -15,6 +16,7 @@ import { useThinkingShown } from '../../lib/thinking-display'
 import { buildTurns } from '../../lib/turns'
 import { usageAccountOf } from '../../lib/usage'
 import type { ChatStream } from '../../lib/use-chat-stream'
+import { usePhoneLayout } from '../../lib/viewport'
 import { workflowTasksByToolCall } from '../../lib/workflows'
 import type { useAgentModels } from '../../lib/agents'
 
@@ -32,11 +34,14 @@ const TICK_MS = 30_000
 export function useThreadModel(stream: ChatStream, plain = false) {
   const turns = useMemo(() => buildTurns(stream.state.items), [stream.state.items])
   const thinkingShown = useThinkingShown() && !plain
+  const phone = usePhoneLayout()
   const rows = useMemo(() => {
     // The plain thread is the welcome conversation's, whose feature proposals end their turn.
-    const all = buildRows(stream.state.items, null, stream.state.turnRunning, thinkingShown, plain)
+    // A phone draws the step that asked above its request.
+    const items = phone ? stream.state.items : withoutAskedSteps(stream.state.items)
+    const all = buildRows(items, null, stream.state.turnRunning, thinkingShown, plain)
     return plain ? all.filter((row) => row.kind !== 'tool' && row.kind !== 'tool-group') : all
-  }, [stream.state.items, stream.state.turnRunning, thinkingShown, plain])
+  }, [phone, stream.state.items, stream.state.turnRunning, thinkingShown, plain])
   const runningTool = useRunningToolLabel()
   // Rebuilt with each row a reply streams in, shared while equal: the side panel and the status
   // line under the composer stay as they are until a sub-agent itself moves.

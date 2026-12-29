@@ -123,33 +123,36 @@ try {
   await dialog.locator('[data-check-result="skip"]').waitFor({ timeout: 30_000 })
   await dialog.locator('[data-check-result]').getByText('Rien de neuf').waitFor()
   await page.screenshot({ animations: 'disabled', path: join(shots, 'check-form-desktop.png') })
-  await dialog.getByRole('button', { name: 'Créer la tâche', exact: true }).click()
+  await dialog.getByRole('button', { name: "Créer l'automatisation", exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
 
   const card = page.locator('[data-schedule="Veille avec vérification"]')
-  await card.getByRole('button', { name: 'Veille avec vérification', exact: true }).click()
-  await card.getByText('script avant chaque tour, 120 s au plus').waitFor()
+  await card.waitFor()
   let task = await mine()
   assert.equal(task.check.approved, true)
+  // Its page says what is set: the list is for comparing.
+  const itsPage = `${base}/p/${project.id}/schedules/${task.id}`
+  await page.goto(itsPage)
+  await page.getByText('Un script, 120 s au plus', { exact: true }).waitFor()
+  const start = () => page.locator('[data-run-task]').click()
 
   // --- “Run now”: script skips firing without a session --------------------------
-  await card.getByRole('button', { name: 'Lancer maintenant', exact: true }).click()
+  await start()
   task = await until('tir écarté', (entry) => entry.runs[0]?.status === 'skipped', 30_000)
   assert.equal(task.runs[0].error, 'Rien de neuf')
   assert.equal(task.runs[0].conversationId, null)
   assert.equal(task.runs[0].check.exitCode, 10)
-  await card.getByRole('button', { name: /Historique des tirs/ }).click()
-  await card.getByText('· rien à faire').waitFor()
+  // What the script answered is the reason itself.
+  await page.locator('[data-run-line=skipped]').getByText('Rien de neuf', { exact: true }).waitFor()
 
   // --- Script finds something: turn starts with its output -----------------------
-  await card.getByRole('button', { name: 'Plus', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click()
+  await page.locator('[data-edit-task]').click()
   const editor = page.getByRole('dialog')
   await editor.getByRole('tab', { name: 'Garde-fous', exact: true }).click()
   await typeScript(editor, 'echo "Version 9.9 publiée"')
   await editor.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await editor.waitFor({ state: 'hidden' })
-  await card.getByRole('button', { name: 'Lancer maintenant', exact: true }).click()
+  await start()
   task = await until('tour lancé', (entry) => entry.runs[0]?.conversationId, 90_000)
   const conversationId = task.runs[0].conversationId
   const events = await api(`/api/conversations/${conversationId}/events?after=0`)
@@ -183,11 +186,13 @@ try {
   threadEvents.forEach((event, index) => insertEvent.run('agent-thread', index + 1, now + index, event.type, JSON.stringify(event)))
   db.close()
 
-  // Task card says “Needs approval” even before opening it.
-  await page.reload()
-  await card.getByText('À valider', { exact: true }).waitFor()
-  await card.getByText('Script de vérification à valider').waitFor()
-  await card.getByRole('button', { name: 'Lancer maintenant', exact: true }).click()
+  // The list says it before one opens the task, and its page leads to the reading.
+  await page.goto(`${base}/p/${project.id}/schedules`)
+  await card.getByText('Script à relire', { exact: true }).waitFor()
+  await page.goto(itsPage)
+  await page.getByText(/^Un agent a écrit la vérification de cette automatisation/).waitFor()
+  await page.getByRole('button', { name: 'Relire et valider', exact: true }).first().waitFor()
+  await start()
   task = await until('tir bloqué', (entry) => /awaiting approval/.test(entry.runs[0]?.error ?? ''), 15_000)
   assert.equal(task.runs[0].check, null, 'Un script non validé ne tourne pas')
 
@@ -215,7 +220,8 @@ try {
   await page.screenshot({ animations: 'disabled', path: join(shots, 'check-inline-approved-desktop.png') })
 
   await page.goto(`${base}/p/${project.id}/schedules`)
-  await card.getByText('Script de vérification à valider').waitFor({ state: 'hidden' })
+  await card.waitFor()
+  assert.equal(await card.getByText('Script à relire', { exact: true }).count(), 0)
   await page.setViewportSize({ width: 390, height: 844 })
 
   // --- Form on a phone ----------------------------------------------------------

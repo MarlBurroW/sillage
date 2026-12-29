@@ -255,7 +255,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
           setting({
             key: 'speed',
             label: t('composer.setting.speed'),
-            icon: <Zap size={15} />,
+            icon: <Zap size={15} className="roomy:size-4" />,
             options: speedList,
             active: 'fast',
             value: config.fastMode ? 'fast' : 'standard',
@@ -268,7 +268,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
           setting({
             key: 'ultracode',
             label: t('composer.setting.ultracode'),
-            icon: <UsersRound size={15} />,
+            icon: <UsersRound size={15} className="roomy:size-4" />,
             options: ultracodeList,
             active: 'on',
             value: config.ultracode ? 'on' : 'off',
@@ -280,7 +280,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
     setting({
       key: 'promptSuggestions',
       label: t('composer.setting.suggestions'),
-      icon: <Lightbulb size={15} />,
+      icon: <Lightbulb size={15} className="roomy:size-4" />,
       options: suggestionList,
       active: 'on',
       value: suggestionChoice(config),
@@ -291,7 +291,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
     setting({
       key: 'bashSandbox',
       label: t('composer.setting.bashSandbox'),
-      icon: <Box size={15} />,
+      icon: <Box size={15} className="roomy:size-4" />,
       options: sandboxList,
       value: bashSandboxChoice(config),
       onChange: (choice) => change({ ...config, bashSandbox: choice === 'on' }),
@@ -304,7 +304,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
     setting({
       key: 'permission',
       label: t('composer.setting.permission'),
-      icon: <ShieldCheck size={15} />,
+      icon: <ShieldCheck size={15} className="roomy:size-4" />,
       options: permissionList,
       value: config.permissionMode,
       onChange: (permissionMode) => change({ ...config, permissionMode }),
@@ -327,7 +327,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
     setting({
       key: 'budget',
       label: t('composer.setting.budget'),
-      icon: <Wallet size={15} />,
+      icon: <Wallet size={15} className="roomy:size-4" />,
       options: budgetOptions(t, config.maxBudgetUsd),
       value: config.maxBudgetUsd === null ? 'none' : String(config.maxBudgetUsd),
       onChange: (budget) => change({ ...config, maxBudgetUsd: budget === 'none' ? null : Number(budget) }),
@@ -338,7 +338,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
           setting({
             key: 'outputStyle',
             label: t('composer.setting.outputStyle'),
-            icon: <MessageSquareText size={15} />,
+            icon: <MessageSquareText size={15} className="roomy:size-4" />,
             options: outputStyles,
             value: config.outputStyle || CLI_DEFAULT_CHOICE,
             onChange: (style) => change({ ...config, outputStyle: style === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : style }),
@@ -350,7 +350,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
           setting({
             key: 'advisor',
             label: t('composer.setting.advisor'),
-            icon: <UserRoundSearch size={15} />,
+            icon: <UserRoundSearch size={15} className="roomy:size-4" />,
             options: advisors,
             value: config.advisorModel || CLI_DEFAULT_CHOICE,
             onChange: (model) => change({ ...config, advisorModel: model === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : model }),
@@ -362,7 +362,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
           setting({
             key: 'webSearchModel',
             label: t('composer.setting.webSearchModel'),
-            icon: <Search size={15} />,
+            icon: <Search size={15} className="roomy:size-4" />,
             options: webSearchModels,
             value: webSearchModelChoice(config),
             onChange: (model) => change({ ...config, webSearchModel: model === CLI_DEFAULT_CHOICE ? CLI_DEFAULT : model }),

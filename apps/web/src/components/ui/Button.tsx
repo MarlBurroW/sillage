@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
-import type { ButtonHTMLAttributes, ComponentPropsWithRef, ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { FADED, STANDS_DOWN, useStandDown } from './stand-down'
 import { Tooltip, TooltipButton } from './Tooltip'
@@ -35,7 +35,7 @@ const SIZES: Record<ButtonSize, string> = {
   wrap: 'min-h-11 min-w-0 px-3 py-1.5 text-sm gap-1.5 rounded-md md:min-h-9 pointer-coarse:min-h-11',
 }
 
-interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant
   size?: ButtonSize
   icon?: ReactNode
@@ -73,9 +73,11 @@ export function Button({
   )
 }
 
-interface IconButtonProps extends ComponentPropsWithRef<'button'> {
+interface IconButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'title'> {
   /** Required accessible label for textless buttons. */
   label: string
+  /** What the tooltip says, when it is more than the label (`KeyTip`). */
+  title?: ReactNode
   /** `md` for bars and windows (36 px, a finger's 44), `sm` for rows, strips and columns (28 px, 36). */
   size?: 'sm' | 'md'
   /** A control that is on screen but stands down keeps its label and drops the tooltip. */
@@ -101,19 +103,21 @@ function iconClass(size: 'sm' | 'md', className?: string): string {
 export function IconLink({ label, size = 'md', className, children, ...props }: Omit<LinkProps, 'title'> & { label: string; size?: 'sm' | 'md' }) {
   return (
     <Tooltip label={label}>
-      <Link data-glyph="" {...props} aria-label={label} className={iconClass(size, className)}>{children}</Link>
+      <Link data-glyph="" {...props} aria-label={label} className={iconClass(size, cx('roomy:aria-[current=page]:bg-accent-wash roomy:aria-[current=page]:text-ink', className))}>{children}</Link>
     </Tooltip>
   )
 }
 
-export function IconButton({ label, size = 'md', children, className, ...props }: IconButtonProps) {
+export function IconButton({ label, title, size = 'md', children, className, ...props }: IconButtonProps) {
+  const key = useStandDown(props, false)
   return (
     <TooltipButton
       data-glyph=""
-      {...props}
+      {...key}
       aria-label={label}
-      title={props.title ?? label}
-      className={iconClass(size, className)}
+      title={title ?? label}
+      // The one just pressed keeps the focus while its action puts it out of use, and looks like the others that are.
+      className={iconClass(size, cx(props.disabled && !key.disabled && 'pointer-events-none opacity-45', className))}
     >
       {children}
     </TooltipButton>

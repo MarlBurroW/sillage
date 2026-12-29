@@ -37,9 +37,9 @@ CLI, hors de Sillage, n’a pas la bibliothèque.
    (**Rechercher dans**) : **Mes sources** (les sources déjà ajoutées) ou,
    pour un administrateur, **Annuaire public · skills.sh** (l’annuaire public, y compris des dépôts
    pas encore ajoutés ; deux caractères au moins).
-3. Lis la description d’un résultat, puis clique sur **Installer…**. La boîte de
-   dialogue montre les fichiers du skill ; choisis la **Destination** et clique sur
-   **Installer le skill**.
+3. Lis la description d’un résultat, puis clique sur **Installer**. La boîte de
+   dialogue donne la description entière, et les instructions du skill s’il vient d’une de tes
+   sources ; choisis la **Destination** et clique sur **Installer le skill**.
 
 Installer depuis un dépôt l’ajoute comme source, pour que le skill puisse être mis à jour plus tard.
 Seul un administrateur peut ajouter une source, donc seul un administrateur installe depuis l’annuaire
@@ -55,12 +55,17 @@ le copie dans la bibliothèque, donc chaque CLI le reçoit, et l’original rest
 
 Ouvre un skill depuis l’onglet **Installés**. Tu modifies son **Nom**
 (aussi le nom de son dossier et sa commande), sa **Description** et ses instructions,
-puis **Enregistrer** (<kbd>Ctrl</kbd>+<kbd>S</kbd> marche aussi). Les fichiers d’appui,
-scripts, références et ressources, sont listés sous **Fichiers** : crée-les, envoie-les ou
-supprime-les. Les agents ne les lisent que quand ils en ont besoin.
+puis **Enregistrer** (<kbd>Ctrl</kbd>+<kbd>S</kbd> marche aussi, <kbd>⌘</kbd>+<kbd>S</kbd> sur Mac). Les
+fichiers d’appui, scripts, références et ressources, sont listés à côté des instructions (sous
+**Fichiers** sur un téléphone) : crée-les, envoie-les ou supprime-les. Sur ordinateur, tu
+en modifies plusieurs et tu enregistres une fois, pour tous. Les agents ne les lisent que quand ils en
+ont besoin.
+
+Si le `SKILL.md` d’un skill est abîmé, ou si son nom ne correspond plus à son dossier, la liste et la
+page du skill le disent et proposent de le réparer.
 
 Le menu d’actions du skill propose **Désactiver** (le skill reste dans la bibliothèque
-mais n’est pas livré), **Exporter (.zip)**, **Dupliquer…**,
+mais n’est pas livré ; sur ordinateur, l’interrupteur de sa ligne dans la liste le fait aussi), **Exporter (.zip)**, **Dupliquer…**,
 **Déplacer…** (par exemple d’un projet vers la bibliothèque globale) et
 **Supprimer**. Les sessions ouvertes suivent d’elles-mêmes les changements de la
 bibliothèque, sans que tu les redémarres : Antigravity et Copilot relancent leur processus avant le
@@ -75,7 +80,7 @@ ceux d’un projet par son propriétaire.
 
 Un skill installé depuis une source se souvient d’où il vient. Dans l’onglet **Mises à jour**,
 un administrateur clique sur **Rechercher les mises à jour** : Sillage liste les skills dont la source a une version plus
-récente, et **Mise à jour disponible** les marque dans la liste. Clique sur **Voir les changements**
+récente, et une étiquette les marque dans la liste. Clique sur **Voir les changements**
 pour comparer, puis **Appliquer la mise à jour**, ou coche-en plusieurs et mets à jour la sélection. Un
 skill que tu as modifié ici (**Modifié localement**) est exclu des mises à jour groupées :
 relis-le seul, car appliquer la mise à jour écrase tes changements. Les fichiers importés n’ont pas de

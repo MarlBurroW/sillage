@@ -16,16 +16,17 @@ Every rail entry does one thing: it selects a space. Hover an entry for its name
 
 | Entry | What it opens |
 | --- | --- |
+| The logo | **Home**: a new conversation, in the project you pick or outside any. |
 | **Search** | The command palette (see below). |
 | **Activity** | Every session running or waiting on you, across all projects. A number badge counts what waits on an answer. On a wide screen, the page beside it becomes the session wall ([session-wall](session-wall.md)). |
 | **Notifications** | Messages from Sillage and from your automations, read or not. |
 | **Discussions** | Conversations held outside any project. |
 | **Pull requests** | GitHub pull requests that await your review, in every repository: [review-pull-requests](review-pull-requests.md). A number badge counts them. |
-| Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them. |
+| Your projects | One mark per project. Right-click a mark for **Project settings** and **Remove from the rail**. Drag marks to reorder them, or use **Move up** and **Move down** in the same menu. |
 | **Add to the rail** | Choose which projects the rail keeps, or create one (**New project**). A project opened this way and not kept stays in the rail until you pick another space. |
 | **More** | The entries you keep out of view (table below). A dot shows news inside, such as the radio playing or a benchmark waiting, and the entry shows as current while one of its pages is open. |
 | **Settings** | All settings (see below). A dot shows an available update. |
-| Your initial | On Server, the account menu with **Log out**. Desktop has no account to sign out of. |
+| Your initial | On Server, the account menu: **Account**, **Keyboard shortcuts** and **Log out**. Desktop has no account to sign out of. |
 
 By default, **More** holds these entries:
 
@@ -43,11 +44,11 @@ On a wide screen, pressing the space you are already in folds its column; press 
 
 ## The column
 
-The column lists what the selected space holds. **Monitoring** and **Settings** have none: they use the full width.
+The column lists what the selected space holds. **Monitoring**, **Benchmarks** and **Settings** have none: they use the full width.
 
 - ****Activity****: what waits on you, what is running, what changed unseen, and your favorite sessions. Beside a wide page, choosing a row opens that session over the wall ([session-wall](session-wall.md)). Waiting questions and decisions are answered here: see [activity-and-notifications](activity-and-notifications.md).
-- ****Notifications****: the messages, with buttons to mark all read, delete read ones and open the notification settings.
-- ****Discussions****: personal conversations, plus **Personal memory** and **Discussion folders**.
+- ****Notifications****: who sends you messages, Sillage then your tasks, sessions and browser profiles. The page lists their messages, with buttons to mark all read, delete read ones and open the notification settings.
+- ****Discussions****: personal conversations, under two pages: **Memory** and **Folders**.
 - ****Pull requests****: those to review, yours, and every open one, grouped by project ([review-pull-requests](review-pull-requests.md)).
 - ****Benchmarks****: your model comparisons ([benchmarks](benchmarks.md)).
 - ****Automations****: your personal automations, then those of every project, under their project ([scheduled-tasks](scheduled-tasks.md#find-an-automation)).
@@ -86,7 +87,7 @@ A conversation has three parts.
 
 **The thread** shows messages, tool calls and what the agent changed. Earlier turns load by themselves as you go up. **Back to bottom** returns to the end, with a dot when something new arrived meanwhile; on a wide enough conversation, the arrows above it go from one of your messages to the next.
 
-**The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, you choose the agent first, under **Agent**.
+**The composer** is at the bottom: write your message, and use the controls around it for the model and effort, the permissions and the other conversation settings. See [composer-and-status-line](composer-and-status-line.md). On a new conversation, it is in the middle of the page, with the agents above and the accounts below; it goes to its place with the first message.
 
 ## Choose what stays in view
 

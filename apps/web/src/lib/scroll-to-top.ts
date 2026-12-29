@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
+import { lessMotion } from './less-motion'
 
 /** The bars that stand over a list: a page's or a column's own. */
-const BAR = 'header, .nav-column-head, [data-scroll-top]'
+const BAR = 'header, .nav-column-head, .desk-side-head, [data-scroll-top]'
 /** What answers to the finger inside a bar. */
 const CONTROL = 'button, a, input, select, textarea, label, summary, [role="button"], [role="tab"], [role="menuitem"], [role="slider"], [contenteditable]'
 /** A screen's own scroller (ScrollArea), the navigation's, and any other that says so. */
@@ -35,7 +36,7 @@ export function listUnderBar(from: Element): HTMLElement | null {
 export function scrollToTop(list: HTMLElement): void {
   // A thread is moved by its owner alone (lib/use-thread-scroll.ts), which takes the request.
   if (!list.dispatchEvent(new Event('scrolltotop', { cancelable: true }))) return
-  list.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  list.scrollTo({ top: 0, behavior: lessMotion() ? 'instant' : 'smooth' })
 }
 
 /**

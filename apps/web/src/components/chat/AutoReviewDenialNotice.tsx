@@ -3,8 +3,10 @@ import { autoReviewDenialStale, type AutoReviewDenialState } from '@sillage/prot
 import type { NoticeItem } from '../../lib/chat-fold'
 import { allowDeniedAction } from '../../lib/conversations'
 import { useTranslate, type MessageKey, type MessageParams } from '../../lib/i18n'
+import { usePhoneLayout } from '../../lib/viewport'
 import { Badge, Button, InfoHint } from '../ui'
 import { useRequestAnswer } from './RequestCard'
+import { ThreadStrip } from './StepLine'
 
 /** The v2 action Codex reviewed, as journaled with the denial: only the fields read here. */
 type ReviewedAction =
@@ -38,9 +40,27 @@ export function AutoReviewDenialNotice({ conversationId, item, canDecide, agentS
   const stale = autoReviewDenialStale(denial, agentSessionId)
   const target = denial.action ? describeAction(denial.action) : null
   const allowable = canDecide && !!denial.reviewId && !denial.allowed
+  const phone = usePhoneLayout()
+  const state = denial.allowed ? 'allowed' : stale ? 'stale' : 'denied'
+
+  if (!phone) return (
+    <ThreadStrip role="status" data-auto-review-denial={state} tone="caution" icon={<ShieldX size={16} />} title={t('codex.autoReview.denied.title')}
+      action={denial.allowed ? <Badge tone="positive">{t('codex.autoReview.allowed')}</Badge> : allowable ? <>
+        <InfoHint label={t('request.info')}>{t(stale ? 'codex.autoReview.stale.hint' : 'codex.autoReview.allowOnce.hint')}</InfoHint>
+        <Button size="low" variant="secondary" {...button('allow')} disabled={stale || button('allow').disabled}
+          onClick={() => void answer('allow', () => allowDeniedAction(conversationId, denial.reviewId!))} data-auto-review-allow>
+          {t('codex.autoReview.allowOnce')}
+        </Button>
+      </> : null}>
+      {target ? <p className="font-mono text-xs whitespace-pre-wrap text-ink">{target}</p> : null}
+      <p>{denial.rationale || t('codex.notice.autoReviewDenied')}</p>
+      {denial.riskLevel ? <p className="text-xs">{t('codex.autoReview.risk', { level: riskLabel(t, denial.riskLevel) })}</p> : null}
+      {error ? <p role="alert" className="text-critical">{error}</p> : null}
+    </ThreadStrip>
+  )
 
   return (
-    <div role="status" className="sg-notice sg-notice-caution px-3 py-2 text-sm" data-auto-review-denial={denial.allowed ? 'allowed' : stale ? 'stale' : 'denied'}>
+    <div role="status" className="sg-notice sg-notice-caution px-3 py-2 text-sm" data-auto-review-denial={state}>
       <div className="flex items-start gap-2">
         <ShieldX size={15} className="sg-notice-icon mt-0.5 shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">

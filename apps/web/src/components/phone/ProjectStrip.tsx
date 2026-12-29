@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { sessionsPath } from '../../lib/back-target'
+import { useDragSaid } from '../../lib/drag-said'
 import { dragSurface, useDragSensors } from '../../lib/drag-sensors'
 import { edgeFade } from '../../lib/edge-fade'
 import { useTranslate } from '../../lib/i18n'
@@ -15,7 +16,7 @@ import { swallowNextClick } from '../../lib/long-press'
 import { useRailProjects, type RailProjects } from '../../lib/rail-projects'
 import { usePrefetchTopics } from '../../lib/topics'
 import { useNavModel } from '../nav/nav-model'
-import { ProjectsDialog } from '../nav/ProjectsDialog'
+import { ProjectsDialog } from '../windows'
 import { countsLabel } from '../nav/shared'
 import { ProjectMark } from '../ProjectMark'
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, CountDot, cx } from '../ui'
@@ -36,6 +37,10 @@ export function ProjectStrip({ current }: { current: ProjectDto | undefined }) {
   const { projects = [], visits, countsOf, reorder } = useNavModel()
   const rail = useRailProjects(projects, visits, current?.id ?? null)
   const sensors = useDragSensors()
+  const said = useDragSaid({
+    name: (id) => rail.kept.find((project) => project.id === id)?.name ?? '',
+    position: (id) => rail.kept.findIndex((project) => project.id === id) + 1,
+  })
   usePrefetchTopics(rail.kept.map((project) => project.id))
   const [managing, setManaging] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
@@ -73,7 +78,7 @@ export function ProjectStrip({ current }: { current: ProjectDto | undefined }) {
   return (
     <>
       <div ref={ref} className="phone-projects edge-fade" role="group" aria-label={t('phoneNav.projects')}>
-        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToHorizontalAxis, restrictToParentElement]} onDragEnd={onDragEnd} onDragCancel={swallowNextClick}>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToHorizontalAxis, restrictToParentElement]} onDragEnd={onDragEnd} onDragCancel={swallowNextClick} accessibility={said}>
           <SortableContext items={rail.kept.map((project) => project.id)} strategy={horizontalListSortingStrategy}>
             {shown.map((project) => (
               <Mark key={project.id} project={project} counts={countsOf(project.id)} current={project.id === current?.id} rail={rail} onOpen={() => open(project.id)} />

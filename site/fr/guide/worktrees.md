@@ -3,8 +3,7 @@
 > Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.
 
 - Où : **Nouvelle conversation › Répertoire de travail** (adresse dans Sillage `/p/:project/c/new`)
-- Où : **Réglages du projet › Worktrees** (adresse dans Sillage `/p/:project?section=worktrees`)
-- Où : **Worktrees** (adresse dans Sillage `/p/:project?section=worktrees`)
+- Où : **Worktrees** (adresse dans Sillage `/p/:project/worktrees`)
 - Qui : Toute personne qui peut ouvrir le projet lance une conversation sur un worktree. Le nettoyage des worktrees revient au propriétaire du projet.
 - Éditions : Desktop et Server
 
@@ -13,7 +12,7 @@ Un worktree est une copie du dépôt sur sa propre branche, dans son propre doss
 ## Lancer une conversation sur un worktree
 
 1. Ouvre une nouvelle conversation dans le projet.
-2. Dans **Répertoire de travail**, choisis :
+2. Sous le champ, dans **Répertoire de travail**, choisis :
    - **Dossier du projet** : tu travailles dans le dossier du projet lui-même, avec les autres sessions qui s’en servent. La branche courante est indiquée.
    - Un worktree existant, marqué **Worktree** (ou **Modifications non commitées** s’il contient du travail non commité).
    - **Nouveau worktree...** : saisis un **Nom de branche** (par exemple `feat/mon-projet`) et, si tu veux, la branche de départ dans **Depuis** (la branche courante par défaut), puis clique sur **Créer**. Une branche existante du même nom est réutilisée telle quelle.
@@ -21,7 +20,7 @@ Un worktree est une copie du dépôt sur sa propre branche, dans son propre doss
 
 Un nom de branche n’accepte que des lettres, des chiffres et `. _ - /`. Le panneau, les terminaux et les actions de la conversation travaillent ensuite dans ce dossier.
 
-Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, et une carte qui en a déjà un le reprend ; sous **Dossier de travail**, le panneau de lancement propose plutôt **Dossier du projet**.
+Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, créé au premier message, et une carte qui en a déjà un le reprend ; sous **Dossier de travail**, le panneau de lancement propose plutôt **Dossier du projet**.
 
 ## Lire l’état d’un worktree
 
@@ -40,18 +39,18 @@ Chaque état a une couleur et une icône, les mêmes partout :
 Tu les vois :
 
 - **Dans la liste des sessions** : une session qui travaille dans un worktree affiche l’icône d’état sur son bouton de détails, à la place de l’icône d’information ; survole-le ou clique dessus pour **État du worktree**, avec la branche et les fichiers. Les préréglages de ligne **Git** et **Complète** affichent aussi la branche avec la même icône, les commits en avance et en retard, et la pull request. Vois [retrouver son travail](find-your-work.md#choisir-ce-que-chaque-ligne-montre).
-- **Sous l’en-tête de la conversation** : une barre avec la branche et l’état, un lien vers la vue Worktrees, un bouton pour ouvrir l’onglet **Git**, et les boutons de nettoyage pour le propriétaire du projet.
+- **Dans l’en-tête de la conversation** : la branche avec son état, qui ouvre la vue Worktrees, **Changements** avec leur nombre, qui ouvre l’onglet **Git**, et les boutons de nettoyage pour le propriétaire du projet.
 - **Sur les cartes du board**, et dans le mur de sessions.
 - **Dans la vue Worktrees**.
 
 ### La vue Worktrees
 
-Ouvre **Worktrees** dans la colonne du projet, ou **Worktrees** dans les réglages du projet. Elle liste tous les arbres que Git connaît pour le projet, y compris ceux créés depuis un shell en dehors de Sillage (**Créé hors de Sillage**), dans deux onglets :
+Ouvre **Worktrees** dans la colonne du projet (sur un téléphone, **Worktrees** dans les réglages du projet). La page liste tous les arbres que Git connaît pour le projet, y compris ceux créés depuis un shell en dehors de Sillage (**Créé hors de Sillage**), dans deux onglets :
 
-- En cours : les arbres encore au travail, y compris les arbres intacts.
-- Terminés : les arbres livrés, ceux dont des fichiers restent, et les arbres manquants.
+- **En cours** : les arbres encore au travail, y compris les arbres intacts.
+- **Terminés** : les arbres livrés, ceux dont des fichiers restent, et les arbres manquants.
 
-Chaque ligne donne la branche, la dernière session qui y travaille (les autres derrière un compteur), les changements (fichiers à commiter, commits en avance et en retard, un avertissement si la fusion entrerait en conflit avec la base) et l’ancienneté de la dernière activité. Clique sur le nom de la branche pour les détails : nombre de fichiers modifiés et non suivis, dernière modification ou dernier commit, chemin du dossier, chaque session liée et sa carte, et la pull request.
+Chaque ligne donne la branche, la dernière session qui y travaille (les autres derrière un compteur), les changements (fichiers à commiter, commits en avance et en retard, un avertissement si la fusion entrerait en conflit avec la base) et l’ancienneté de la dernière activité. Clique sur les changements pour les lire dans le panneau Git, à côté de la liste. Clique sur le nom de la branche pour les détails : nombre de fichiers modifiés et non suivis, dernière modification ou dernier commit, chemin du dossier, chaque session liée et sa carte, la pull request, **Copier la branche** et **Copier le chemin du dossier**.
 
 ## Suivre la livraison
 
@@ -76,7 +75,7 @@ Seul le propriétaire du projet nettoie les worktrees, ici ou par un agent dans 
 
 ### Tout ce qui est fini, d’un coup
 
-1. Dans l’onglet Terminés, clique sur Tout nettoyer, qui affiche le nombre d’arbres et apparaît dès que deux arbres ou plus sont concernés.
+1. Dans l’onglet **Terminés**, clique sur Tout nettoyer, qui affiche le nombre d’arbres et apparaît dès que deux arbres ou plus sont concernés.
 2. Décoche les arbres à garder. Choisis ce qui part avec eux : suppression des branches, archivage des sessions qui y ont travaillé, arrêt des services lancés depuis ces arbres.
 3. Clique sur le bouton de confirmation, qui indique le nombre d’arbres.
 

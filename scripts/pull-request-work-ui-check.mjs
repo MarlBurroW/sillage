@@ -93,7 +93,7 @@ async function run(profile) {
     await button('pulls.handoff').click()
     await panel.getByText(t('pulls.handoff.outsider', { author: 'camille' })).waitFor()
     await panel.getByText('.claude/settings.json').waitFor()
-    await panel.getByRole('textbox', { name: t('board.launch.instruction') }).fill(desktop ? 'Check it behind a proxy.' : 'Vérifie derrière un proxy.')
+    await panel.getByRole('textbox', { name: new RegExp(`^${t('pulls.handoff.watch')}`) }).fill(desktop ? 'Check it behind a proxy.' : 'Vérifie derrière un proxy.')
     await capture('handoff')
     await button('board.launch.submit', panel).click()
     await panel.waitFor({ state: 'hidden' })
@@ -114,7 +114,7 @@ async function run(profile) {
     // A remark not sent yet becomes what the agent corrects, and stays in the review.
     const words = desktop ? 'Make the limit configurable.' : 'Rends la limite réglable.'
     await page.getByRole('tab', { name: new RegExp(`^${t('pulls.files')}`) }).click()
-    await main.locator('[data-pull-file="src/throttle.ts"]').getByRole('button', { name: t('review.remark.on', { line: 6 }), exact: true }).click()
+    await main.locator('[data-pull-file="src/throttle.ts"]').locator('.remark-line[data-line="6"]').click()
     await main.getByRole('textbox', { name: t('review.remark.label') }).fill(words)
     await button('review.remark.add').click()
     await page.setViewportSize(phone)
@@ -147,15 +147,14 @@ async function run(profile) {
 
     // From the card: the pull request with its state, another one linked, then unlinked.
     await links.getByRole('link', { name: new RegExp(existing.title) }).click()
-    const section = page.getByRole('region', { name: t('pulls.title') })
-    await section.getByRole('link', { name: new RegExp(entry.title) }).waitFor()
-    await section.getByText(t('worktrees.pr.open'), { exact: true }).waitFor()
-    await button('pulls.card.add', section).click()
+    const pullLine = (name) => page.locator('.board-in').filter({ has: page.getByRole('link', { name }) })
+    await pullLine(new RegExp(entry.title)).getByText(t('worktrees.pr.open'), { exact: true }).waitFor()
+    await button('pulls.card.add', page).click()
     await page.getByRole('dialog', { name: t('pulls.card.add') }).getByRole('button', { name: /#475/ }).click()
-    await section.getByRole('link', { name: /#475/ }).waitFor()
+    await pullLine(/#475/).waitFor()
     await capture('card')
-    await button('pulls.card.unlink', section, { number: 475 }).click()
-    await section.getByRole('link', { name: /#475/ }).waitFor({ state: 'detached' })
+    await button('pulls.card.unlink', pullLine(/#475/), { number: 475 }).click()
+    await pullLine(/#475/).waitFor({ state: 'detached' })
 
     // Its own card, created from the page, without an issue on GitHub.
     await page.goto('/pulls/acme/workshop/475')

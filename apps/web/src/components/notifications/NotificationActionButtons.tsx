@@ -10,15 +10,18 @@ import { actionIcon, actionLabel, actionResultText } from './describe'
  * system notification leads to all go through here; each decides where the row sits. A settled
  * source keeps no buttons: there is nothing left to act on.
  */
-export function NotificationActionButtons({ notificationId, actions, result, resolved, maxReplies, emphasis = false, onActed, onOpen, className }: {
+export function NotificationActionButtons({ notificationId, actions, result, resolved, maxReplies, look = 'row', onActed, onOpen, className }: {
   notificationId: string
   actions: NotificationAction[]
   result: NotificationActionResult | null
   resolved: boolean
   /** Beyond this many options, a decision answers from its dialog rather than a row of buttons. */
   maxReplies?: number
-  /** A message's page: the first button outlined and the others quiet, each with its icon, as on a task card. */
-  emphasis?: boolean
+  /**
+   * `card`, a message's page on a phone: the first button outlined and the others quiet, each with its
+   * icon, as on a task card. `foot`, the last line of a message: the first one is what it is there for.
+   */
+  look?: 'row' | 'card' | 'foot'
   /** After a button acted on the server. */
   onActed?: () => void
   /** Before a page opens. */
@@ -45,16 +48,19 @@ export function NotificationActionButtons({ notificationId, actions, result, res
   }
 
   const buttons = shown.map((action, index) => {
-    const Icon = emphasis ? actionIcon(action) : null
+    const Icon = look === 'row' ? null : actionIcon(action)
+    const variant = look === 'foot' ? (index === 0 ? 'primary' : 'secondary') : look === 'card' && index > 0 ? 'ghost' : 'secondary'
     return (
-      <Button key={action.id} size="sm" variant={emphasis && index > 0 ? 'ghost' : 'secondary'} icon={Icon ? <Icon size={14} /> : undefined} disabled={act.isPending} onClick={() => press(action)}>
+      <Button key={action.id} size="sm" variant={variant} icon={Icon ? <Icon size={14} className="roomy:size-4" /> : undefined} disabled={look !== 'foot' && act.isPending}
+        // Where its row stays, it keeps the focus while it works.
+        busy={look === 'foot' && act.isPending} onClick={() => press(action)}>
         {actionLabel(action, t)}
       </Button>
     )
   })
-  const error = act.error ? <p role="alert" className={cx('text-xs text-critical', emphasis && 'order-last basis-full')}>{act.error.message}</p> : null
+  const error = act.error ? <p role="alert" className={cx('text-xs text-critical', look !== 'row' && 'order-last basis-full')}>{act.error.message}</p> : null
   // On a page the buttons join the row they sit in, and a refusal takes its own line below it.
-  if (emphasis) return <><div className="contents" data-notification-actions>{buttons}</div>{error}</>
+  if (look !== 'row') return <><div className="contents" data-notification-actions>{buttons}</div>{error}</>
   return (
     <div className={cx('flex flex-col gap-1.5', className)}>
       <div className="flex flex-wrap gap-2" data-notification-actions>{buttons}</div>

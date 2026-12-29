@@ -30,7 +30,9 @@ import { QuestionPrompt } from './QuestionPrompt'
 import { TaskResult } from './TaskResult'
 import { ToolCall, ToolCallGroup } from './ToolCall'
 import { TurnChanges } from './TurnChanges'
-import { UsageResumeNudge } from './UsageResumeNudge'
+import { CutTurn, ThreadError } from './ThreadError'
+import { ThreadNote, ThreadRule } from './StepLine'
+import { UsageLimitStop, UsageResumeNudge } from './UsageResumeNudge'
 import { ErrorBoundary, ItemCrash } from '../ErrorBoundary'
 import { HostSignInFix } from '../ClaudeGuidedLogin'
 import { HostLoginFix } from '../HostCliLogin'
@@ -120,16 +122,16 @@ export function ChatThread({
   checkpoints?: TurnCheckpoint[]
   /** Turn the first rows belong to, when the message that opened it is drawn elsewhere. */
   turn?: TurnCheckpoint | null
-  onShowChanges?: (checkpoint: TurnCheckpoint) => void
+  onShowChanges?: (checkpoint: TurnCheckpoint, path?: string) => void
   onRestoreCheckpoint?: (checkpoint: TurnCheckpoint, undo: boolean) => void
   /** The guided review of a turn's changes, or null where none can be offered. */
   reviewOf?: (checkpoint: TurnCheckpoint) => ComponentProps<typeof TurnChanges>['review']
-  /** On a phone the last answer gets its time and copy button once this says the turn is over. */
+  /** The answer of the last turn gets its time and its actions once this says the turn is over. */
   turnRunning?: boolean
 }) {
   const concentration = useConcentration()
   const phone = usePhoneLayout()
-  const answers = phone ? closingAnswers(rows, turnRunning ?? true) : null
+  const answers = closingAnswers(rows, turnRunning ?? true)
   // Earlier restarts keep their notice; only one nobody wrote after can still be resumed.
   const lastWord = rows.findLast((row) => row.kind === 'item' && ((row.item.kind === 'error' && row.item.code === 'daemon_restarted') || (row.item.kind === 'message' && row.item.role === 'user' && !row.item.parentToolCallId)))
   const lastCut = lastWord?.kind === 'item' && lastWord.item.kind === 'error' ? lastWord.item.id : null
@@ -206,6 +208,7 @@ export function ChatThread({
               <div
                 key={item.id}
                 data-seq={item.seq}
+                data-by={item.role === 'user' ? 'user' : 'agent'}
                 className={cx(flashedId === item.id && 'sg-flash-turn', phone && item.role === 'user' && 'mt-2 first:mt-0')}
                 ref={
                   anchors && item.role === 'user'
@@ -225,7 +228,7 @@ export function ChatThread({
                     message={item}
                     onFork={item.role === 'user' && !isOutgoing(item) ? onFork : undefined}
                     reveal={revealTools}
-                    actions={answers?.last === item.id ? 'full' : answers?.earlier.has(item.id) ? 'more' : 'none'}
+                    actions={answers.last === item.id ? 'full' : !answers.earlier.has(item.id) ? 'none' : phone ? 'more' : 'full'}
                   />
                 </MessageTurnContext.Provider>
               </div>
@@ -296,6 +299,7 @@ export function ChatThread({
             )
           case 'error': {
             if (isAgentFailure(item.code)) {
+              if (!phone) return <ThreadError key={item.id} code={item.code}><AgentFailure conversationId={conversationId} code={item.code} message={item.message} /></ThreadError>
               return (
                 <Banner key={item.id} tone={item.recoverable ? 'caution' : 'critical'}>
                   <AgentFailure conversationId={conversationId} code={item.code} message={item.message} />
@@ -307,6 +311,15 @@ export function ChatThread({
             const title = translateError(item.code, '')
             const detail = ERROR_DETAILS[item.code]
             const message = title && detail ? detail(item.message) : item.message
+            if (!phone) {
+              const said = <>
+                {message ? <p className={cx('whitespace-pre-wrap', !title && 'text-ink')}>{message}</p> : null}
+                {hostFix(item.code)}
+              </>
+              return item.id === lastCut && canDecide
+                ? <CutTurn key={item.id} conversationId={conversationId} code={item.code} title={title || undefined}>{said}</CutTurn>
+                : <ThreadError key={item.id} code={item.code} title={title || undefined}>{said}</ThreadError>
+            }
             return (
               <Banner key={item.id} tone={item.recoverable ? 'caution' : 'critical'}>
                 {title ? <span className="font-medium">{title}</span> : null}
@@ -329,6 +342,7 @@ export function ChatThread({
             }
             // Claude Code's reason is a sentence or two: read from the left, under the call it is about.
             if (item.code === PERMISSION_AUTO_ACCEPTED_NOTICE) {
+              if (!phone) return <ThreadNote key={item.id} icon={<ShieldOff size={14} aria-hidden="true" />} data-auto-accepted="">{noticeText(item)}</ThreadNote>
               return (
                 <p key={item.id} className="flex items-start gap-2 py-0.5 text-xs text-ink-faint" data-auto-accepted>
                   <ShieldOff size={13} className="mt-0.5 shrink-0" aria-hidden />
@@ -336,6 +350,9 @@ export function ChatThread({
                 </p>
               )
             }
+            if (!phone) return item.code === USAGE_LIMIT_STOP_NOTICE && canDecide
+              ? <UsageLimitStop key={item.id} details={item.details}>{noticeText(item)}</UsageLimitStop>
+              : <ThreadRule key={item.id}>{noticeText(item)}</ThreadRule>
             const line = (
               <div key={item.id} className="flex items-center gap-3 py-1">
                 <span className="h-px flex-1 bg-line" />

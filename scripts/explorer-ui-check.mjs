@@ -223,7 +223,8 @@ try {
   await panel.locator('[data-tree-path="aa-explorer/b.txt"]').waitFor()
   await panel.getByRole('searchbox').fill('')
   assert.equal(await row('inner').getAttribute('aria-expanded'), 'true')
-  await panel.getByRole('button', { name: 'Replier tous les dossiers' }).click()
+  await panel.getByRole('button', { name: 'Actions de l’explorateur', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Replier tous les dossiers' }).click()
   assert.equal(await row('').getAttribute('aria-expanded'), 'false')
 
   // Search ranks like the palette (initials of the filename) and offers ignored loose files.
@@ -279,6 +280,26 @@ try {
   assert.deepEqual(await selected(), ['aa-explorer/c.txt'])
   await delay(200)
   await page.screenshot({ path: '/tmp/sillage-explorer-desktop.png' })
+
+  // Tab stops once in the tree, however many lines it has, and comes back to the line it left.
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-tree-path'))
+  assert.equal(await panel.locator('[data-tree-path]').evaluateAll((rows) => rows.filter((row) => row.tabIndex === 0).length), 1)
+  await page.keyboard.press('Tab')
+  assert.equal(await focused(), null)
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await focused(), 'aa-explorer/c.txt')
+  // A line renamed keeps the keyboard, under its new name as under the old one given back.
+  await page.keyboard.press('F2')
+  await panel.getByRole('textbox', { name: 'Nom' }).fill('c2.txt')
+  await page.keyboard.press('Enter')
+  await until(async () => await focused() === 'aa-explorer/c2.txt', 'The focus is lost once a file is renamed')
+  await page.keyboard.press('F2')
+  await panel.getByRole('textbox', { name: 'Nom' }).fill('c.txt')
+  await page.keyboard.press('Enter')
+  await until(async () => await focused() === 'aa-explorer/c.txt', 'The focus is lost once a file is renamed again')
+  // The key that ends the name is not pressed on the line too, which would open the file.
+  await delay(200)
+  assert.equal(await panel.locator('[data-editor-tab][aria-label*="aa-explorer/c"]').count(), 0)
 
   // Empty space below the entries has its own menu, aimed at the root. A row's right-click
   // still opens only the row's menu.
@@ -352,21 +373,27 @@ try {
   await until(async () => (await readFile(join(editorFixture, 'main.go'), 'utf8')).endsWith('\t// end'), 'Tab did not insert a tab in a Go file')
 
   // Line wrapping switches without reopening the file, and stays as chosen.
-  const wrapToggle = editorOf('main.go').getByRole('button', { name: 'Retour à la ligne automatique', exact: true })
-  assert.equal(await wrapToggle.getAttribute('aria-pressed'), 'true')
+  const fromMore = async (path, name) => {
+    await editorOf(path).getByRole('button', { name: 'Plus', exact: true }).click()
+    return page.getByRole('menuitem', { name, exact: true }).or(page.getByRole('menuitemcheckbox', { name, exact: true }))
+  }
+  const wrapToggle = await fromMore('main.go', 'Retour à la ligne automatique')
+  assert.equal(await wrapToggle.getAttribute('aria-checked'), 'true')
   await wrapToggle.click()
   await until(async () => !(await editorOf('main.go').locator('.cm-content').getAttribute('class')).includes('cm-lineWrapping'), 'Wrapping did not turn off')
   assert.equal(await page.evaluate(() => localStorage.getItem('sillage.editorWrap')), 'off')
+  // Several of them are set at once: the menu stays open.
   await wrapToggle.click()
+  await page.keyboard.press('Escape')
 
   // An SVG opens rendered, from the draft, and shows its source on demand.
   await editorRow('logo.svg').dblclick()
   await editorOf('logo.svg').locator('img[src^="blob:"]').waitFor()
-  await editorOf('logo.svg').getByRole('button', { name: 'Source', exact: true }).click()
+  await (await fromMore('logo.svg', 'Source')).click()
   await editorOf('logo.svg').locator('.cm-content').getByText('circle', { exact: false }).first().waitFor()
   await delay(150)
   await page.screenshot({ path: '/tmp/sillage-editor-footer.png' })
-  await editorOf('logo.svg').getByRole('button', { name: 'Rendu', exact: true }).click()
+  await (await fromMore('logo.svg', 'Rendu')).click()
   await editorOf('logo.svg').locator('img[src^="blob:"]').waitFor()
 
   // A draft learns about a write on disk without waiting for its save, then compares with it.

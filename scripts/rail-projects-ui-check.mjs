@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { chooseProjectsFolder } from './checks/new-project.mjs'
 
 // The rail's projects: what adds one, what removes it, and the entry that stays in reach.
 // Real components and API, temporary database. No CLI enabled.
@@ -123,7 +124,7 @@ try {
 
   // The first choice writes down the rail as it stands plus this project: none it showed drops out.
   const outside = names.find((name) => !implicit.includes(name))
-  await picker.getByRole('textbox', { name: 'Rechercher un projet…' }).fill(outside.slice(0, 4))
+  await picker.getByRole('searchbox', { name: 'Rechercher un projet…' }).fill(outside.slice(0, 4))
   const before = await picker.boundingBox()
   await picker.getByRole('button', { name: `Ajouter ${outside} au rail`, exact: true }).click()
   await shown(7)
@@ -137,7 +138,7 @@ try {
   // The same button takes it off again.
   await picker.getByRole('button', { name: `Retirer ${outside} du rail`, exact: true }).click()
   await shown(6)
-  await picker.getByRole('textbox', { name: 'Rechercher un projet…' }).fill('')
+  await picker.getByRole('searchbox', { name: 'Rechercher un projet…' }).fill('')
 
   // A row opens its project. Not kept, it shows apart while open and leaves with the next space.
   const guest = byName(names.filter((name) => !implicit.includes(name))[1])
@@ -200,9 +201,9 @@ try {
   await dialog.getByRole('button', { name: 'Ajouter Onyx au rail', exact: true }).waitFor()
   await dialog.getByRole('radio', { name: 'Autres', exact: true }).click()
   assert.equal(await dialog.locator('[data-project-choice]').count(), 1)
-  await dialog.getByRole('textbox', { name: 'Rechercher un projet…' }).fill('introuvablexyz')
+  await dialog.getByRole('searchbox', { name: 'Rechercher un projet…' }).fill('introuvablexyz')
   await dialog.getByText('Aucun projet trouvé').waitFor()
-  await dialog.getByRole('textbox', { name: 'Rechercher un projet…' }).fill('')
+  await dialog.getByRole('searchbox', { name: 'Rechercher un projet…' }).fill('')
   await dialog.getByRole('radio', { name: 'Tous', exact: true }).click()
   await dialog.getByRole('button', { name: 'Réglages du projet' }).first().waitFor()
   await dialog.getByRole('button', { name: 'Nouveau projet', exact: true }).click()
@@ -210,8 +211,8 @@ try {
   await dialog.waitFor({ state: 'detached' })
 
   // A project created here joins a rail its account composed.
-  await page.getByLabel('Nom', { exact: true }).fill('Zephyr')
-  await page.getByLabel('Dossier des projets', { exact: true }).fill(workspaces)
+  await page.getByLabel('Nom du projet', { exact: true }).fill('Zephyr')
+  await chooseProjectsFolder(page, workspaces)
   await page.getByRole('button', { name: 'Créer le projet', exact: true }).click()
   await page.waitForURL(/\/p\/[^/]+\/c\/new$/)
   await rail.locator('[data-nav-space^="project:"][aria-current="page"]:not([data-nav-visiting])').waitFor()

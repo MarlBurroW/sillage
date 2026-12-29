@@ -110,13 +110,14 @@
 </tr>
 </tbody>
 </table></div>
-<p>Rows are grouped by project. <span class="ui-path"><span class="ui">Search pull requests</span></span> finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; <span class="ui-path"><span class="ui">Refresh from GitHub</span></span> asks again now.</p>
+<p>Rows are grouped by project; on a computer, the first two lists are grouped by what each pull request waits for. <span class="ui-path"><span class="ui">Search pull requests</span></span> finds one by title, author, branch, number or repository. The lists refresh about every three minutes while Sillage is open; <span class="ui-path"><span class="ui">Refresh from GitHub</span></span> asks again now.</p>
+<p>On a computer, the column narrows the list to one project or repository. Once a pull request is open, it keeps the list beside it, to go on to the next one.</p>
 <p>A project whose <code>origin</code> is on GitHub also has a <span class="ui-path"><span class="ui">Pull requests</span></span> view under its name, limited to its repository.</p>
 <h2 id="read-and-send-a-review" data-alternate="lire-et-envoyer-une-revue">Read and send a review<a class="anchor" href="#read-and-send-a-review" aria-label="Link to this section">#</a></h2>
 <ol>
-<li>Open a pull request. <span class="ui-path"><span class="ui">Discussion</span></span> shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out at once.</li>
+<li>Open a pull request. <span class="ui-path"><span class="ui">Discussion</span></span> shows its checks, its description and what was said, oldest first. Reply to a thread there, or add a general comment: both go out to GitHub at once, with their button or <kbd>Ctrl</kbd> <kbd>Enter</kbd> (<kbd>⌘</kbd> <kbd>Enter</kbd> on a Mac).</li>
 <li>Open <span class="ui-path"><span class="ui">Files</span></span> and click a line to write a remark. Remarks others left on a line show under it.</li>
-<li>Your remarks stay on this device until you send them, even after a reload. The bottom bar counts them.</li>
+<li>Your remarks stay on this device until you send them, even after a reload. The <span class="ui-path"><span class="ui">Finish my review</span></span> button counts them.</li>
 <li>Click <span class="ui-path"><span class="ui">Finish my review</span></span>, add a message if you wish, then choose <span class="ui-path"><span class="ui">Comment</span></span>, <span class="ui-path"><span class="ui">Approve</span></span> or <span class="ui-path"><span class="ui">Request changes</span></span>. GitHub wants a message for the last one.</li>
 </ol>
 <p>A review is attached to the commit you read. If new commits arrive meanwhile, Sillage refuses to approve them unread. A remark whose line has changed goes in the message instead.</p>
@@ -137,14 +138,14 @@
 <ol>
 <li>Choose <span class="ui-path"><span class="ui">Try it</span></span> to have the tests run and the change checked against its description, or <span class="ui-path"><span class="ui">Prepare a fix</span></span> to have it corrected and committed on a local branch.</li>
 <li>Choose the CLI, model and permissions, and add an instruction if you like. A fix can take the remarks you have not sent yet; they stay in your review.</li>
-<li>Click <span class="ui-path"><span class="ui">Start</span></span>. The session appears above the tabs and you can go on reading.</li>
+<li>Click <span class="ui-path"><span class="ui">Start</span></span>. The session appears with the pull request's links (<span class="ui-path"><span class="ui">In Sillage</span></span>, to the right of the discussion, on a computer; above the tabs on a phone) and you can go on reading.</li>
 </ol>
 <p>The agent works in a worktree on the pull request's commit, on a branch named <code>pr-482</code> for number 482, a fork's too. A later launch reuses that worktree if no session is working in it and it can hold the latest commit. The agent is told to publish nothing on GitHub without your agreement. All six CLIs and any agent your administrator added can do this. The repository must be a project in Sillage.</p>
 <aside class="callout callout-warning" data-label="Watch out">
 <p>Here the author's code runs on the machine that hosts Sillage, with the permissions you give the session. The panel warns you when GitHub says the author is not a member of the repository, and names the changed files a CLI obeys or runs when it opens the folder, such as <code>CLAUDE.md</code> or <code>.claude/settings.json</code>. Read those files before you launch.</p>
 </aside>
 <h2 id="link-it-to-a-card" data-alternate="la-lier-a-une-carte">Link it to a card<a class="anchor" href="#link-it-to-a-card" aria-label="Link to this section">#</a></h2>
-<p><span class="ui-path"><span class="ui">Link to a card</span></span>, above the tabs, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and <span class="ui-path"><span class="ui">Link a pull request</span></span> does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.</p>
+<p><span class="ui-path"><span class="ui">Link to a card</span></span>, in the same place, ties the pull request to a card on the project's board or creates one. The card then shows the pull request with its state, and <span class="ui-path"><span class="ui">Link a pull request</span></span> does the same from the card. A pull request opened by a card's own session appears there by itself while Sillage follows it. If exactly one card of the project is linked, a session you launch from the pull request joins it.</p>
 <h2 id="merge-your-own" data-alternate="fusionner-les-tiennes">Merge your own<a class="anchor" href="#merge-your-own" aria-label="Link to this section">#</a></h2>
 <p>On your own pull request, <span class="ui-path"><span class="ui">Merge</span></span> asks for confirmation, then lets GitHub apply the repository's rules, method and merge queue. The button needs write access, and stays off for a draft or a conflict. When a session follows the pull request, <span class="ui-path"><span class="ui">Open session</span></span> at the top leads to it.</p>
 <h2 id="what-it-does-not-do" data-alternate="ce-qu-elle-ne-fait-pas">What it does not do<a class="anchor" href="#what-it-does-not-do" aria-label="Link to this section">#</a></h2>

@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import type { NavigateFunction } from 'react-router-dom'
 import type { ConversationDto, ConversationStatus, DecisionDto } from '@sillage/protocol'
 import { useAllConversations } from './conversations'
+import { useBenchmarks, useWaitingRuns } from './benchmarks'
 import { liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
 import { useDecisions } from './decisions'
 import { useOfferedResumes } from './restart-resume'
@@ -86,21 +87,30 @@ const NO_DECISIONS: DecisionDto[] = []
 export function useFollowedActivity(openId: string | undefined) {
   const { data: conversations } = useAllConversations()
   const { data: decisions } = useDecisions('pending')
+  const { data: benchmarks } = useBenchmarks()
+  // A run that asked something stalls its measurement: it waits on the user like any session.
+  const waitingRuns = useWaitingRuns(benchmarks)
   const cutSessions = useOfferedResumes()
   // Scheduled and benchmark runs are not followed sessions: their own pages report state.
   const attended = useMemo(() => (conversations ?? []).filter((entry) => !entry.scheduleId && !entry.benchmarkId), [conversations])
   const activity = useActivity(attended, openId)
   /** Account bookmarks across projects, archived threads included: archiving must not hide them. */
   const favorites = useMemo(() => (conversations ?? []).filter((entry) => entry.favorite), [conversations])
-  return useMemo(() => ({ ...activity, favorites, decisions: decisions ?? NO_DECISIONS, cutSessions }), [activity, favorites, decisions, cutSessions])
+  return useMemo(() => ({ ...activity, favorites, decisions: decisions ?? NO_DECISIONS, waitingRuns, cutSessions }), [activity, favorites, decisions, waitingRuns, cutSessions])
 }
 
 type FollowedActivity = ReturnType<typeof useFollowedActivity>
 
 /** Sessions of one section in list order; without a section, what is live: waiting, then working. */
 export function activitySectionIds(followed: FollowedActivity, section: ActivitySection | null): string[] {
-  // A pending decision waits on the user like a permission does, and so does a session a restart cut.
-  const awaiting = [...followed.cutSessions.map((session) => session.conversationId), ...followed.decisions.map((decision) => decision.conversationId), ...followed.awaiting.map((entry) => entry.conversation.id)]
+  // A pending decision waits on the user like a permission does, and so do a session a restart cut
+  // and a benchmark run that asked something: the order of the list, its question first.
+  const awaiting = [
+    ...followed.cutSessions.map((session) => session.conversationId),
+    ...followed.decisions.map((decision) => decision.conversationId),
+    ...followed.waitingRuns.map((entry) => entry.run.conversationId),
+    ...followed.awaiting.map((entry) => entry.conversation.id),
+  ]
   const running = followed.running.map((entry) => entry.conversation.id)
   const ids = section === 'awaiting' ? awaiting
     : section === 'running' ? running
@@ -153,6 +163,35 @@ export function openOverWall(id: string, navigate: NavigateFunction): void {
   const onWall = location.pathname === '/wall'
   const replace = onWall && new URLSearchParams(location.search).has('tile')
   void navigate(wallSessionPath(id, location), { replace, state: replace ? entryState() : onWall ? OVER_WALL : null })
+}
+
+/** The wall on screen: what it has in front, and how it brings a session there. */
+let wall: { front: string | null; show: (id: string) => void } | null = null
+const watchers = new Set<() => void>()
+const watchWall = (changed: () => void) => {
+  watchers.add(changed)
+  return () => { watchers.delete(changed) }
+}
+
+/** Told by the wall at each change of its windows; the returned function when it leaves the page. */
+export function announceWall(front: string | null, show: (id: string) => void): () => void {
+  const told = { front, show }
+  wall = told
+  for (const changed of watchers) changed()
+  return () => {
+    if (wall !== told) return
+    wall = null
+    for (const changed of watchers) changed()
+  }
+}
+
+/** The session in front of the wall, from the click that brings it there: the address comes later. Undefined without a wall on screen. */
+export const useWallFront = (): string | null | undefined => useSyncExternalStore(watchWall, () => wall?.front)
+
+/** Opens a session over the wall from the list beside it: the wall answers at once where it is on screen. */
+export function showOverWall(id: string, navigate: NavigateFunction): void {
+  if (wall) wall.show(id)
+  else openOverWall(id, navigate)
 }
 
 /** Back to the wall alone: a step back when the session was opened from there. */

@@ -1,18 +1,12 @@
 import { useMemo } from 'react'
 import type { ConversationDto, WorktreeDto } from '@sillage/protocol'
-import { lazyPage } from '../../components/LazyPage'
+import { SidePanel } from '../../components/panel/lazy'
 import type { BackgroundWork } from '../../lib/background'
 import { useSetConversationCard } from '../../lib/conversations'
 import type { usePanelLayout, usePanelPresence } from '../../lib/panel'
 import type { SubAgent } from '../../lib/subagents'
 import type { ChatStream } from '../../lib/use-chat-stream'
 import type { workflowTasksByToolCall } from '../../lib/workflows'
-
-/**
- * Lazy-loaded: the editor bundles CodeMirror, and including it initially would charge every
- * conversation opening for a panel users may never open. Fetched once the app is at rest.
- */
-const SidePanel = lazyPage(() => import('../../components/panel/SidePanel').then((m) => ({ default: m.SidePanel })), { frame: () => null, ready: true })
 
 /** The conversation's side panel, fed with this thread's workspace, history and running work. */
 export function ConversationSidePanel({

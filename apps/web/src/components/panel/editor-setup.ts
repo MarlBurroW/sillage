@@ -16,21 +16,22 @@ import { tags } from '@lezer/highlight'
 export const editorTheme = EditorView.theme({
   '&': {
     height: '100%',
-    fontSize: '0.8125rem',
-    backgroundColor: 'var(--sg-surface)',
+    // Beside a page the panel sets its own size and ground (`.files-editor`, panel.css).
+    fontSize: 'var(--editor-text, 0.8125rem)',
+    backgroundColor: 'var(--editor-ground, var(--sg-surface))',
     color: 'var(--sg-ink)',
   },
   '.cm-scroller': {
     fontFamily: 'var(--font-mono, ui-monospace, monospace)',
-    lineHeight: '1.6',
+    lineHeight: 'var(--editor-line, 1.6)',
   },
   '.cm-content': { caretColor: 'var(--sg-accent)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--sg-accent)' },
   '.cm-gutters': {
-    backgroundColor: 'var(--sg-surface)',
+    backgroundColor: 'var(--editor-ground, var(--sg-surface))',
     color: 'var(--sg-ink-faint)',
     border: 'none',
-    borderRight: '1px solid var(--sg-line)',
+    borderRight: 'var(--editor-gutter-rule, 1px solid var(--sg-line))',
   },
   '.cm-activeLine': { backgroundColor: 'var(--sg-surface-high)' },
   '.cm-activeLineGutter': {

@@ -1,29 +1,40 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ExternalLink, Plus, Rss, Search, Trash2 } from 'lucide-react'
-import { NEWS_SUGGESTIONS, type NewsPreferences } from '@sillage/protocol'
+import { ChevronLeft, ChevronRight, ExternalLink, Plus, Rss, Trash2 } from 'lucide-react'
+import type { NewsPreferences } from '@sillage/protocol'
 import { SearchField } from '../components/phone/SearchField'
-import { Banner, Button, EmptyState, Field, IconButton, PageTabs, Switch, TabStrip, cx } from '../components/ui'
-import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
-import { useNews, useNewsBrowser, usePreviewFeed, useUpdateNews } from '../lib/news'
+import { Banner, EmptyState, IconButton, PageTabs, Switch, TabStrip, cx } from '../components/ui'
+import { AddSourceDialog, MAX_NEWS_SOURCES } from '../components/settings/AddSourceDialog'
+import { DeskNews } from '../components/settings/DeskNews'
+import { HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
+import { useNews, useNewsBrowser, useUpdateNews } from '../lib/news'
 import { useUserSettings } from '../lib/user-settings'
 import { formatDate, formatDateTime } from '../lib/dates'
 import { translateError, useTranslate } from '../lib/i18n'
-import { fieldAttributes } from '../lib/field-kind'
 import { usePhoneLayout } from '../lib/viewport'
 
 export function NewsSettingsPage() {
-  const t = useTranslate()
   const phone = usePhoneLayout()
+  const prefs = useUserSettings().data?.news
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState(0)
+  const Page = phone ? PhoneNews : DeskNews
+  return (
+    <>
+      <Page onAdd={() => setAdding(true)} adding={adding} added={added} />
+      {/* Beside the page rather than in it: an address being typed outlives a tablet's screen being split. */}
+      {prefs ? <AddSourceDialog open={adding} onOpenChange={setAdding} prefs={prefs} onAdded={() => setAdded((count) => count + 1)} /> : null}
+    </>
+  )
+}
+
+function PhoneNews({ onAdd, adding, added }: { onAdd: () => void; adding: boolean; added: number }) {
+  const t = useTranslate()
   const [params] = useSearchParams()
   const section = params.get('section') === 'sources' ? 'sources' : 'articles'
   const { data: settings, error } = useUserSettings()
   const { data: news, error: newsError } = useNews()
   const update = useUpdateNews()
-  const preview = usePreviewFeed()
-  const [adding, setAdding] = useState(false)
-  const [url, setUrl] = useState('')
-  const [testedUrl, setTestedUrl] = useState('')
   const prefs = settings?.news
   const articles = useNewsBrowser(news?.articles ?? [], (article) => `${article.title} ${article.source}`, 10)
   const sources = useNewsBrowser(prefs?.sources ?? [], (source) => `${source.url} ${news?.sources.find((entry) => entry.url === source.url)?.title ?? ''}`, 6)
@@ -34,34 +45,23 @@ export function NewsSettingsPage() {
     return `?${next}`
   }
   const save = (next: NewsPreferences) => update.mutate(next)
-  const test = () => {
-    setTestedUrl(url.trim())
-    preview.mutate(url.trim())
-  }
-  // Focus goes back to the header's button by itself: the dialog restores it on close.
-  const closeForm = () => {
-    setAdding(false)
-    setUrl('')
-    preview.reset()
-  }
-  const duplicate = prefs?.sources.some((source) => source.url === url.trim())
-  const full = (prefs?.sources.length ?? 0) >= 20
-  const add = () => {
-    if (!prefs || !preview.data || url.trim() !== testedUrl || duplicate || full || update.isPending) return
-    // Keep the preview and URL on failure so a retry never requires entering the feed again.
-    update.mutate({ ...prefs, sources: [...prefs.sources, { url: testedUrl, enabled: true }] }, {
-      onSuccess: () => { sources.search(''); sources.setPage(Math.floor(prefs.sources.length / 6)); closeForm() },
-    })
-  }
+  const full = (prefs?.sources.length ?? 0) >= MAX_NEWS_SOURCES
+  const { search: searchSources, setPage: turnSources } = sources
+  // What was just added stands at the end of the list.
+  useEffect(() => {
+    if (!added || !prefs) return
+    searchSources('')
+    turnSources(Math.floor((prefs.sources.length - 1) / 6))
+  }, [added]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 roomy:gap-3">
+    <div className="flex min-w-0 flex-col gap-4">
       <SettingsHeader
         title={t('news.title')}
         description={t('news.description')}
         hint={<>{t('news.recentHint')} {t('news.rotation')}</>}
         action={prefs ? (
-          <HeaderAction icon={<Plus size={14} />} label={t('news.addSource')} disabled={adding || full} onClick={() => setAdding(true)} data-news-add />
+          <HeaderAction icon={<Plus size={14} />} label={t('news.addSource')} disabled={adding || full} onClick={onAdd} data-news-add />
         ) : null}
       />
       {/* While the dialog is open, a failed save shows inside it, next to the source being added. */}
@@ -74,15 +74,15 @@ export function NewsSettingsPage() {
         </SettingsGroup>
       ) : null}
       <PageTabs>
-        <TabStrip label={t('news.navigation')} value={section} fill="even" look={phone ? 'segments' : 'line'} items={[
+        <TabStrip label={t('news.navigation')} value={section} fill="even" look="segments" items={[
           { value: 'articles', label: t('news.recent'), to: { search: search('articles') } },
           { value: 'sources', label: t('news.sources'), to: { search: search('sources') } },
         ]} />
       </PageTabs>
       {prefs ? <>
         <section aria-label={t('news.recent')} hidden={section !== 'articles'}>
-          {!phone || news?.articles.length ? <div className="space-y-3 pb-3">
-            <SearchInput label={t('news.search.articles')} value={articles.query} onChange={articles.search} />
+          {news?.articles.length ? <div className="space-y-3 pb-3">
+            <SearchField label={t('news.search.articles')} value={articles.query} onChange={articles.search} />
             <Pages browser={articles} />
           </div> : null}
           <div data-news-articles>
@@ -103,7 +103,7 @@ export function NewsSettingsPage() {
           <div className="space-y-3 pb-3">
             <p className="text-xs text-ink-faint">{t('news.sourceCount', { count: prefs.sources.length })}</p>
             {prefs.sources.length > 0 ? <>
-              <SearchInput label={t('news.search.sources')} value={sources.query} onChange={sources.search} />
+              <SearchField label={t('news.search.sources')} value={sources.query} onChange={sources.search} />
               <Pages browser={sources} />
             </> : null}
           </div>
@@ -135,40 +135,13 @@ export function NewsSettingsPage() {
               )}
           </div>
         </section>
-        <FormDialog
-          open={adding}
-          onOpenChange={(open) => { if (open) setAdding(true); else closeForm() }}
-          title={t('news.addSource')}
-          hint={t('news.addHint')}
-          submitLabel={t(preview.isPending ? 'news.testing' : 'news.test')}
-          busy={update.isPending}
-          submitDisabled={!url.trim() || preview.isPending || duplicate || full}
-          initialFocus="field"
-          onSubmit={test}
-        >
-          <Field autoFocus label={t('news.add')} type="url" placeholder="https://example.com/feed.xml" value={url} onChange={(event) => { setUrl(event.target.value); preview.reset() }} required />
-          <div className="flex flex-wrap gap-2">
-            {NEWS_SUGGESTIONS.filter((suggestion) => !prefs.sources.some((source) => source.url === suggestion.url)).map((suggestion) => <Button key={suggestion.url} type="button" size="sm" variant="ghost" onClick={() => { setUrl(suggestion.url); preview.reset() }}><Plus size={13} />{suggestion.name}</Button>)}
-          </div>
-          {preview.error ? <Banner tone="critical">{preview.error.message}</Banner> : null}
-          {update.error ? <Banner tone="critical">{update.error.message}</Banner> : null}
-          {duplicate ? <p className="text-xs text-ink-muted">{t('news.duplicate')}</p> : null}
-          {preview.data && testedUrl === url.trim() ? <div className="border-t border-line pt-3" data-news-preview>
-            <p className="text-sm font-medium">{preview.data.title}</p>
-            <ul className="my-2 space-y-1 text-xs text-ink-muted">{preview.data.articles.slice(0, 3).map((article) => <li key={article.url}>{article.title}</li>)}</ul>
-            {!preview.data.articles.length ? <p className="my-2 text-xs text-ink-muted">{t('news.emptyFeed')}</p> : null}
-            <Button type="button" size="sm" disabled={update.isPending || duplicate || full} onClick={add}>{t('news.addSource')}</Button>
-          </div> : null}
-        </FormDialog>
       </> : null}
     </div>
   )
 }
 
 function Nothing({ children }: { children: string }) {
-  const phone = usePhoneLayout()
-  if (phone) return <EmptyState icon={<Rss />} title={children} />
-  return <p className="text-sm text-ink-muted">{children}</p>
+  return <EmptyState icon={<Rss />} title={children} />
 }
 
 function Pages({ browser }: { browser: { page: number; pages: number; count: number; setPage: (page: number) => void } }) {
@@ -179,15 +152,5 @@ function Pages({ browser }: { browser: { page: number; pages: number; count: num
       <IconButton size="sm" label={t('news.previous')} disabled={browser.page === 0} onClick={() => browser.setPage(browser.page - 1)}><ChevronLeft size={16} /></IconButton>
       <IconButton size="sm" label={t('news.nextPage')} disabled={browser.page === browser.pages - 1} onClick={() => browser.setPage(browser.page + 1)}><ChevronRight size={16} /></IconButton>
     </div> : null}
-  </div>
-}
-
-function SearchInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const phone = usePhoneLayout()
-  if (phone) return <SearchField label={label} value={value} onChange={onChange} />
-  return <div className="flex h-11 items-center gap-2 rounded-md border border-line bg-sunken px-3 focus-within:border-accent">
-    <Search size={15} className="shrink-0 text-ink-faint" />
-    <input {...fieldAttributes('search')} type="search" aria-label={label} placeholder={label} value={value} onChange={(event) => onChange(event.target.value)}
-      className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint" />
   </div>
 }

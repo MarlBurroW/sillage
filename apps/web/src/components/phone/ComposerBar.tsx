@@ -1,6 +1,7 @@
 import { ArrowUp, AudioLines, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { lessMotion } from '../../lib/less-motion'
 import { keepTyping } from '../../lib/viewport'
 import { TooltipButton } from '../ui/Tooltip'
 
@@ -116,7 +117,7 @@ export function useFormGlide(frame: RefObject<HTMLElement | null>, form: string 
     const node = frame.current
     const last = shown.current
     shown.current = form
-    if (!node || !form || !last || last === form || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!node || !form || !last || last === form || lessMotion()) return
     for (const animation of running.current) animation.cancel()
     const moved = [...node.querySelectorAll<HTMLElement>(MOVED)]
     const measure = () => {

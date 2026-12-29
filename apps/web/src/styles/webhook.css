@@ -1,0 +1,104 @@
+@reference './index.css';
+
+/*
+ * The page of an automation a webhook starts: one part of its settings, the bench beside it, and
+ * the calls that came. What a scheduled one has is in automations.css.
+ */
+
+/* 1. Two sides of one page. Where they do not both fit, the bench has its own tab. */
+.hook-page { display: flex; flex: 1; min-height: 0; container: hook-page / inline-size; }
+.hook-work { display: grid; flex: 1; grid-template: 100% / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.hook-work > .desk-body { min-height: 0; }
+.hook-work > [hidden], .hook-part[hidden] { display: none; }
+.hook-work[data-view='configuration'] > .hook-bench { display: none; }
+@container hook-page (width >= 57rem) {
+  .hook-work[data-view='configuration'] { grid-template-columns: minmax(0, 1fr) clamp(380px, 36%, 560px); }
+  .hook-work[data-view='configuration'] > .hook-bench { display: flex; border-left: 1px solid var(--sg-line); }
+}
+
+/* 2. The settings */
+.hook-value { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.25rem; }
+.hook-editor { border-color: var(--sg-line-strong); border-radius: 10px; }
+.hook-rules { container-type: inline-size; }
+.hook-rule { display: grid; grid-template-columns: minmax(0, 1.5fr) 9.5rem minmax(0, 1fr) minmax(0, 0.8fr) var(--sg-control-low); align-items: center; gap: 8px; min-height: 3.5rem; padding: 4px 13px 4px 19px; }
+.hook-rule + .hook-rule { border-top: 1px solid var(--sg-line); }
+.hook-rule-path { grid-column: 1; }
+.hook-rule-op { grid-column: 2; }
+.hook-rule-value { grid-column: 3; }
+.hook-rule-says { display: flex; grid-column: 4; align-items: center; gap: 6px; min-width: 0; padding-left: 4px; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.hook-rule-out { grid-column: 5; }
+/* The list under a path is offered as one types: its arrow would cover the end of a long one. */
+.hook-rule-path input::-webkit-calendar-picker-indicator { display: none !important; }
+@container (width < 40rem) {
+  .hook-rule { grid-template-columns: minmax(0, 1fr) 8rem minmax(0, 1fr) var(--sg-control-low); padding-block: 10px; }
+  .hook-rule-out { grid-column: 4; }
+  .hook-rule-says { grid-area: 2 / 1 / 3 / -1; }
+}
+@container (width < 32.5rem) {
+  .hook-rule { grid-template-columns: minmax(0, 1fr) 8rem var(--sg-control-low); padding-block: 12px; }
+  .hook-rule-out { grid-area: 1 / 3; }
+  .hook-rule-value { grid-area: 2 / 1; }
+  .hook-rule-says { grid-area: 2 / 2 / 3 / 4; }
+  .hook-rule:not(:has(> .hook-rule-value)) > .hook-rule-says { grid-column-start: 1; }
+}
+
+/* 3. The bench: its head keeps the room of the scroll bar under it, so that both end at one line. */
+.hook-bench { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sg-canvas); }
+.hook-bench-head { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 2.75rem; padding: 0 12px 0 20px; overflow: hidden; scrollbar-gutter: stable; }
+.hook-bench-head > h2 { font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); white-space: nowrap; }
+.hook-bench-body { display: flex; flex: 1; flex-direction: column; gap: 16px; min-height: 0; padding: 4px 12px 24px 20px; overflow-y: auto; scrollbar-gutter: stable; }
+.hook-bench-body > * { flex-shrink: 0; min-width: 0; }
+.hook-work[data-view='test'] > .hook-bench > :is(.hook-bench-head, .hook-bench-body) { width: 100%; padding-inline: max(24px, (100% - 896px) / 2); scrollbar-gutter: stable both-edges; }
+.hook-work[data-view='test'] > .hook-bench > .hook-bench-head { margin-top: 12px; }
+.hook-bench-head > [data-ghost='low']:last-child { margin-right: -8px; }
+.hook-command > pre { max-height: 14rem; overflow-y: auto; }
+.hook-verdict { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border: 1px solid var(--sg-line); border-radius: 12px; background: var(--sg-surface); font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); overflow-wrap: anywhere; }
+.hook-verdict > svg { flex-shrink: 0; margin-top: 2px; }
+.hook-verdict > button { margin-block: -4px; }
+.hook-verdict[data-outcome='launch'] { border-color: color-mix(in srgb, var(--sg-positive) 45%, var(--sg-line)); color: var(--sg-ink); }
+.hook-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hook-label { margin: 8px 0 0; font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-ink); }
+.hook-cap { display: flex; align-items: center; gap: 12px; min-height: 1.25rem; margin: 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.hook-cap > span { flex: 1; min-width: 0; }
+.hook-cap > svg { flex-shrink: 0; }
+.hook-link { position: relative; flex-shrink: 0; height: 1.25rem; border-radius: 4px; font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--sg-ink-soft); }
+.hook-link::after { position: absolute; inset: calc((1.25rem - var(--sg-control-low)) / 2) -8px; content: ''; }
+.hook-link { @variant hover { color: var(--sg-ink); text-decoration: underline; text-underline-offset: 3px; } }
+.hook-out { margin: 0; padding: 11px 15px; border: 1px solid var(--sg-line); border-radius: 12px; background: var(--sg-sunken); font-size: 0.875rem; line-height: 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--sg-ink); }
+.hook-out[data-code] { font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.125rem; }
+/* What the call brings, against what the prompt says every time. */
+.hook-out mark { padding: 0 2px; border-radius: 4px; background: color-mix(in oklch, var(--sg-accent-wash) 75%, transparent); color: inherit; box-decoration-break: clone; }
+.hook-out mark[data-filled='missing'] { background: color-mix(in oklch, var(--sg-caution) 18%, transparent); }
+.hook-tree { overflow: hidden; border: 1px solid var(--sg-line); border-radius: 12px; background: var(--sg-surface); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1rem; }
+.hook-leaf { position: relative; display: flex; align-items: center; min-height: var(--sg-control); padding: 0 12px 0 10px; }
+.hook-tree li + li > .hook-leaf, .hook-tree ul > li:first-child > .hook-leaf { border-top: 1px solid var(--sg-line); }
+.hook-leaf { @variant hover { background: color-mix(in oklch, var(--sg-surface-high) 55%, transparent); } }
+.hook-leaf-words { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 12px; min-width: 0; height: 100%; min-height: calc(var(--sg-control) - 1px); text-align: left; color: var(--sg-ink); }
+.hook-leaf-words:focus-visible { outline: none; }
+.hook-leaf:has(> .hook-leaf-words:focus-visible) { outline: 2px solid var(--sg-accent); outline-offset: -2px; border-radius: 6px; }
+.hook-leaf-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.hook-leaf-fold { flex-shrink: 0; width: 12px; color: var(--sg-ink-faint); }
+.hook-leaf-value { color: var(--sg-ink-faint); }
+.hook-leaf-keys { position: absolute; right: 6px; display: flex; gap: 4px; border-radius: 6px; background: var(--sg-surface-high); opacity: 0; transition: opacity var(--sg-t-touch) ease-out; }
+.hook-leaf:is(:hover, :focus-within) > .hook-leaf-keys { opacity: 1; }
+@media (pointer: coarse) { .hook-leaf-keys { position: static; background: none; opacity: 1; } }
+
+/* 4. The calls that came */
+.hook-dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in oklch, var(--sg-ink) 20%, transparent); }
+.hook-dot[data-tone='positive'] { background: var(--sg-positive); }
+.hook-dot[data-tone='accent'] { background: var(--sg-accent); }
+.hook-dot[data-tone='caution'] { background: var(--sg-caution); }
+.hook-dot[data-tone='critical'] { background: var(--sg-critical); }
+.hook-outcome { font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+.hook-outcome > span { color: var(--sg-ink-soft); }
+.hook-outcome[data-tone='critical'] > span { color: var(--sg-critical-text); }
+.hook-call { font-size: 0.875rem; line-height: 1.25rem; color: var(--sg-ink); }
+/* As wide as the key it stands for, whose glyph ends the line rather than its box. */
+.hook-no-key { flex-shrink: 0; width: var(--sg-control-low); margin-right: calc((1rem - var(--sg-control-low)) / 2); }
+.hook-end { margin: 12px 20px 0; font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
+
+@media (forced-colors: active) {
+  .hook-dot { background: CanvasText; forced-color-adjust: none; }
+  .hook-dot:is([data-tone='critical'], [data-tone='caution']) { background: Mark; }
+  .hook-out mark { background: Mark; color: MarkText; }
+}

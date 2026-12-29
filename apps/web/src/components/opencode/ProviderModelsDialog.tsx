@@ -1,11 +1,13 @@
-import { foldForMatch, type OpencodeProviderModelsDto } from '@sillage/protocol'
+import type { OpencodeProviderModelsDto } from '@sillage/protocol'
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ApiRequestError } from '../../lib/api'
 import { useTranslate } from '../../lib/i18n'
 import { useSetOpencodeShownModels } from '../../lib/opencode-providers'
 import { fieldAttributes } from '../../lib/field-kind'
-import { Banner, Segmented } from '../ui'
+import { usePhoneLayout } from '../../lib/viewport'
+import { hasWords, typedWords } from '../../lib/typed-words'
+import { Banner, CheckBox, Input, Segmented } from '../ui'
 import { FormDialog } from '../settings/SettingsKit'
 
 /**
@@ -26,10 +28,9 @@ export function ProviderModelsDialog({ provider, onClose }: { provider: Opencode
   const prefix = `${provider.id}/`
 
   const visible = useMemo(() => {
-    const terms = foldForMatch(query).trim().split(/\s+/).filter(Boolean)
+    const words = typedWords(query)
     return provider.models.filter((model) =>
-      (!onlyChecked || onlyChecked.has(model.value))
-      && (terms.length === 0 || terms.every((term) => foldForMatch(`${model.name} ${model.value}`).includes(term))))
+      (!onlyChecked || onlyChecked.has(model.value)) && hasWords(words, model.name, model.value))
   }, [provider.models, query, onlyChecked])
 
   const toggle = (values: string[], checked: boolean) => setChosen((current) => {
@@ -45,6 +46,22 @@ export function ProviderModelsDialog({ provider, onClose }: { provider: Opencode
   const shownChecked = visibleValues.filter((value) => chosen.has(value)).length
   const all = chosen.size === provider.models.length
   const error = save.error instanceof ApiRequestError ? save.error.message : null
+  const phone = usePhoneLayout()
+  const rowsShown = narrowed
+    ? t(visible.length === 1 ? 'opencodeProviders.models.found.one' : 'opencodeProviders.models.found.other', { count: visible.length })
+    : t('opencodeProviders.models.everyModel')
+  const view = (
+    <Segmented<'all' | 'checked'>
+      label={t('opencodeProviders.models.view')}
+      low={!phone}
+      value={onlyChecked ? 'checked' : 'all'}
+      onChange={(next) => setOnlyChecked(next === 'checked' ? new Set(chosen) : null)}
+      options={[
+        { value: 'all', label: t('opencodeProviders.models.view.all', { count: provider.models.length }), text: t('opencodeProviders.models.view.all', { count: provider.models.length }) },
+        { value: 'checked', label: t('opencodeProviders.models.view.checked', { count: chosen.size }), text: t('opencodeProviders.models.view.checked', { count: chosen.size }) },
+      ]}
+    />
+  )
 
   return (
     <FormDialog
@@ -60,6 +77,33 @@ export function ProviderModelsDialog({ provider, onClose }: { provider: Opencode
         { onSuccess: onClose },
       )}
     >
+      {!phone ? <>
+        <div className="desk-models-head">
+          {/* Enter would save the window while a search is being typed. */}
+          <Input kind="search" icon={<Search size={16} />} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }}
+            aria-label={t('opencodeProviders.models.search')} placeholder={t('opencodeProviders.models.search')} className="w-full" autoFocus />
+          <div className="flex items-center gap-2">
+            {/* One box for all the rows shown: a search narrows what it checks. */}
+            <CheckBox className="min-w-0 flex-1" disabled={visible.length === 0} checked={visible.length > 0 && shownChecked === visible.length ? true : shownChecked > 0 ? 'mixed' : false} onChange={(on) => toggle(visibleValues, on)}>{rowsShown}</CheckBox>
+            {view}
+          </div>
+        </div>
+        {/* A steady height: the search field must not move as the list shrinks. */}
+        <ul className="desk-models">
+          {visible.length === 0 ? <li className="desk-models-none">{t('opencodeProviders.models.none')}</li> : visible.map((model) => {
+            const id = model.value.startsWith(prefix) ? model.value.slice(prefix.length) : model.value
+            return (
+              <li key={model.value}>
+                <CheckBox checked={chosen.has(model.value)} onChange={(on) => toggle([model.value], on)}>
+                  <span className="block truncate">{model.name}</span>
+                  {/* The ID tells apart models that share a name. */}
+                  {id !== model.name ? <span className="block truncate font-mono text-xs text-ink-faint">{id}</span> : null}
+                </CheckBox>
+              </li>
+            )
+          })}
+        </ul>
+      </> : <>
       {/* Stays in view while the list scrolls under it. */}
       <div className="sticky -top-4 z-10 -mx-5 -mt-4 flex flex-col gap-2 border-b border-line bg-surface px-5 pt-4 pb-3">
         <div className="flex items-center gap-2 rounded-lg border border-line bg-sunken px-3 focus-within:border-accent">
@@ -86,21 +130,9 @@ export function ProviderModelsDialog({ provider, onClose }: { provider: Opencode
               checked={visible.length > 0 && shownChecked === visible.length}
               onChange={(event) => toggle(visibleValues, event.target.checked)}
             />
-            <span className="truncate">
-              {narrowed
-                ? t(visible.length === 1 ? 'opencodeProviders.models.found.one' : 'opencodeProviders.models.found.other', { count: visible.length })
-                : t('opencodeProviders.models.everyModel')}
-            </span>
+            <span className="truncate">{rowsShown}</span>
           </label>
-          <Segmented<'all' | 'checked'>
-            label={t('opencodeProviders.models.view')}
-            value={onlyChecked ? 'checked' : 'all'}
-            onChange={(view) => setOnlyChecked(view === 'checked' ? new Set(chosen) : null)}
-            options={[
-              { value: 'all', label: t('opencodeProviders.models.view.all', { count: provider.models.length }), text: t('opencodeProviders.models.view.all', { count: provider.models.length }) },
-              { value: 'checked', label: t('opencodeProviders.models.view.checked', { count: chosen.size }), text: t('opencodeProviders.models.view.checked', { count: chosen.size }) },
-            ]}
-          />
+          {view}
         </div>
       </div>
 
@@ -124,6 +156,7 @@ export function ProviderModelsDialog({ provider, onClose }: { provider: Opencode
           )
         })}
       </ul>
+      </>}
 
       {chosen.size === 0 ? <p className="text-xs text-caution">{t('opencodeProviders.models.noneChecked', { provider: provider.name })}</p> : null}
       {error ? <Banner>{error}</Banner> : null}

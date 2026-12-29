@@ -39,6 +39,8 @@ export interface StatusPiece<P = StatusPlace> {
 export interface PieceContext {
   /** Phones: bars fold into rings and labels shorten, to keep one line. */
   compact: boolean
+  /** The phone layout, held sideways too: units stay abbreviated even where bars do not fold. */
+  phone?: boolean
   /** Written to from an on-screen keyboard, whose Return key only adds lines. */
   touch?: boolean
   t: (key: MessageKey, params?: MessageParams) => string
@@ -64,15 +66,15 @@ function toneOf(ratio: number): Tone {
  * `fill` defaults to `ratio`; they differ only on a context gauge with a compaction threshold,
  * where the bar keeps the window and `mark` places the threshold on it.
  */
-function StatusBarGauge({ ratio, fill = ratio, mark = null, width = 'w-12' }: { ratio: number; fill?: number; mark?: number | null; width?: string }) {
+function StatusBarGauge({ ratio, fill = ratio, mark = null, width = 'w-12 roomy:w-10' }: { ratio: number; fill?: number; mark?: number | null; width?: string }) {
   return (
-    <span aria-hidden className={cx('relative inline-block h-1.5 shrink-0', width)}>
-      <span className="absolute inset-0 overflow-hidden rounded-full bg-surface-high">
+    <span aria-hidden className={cx('relative inline-block h-1.5 shrink-0 roomy:h-1', width)}>
+      <span className="desk-gauge absolute inset-0 overflow-hidden rounded-full bg-surface-high">
         {/* Room past the threshold is never reached: drawn fainter than the rest of the track. */}
         {mark === null ? null : <span className="absolute inset-y-0 right-0 bg-canvas/60" style={{ left: `${mark * 100}%` }} />}
-        <span className={cx('relative block h-full rounded-full', TONE_BG[toneOf(ratio)])} style={{ width: `${Math.round(Math.min(Math.max(fill, 0), 1) * 100)}%` }} />
+        <span data-fill="" className={cx('relative block h-full rounded-full', TONE_BG[toneOf(ratio)])} style={{ width: `${Math.round(Math.min(Math.max(fill, 0), 1) * 100)}%` }} />
       </span>
-      {mark === null ? null : <span className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-ink-soft" style={{ left: `${mark * 100}%` }} />}
+      {mark === null ? null : <span data-mark="" className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-ink-soft" style={{ left: `${mark * 100}%` }} />}
     </span>
   )
 }
@@ -132,13 +134,13 @@ function quotaPiece(window: UsageWindow & { utilization: number }, item: StatusI
 /** The pieces an item shows for this session at this moment; none when it has nothing to say. */
 export function statusPieces(item: StatusItem, data: StatusData, context: PieceContext): StatusPiece[] {
   if (!item.on) return []
-  const { compact, touch, t, locale } = context
+  const { compact, phone, touch, t, locale } = context
 
   switch (item.key) {
     case 'cli': {
       const warm = data.warm === true
       const state = t(warm ? 'composer.status.warm.label' : 'composer.status.cold.label')
-      const icon = warm ? <Flame size={11} /> : <Snowflake size={11} />
+      const icon = warm ? <Flame size={11} className="roomy:size-3" /> : <Snowflake size={11} className="roomy:size-3" />
       return [{
         id: 'cli',
         node: (
@@ -178,10 +180,11 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
       // Cache dominates real usage: leaving it out would show hundreds instead of a million.
       const total = input + output + cacheWrite + cacheRead
       if (total === 0) return []
-      const text = t('usage.tokens.total', { count: formatTokens(total) })
+      const text = t(phone ? 'usage.tokens.total' : 'usage.tokens.full', { count: formatTokens(total) })
       return [{
         id: 'tokens',
-        node: <span className="tabular-nums">{text}</span>,
+        // Room for its next figure: the pieces before it stand still when a turn adds a digit.
+        node: <span className="tabular-nums roomy:min-w-[4.75rem] roomy:text-right">{text}</span>,
         name: t('statusBar.item.tokens.name'),
         value: <span className="tabular-nums">{text}</span>,
         detail: t('usage.tokens.breakdown', { input: formatTokens(input), output: formatTokens(output), cacheWrite: formatTokens(cacheWrite), cacheRead: formatTokens(cacheRead) }),
@@ -195,7 +198,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
         id: 'lastTurn',
         node: <span className="tabular-nums">{compact ? count : t('statusBar.lastTurn.short', { count })}</span>,
         name: t('statusBar.item.lastTurn.name'),
-        value: <span className="tabular-nums">{t('usage.tokens.total', { count })}</span>,
+        value: <span className="tabular-nums">{t(phone ? 'usage.tokens.total' : 'usage.tokens.full', { count })}</span>,
         detail: t('statusBar.lastTurn.detail'),
       }]
     }
@@ -223,7 +226,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
         node: (
           <span className="flex items-center gap-1 text-ink-soft">
             <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent" />
-            <Bot size={11} />
+            <Bot size={11} className="roomy:size-3" />
             {compact ? agents + tasks : parts.join(' · ')}
           </span>
         ),
@@ -238,7 +241,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
       const clock = <TurnClock startedAt={data.turnStartedAt} />
       return [{
         id: 'clock',
-        node: <span className="flex items-center gap-1 tabular-nums"><Timer size={11} />{clock}</span>,
+        node: <span className="flex items-center gap-1 tabular-nums"><Timer size={11} className="roomy:size-3" />{clock}</span>,
         name: t('statusBar.item.clock.name'),
         value: <span className="tabular-nums">{clock}</span>,
         detail: t('statusBar.clock.detail'),
@@ -259,7 +262,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
       if (!data.cliVersion) return []
       return [{
         id: 'version',
-        node: <span className="flex items-center gap-1 font-mono">{data.versionGap ? <TriangleAlert size={11} className="text-caution" /> : null}{data.cliVersion}</span>,
+        node: <span className="flex items-center gap-1 font-mono">{data.versionGap ? <TriangleAlert size={11} className="text-caution roomy:size-3" /> : null}{data.cliVersion}</span>,
         name: t('statusBar.item.version.name'),
         value: <span className="font-mono">{data.cliVersion}</span>,
         detail: data.versionGap ?? t('statusBar.version.detail'),
@@ -278,7 +281,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
         id: 'worktree',
         node: (
           <span className={cx('flex items-center gap-1', WORKTREE_STATE_TEXT[shown])}>
-            <WorktreeStateIcon state={shown} size={11} />
+            <WorktreeStateIcon state={shown} size={11} className="roomy:size-3" />
             {compact ? (tree.state === 'unmerged' && tree.ahead > 0 ? tree.ahead : null) : summary}
           </span>
         ),
@@ -293,7 +296,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
       const text = plural(data.files, 'statusBar.files.one', 'statusBar.files.many', t)
       return [{
         id: 'files',
-        node: <span className="flex items-center gap-1 tabular-nums"><FilePen size={11} />{compact ? data.files : text}</span>,
+        node: <span className="flex items-center gap-1 tabular-nums"><FilePen size={11} className="roomy:size-3" />{compact ? data.files : text}</span>,
         name: t('statusBar.item.files.name'),
         value: text,
         detail: t('statusBar.files.detail'),
@@ -307,7 +310,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
         id: 'tools',
         node: (
           <span className="flex items-center gap-1 tabular-nums">
-            <Wrench size={11} />{compact ? calls : t('statusBar.tools.calls', { count: calls })}
+            <Wrench size={11} className="roomy:size-3" />{compact ? calls : t('statusBar.tools.calls', { count: calls })}
             {errors > 0 ? <span className="text-critical">· {errors}</span> : null}
           </span>
         ),
@@ -321,7 +324,7 @@ export function statusPieces(item: StatusItem, data: StatusData, context: PieceC
       const ports = data.previews.map((preview) => `:${preview.port}`).join(' ')
       return [{
         id: 'previews',
-        node: <span className="flex items-center gap-1 tabular-nums"><Globe size={11} />{ports}</span>,
+        node: <span className="flex items-center gap-1 tabular-nums"><Globe size={11} className="roomy:size-3" />{ports}</span>,
         name: t('statusBar.item.previews.name'),
         value: ports,
         detail: [t('statusBar.previews.detail'), ...data.previews.map((preview) => `:${preview.port}${preview.title ? ` · ${preview.title}` : ''}`)].join('\n'),

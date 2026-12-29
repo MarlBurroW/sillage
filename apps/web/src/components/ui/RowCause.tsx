@@ -17,10 +17,10 @@ const ICONS = {
  * It is read with the page, silently: a list of ten that failed would else say ten alerts over one
  * another as it opens. `live` is for the one that comes while somebody waits for it.
  */
-export function RowCause({ tone = 'caution', id, live = false, action, command, output, children }: {
+export function RowCause({ tone = 'caution', icon, live = false, action, command, output, children }: {
   tone?: keyof typeof ICONS
-  /** For the `aria-describedby` of what it explains. */
-  id?: string
+  /** Another mark than that of its tone, for a line that is no warning: an hourglass, what is under way. */
+  icon?: ReactNode
   /** Said aloud as soon as it is there: the answer to what was just pressed on this line. */
   live?: boolean
   /** One `Button size="low" variant="secondary"`. */
@@ -32,8 +32,8 @@ export function RowCause({ tone = 'caution', id, live = false, action, command, 
   return (
     <>
       <div className="desk-cause">
-        {ICONS[tone]}
-        <span id={id} role={live ? tone === 'critical' ? 'alert' : 'status' : undefined} data-selectable="" className="desk-cause-words">{children}</span>
+        {icon ?? ICONS[tone]}
+        <span role={live ? tone === 'critical' ? 'alert' : 'status' : undefined} data-selectable="" className="desk-cause-words">{children}</span>
         {action}
       </div>
       {command ? <CodeBlock code={command.code} label={command.label} /> : null}

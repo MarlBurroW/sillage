@@ -13,31 +13,33 @@ Un projet relie un dossier de l’hôte à tout ce que Sillage garde autour : co
 ## Créer un projet
 
 1. Clique sur **Ajouter au rail** (le plus sous les marques de projets du rail), puis sur **Nouveau projet**. Dans la palette, la commande s’appelle **Ajouter un projet**.
-2. Sous **Origine du workspace**, choisis d’où vient le dossier :
+2. Choisis d’où vient le dossier :
    - **Nouveau dossier** crée un dossier vide.
    - **Dossier existant** pointe vers un dossier déjà présent sur l’hôte.
    - **Cloner un dépôt** récupère un dépôt distant, puis crée le projet dessus.
    - **Projet d’essai** écrit un petit dépôt avec des tests qui échouent exprès, pour essayer un agent sans risque.
-3. Remplis le formulaire, puis clique sur le bouton en bas (**Créer le projet** pour un dossier). Sillage ouvre une nouvelle conversation dans le projet ; après un clonage, **Ouvrir le projet** t’y emmène.
+3. Réponds à la seule question posée (un nom, un dossier ou un dépôt), puis clique sur le bouton du champ (**Créer le projet** pour un dossier). Sillage ouvre la première conversation du projet. Sur téléphone, le formulaire est sur une page, avec le bouton en bas ; après un clonage, **Ouvrir le projet** t’y emmène.
 
-Dans l’application Desktop, **Parcourir** ouvre le sélecteur de dossiers du système. Choisis le dossier parent pour un nouveau projet ou un clonage, et le dossier du projet lui-même pour un projet existant. Tu peux aussi saisir le chemin. Si tu annules, le champ garde sa valeur. Dans un navigateur, y compris à distance sur Desktop, tu parcours les dossiers de la machine hôte avec Sillage.
+Pour choisir un dossier ailleurs que là où Sillage le propose, clique sur le chemin affiché, ou sur **Parcourir** pour un dossier existant. Dans l’application Desktop, c’est le sélecteur de dossiers du système qui s’ouvre. Dans un navigateur, y compris à distance sur Desktop, tu parcours les dossiers de la machine hôte, ou tu saisis un chemin. Si tu annules, rien ne change.
 
 ### Nouveau dossier
 
-Donne le **Nom**. Le **Nom du dossier** le suit tant que tu ne le modifies pas, et se place dans le **Dossier des projets**, que Sillage retient pour le projet suivant. La première fois, il propose `projects` dans ton dossier personnel, et crée ce dossier s’il n’existe pas encore. **Dossier qui sera créé** montre le chemin final.
+Donne le **Nom du projet**. Dessous, le chemin final s’écrit au fur et à mesure : le **Dossier des projets**, que Sillage retient pour le projet suivant, puis le **Nom du dossier**, qui suit le nom tant que tu ne le modifies pas. La première fois, Sillage propose `projects` dans ton dossier personnel ; un dossier des projets qui n’existe pas encore est créé avec le projet. Si un dossier non vide porte déjà ce nom, Sillage le dit et propose de l’ajouter tel quel, ou d’ouvrir le projet qu’il est déjà.
 
 > [!WARNING]
 > Si le dossier des projets est lui-même un projet, ou porte le nom du nouveau dossier, Sillage prévient que le dossier serait imbriqué dedans (**Ajouter ce dossier tel quel** enregistre le dossier tel quel).
 
 ### Dossier existant
 
-Saisis le **Dossier principal** absolu, ou parcours l’arborescence. Rien n’est créé ni modifié dans le dossier.
+Tape le début du **Dossier principal** : les dossiers qui correspondent s’affichent sous le champ. <kbd>↓</kbd> entre dans la liste, <kbd>→</kbd> ouvre un dossier, <kbd>←</kbd> remonte, <kbd>Entrée</kbd> choisit ; un double-clic ouvre aussi un dossier. La liste repère les dépôts Git et les dossiers qui sont déjà un projet. Rien n’est créé ni modifié dans le dossier.
 
 ### Cloner un dépôt
 
-Colle l’adresse du dépôt, ou choisis-en un dans ton compte GitHub quand un accès Git à GitHub est enregistré. Sillage propose le nom et le dossier à partir de l’adresse. Une barre de progression suit le clonage. Les dépôts privés demandent un accès Git enregistré : vois [secrets et accès Git](secrets-and-git.md).
+Colle l’adresse du dépôt, ou choisis-en un dans ton compte GitHub quand un accès Git à GitHub est enregistré. Sillage propose le nom et le dossier à partir de l’adresse. L’avancement du clonage s’affiche dans le champ, puis la première conversation s’ouvre d’elle-même. Les dépôts privés demandent un accès Git enregistré : vois [secrets et accès Git](secrets-and-git.md).
 
-### Options des formulaires
+### Autres choix
+
+Ils tiennent sous le champ (sous le formulaire, sur téléphone) :
 
 - **Dossiers liés** : rattache d’autres dossiers dès le départ (voir plus bas).
 - **Visibilité** (Server seulement) : **Privé** ou **Partagé**.
@@ -49,7 +51,7 @@ Le rail montre les projets que tu y gardes. **Ajouter au rail** liste les autres
 
 ## Réglages du projet
 
-Ouvre **Réglages du projet** depuis la marque du projet dans sa colonne, ou depuis la vue **Réglages**. La page a une section par sujet : **Général**, **Agents**, **Consignes**, **Mémoire**, **Skills**, **MCP**, **Navigateurs** et **Worktrees** (seulement pour un dépôt Git). Si `origin` pointe vers GitHub, **Pull requests** permet de régler le [suivi des PR](pull-requests.md). L’adresse `/p/:project?section=<nom>` ouvre directement une section.
+Ouvre **Réglages du projet** depuis la marque du projet dans sa colonne, ou depuis la vue **Réglages**. La page a une section par sujet : **Général**, **Agents**, **Consignes**, **Mémoire**, **Skills**, **MCP** et **Navigateurs**. Pour un dépôt Git, les [worktrees](worktrees.md) ont leur propre page sur ordinateur et une section ici sur téléphone. Si `origin` pointe vers GitHub, **Pull requests** permet de régler le [suivi des PR](pull-requests.md). L’adresse `/p/:project?section=<nom>` ouvre directement une section.
 
 Le propriétaire les voit toutes et les modifie. Un membre d’un projet partagé les lit sans rien changer, et ne voit pas **Agents** ; **Général** affiche le nom du propriétaire et le dossier.
 
@@ -71,8 +73,8 @@ Sous **Image du projet**, clique sur **Choisir une image** (PNG, JPEG, GIF, WebP
 
 **Dossiers liés** liste des dossiers en plus, comme une expérience à côté du dépôt.
 
-1. Dans **Général**, clique sur le bouton **Dossiers liés**.
-2. Clique sur **Lier un dossier** et choisis un dossier de l’hôte.
+1. Dans **Général**, clique sur le champ **Dossiers liés**. Sur un téléphone, touche ensuite **Lier un dossier**.
+2. Choisis un dossier de l’hôte.
 3. Pour en retirer un, clique sur le bouton de déliaison à côté de son chemin.
 
 Les dossiers liés apparaissent dans le panneau Fichiers de chaque session du projet, sur tous tes appareils, et le sélecteur de dossier les range sous **Dossiers du projet**. Le dossier de travail de l’agent ne change pas. Un agent qui travaille pour le propriétaire du projet peut aussi lier un dossier qu’il a créé. Les membres voient la liste sans pouvoir la modifier.

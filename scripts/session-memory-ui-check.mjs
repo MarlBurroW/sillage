@@ -49,13 +49,13 @@ try {
   page.setDefaultTimeout(15_000)
   const settings = await api('PATCH', '/api/me/settings', { whatsNew: { lastSeenVersion: null, showAfterUpdate: false }, onboarding: { completedAt: Date.now() } })
   assert.ok(settings)
-  const each = page.getByLabel(t('sessions.memory.each'))
-  const total = page.getByLabel(t('sessions.memory.total'))
+  const each = page.getByRole('spinbutton', { name: t('sessions.limits.each'), exact: true })
+  const total = page.getByRole('spinbutton', { name: t('sessions.limits.all'), exact: true })
   const { sessionMemoryDefaults: defaults, sessionMemoryGb, totalMemoryGb } = await api('GET', '/api/settings')
   assert.deepEqual([sessionMemoryGb, totalMemoryGb], [null, null])
 
   await page.goto('/settings/sessions')
-  await page.getByLabel(t('sessions.limit.label')).waitFor()
+  await page.getByRole('spinbutton', { name: t('sessions.limits.live'), exact: true }).waitFor()
   if (!defaults) {
     assert.equal(await each.count(), 0, 'limits offered where sessions share the memory of the server')
     console.log('No user systemd: sessions share the memory of the server, limits not offered.')
@@ -69,8 +69,8 @@ try {
     await shot('settings-crossed')
     await each.fill('1')
     await total.fill('3')
-    await page.getByRole('region', { name: t('sessions.memory.title') }).getByRole('button', { name: t('common.save') }).click()
-    await page.getByText(t('settings.saved')).waitFor()
+    await page.getByRole('region', { name: t('sessions.limits.title') }).getByRole('button', { name: t('common.save') }).click()
+    await page.getByText(t('desk.save.saved'), { exact: true }).waitFor()
     await shot('settings')
     const saved = await api('GET', '/api/settings')
     assert.deepEqual([saved.sessionMemoryGb, saved.totalMemoryGb], [1, 3])
@@ -136,7 +136,8 @@ try {
 
     await page.goto('/resources')
     await page.getByRole('heading', { name: t('resources.envelope.sessions') }).waitFor()
-    await page.getByText(t('resources.envelope.each', { limit: '1,0 Go' })).waitFor()
+    // A limit, on a computer: a whole number needs no decimal.
+    await page.getByText(t('resources.envelope.each', { limit: '1 Go' })).waitFor()
     await shot('resources')
     await page.getByRole('link', { name: t('resources.envelope.change') }).click()
     await page.waitForURL(/\/settings\/sessions$/)

@@ -1,5 +1,5 @@
 ---
-source: 476bd4c55bb1
+source: 46609ad11b12
 title: Démarrer du travail depuis des événements extérieurs
 nav: Webhooks et issues
 summary: Démarre une session quand un service appelle un webhook ou quand une issue GitHub arrive, et laisse les agents sans surveillance te poser une question à laquelle répondre plus tard.
@@ -32,8 +32,8 @@ décisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHu
 2. Sous {{ui:automation.form.trigger}}, choisis {{ui:automation.form.trigger.webhook}}.
 3. Choisis un {{ui:automation.form.template}} : {{ui:automation.template.generic}}, ou un
    préréglage pour GitHub (une issue étiquetée « sillage », un commentaire « /sillage », une
-   nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un {{ui:schedule.form.name}} et un
-   {{ui:schedule.form.prompt}}, puis clique sur {{ui:automation.form.createAndConfigure}}.
+   nouvelle pull request, un CI en échec) ou GitLab. Donne-lui un {{ui:schedule.form.name}}, puis clique
+   sur {{ui:automation.form.createAndConfigure}}.
 4. Sur la page de l’automatisation, sous {{ui:automation.navigation.configuration}}, ouvre
    {{ui:automation.navigation.connection}}. Donne au service l’{{ui:automation.address.url}} et le
    {{ui:automation.address.secret}} ({{ui:automation.address.reveal}}). Pour GitHub : Settings du
@@ -45,7 +45,7 @@ décisions fonctionnent dans les deux éditions, puisque Sillage interroge GitHu
    contrôle, quiconque obtient l’adresse peut démarrer des sessions sur le projet : réserve cela
    aux tests.
 
-{{ui:automation.address.rotate}} remplace l’adresse et le secret ; l’ancienne adresse cesse de
+Tu peux remplacer l’adresse et le secret à tout moment au même endroit ; l’ancienne adresse cesse de
 fonctionner aussitôt, pense à mettre à jour le service appelant.
 
 ## Décider quels appels démarrent une session
@@ -63,10 +63,8 @@ Sous {{ui:automation.navigation.configuration}}, la page de l’automatisation a
 - **Prompt.** Ce que chaque session reçoit. Cite l’appel avec `{{payload.…}}` et les valeurs du
   script avec `{{vars.nom}}`. Clique sur un champ dans le banc d’essai pour l’insérer.
 - **Agent.** Le CLI, le modèle, l’effort et les permissions de la session que chaque appel ouvre.
-- **Garde-fous.** La {{ui:schedule.form.maxDuration}} de la session, ce qui se passe
-  {{ui:schedule.form.overlap}} ({{ui:schedule.form.overlap.skip}} abandonne l’appel,
-  {{ui:schedule.form.overlap.wait}} le met en file, en fusionnant les appels en attente sur le même
-  sujet), si l’agent peut te demander une décision (voir plus bas), le champ
+- **Garde-fous.** Combien de temps une session peut durer, ce qui se passe quand une autre tourne encore
+  (l’appel est ignoré, ou attend son tour, et les appels en attente sur le même sujet sont fusionnés), si l’agent peut te demander une décision (voir plus bas), le champ
   {{ui:automation.guards.subject}}, l’en-tête {{ui:automation.guards.delivery}} (pour ignorer un
   appel qu’un service envoie deux fois), et {{ui:automation.guards.rate}} (10 par défaut). Au-delà, l’automatisation se met en pause et te
   prévient dans Notifications, comme une tâche en échec (l’interrupteur
@@ -77,18 +75,21 @@ Sous {{ui:automation.navigation.configuration}}, la page de l’automatisation a
 
 ## Tester avant de t’y fier
 
-Ouvre la vue **{{ui:automation.navigation.test}}** de l’automatisation. Le
-{{ui:automation.bench.title}} prend un appel d’exemple ou un appel reçu, et montre en direct ce que
+Le {{ui:automation.bench.title}} est à côté des réglages sur un écran large, et sous l’onglet
+**{{ui:automation.navigation.test}}** partout. Il prend un appel d’exemple ou un appel reçu, et montre en direct ce que
 tes réglages en feraient : le verdict, le premier message que la session recevrait, et le résultat
 du script. Rien n’est lancé. {{ui:automation.bench.curl}} donne la commande qui envoie l’appel pour
 de vrai, signature comprise, ce qui peut démarrer une session.
 
-La vue **{{ui:automation.navigation.history}}** est le {{ui:automation.journal.title}} : les 100
-derniers appels reçus, chacun avec son verdict ({{ui:automation.verdict.launched}},
+L’onglet **{{ui:automations.task.runs}}** ({{ui:automation.navigation.history}} sur un téléphone) garde les
+100 derniers appels reçus, chacun avec son verdict ({{ui:automation.verdict.launched}},
 {{ui:automation.verdict.filtered}}, {{ui:automation.verdict.duplicate}},
 {{ui:automation.verdict.unauthorized}}, {{ui:automation.verdict.circuitOpen}} et d’autres) et un
 lien vers la session qu’il a ouverte. {{ui:automation.deliveries.replay}} renvoie un appel reçu, et
-{{ui:automation.journal.try}} le charge dans le banc d’essai.
+{{ui:automations.hook.calls.try}} le charge dans le banc d’essai.
+
+Les modifications s’enregistrent ensemble, avec {{ui:automation.save}} en haut de la page ou
+<kbd>Ctrl</kbd>+<kbd>S</kbd>.
 
 ## Entretenir les issues d’un dépôt GitHub
 
@@ -125,11 +126,12 @@ personne regarde. Si tu l’autorises, l’agent peut demander une décision : i
 bloquer, puis reprend dans sa session dès que tu réponds. Cela n’a rien à voir avec les demandes de
 permission d’un CLI.
 
-1. Active {{ui:decision.settings.enable}} : dans la section {{ui:schedule.form.section.safeguards}}
-   d’une tâche planifiée ou d’une automatisation par webhook, ou dans l’onglet
-   {{ui:board.github.tab.maintenance}} du board. Les automatisations personnelles ne le proposent
-   pas : les questions attendent dans l’Activité d’un projet.
-2. Règle {{ui:decision.settings.maxHours}} (de 1 à 168). Passé ce délai, le choix par défaut de la
+1. Active-le : {{ui:automations.form.decide}} ({{ui:decision.settings.enable}} sur un téléphone), dans
+   la section {{ui:schedule.form.section.safeguards}} d’une tâche planifiée ou d’une automatisation par
+   webhook, ou {{ui:decision.settings.enable}} dans l’onglet {{ui:board.github.tab.maintenance}} du
+   board. Les automatisations personnelles ne le proposent pas : les questions attendent dans
+   l’Activité d’un projet.
+2. Règle combien de temps une réponse est attendue (de 1 à 168 heures). Passé ce délai, le choix par défaut de la
    question s’applique, ou l’agent apprend que personne n’a répondu.
 
 La question parvient au compte qui possède la tâche ou le lien du board, sous forme de toast

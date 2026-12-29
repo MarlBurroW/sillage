@@ -6,12 +6,13 @@ import { setPanelOpen, setPanelTab, showAgentList } from '../../../lib/panel'
 import type { StatusItem } from '../../../lib/status-bar'
 import { useStatusData, type StatusStream } from '../../../lib/status-data'
 import type { SubAgent } from '../../../lib/subagents'
+import { StateSentence } from './StateSentence'
 import { StatusBar } from './StatusBar'
-import { StatusBarSettings } from './StatusBarSettings'
+import { StatusBarSettings } from '../../windows'
 import type { StatusPlace } from './pieces'
 
-/** The status line of an open conversation: live values, and where each piece leads. */
-export function ConversationStatusBar({ conversation, stream, config, runningSubAgents, background, items, onOpenUsage, onOpenDetails }: {
+/** The line under an open conversation's composer: its state in one sentence, then the pieces the account chose, live, and where each one leads. */
+export function ConversationStatusBar({ conversation, stream, config, runningSubAgents, background, items, plain, onOpenUsage, onOpenDetails }: {
   conversation: ConversationDto
   /** `useStatusStream`: the same object while a reply only streams rows. */
   stream: StatusStream
@@ -19,6 +20,8 @@ export function ConversationStatusBar({ conversation, stream, config, runningSub
   runningSubAgents: SubAgent[]
   background: BackgroundWork[]
   items: StatusItem[]
+  /** With a plain composer, what the session does is all there is to say: neither its cache nor its figures. */
+  plain: boolean
   onOpenUsage: () => void
   onOpenDetails: () => void
 }) {
@@ -38,7 +41,8 @@ export function ConversationStatusBar({ conversation, stream, config, runningSub
   }
   return (
     <>
-      <StatusBar items={items} data={data} onConfigure={() => setSettingsOpen(true)} onOpen={open} />
+      <span className="status-said"><StateSentence agent={conversation.agent} warm={plain ? null : stream.warm} /></span>
+      {plain ? null : <StatusBar items={items} data={data} onConfigure={() => setSettingsOpen(true)} onOpen={open} />}
       <StatusBarSettings open={settingsOpen} onOpenChange={setSettingsOpen} agent={conversation.agent} />
     </>
   )

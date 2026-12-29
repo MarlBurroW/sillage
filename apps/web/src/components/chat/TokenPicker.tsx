@@ -1,7 +1,9 @@
 import { Terminal } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { PickerEntry } from '../../lib/composer-tokens'
+import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from '../ui'
+import { SuggestionList } from './SuggestionList'
 
 /**
  * Slash-command and dollar-skill suggestions above the input, like MentionPicker, because phone
@@ -30,6 +32,14 @@ export function TokenPicker({
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView({ block: 'nearest' })
   }, [active])
+
+  if (!usePhoneLayout()) {
+    return <SuggestionList label={label} empty={emptyLabel} active={active} onHover={onHover} onPick={(index) => onPick(entries[index]!)}
+      items={entries.map((entry) => ({
+        key: entry.name, icon: <Terminal size={15} className="roomy:size-4" />, mono: 'name',
+        name: <>{sigil}{entry.name}{entry.hint ? <span className="text-ink-faint"> {entry.hint}</span> : null}</>, detail: entry.summary,
+      }))} />
+  }
 
   if (entries.length === 0) {
     return (

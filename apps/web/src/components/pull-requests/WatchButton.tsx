@@ -8,7 +8,8 @@ import { decodeScope, type WorkspaceScope } from '../../lib/workspace-scope'
 import { useConversationWorktree } from '../../lib/worktrees'
 import { IconButton } from '../ui'
 import { TooltipButton } from '../ui/Tooltip'
-import { WatchChecks, WatchDialog, WatchIcon, watchStatus } from './WatchDialog'
+import { WatchDialog } from '../windows'
+import { WatchChecks, WatchIcon, watchStatus } from './watch-marks'
 
 export function GitWatchButton({ scope }: { scope: WorkspaceScope }) {
   const { kind, id } = decodeScope(scope)
@@ -34,13 +35,11 @@ export function useSessionWatch(conversation: ConversationDto, pull?: WorktreePu
 }
 
 /** Without a worktree the thread shows a row only for an ongoing watch. */
-export function WatchButton({ conversation, pull, compact, standalone }: {
+export function WatchButton({ conversation, pull, compact }: {
   conversation: ConversationDto
   pull?: WorktreePullRequest | null
   compact?: boolean
-  standalone?: boolean
 }) {
-  const t = useTranslate()
   const [open, setOpen] = useState(false)
   const found = useSessionWatch(conversation, pull)
   if (!found || (!open && !found.watch && (!compact && !found.suggested || conversation.archivedAt !== null))) return null
@@ -52,12 +51,12 @@ export function WatchButton({ conversation, pull, compact, standalone }: {
       className="flex h-11 min-w-0 shrink-0 items-center gap-1.5 rounded-sm px-1 text-xs text-ink-soft hover:bg-surface-high hover:text-ink focus-visible:outline-2 focus-visible:outline-accent md:h-8 pointer-coarse:h-11">
       <WatchIcon watch={watch} size={14} />
       {watch ? <><span className="font-medium">#{watch.number}</span><WatchChecks watch={watch} compact />
-        <span className={standalone ? 'text-ink-faint' : 'hidden text-ink-faint @min-[40rem]/thread:inline'}>{watchStatus(watch)}</span></>
+        <span className="hidden text-ink-faint @min-[40rem]/thread:inline">{watchStatus(watch)}</span></>
         : <span className="hidden @min-[30rem]/thread:inline">{label}</span>}
     </TooltipButton>
   )
   return <>
-    {standalone ? <section aria-label={t('pr.title')} className="keyboard-fold shrink-0 border-b border-line bg-sunken/40 cramped:border-b-0 sideways:border-b-0"><div className="flex min-h-9 items-center px-3">{button}</div></section> : button}
+    {button}
     {open ? <WatchDialog watches={watches} initial={watch?.id} onClose={() => setOpen(false)} session={session} /> : null}
   </>
 }

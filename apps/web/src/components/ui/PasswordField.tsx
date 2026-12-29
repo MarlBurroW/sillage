@@ -9,7 +9,7 @@ import { Field, Input, type FieldProps } from './Field'
  * reasons a correct password is refused, a slip on a phone keyboard and a key left locked. Without a
  * `label`, it is the field alone, for a `FieldRow` that names it.
  */
-export function PasswordField({ label, kind = 'token', hint, error, onKeyDown, onKeyUp, onBlur, ...props }: Omit<FieldProps, 'type' | 'trailing' | 'label'> & { label?: string }) {
+export function PasswordField({ label, kind = 'token', hint, explain, error, onKeyDown, onKeyUp, onBlur, ...props }: Omit<FieldProps, 'type' | 'trailing' | 'label'> & { label?: string }) {
   const t = useTranslate()
   const [revealed, setRevealed] = useState(false)
   const [capsLock, setCapsLock] = useState(false)
@@ -45,6 +45,6 @@ export function PasswordField({ label, kind = 'token', hint, error, onKeyDown, o
     ),
   }
   const said = capsLock ? t('common.password.capsLock') : hint
-  if (label !== undefined) return <Field {...field} label={label} hint={said} error={error} />
+  if (label !== undefined) return <Field {...field} label={label} hint={said} explain={explain} error={error} />
   return <><Input {...field} />{said ? <p className="desk-under">{said}</p> : null}</>
 }

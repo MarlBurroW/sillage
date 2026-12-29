@@ -46,7 +46,7 @@ async function exercise(profile, base, handshake) {
   const workspace = workspaces.find(entry => entry.conversations.some(row => row.id === session.id))
   await writeFile(join(workspace.path, 'idea.md'), '# Idée\nUn carnet de lecture personnel.\n')
   await page.goto(`${base}/discussions/${session.id}`)
-  await page.locator('[data-nav-column="discussions"]').getByRole('link', { name: 'Mémoire personnelle' }).click()
+  await page.locator('[data-nav-column="discussions"]').getByRole('link', { name: 'Mémoire', exact: true }).click()
   await page.getByRole('button', { name: 'Ajouter un souvenir' }).click()
   const note = `preference-${Date.now()}`
   const window = page.getByRole('dialog')
@@ -87,6 +87,24 @@ async function exercise(profile, base, handshake) {
   await startDiscussion.click()
   await page.waitForURL('**/discussions/new')
 
+  // Its folder, on a page of its own: the list, the files, one of them, and Back to the list.
+  await page.locator('[data-nav-column="discussions"]').getByRole('link', { name: 'Dossiers', exact: true }).click()
+  const folder = page.locator(`[data-discussion-folder="${workspace.id}"]`)
+  await folder.getByText('Créé aujourd’hui', { exact: true }).waitFor()
+  assert.equal(await folder.getByRole('link', { name: 'Ouvrir la discussion' }).getAttribute('href'), `/discussions/${session.id}`)
+  await page.getByRole('searchbox', { name: 'Rechercher un dossier' }).fill('introuvable')
+  await page.getByRole('button', { name: t('desk.state.clearSearch') }).click()
+  await folder.getByRole('link', { name: session.title, exact: true }).click()
+  await page.waitForURL(`**/discussions/files/${workspace.id}`)
+  await page.getByRole('heading', { level: 1, name: session.title, exact: true }).waitFor()
+  await page.locator('[role=treeitem]').filter({ hasText: 'idea.md' }).click()
+  await page.getByText(/Un carnet de lecture personnel/).waitFor()
+  await shot(page, `${profile}-folder`)
+  await page.goto(`${base}/discussions/files/gone`)
+  await page.getByText('Ce dossier n’existe plus').waitFor()
+  await page.getByRole('link', { name: 'Retour aux dossiers' }).click()
+  await folder.waitFor()
+
   await page.goto(`${base}/discussions/${session.id}`)
   await page.locator('header').getByRole('button', { name: 'Créer un projet', exact: true }).click()
   await page.getByLabel('Nom', { exact: true }).fill(`Carnet ${profile}`)
@@ -122,7 +140,7 @@ async function exercise(profile, base, handshake) {
   assert.match(transfer.text, /carnet de lecture simple/)
   assert.doesNotMatch(transfer.text, /Je préfère les explications/)
   await page.goto(`${base}/discussions/${session.id}`)
-  await page.getByText('Sessions de projet créées depuis cette discussion').waitFor()
+  await page.locator('header').getByRole('button', { name: /^Sessions de projet créées depuis cette discussion/ }).waitFor()
   await shot(page, `${profile}-thread`)
 
   // Phone: navigation, context dialog, project transfer and files stay usable at 390 px.

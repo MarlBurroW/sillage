@@ -1,0 +1,24 @@
+@reference './index.css';
+
+/* The table of a project's worktrees, on every screen but a phone's. */
+.tree-link { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: var(--sg-control-low); margin: 0 -8px; padding: 0 8px; border-radius: 6px; color: inherit; text-align: left; outline-offset: -2px; transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
+.tree-link { @variant hover { background: var(--sg-surface-high); color: var(--sg-ink); } }
+.tree-link[aria-expanded='true'] { background: var(--sg-surface-high); color: var(--sg-ink); }
+.tree-link > :not(.truncate) { flex-shrink: 0; }
+.tree-link + .tree-link { margin-left: 0; gap: 4px; }
+.tree-link + span { margin-left: 4px; }
+.tree-branch { color: var(--sg-ink); }
+.tree-branch > svg { opacity: 0; color: var(--sg-ink-faint); transition: opacity var(--sg-t-touch) ease-out; }
+.desk-tr:hover .tree-branch > svg, .tree-branch:is(:focus-visible, [aria-expanded='true']) > svg { opacity: 1; }
+@media (hover: none) { .tree-branch > svg { opacity: 1; } }
+
+/* 560 px, where the column of the session leaves. */
+.desk-card:has(> .tree-table) { container-type: inline-size; }
+.tree-names { flex: 1; min-width: 0; }
+.tree-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tree-under { font-size: 0.75rem; line-height: 1rem; }
+@container (width >= 35rem) { .tree-under { display: none; } }
+@container (width < 35rem) { .tree-table .desk-tr:not([data-head]) { height: calc(2 * var(--sg-control-low) + 8px); } }
+
+/* All that is known of a tree, over the ways to what goes with it. */
+.tree-card { display: grid; gap: 4px; width: 18rem; max-width: 100%; padding: 8px 12px; font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }

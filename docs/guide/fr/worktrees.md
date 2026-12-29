@@ -1,11 +1,11 @@
 ---
-source: 89b0c0f08a13
+source: a977c159484b
 title: Travailler en parallèle avec les worktrees
 nav: Worktrees
 summary: Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.
 who: Toute personne qui peut ouvrir le projet lance une conversation sur un worktree. Le nettoyage des worktrees revient au propriétaire du projet.
 editions: [desktop, server]
-where: ["{{ui:draft.title > worktree.select.label}} | /p/:project/c/new", "{{ui:project.settings.title > project.section.worktrees}} | /p/:project?section=worktrees", "{{ui:shell.project.worktrees}} | /p/:project?section=worktrees"]
+where: ["{{ui:draft.title > worktree.select.label}} | /p/:project/c/new", "{{ui:shell.project.worktrees}} | /p/:project/worktrees"]
 keywords: [branche, git worktree, parallèle, fusion, fusionné, push, poussé, à pousser, non validé, pull request, nettoyer, supprimer la branche, fichiers restants, intact, manquant, livraison]
 features: [worktrees, worktree-delivery, worktree-cleanup]
 related: [projects, files-editor-git, board, conversations, terminals-and-actions, find-your-work]
@@ -16,7 +16,7 @@ Un worktree est une copie du dépôt sur sa propre branche, dans son propre doss
 ## Lancer une conversation sur un worktree
 
 1. Ouvre une nouvelle conversation dans le projet.
-2. Dans {{ui:worktree.select.label}}, choisis :
+2. Sous le champ, dans {{ui:worktree.select.label}}, choisis :
    - {{ui:worktree.root.label}} : tu travailles dans le dossier du projet lui-même, avec les autres sessions qui s’en servent. La branche courante est indiquée.
    - Un worktree existant, marqué {{ui:worktree.label}} (ou {{ui:worktree.dirty}} s’il contient du travail non commité).
    - {{ui:worktree.new}} : saisis un {{ui:worktree.branch.label}} (par exemple `feat/mon-projet`) et, si tu veux, la branche de départ dans {{ui:worktree.branch.from}} (la branche courante par défaut), puis clique sur {{ui:worktree.create.action}}. Une branche existante du même nom est réutilisée telle quelle.
@@ -24,7 +24,7 @@ Un worktree est une copie du dépôt sur sa propre branche, dans son propre doss
 
 Un nom de branche n’accepte que des lettres, des chiffres et `. _ - /`. Le panneau, les terminaux et les actions de la conversation travaillent ensuite dans ce dossier.
 
-Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, et une carte qui en a déjà un le reprend ; sous {{ui:board.launch.place}}, le panneau de lancement propose plutôt {{ui:board.launch.place.root}}.
+Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, créé au premier message, et une carte qui en a déjà un le reprend ; sous {{ui:board.launch.place}}, le panneau de lancement propose plutôt {{ui:board.launch.place.root}}.
 
 ## Lire l’état d’un worktree
 
@@ -43,18 +43,18 @@ Chaque état a une couleur et une icône, les mêmes partout :
 Tu les vois :
 
 - **Dans la liste des sessions** : une session qui travaille dans un worktree affiche l’icône d’état sur son bouton de détails, à la place de l’icône d’information ; survole-le ou clique dessus pour {{ui:shell.preview.worktree}}, avec la branche et les fichiers. Les préréglages de ligne {{ui:sessionRows.git}} et {{ui:sessionRows.complete}} affichent aussi la branche avec la même icône, les commits en avance et en retard, et la pull request. Vois [retrouver son travail](find-your-work.md#choisir-ce-que-chaque-ligne-montre).
-- **Sous l’en-tête de la conversation** : une barre avec la branche et l’état, un lien vers la vue Worktrees, un bouton pour ouvrir l’onglet {{ui:panel.tab.git}}, et les boutons de nettoyage pour le propriétaire du projet.
+- **Dans l’en-tête de la conversation** : la branche avec son état, qui ouvre la vue Worktrees, {{ui:git.changes.title}} avec leur nombre, qui ouvre l’onglet {{ui:panel.tab.git}}, et les boutons de nettoyage pour le propriétaire du projet.
 - **Sur les cartes du board**, et dans le mur de sessions.
 - **Dans la vue Worktrees**.
 
 ### La vue Worktrees
 
-Ouvre {{ui:shell.project.worktrees}} dans la colonne du projet, ou {{ui:project.section.worktrees}} dans les réglages du projet. Elle liste tous les arbres que Git connaît pour le projet, y compris ceux créés depuis un shell en dehors de Sillage ({{ui:worktrees.external}}), dans deux onglets :
+Ouvre {{ui:shell.project.worktrees}} dans la colonne du projet (sur un téléphone, {{ui:project.section.worktrees}} dans les réglages du projet). La page liste tous les arbres que Git connaît pour le projet, y compris ceux créés depuis un shell en dehors de Sillage ({{ui:worktrees.external}}), dans deux onglets :
 
-- En cours : les arbres encore au travail, y compris les arbres intacts.
-- Terminés : les arbres livrés, ceux dont des fichiers restent, et les arbres manquants.
+- {{ui:worktrees.tab.active}} : les arbres encore au travail, y compris les arbres intacts.
+- {{ui:worktrees.tab.done}} : les arbres livrés, ceux dont des fichiers restent, et les arbres manquants.
 
-Chaque ligne donne la branche, la dernière session qui y travaille (les autres derrière un compteur), les changements (fichiers à commiter, commits en avance et en retard, un avertissement si la fusion entrerait en conflit avec la base) et l’ancienneté de la dernière activité. Clique sur le nom de la branche pour les détails : nombre de fichiers modifiés et non suivis, dernière modification ou dernier commit, chemin du dossier, chaque session liée et sa carte, et la pull request.
+Chaque ligne donne la branche, la dernière session qui y travaille (les autres derrière un compteur), les changements (fichiers à commiter, commits en avance et en retard, un avertissement si la fusion entrerait en conflit avec la base) et l’ancienneté de la dernière activité. Clique sur les changements pour les lire dans le panneau Git, à côté de la liste. Clique sur le nom de la branche pour les détails : nombre de fichiers modifiés et non suivis, dernière modification ou dernier commit, chemin du dossier, chaque session liée et sa carte, la pull request, {{ui:worktrees.copy.branch}} et {{ui:worktrees.copy.path}}.
 
 ## Suivre la livraison
 
@@ -79,7 +79,7 @@ Seul le propriétaire du projet nettoie les worktrees, ici ou par un agent dans 
 
 ### Tout ce qui est fini, d’un coup
 
-1. Dans l’onglet Terminés, clique sur Tout nettoyer, qui affiche le nombre d’arbres et apparaît dès que deux arbres ou plus sont concernés.
+1. Dans l’onglet {{ui:worktrees.tab.done}}, clique sur Tout nettoyer, qui affiche le nombre d’arbres et apparaît dès que deux arbres ou plus sont concernés.
 2. Décoche les arbres à garder. Choisis ce qui part avec eux : suppression des branches, archivage des sessions qui y ont travaillé, arrêt des services lancés depuis ces arbres.
 3. Clique sur le bouton de confirmation, qui indique le nombre d’arbres.
 

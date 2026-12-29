@@ -33,10 +33,10 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
   if (has('gitStats') && tree) {
     const files = tree.modified + tree.untracked
     const counts = [
-      tree.ahead > 0 ? <span key="ahead" className="sidebar-session-item" aria-label={t(tree.ahead > 1 ? 'sessionRows.ahead.many' : 'sessionRows.ahead.one', { count: tree.ahead })}><ArrowUp size={11} aria-hidden />{tree.ahead}</span> : null,
-      tree.behind > 0 ? <span key="behind" className="sidebar-session-item" aria-label={t(tree.behind > 1 ? 'sessionRows.behind.many' : 'sessionRows.behind.one', { count: tree.behind })}><ArrowDown size={11} aria-hidden />{tree.behind}</span> : null,
+      tree.ahead > 0 ? <span key="ahead" className="sidebar-session-item" aria-label={t(tree.ahead > 1 ? 'sessionRows.ahead.many' : 'sessionRows.ahead.one', { count: tree.ahead })}><ArrowUp size={11} className="roomy:size-3" aria-hidden />{tree.ahead}</span> : null,
+      tree.behind > 0 ? <span key="behind" className="sidebar-session-item" aria-label={t(tree.behind > 1 ? 'sessionRows.behind.many' : 'sessionRows.behind.one', { count: tree.behind })}><ArrowDown size={11} className="roomy:size-3" aria-hidden />{tree.behind}</span> : null,
       files > 0 ? <span key="files" className="sidebar-session-item">{t(files > 1 ? 'sessionRows.files.many' : 'sessionRows.files.one', { count: files })}</span> : null,
-      tree.conflicts ? <span key="conflict" className="sidebar-session-item" data-tone="critical"><TriangleAlert size={11} aria-hidden />{t('sessionRows.conflict')}</span> : null,
+      tree.conflicts ? <span key="conflict" className="sidebar-session-item" data-tone="critical"><TriangleAlert size={11} className="roomy:size-3" aria-hidden />{t('sessionRows.conflict')}</span> : null,
     ].filter(Boolean)
     if (counts.length) pieces.set('gitStats', <span className="sidebar-session-item sidebar-session-counts">{counts}</span>)
   }
@@ -46,9 +46,9 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
     const checks = merged || !pull.checks ? null : CHECKS[pull.checks]
     pieces.set('pr',
       <span className="sidebar-session-item" data-tone={merged ? 'positive' : undefined} aria-label={t('sessionRows.pr', { number: pull.number })}>
-        {merged ? <GitMerge size={11} aria-hidden /> : <GitPullRequest size={11} aria-hidden />}#{pull.number}
+        {merged ? <GitMerge size={11} className="roomy:size-3" aria-hidden /> : <GitPullRequest size={11} className="roomy:size-3" aria-hidden />}#{pull.number}
         {pull.state === 'open' ? null : <span className="sidebar-session-since">{t(`sessionRows.pr.${pull.state}`)}</span>}
-        {checks ? <span className="sidebar-session-item" data-tone={checks.tone} aria-label={t(checks.label)}><checks.Icon size={11} aria-hidden /></span> : null}
+        {checks ? <span className="sidebar-session-item" data-tone={checks.tone} aria-label={t(checks.label)}><checks.Icon size={11} className="roomy:size-3" aria-hidden /></span> : null}
       </span>,
     )
   }
@@ -61,13 +61,13 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
       : conversation.handoffFromId ? { Icon: ArrowRightLeft, text: source ? t('sessionRows.origin.handoff', { agent: agentLabel(source.agent) }) : t('sessionRows.origin.handoffElsewhere') }
         : conversation.forkedFromId ? { Icon: GitFork, text: source ? t('sessionRows.origin.fork', { title: source.title }) : t('sessionRows.origin.forkElsewhere') }
           : null
-    if (origin) pieces.set('origin', <span className="sidebar-session-item sidebar-session-grow"><origin.Icon size={11} aria-hidden /><span>{origin.text}</span></span>)
+    if (origin) pieces.set('origin', <span className="sidebar-session-item sidebar-session-grow"><origin.Icon size={11} className="roomy:size-3" aria-hidden /><span>{origin.text}</span></span>)
   }
   if (has('owner') && !conversation.isOwner && conversation.ownerName) {
     pieces.set('owner', <span className="sidebar-session-item" aria-label={t('sessionRows.owner', { name: conversation.ownerName })}><span className="sidebar-session-owner" aria-hidden>{initials(conversation.ownerName)}</span>{conversation.ownerName}</span>)
   }
   if (has('created')) {
-    pieces.set('created', <span className="sidebar-session-item"><CalendarDays size={11} aria-hidden />{t('sessionRows.created', { date: formatShortDate(conversation.createdAt) })}</span>)
+    pieces.set('created', <span className="sidebar-session-item"><CalendarDays size={11} className="roomy:size-3" aria-hidden />{t('sessionRows.created', { date: formatShortDate(conversation.createdAt) })}</span>)
   }
 
   if (has('cost') && metrics.costUsd !== null) pieces.set('cost', <span className="sidebar-session-item" aria-label={t('sessionRows.cost', { cost: formatUsd(metrics.costUsd, locale) })}>{formatUsd(metrics.costUsd, locale)}</span>)
@@ -90,7 +90,7 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
   if (has('tokens') && metrics.tokens !== null) pieces.set('tokens', <span className="sidebar-session-item">{t('sessionRows.tokens', { count: formatCompactCount(metrics.tokens, locale) })}</span>)
   if (has('model') && metrics.model) pieces.set('model', <span className="sidebar-session-item sidebar-session-grow"><code>{metrics.model}</code></span>)
   if (effort) pieces.set('effort', <span className="sidebar-session-item">{t('sessionRows.effort', { level: EFFORT_KEYS[effort] ? t(EFFORT_KEYS[effort]!) : effort })}</span>)
-  if (has('account') && account) pieces.set('account', <span className="sidebar-session-item sidebar-session-grow"><KeyRound size={11} aria-hidden /><span>{account}</span></span>)
+  if (has('account') && account) pieces.set('account', <span className="sidebar-session-item sidebar-session-grow"><KeyRound size={11} className="roomy:size-3" aria-hidden /><span>{account}</span></span>)
 
   return pieces
 }

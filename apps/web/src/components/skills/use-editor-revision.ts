@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react'
  * cursor/undo, but server updates would otherwise leave old text that Ctrl+S overwrites. Remount
  * when server text differs from display only without drafts; never replace ongoing edits.
  */
-export function useEditorRevision(serverText: string | null, hasDraft: boolean) {
-  /** Displayed editor text: initial contents then keystrokes. */
-  const shown = useRef(serverText)
+export function useEditorRevision(serverText: string | null, draft: string | null | undefined) {
+  const hasDraft = typeof draft === 'string'
+  /** Displayed editor text: initial contents, or the draft one comes back to, then keystrokes. */
+  const shown = useRef(draft ?? serverText)
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {

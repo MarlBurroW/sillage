@@ -42,6 +42,14 @@ async function mount(page) {
     const routerSource = await (await fetch('/src/routes/SettingsPage.tsx')).text()
     const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { AgentsPane } = await import('/src/components/panel/AgentsPane.tsx')
+    // A phone gives its panel to the panes: they are its pages there, lines beside a page elsewhere.
+    const { PhonePanelProvider } = await import('/src/components/phone/PanelPage.tsx')
+const { usePanelTrail } = await import('/src/lib/panel-trail.ts')
+    // The way back of a phone is in its bar and follows where one came from; a line of the pane has it beside a page.
+    const Framed = ({ selectedId, children }) => {
+      const { back } = usePanelTrail({ active: window.innerWidth < 600, tab: 'agents', view: selectedId })
+      return window.innerWidth >= 600 ? children : React.createElement(PhonePanelProvider, { value: { back: { label: 'Retour', go: back ?? (() => {}) }, earlier: null } }, children)
+    }
     const { ChatThread } = await import('/src/components/chat/ChatThread.tsx')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { buildRows } = await import('/src/lib/tool-rows.ts')
@@ -82,13 +90,13 @@ async function mount(page) {
         React.createElement('div', { id: 'thread', className: 'min-w-0 flex-1' },
           React.createElement(WorkflowTasksContext.Provider, { value: new Map([['call-wf', current]]) },
             React.createElement(ChatThread, { rows: buildRows([item], null, false), conversationId: 'fixture', mayCollapseTools: false }))),
-        React.createElement('aside', { id: 'pane', className: 'flex min-h-0 shrink-0 flex-col border border-line', style: { width: wide ? 380 : '100%' } },
-          React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents: [], background, workflows: new Map([['call-wf', current]]), selectedId })))
+        React.createElement('aside', { id: 'pane', className: `flex min-h-0 shrink-0 flex-col border border-line${window.innerWidth >= 600 ? ' tool-panel' : ''}`, style: { width: wide ? 380 : '100%' } },
+          React.createElement(Framed, { selectedId }, React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'claude', agents: [], background, workflows: new Map([['call-wf', current]]), selectedId }))))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, React.createElement(Screen)))))
   })
-  await page.locator('#pane button[aria-label^="serveur"]').waitFor()
+  await page.locator('#pane').getByText('serveur', { exact: true }).first().waitFor()
 }
 
 async function context(width, height) {
@@ -119,35 +127,42 @@ try {
     const { context: ctx, page } = await context(width, height)
     await mount(page)
     const pane = page.locator('#pane')
+    // An agent: a button named with its details on a phone, a line of the tool beside a page.
+    const line = (label) => name === 'phone' ? pane.locator(`button[aria-label^="${label}"]`)
+      : pane.locator('.tool-line').filter({ has: page.locator('.tool-line-name').getByText(label, { exact: true }) })
+    const heads = pane.locator(name === 'phone' ? 'h3' : '.workflow-phase')
     // Phases in script order, the upcoming one marked, all four agents listed.
-    assert.deepEqual(await pane.locator('h3').allInnerTexts().then((all) => all.map((text) => text.split('\n')[0].trim().toLowerCase())), ['fondations', 'moteur', 'intégration'])
-    assert.match(await pane.locator('h3').nth(2).innerText(), /Pas encore commencée/i)
-    for (const label of ['release', 'serveur', 'interface', 'moteur']) await pane.locator(`button[aria-label^="${label}"]`).waitFor()
+    assert.deepEqual(await heads.allInnerTexts().then((all) => all.map((text) => text.split('\n')[0].trim().toLowerCase())), ['fondations', 'moteur', 'intégration'])
+    assert.match(await heads.nth(2).innerText(), /Pas encore commencée/i)
+    for (const label of ['release', 'serveur', 'interface', 'moteur']) await line(label).waitFor()
     assert.match(await pane.innerText(), /appart-collab-build · Phase 1\/3/)
     assert.match(await pane.innerText(), /essai 2/)
     // The card says where the workflow stands, not just that it launched.
     const strip = page.locator('#thread [data-tool-id="call-wf"]')
-    assert.match(await strip.innerText(), /Phase 1\/3 · Fondations · 1 agent actif · 1 en attente · 1 terminé · 1 en échec/)
+    assert.match(await strip.innerText(), name === 'phone' ? /Phase 1\/3 · Fondations · 1 agent actif · 1 en attente · 1 terminé · 1 en échec/
+      : /Phase 1\/3 Fondations, 1 agent actif, 1 en attente, 1 terminé, 1 en échec/)
     await page.screenshot({ path: `${output}/${name}.png`, fullPage: true })
 
-    // A tap unfolds the details touch screens cannot get from a tooltip.
-    const failing = pane.locator('button[aria-label^="interface"]')
-    await failing.click()
-    assert.equal(await failing.getAttribute('aria-expanded'), 'true')
-    assert.match(await pane.innerText(), /blocked by safety classifier/)
+    // A tap unfolds the details touch screens cannot get from a tooltip; a line beside a page says them.
+    const failing = line('interface')
+    if (name === 'phone') {
+      await failing.click()
+      assert.equal(await failing.getAttribute('aria-expanded'), 'true')
+    }
+    assert.match(await (name === 'phone' ? pane : failing).innerText(), /blocked by safety classifier/)
     await page.screenshot({ path: `${output}/${name}-expanded.png`, fullPage: true })
 
     // An agent with a transcript opens its thread, read from the server.
-    await pane.locator('button[aria-label^="serveur"]').click()
+    await line('serveur').click()
     await pane.getByText('J’écris les routes de session.').waitFor()
     assert.match(await pane.innerText(), /Écris l’API du serveur collaboratif/)
     assert.match(await pane.innerText(), /Edit en cours/)
     await page.screenshot({ path: `${output}/${name}-agent-thread.png`, fullPage: true })
     // Back to its workflow, which lists the agents again.
-    await pane.getByRole('button', { name: 'Revenir au workflow' }).click()
-    await pane.locator('button[aria-label^="release"]').waitFor()
-    await pane.getByRole('button', { name: 'Revenir à la liste', exact: true }).click()
-    await pane.locator('button[aria-label^="release"]').waitFor()
+    await pane.getByRole('button', { name: name === 'phone' ? 'Retour' : 'Revenir au workflow', exact: true }).click()
+    await line('release').waitFor()
+    await pane.getByRole('button', { name: name === 'phone' ? 'Retour' : 'Revenir à la liste', exact: true }).click()
+    await line('release').waitFor()
 
     await page.evaluate(() => window.setWorkflow({ workflow: window.snapshot, done: true }))
     await strip.getByText('Workflow terminé').waitFor()
@@ -156,13 +171,13 @@ try {
     // From the card, the finished workflow opens with its agents, threads still reachable.
     await strip.getByText('Voir ses agents').click()
     await pane.getByText('Workflow terminé').first().waitFor()
-    await pane.locator('button[aria-label^="serveur"]').click()
+    await line('serveur').click()
     await pane.getByText('J’écris les routes de session.').waitFor()
     assert.doesNotMatch(await pane.innerText(), /Edit en cours/)
     // Its last snapshot still says running: the workflow ended, so it was stopped.
     assert.match(await pane.innerText(), /Arrêté · claude-opus-5-5/)
     await page.screenshot({ path: `${output}/${name}-finished-agent.png`, fullPage: true })
-    await pane.getByRole('button', { name: 'Revenir au workflow' }).click()
+    await pane.getByRole('button', { name: name === 'phone' ? 'Retour' : 'Revenir au workflow', exact: true }).click()
     await pane.getByText('Workflow terminé').first().waitFor()
     await ctx.close()
   }

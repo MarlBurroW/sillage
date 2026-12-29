@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react'
 import { useTranslate } from '../lib/i18n'
 import { radioStartTimedOut, setRadioStatus, toggleRadio, useRadio, useRadioStation } from '../lib/radio'
 import { useFeature } from '../lib/features'
-import { IconButton, cx } from './ui'
+import { usePhoneLayout } from '../lib/viewport'
+import { Button, IconButton, cx } from './ui'
 
 const PLAYER_ORIGIN = 'https://www.youtube-nocookie.com'
 /** Longer than a slow stream start: past it, the browser most likely wants a tap in the player. */
@@ -23,6 +24,7 @@ const PAUSED = 2
 export function RadioPlayer() {
   const t = useTranslate()
   const status = useRadio()
+  const phone = usePhoneLayout()
   const on = status !== 'off'
   const wanted = useFeature('radio')
   // Switched off while playing: nothing in the interface could stop it any more.
@@ -59,20 +61,24 @@ export function RadioPlayer() {
       className={cx(
         'fixed z-40 overflow-hidden',
         shown
-          ? 'surface top-[calc(var(--sg-safe-top)+var(--header-height)+0.25rem)] right-[max(0.5rem,var(--sg-safe-right))] w-72 rounded-lg border border-line shadow-lg roomy:top-auto roomy:right-auto roomy:bottom-3 roomy:left-[calc(var(--nav-rail-width,52px)+0.75rem)] roomy:w-80'
+          ? phone
+            ? 'surface top-[calc(var(--sg-safe-top)+var(--header-height)+0.25rem)] right-[max(0.5rem,var(--sg-safe-right))] w-72 rounded-lg border border-line shadow-lg'
+            // At the foot, 12 px beside the rail its key is on.
+            : 'surface bottom-3 left-[calc(var(--nav-rail-width,52px)+0.75rem)] flex w-80 flex-col gap-2.5 rounded-xl border border-line-strong p-3 shadow-(--sg-shadow-lg)'
           // Out of sight but laid out at a real size: a zero-sized or detached player may not play.
           : 'pointer-events-none bottom-0 left-0 w-[200px] opacity-0',
       )}
       data-radio-player={shown ? 'shown' : 'hidden'}
     >
-      {shown ? (
+      {shown && phone ? (
         <header className="flex items-center gap-1.5 py-0.5 pr-0.5 pl-2.5">
           <Radio size={14} className="shrink-0 text-accent" />
           <span className="min-w-0 flex-1 text-xs">{t(isError ? 'radio.error' : 'radio.blocked')}</span>
           <IconButton size="sm" label={t('radio.stop')} onClick={toggleRadio}><X size={14} /></IconButton>
         </header>
       ) : null}
-      <div className="aspect-video bg-black">
+      {/* The same place in the tree whatever stands around it: moved, the player would start over. */}
+      <div key="player" className={cx('aspect-video bg-black', shown && !phone && (isError ? 'hidden' : 'overflow-hidden rounded-lg'))}>
         {station ? (
           <iframe
             key={station.videoId}
@@ -89,6 +95,10 @@ export function RadioPlayer() {
           />
         ) : null}
       </div>
+      {shown && !phone ? <>
+        <p className="text-13 text-ink-soft">{t(isError ? 'radio.error' : 'radio.blocked')}</p>
+        <Button variant="secondary" size="sm" icon={<X size={14} />} className="self-start" onClick={toggleRadio}>{t('radio.stop')}</Button>
+      </> : null}
     </section>
   )
 }

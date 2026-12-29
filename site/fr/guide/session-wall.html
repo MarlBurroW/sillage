@@ -110,23 +110,26 @@ tokens consommés aujourd’hui sur l’instance et leur coût au prix de l’AP
 leur compte en travaillant, et le mur lit de lui-même les connexions des CLI et les comptes Codex,
 Grok, Copilot et Antigravity, au plus toutes les quelques minutes tant qu’il est ouvert. Un
 abonnement Claude ajouté par jeton fait exception : le lire coûte un court tour de modèle sur ce
-même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Sa jauge affiche un tiret
-jusqu’à ce qu’une session tourne dessus, ou que tu cliques dessus.</p>
+même quota, donc le mur ne le lit jamais sans qu’on le lui demande. Il affiche
+<span class="ui-path"><span class="ui">Pas encore lu</span></span> (un tiret sur un téléphone) jusqu’à ce qu’une session tourne dessus, ou
+que tu cliques dessus.</p>
 <p><span class="ui-path"><span class="ui">Affichage</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Indicateurs</span></span> choisit ce que montre le bandeau et dans quel ordre :
 <span class="ui-path"><span class="ui">Quotas des abonnements</span></span>, <span class="ui-path"><span class="ui">Aujourd’hui</span></span>, et la
 <span class="ui-path"><span class="ui">Mémoire</span></span> et le <span class="ui-path"><span class="ui">Disque</span></span> de la machine, qui mènent à
 <span class="ui-path"><span class="ui">Ressources</span></span>. Les jauges prennent le format <span class="ui-path"><span class="ui">Barre</span></span>,
 <span class="ui-path"><span class="ui">Anneau</span></span> ou <span class="ui-path"><span class="ui">Texte</span></span>, et les quotas montrent la fenêtre
-<span class="ui-path"><span class="ui">La plus chargée</span></span> ou <span class="ui-path"><span class="ui">Toutes</span></span>. Sur un téléphone, le bandeau
-montre ce qui tient ; touche-le pour la liste complète. Tout éteint, le bandeau disparaît.</p>
+<span class="ui-path"><span class="ui">La plus chargée</span></span> ou <span class="ui-path"><span class="ui">Toutes</span></span>. Le bandeau montre ce qui tient sur
+sa ligne : clique sur le nombre au bout (touche le bandeau sur un téléphone) pour voir le reste. Tout
+éteint, le bandeau disparaît.</p>
 <h2 id="lire-une-tuile" data-alternate="read-a-tile">Lire une tuile<a class="anchor" href="#lire-une-tuile" aria-label="Lien vers cette section">#</a></h2>
 <p>Une tuile est une petite conversation : son projet avec son logo, son worktree, son CLI et son titre,
 ta dernière demande, la fin de la réponse et, en bas, ce que fait la session et depuis quand. Une session qui t’attend
-montre sa demande (<span class="ui-path"><span class="ui">Attente de réponse</span></span>) ; <span class="ui-path"><span class="ui">Répondre</span></span> ouvre une décision qu’elle te
-soumet.</p>
+montre sa demande (<span class="ui-path"><span class="ui">Attente de réponse</span></span>). Une décision qu’elle te soumet montre aussi ses réponses :
+clique sur l’une d’elles, sa fenêtre s’ouvre avec cette réponse déjà choisie ; rien ne part avant
+<span class="ui-path"><span class="ui">Envoyer</span></span>. Sur un téléphone, <span class="ui-path"><span class="ui">Répondre</span></span> l’ouvre.</p>
 <p>Une ligne sous la tuile ajoute ce que tu veux savoir de chaque session : au départ
 <span class="ui-path"><span class="ui">Modèle</span></span>, <span class="ui-path"><span class="ui">Compte</span></span>, <span class="ui-path"><span class="ui">Coût</span></span> et
-<span class="ui-path"><span class="ui">Jetons</span></span>. <span class="ui-path"><span class="ui">Affichage</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Infos des cartes</span></span> choisit ce
+<span class="ui-path"><span class="ui">Tokens</span></span>. <span class="ui-path"><span class="ui">Affichage</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Infos des cartes</span></span> choisit ce
 qu’elle montre et dans quel ordre, avec entre autres <span class="ui-path"><span class="ui">Effort</span></span>,
 <span class="ui-path"><span class="ui">Contexte utilisé</span></span>, <span class="ui-path"><span class="ui">Tours</span></span>, <span class="ui-path"><span class="ui ui-long">Commits et fichiers à fusionner</span></span>, <span class="ui-path"><span class="ui">Pull request</span></span> et
 <span class="ui-path"><span class="ui">Carte du board</span></span>. Ce choix suit ton compte sur tous tes appareils. Ce qu’une session n’a
@@ -151,8 +154,9 @@ change la session au premier plan. Revenir en arrière ramène toujours au mur e
 <li><span class="ui-path"><span class="ui">Ouvrir en pleine page</span></span> quitte le mur pour la page de la session.</li>
 <li>Sur téléphone, la session s’ouvre comme une page à part, et la flèche en haut à gauche ramène au mur.</li>
 </ul>
-<p>Clavier : <kbd>1</kbd> à <kbd>9</kbd> ouvrent une session, <kbd>Échap</kbd> la referme, et dans une
-vue enregistrée <kbd>/</kbd> va à la requête.</p>
+<p>Clavier : <kbd>1</kbd> à <kbd>9</kbd> ouvrent une session, <kbd>Échap</kbd> la referme, <kbd>Ctrl</kbd>
+<kbd>J</kbd> (<kbd>Cmd</kbd> <kbd>J</kbd> sur Mac) passe à la prochaine qui t’attend, et dans une vue
+enregistrée <kbd>/</kbd> va à la requête.</p>
 <h2 id="filtrer-avec-une-requete" data-alternate="filter-with-a-query">Filtrer avec une requête<a class="anchor" href="#filtrer-avec-une-requete" aria-label="Lien vers cette section">#</a></h2>
 <p>Dans une vue enregistrée, un champ de requête choisit les sessions que le mur affiche. Écris-la à la
 main ou laisse les boutons <span class="ui-path"><span class="ui">Filtres</span></span> l’écrire : <span class="ui-path"><span class="ui">En cours</span></span>,

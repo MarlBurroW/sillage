@@ -14,6 +14,7 @@ import {
   type InterfaceLanguage,
   type SearchEngine,
   type BoardOrder,
+  type CardColumn,
   type BuiltinAgent,
   type CliOptionsPatch,
   type ComposerLayout,
@@ -89,6 +90,17 @@ export function writeBoardOrder(db: Db, userId: string, projectId: string, order
   if (order === 'manual') delete boardOrder[projectId]
   else boardOrder[projectId] = order
   const data = JSON.stringify({ ...current, boardOrder })
+
+  db.insert(userSettings)
+    .values({ userId, data })
+    .onConflictDoUpdate({ target: userSettings.userId, set: { data } })
+    .run()
+}
+
+/** The lanes folded on one board, others untouched. Kept even as the board first opens: unfolding everything is a choice. */
+export function writeBoardFolds(db: Db, userId: string, projectId: string, folded: CardColumn[]): void {
+  const current = readUserSettings(db, userId)
+  const data = JSON.stringify({ ...current, boardFolds: { ...current.boardFolds, [projectId]: [...new Set(folded)] } })
 
   db.insert(userSettings)
     .values({ userId, data })
