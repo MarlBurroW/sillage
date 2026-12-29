@@ -53,8 +53,9 @@ const internalLinks = new Set()
 const screenshots = process.env.SILLAGE_SITE_SHOTS
 let browser
 
-async function openPage(file = 'index.html', options = {}, { fallback = false, gate, missing = false } = {}) {
+async function openPage(file = 'index.html', options = {}, { fallback = false, gate, missing = false, init } = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce', ...options })
+  if (init) await context.addInitScript(init)
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { window.copiedCommand = text } } })
   })
@@ -2482,7 +2483,24 @@ try {
   }
   console.log('PASS pausing during a cold seek and searching above the mobile keyboard in both orientations')
 
-  const animated = await openPage('index.html', { reducedMotion: 'no-preference' })
+  const animated = await openPage('index.html', { reducedMotion: 'no-preference' }, {
+    // A busy tab can deliver collapse and reveal together. Batch the two real
+    // observations so this never depends on which frame the browser picks.
+    init: () => {
+      window.IntersectionObserver = class extends IntersectionObserver {
+        constructor(notify, options) {
+          const held = []
+          super((entries, observer) => {
+            if (!entries[0].target.matches('.lake')) return notify(entries, observer)
+            held.push(...entries)
+            if (!held.at(-1).isIntersecting) return
+            if (held.length > 1) window.lakeRevealed = true
+            notify(held.splice(0), observer)
+          }, options)
+        }
+      }
+    },
+  })
   await animated.locator('.hero-trace').waitFor({ state: 'attached' })
   // Time-based animations only: scroll-driven ones follow the reader and never finish on their own.
   await animated.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => {}))))
@@ -2499,18 +2517,22 @@ try {
     return box
   })
   assert.equal(hiddenFrame, currentFrame, 'The wake stays finite while hidden')
-  await animated.waitForFunction(() => document.querySelector('[data-wake]').width > 0)
+  await animated.waitForFunction(() => window.lakeRevealed && document.querySelector('[data-wake]').width > 0)
 
   // Moving over the water draws a ripple, even after the initial shimmer has stopped.
   const water = animated.locator('[data-wake]')
   const bounds = await water.boundingBox()
-  await animated.mouse.move(bounds.x + bounds.width * .88, bounds.y + bounds.height * .85)
-  await animated.waitForFunction(() => {
-    const canvas = document.querySelector('[data-wake]')
-    const context = canvas.getContext('2d')
-    const strip = context.getImageData(canvas.width * .88 - 64, canvas.height * .85 - 1, 128, 3).data
-    return strip.some((value, i) => i % 4 === 3 && value > 20)
-  })
+  // Sample in the page while moving. On a busy runner the ripple can fade before
+  // the next round trip to the browser.
+  await Promise.all([
+    animated.waitForFunction(() => {
+      const canvas = document.querySelector('[data-wake]')
+      const context = canvas.getContext('2d')
+      const strip = context.getImageData(canvas.width * .88 - 64, canvas.height * .85 - 1, 128, 3).data
+      return strip.some((value, i) => i % 4 === 3 && value > 20)
+    }),
+    animated.mouse.move(bounds.x + bounds.width * .88, bounds.y + bounds.height * .85),
+  ])
   const badge = animated.locator('.lake [data-insignia]')
   const original = await badge.innerHTML()
   const agent = animated.locator('.hero-agents a').nth(1)

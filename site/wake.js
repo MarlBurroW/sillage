@@ -466,8 +466,9 @@
   observer.observe(hero)
   // A late font swap moves the icons without changing the width of their row.
   if (home) observer.observe(hero.querySelector('.hero-agents p'))
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
+  new IntersectionObserver((entries) => {
+    // A collapsed preview can reopen before the browser delivers either change.
+    visible = entries[entries.length - 1].isIntersecting
     schedule()
   }).observe(lake)
   document.addEventListener('visibilitychange', schedule)
