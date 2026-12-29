@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { opensHere } from '../../lib/activity'
 import { agentLabel } from '../../lib/agent-identities'
 import { CardRefContext } from '../../lib/card-refs'
-import { describeActivity, isAwaitingUser, type TurnCheckpoint } from '../../lib/chat-fold'
+import { isAwaitingUser, type TurnCheckpoint } from '../../lib/chat-fold'
 import { runLabel, type WaitingRun } from '../../lib/benchmarks'
 import { compactRelativeDate } from '../../lib/dates'
 import { openDecision } from '../../lib/decisions'
@@ -18,6 +18,7 @@ import { windowRows } from '../../lib/thread-window'
 import { buildRows } from '../../lib/tool-rows'
 import { useRunningToolLabel } from '../../lib/tool-style'
 import { useThinkingShown } from '../../lib/thinking-display'
+import { useTurnStep } from '../../lib/turn-now'
 import { useChatStream } from '../../lib/use-chat-stream'
 import { usePhoneLayout } from '../../lib/viewport'
 import { WorkflowTasksContext, workflowTasksByToolCall } from '../../lib/workflows'
@@ -154,9 +155,10 @@ export const WallTile = memo(function WallTile({ conversation, facts, project, t
   const asked = ask !== null
   const waits = asks !== undefined || decision !== null
   useLayoutEffect(() => phone || !waits ? undefined : giveWay(body.current), [phone, waits, asks, asked])
-  const runningTool = useRunningToolLabel()
   const state = facts.state
-  const doing = state === 'running' ? describeActivity(stream.state, runningTool) : null
+  const { activity: doing } = useTurnStep(stream.state, {
+    starting: stream.status === 'running' && !turnRunning, plain: welcome, word: useRunningToolLabel(),
+  })
   const activity = state === 'running' ? doing ?? t('wall.tile.working') : null
   // The words and colours the session's own list and header use for what it waits on or stopped on.
   const told = state === 'running' ? null
@@ -248,7 +250,7 @@ export const WallTile = memo(function WallTile({ conversation, facts, project, t
       ) : null}
 
       {/* Marked when its conversation does not say it in the same words around the thread: it then stays with the card. */}
-      <footer className="wall-tile-foot" data-own={!(phone && (doing || signal)) || undefined}>
+      <footer className="wall-tile-foot" data-own={!((activity && doing) || (phone && signal)) || undefined}>
         {activity ? <TurnActivity label={activity} /> : signal ? <SignalChip signal={signal} /> : <span className="wall-tile-done">{t('sessionRows.idle')}</span>}
         <span className="wall-tile-since">{t(state === 'running' || state === 'attention' ? 'sessionRows.since' : 'sessionRows.ago', { time: since })}</span>
       </footer>

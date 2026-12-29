@@ -119,7 +119,12 @@ export function drawPicture(host: HTMLElement, card: HTMLElement, { width, heigh
   const signal = element('flex')
   foot.prepend(document.createElement('span'))
   column.append(...rows, ...(working ? [doing] : []))
-  if (!working) signal.append(doing)
+  if (!working) {
+    // Keep the last answer's timestamp in the same space it occupies in the thread.
+    const slot = places.drawn.get(ACTIVITY)?.row
+    if (slot) column.append(slot.cloneNode(false))
+    signal.append(doing)
+  }
   const { head: inHead, composer } = places
   Object.assign(head.style, {
     height: `${inHead.height}px`, gap: `${inHead.gap}px`,
@@ -414,7 +419,7 @@ export const ACTIVITY = 'activity'
 
 const signalKey = (chip: Element) => `signal:${chip.textContent}`
 
-const isActivity = (row: Element) => row.firstElementChild?.matches('.sg-typing-indicator') ?? false
+const isActivity = (row: Element) => row.hasAttribute('data-turn-activity')
 
 /** What tells a row from the others: the journal entry or the call it comes from, or else what it says. */
 const nameOf = (row: HTMLElement): string =>

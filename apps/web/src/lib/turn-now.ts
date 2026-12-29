@@ -1,6 +1,6 @@
 import { createContext, useMemo } from 'react'
 import { describeActivity, type ChatState, type ToolItem } from './chat-fold'
-import { translate } from './i18n'
+import { translate, useTranslate } from './i18n'
 import type { Signal, SignalKind } from './signals'
 import { toolLabel } from './tool-presentation'
 import { useStructuralSharing } from './structural-sharing'
@@ -75,6 +75,12 @@ export function turnStep(state: ChatState, { starting, plain = false, word }: Tu
 }
 
 /** The same step from one streamed row to the next, so that only a new one draws the line again. */
-export function useTurnStep(state: ChatState, { starting, plain, word }: TurnStepOptions): TurnStep | null {
-  return useStructuralSharing(useMemo(() => turnStep(state, { starting, plain, word }), [state, starting, plain, word]))
+export function useTurnStep(state: ChatState, { starting, plain, word }: TurnStepOptions) {
+  const t = useTranslate()
+  return useStructuralSharing(useMemo(() => {
+    const step = turnStep(state, { starting, plain, word })
+    // Neither the thread nor its wall tile has the status line's elapsed time beside a tool name.
+    const activity = step?.since != null && !word ? t('activity.toolRunning', { name: step.label }) : step?.label ?? null
+    return { step, activity }
+  }, [state, starting, plain, word, t]))
 }

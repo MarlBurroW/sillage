@@ -204,10 +204,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
   // On a phone the header and the toolbar are other components, over the same thread and composer.
   const phone = usePhoneLayout()
-  const runningTool = useRunningToolLabel()
-  const doing = useTurnStep(stream.state, { starting: stream.status === 'running' && !stream.state.turnRunning, plain, word: runningTool })
-  // The thread has no elapsed time beside a tool name to tell a live call from a finished one.
-  const activity = doing?.since != null && !runningTool ? t('activity.toolRunning', { name: doing.label }) : doing?.label ?? null
+  const { step: doing, activity } = useTurnStep(stream.state, {
+    starting: stream.status === 'running' && !stream.state.turnRunning, plain, word: useRunningToolLabel(),
+  })
   const concentration = useConcentration()
   const statusBar = useStatusBar()
   // Context on the status line takes the composer gauge's place, except in a phone's concentration

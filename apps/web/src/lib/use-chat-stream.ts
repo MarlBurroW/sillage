@@ -1,5 +1,5 @@
 import { recordPerformance } from './performance-diagnostics'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { AgentConfig, ConversationDto, ConversationStatus, SillageEvent } from '@sillage/protocol'
 import { applyEvent, emptyChatState, isAwaitingUser, type ChatState } from './chat-fold'
@@ -11,7 +11,7 @@ import { fetchThreadPage, joinThreadPage } from './thread-pages'
 import { copyState, keepThread, threadSnapshotKey, type ThreadSnapshot } from './cache-budget'
 import { keptThread } from './local-store'
 import { currentAccount } from './persisted-map'
-import { liveSeq, liveStatus } from './conversation-status'
+import { liveSeq, useLiveStatus } from './conversation-status'
 import { atNextBeat, leaveBeat } from './thread-beat'
 import { queryKeys } from './query-keys'
 
@@ -88,7 +88,9 @@ export function useChatStream(
   const queryClient = useQueryClient()
   const [opening, setOpening] = useState(() => openingOf(queryClient, conversationId))
   const [state, setState] = useState<ChatState>(() => opening.thread?.state ?? emptyChatState())
-  const [status, setStatus] = useState<ConversationStatus>(() => (conversationId && liveStatus(conversationId)) || initialStatus)
+  // A tile and the conversation opened over it must agree from the first frame. Its cached
+  // detail can still say "running" after the status stream has announced an interruption.
+  const status = useLiveStatus(conversationId ?? '') ?? initialStatus
   const [warm, setWarm] = useState<boolean | null>(null)
   const [appliedConfig, setAppliedConfig] = useState<AgentConfig | null>(null)
   const [loading, setLoading] = useState(opening.thread === null)
@@ -107,7 +109,6 @@ export function useChatStream(
     const next = openingOf(queryClient, conversationId)
     setOpening(next)
     setState(next.thread?.state ?? emptyChatState())
-    setStatus((conversationId && liveStatus(conversationId)) || initialStatus)
     setWarm(null)
     setAppliedConfig(null)
     setLoading(next.thread === null)
@@ -116,10 +117,6 @@ export function useChatStream(
     setHasMore(next.thread?.hasMore ?? false)
     setLoadingOlder(false)
   }
-
-  useEffect(() => {
-    setStatus(initialStatus)
-  }, [initialStatus])
 
   // Before paint, and before the page's own layout effects: placing the thread at a remembered
   // message may ask at once for the pages that hold it.
@@ -303,9 +300,8 @@ export function useChatStream(
           }
           atNextBeat(flush)
         },
-        onStatus: (next, isWarm, applied) => {
+        onStatus: (_next, isWarm, applied) => {
           if (!live.active || signal.aborted) return
-          setStatus(next)
           setWarm(isWarm)
           setAppliedConfig(applied)
         },

@@ -281,6 +281,9 @@ try {
   const thereAndBack = async () => {
     await unnoticedTurn(page, () => busyTile.locator('a.wall-tile-title').click())
     await page.locator('.wall-session-picture:empty').waitFor({ state: 'attached' })
+    const line = '[data-turn-activity]:not([aria-hidden])'
+    assert.deepEqual(await front(busy).locator(line).allTextContents(), await busyTile.locator(line).allTextContents(),
+      'the thread keeps the tile’s live step, including an interruption newer than the cached conversation')
     await unnoticedTurn(page, () => page.keyboard.press('Escape'))
     await noFront()
   }
