@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { createRequire } from 'node:module'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:net'
+import { mkdir } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright'
+import { disabledAgents, startStack } from './checks/harness.mjs'
 
 // Browser profiles interface (cards #215, #216) on a temporary demo instance: Settings › Sillage
 // browsers (create with a home page, list), the profile screen (live view in control: typing
@@ -18,40 +13,7 @@ import { chromium } from 'playwright'
 // sign-out there, the project page tab, and the Browsers tab of Services, on a large screen in
 // French and a phone in English. On the phone, the page is laid out at the screen's width, a tap in
 // a field opens the keyboard field whose typing reaches the page, and a finger drag scrolls it.
-const root = fileURLToPath(new URL('../', import.meta.url))
-const serverDir = join(root, 'apps/server')
-const webDir = join(root, 'apps/web')
-const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
-const data = await mkdtemp(join(tmpdir(), 'sillage-browser-profiles-ui-check-'))
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-browser-profiles-ui-check'
-const processes = []
-
-async function freePort() {
-  const socket = createServer().listen(0, '127.0.0.1')
-  await once(socket, 'listening')
-  const port = socket.address().port
-  await new Promise((resolve) => socket.close(resolve))
-  return port
-}
-
-function run(args, cwd, env) {
-  const child = spawn(process.execPath, args, { cwd, env, stdio: 'pipe' })
-  processes.push(child)
-  child.diagnostics = ''
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
-  }
-  return child
-}
-
-async function ready(url, child) {
-  for (let i = 0; i < 300; i++) {
-    if (child.exitCode !== null) throw new Error(child.diagnostics)
-    if (await fetch(url).then((response) => response.ok).catch(() => false)) return
-    await delay(100)
-  }
-  throw new Error(`Server did not start: ${child.diagnostics}`)
-}
 
 // A sign-in form whose title reports the layout width, what is typed and the scroll, so the check
 // can read them from the list API. The field spans the top; the page is tall enough to scroll.
@@ -75,51 +37,28 @@ await once(site, 'listening')
 const siteUrl = `http://127.0.0.1:${site.address().port}/`
 
 try {
-  const apiPort = await freePort()
-  const webPort = await freePort()
-  const config = join(data, 'config.toml')
-  await writeFile(config, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n')
-  const env = {
-    ...process.env,
-    SILLAGE_PORT: String(apiPort),
-    SILLAGE_HOST: '127.0.0.1',
-    SILLAGE_CONFIG: config,
-    SILLAGE_DATA_DIR: join(data, 'data'),
-    SILLAGE_WEB_ROOT: join(data, 'web'),
-  }
-  run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
-  const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
-  const base = `http://127.0.0.1:${webPort}`
-  const api = `http://127.0.0.1:${apiPort}`
-  await Promise.all([ready(`${api}/api/health`, processes[0]), ready(base, vite)])
-  const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
-  const [seedCode] = await once(seed, 'exit')
-  assert.equal(seedCode, 0, seed.diagnostics)
-  await mkdir(shots, { recursive: true })
-
-  const login = await fetch(`${api}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'alex', password: 'sillage-demo' }) })
-  const cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
-  const call = async (method, path, body) => {
-    const response = await fetch(`${api}${path}`, { method, headers: { cookie, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
-    return response.status === 204 ? null : response.json()
-  }
-  let status = await call('POST', '/api/browser/install')
-  for (let i = 0; i < 600 && status.installing; i++) {
-    await delay(500)
-    status = await call('GET', '/api/browser/status')
-  }
-  assert.ok(status.ready, JSON.stringify(status))
-  const db = new Database(join(data, 'data', 'sillage.db'), { readonly: true })
-  const project = db.prepare("SELECT p.id FROM projects p JOIN users u ON u.id = p.owner_id WHERE u.username = 'alex' ORDER BY p.created_at LIMIT 1").get()
-  db.close()
-
-  const ui = await chromium.launch()
+  // Full navigations on the phone can leave Chromium holding gigabytes of Vite modules.
+  const stack = await startStack({ web: 'build', config: disabledAgents('claude', 'codex', 'opencode', 'grok', 'copilot', 'antigravity') })
+  const { base } = stack
   const errors = []
   try {
-    for (const [name, viewport, mobile, locale] of [['desktop', { width: 1440, height: 900 }, false, 'fr-FR'], ['phone', { width: 390, height: 844 }, true, 'en-US']]) {
-      const context = await ui.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale, colorScheme: 'dark', deviceScaleFactor: 2, serviceWorkers: 'block' })
+    await mkdir(shots, { recursive: true })
+    const call = async (method, path) => {
+      const response = await stack.context.request.fetch(path, { method })
+      assert.ok(response.ok(), `${method} ${path}: ${response.status()}`)
+      return response.json()
+    }
+    let status = await call('POST', '/api/browser/install')
+    for (let i = 0; i < 600 && status.installing; i++) {
+      await delay(500)
+      status = await call('GET', '/api/browser/status')
+    }
+    assert.ok(status.ready, JSON.stringify(status))
+    const [project] = await call('GET', '/api/projects')
+
+    for (const [name, viewport, mobile, locale] of [['desktop', { width: 1440, height: 900 }, false, 'fr'], ['phone', { width: 390, height: 844 }, true, 'en']]) {
+      const context = await stack.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale, colorScheme: 'dark', deviceScaleFactor: 2 })
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
-      assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })).ok())
       const page = await context.newPage()
       page.on('pageerror', (error) => errors.push(`${name}: ${error.message}`))
 
@@ -299,13 +238,10 @@ try {
       await context.close()
     }
   } finally {
-    await ui.close()
+    await stack.stop()
   }
   assert.deepEqual(errors, [])
   console.log(`browser profiles UI check passed; captures in ${shots}`)
 } finally {
-  for (const child of processes) child.kill()
   site.close()
-  await delay(500)
-  await rm(data, { recursive: true, force: true, maxRetries: 3 })
 }

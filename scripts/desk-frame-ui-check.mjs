@@ -198,7 +198,7 @@ const note = (screen, measure, misses, where = null) => {
 }
 
 /** On a loaded machine Chromium itself crashes now and then, whatever it was showing. */
-const LOST = /has been closed|has crashed/
+const LOST = /has been closed|has crashed|(?:Page|Target) crashed/
 
 /**
  * As many at a time as there are workers; each has contexts of its own, for what a page keeps in the
@@ -207,14 +207,28 @@ const LOST = /has been closed|has crashed/
 async function each(measure, items, work, workers = WORKERS) {
   const left = [...items]
   await Promise.all(Array.from({ length: Math.min(workers, left.length) }, async () => {
-    const own = {}
+    let own = {}
     while (left.length) {
       const item = left.shift()
-      await work(item, own).catch((error) => {
-        if (!LOST.test(error.message)) throw error
-        for (const key of Object.keys(own)) delete own[key]
-        return work(item, own)
-      }).catch((error) => note(item.name, measure, [{ at: 'the check itself', expected: 'an answer from the page', found: error.message.split('\n')[0] }]))
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await work(item, own)
+          break
+        } catch (error) {
+          const found = error.message.split('\n')[0]
+          if (LOST.test(found)) {
+            // A dead page stays dead for every screen this worker picks up next.
+            await own.close?.().catch(() => {})
+            own = {}
+            if (attempt === 0) {
+              console.warn(`${item.name}, ${measure}: ${found}. Retrying in a fresh context.`)
+              continue
+            }
+          }
+          note(item.name, measure, [{ at: 'the check itself', expected: 'an answer from the page', found }])
+          break
+        }
+      }
     }
     await own.close?.().catch(() => {})
   }))

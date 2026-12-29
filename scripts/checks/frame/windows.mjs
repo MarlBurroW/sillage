@@ -101,10 +101,12 @@ export async function prepareWindows(context) { await context.addInitScript(help
 const coming = new WeakMap()
 function followParts(page) {
   if (coming.has(page)) return
-  const parts = new Set()
+  const parts = { pending: new Set(), settled: 0 }
   coming.set(page, parts)
-  page.on('request', (request) => { if (request.resourceType() === 'script') parts.add(request) })
-  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => { parts.delete(request) })
+  page.on('request', (request) => { if (request.resourceType() === 'script') parts.pending.add(request) })
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (request) => {
+    if (parts.pending.delete(request)) parts.settled = Date.now()
+  })
 }
 
 /**
@@ -113,7 +115,9 @@ function followParts(page) {
  */
 async function opened(page, what, most = 600) {
   const start = Date.now()
-  while (Date.now() < start + most || coming.get(page)?.size && Date.now() < start + 10_000) {
+  const parts = coming.get(page)
+  // React still has to mount the window after the last script finishes downloading.
+  while (Date.now() < start + 10_000 && (parts.pending.size || Date.now() < Math.max(start, parts.settled) + most)) {
     const found = await page.evaluate((what) => window.__open[what](), what).catch(() => null)
     if (found) return found
     await delay(25)

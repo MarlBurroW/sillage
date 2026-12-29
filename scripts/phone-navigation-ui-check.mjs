@@ -18,6 +18,8 @@ const agent = join(import.meta.dirname, '../apps/server/test/fixtures/claude-mem
 const shots = process.env.SILLAGE_UI_SHOTS
 const claudeHome = await mkdtemp(join(tmpdir(), 'sillage-check-claude-'))
 const stack = await startStack({
+  // This journey reloads the document on several tablet routes. Serve one bundle to bound Chromium's temporary files.
+  web: 'build',
   env: { CLAUDE_CONFIG_DIR: claudeHome },
   config: (dir) => {
     const binary = join(dir, 'claude')

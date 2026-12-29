@@ -1,84 +1,26 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright'
-import { t } from './checks/harness.mjs'
+import { disabledAgents, startStack, t } from './checks/harness.mjs'
 import { pinConversationTools, toolbarAction } from './checks/toolbar.mjs'
 
 // Where instructions live: toolbar icon and label, layer cards in the dialog and the project page, mode change.
 // Personal instructions: their card in the dialog, in the settings and in a personal discussion.
 // Real components and API, temporary database. No CLI enabled.
-const root = fileURLToPath(new URL('../', import.meta.url))
-const serverDir = join(root, 'apps/server')
-const webDir = join(root, 'apps/web')
-const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
-const data = await mkdtemp(join(tmpdir(), 'sillage-ui-check-'))
-const processes = []
-let browser
-
-async function freePort() {
-  const socket = createServer().listen(0, '127.0.0.1')
-  await once(socket, 'listening')
-  const port = socket.address().port
-  await new Promise((resolve) => socket.close(resolve))
-  return port
-}
-
-function run(args, cwd, env) {
-  const child = spawn(process.execPath, args, { cwd, env, stdio: 'pipe' })
-  processes.push(child)
-  child.diagnostics = ''
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
-  }
-  return child
-}
-
-async function ready(url, child) {
-  for (let i = 0; i < 150; i++) {
-    if (child.exitCode !== null) throw new Error(child.diagnostics)
-    if (await fetch(url).then((response) => response.ok).catch(() => false)) return
-    await delay(100)
-  }
-  throw new Error(`Server did not start: ${child.diagnostics}`)
-}
-
+const Database = createRequire(new URL('../apps/server/package.json', import.meta.url))('better-sqlite3')
+// Repeated full navigations in the phone context would keep many copies of Vite's modules open.
+const stack = await startStack({ web: 'build', login: null, config: disabledAgents('claude', 'codex', 'opencode', 'grok') })
+const { data, base } = stack
 try {
-  const apiPort = await freePort()
-  const webPort = await freePort()
-  const config = join(data, 'config.toml')
-  await writeFile(config, ['claude', 'codex', 'opencode', 'grok'].map(agent => `[agents.${agent}]\nenabled = false\n`).join(''))
-  const env = {
-    ...process.env,
-    SILLAGE_PORT: String(apiPort),
-    SILLAGE_HOST: '127.0.0.1',
-    SILLAGE_CONFIG: config,
-    SILLAGE_DATA_DIR: join(data, 'data'),
-    SILLAGE_WEB_ROOT: join(data, 'web'),
-  }
-  const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
-  const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
-  const base = `http://127.0.0.1:${webPort}`
-  await Promise.all([ready(`http://127.0.0.1:${apiPort}/api/health`, server), ready(base, vite)])
-  const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
-  const [seedCode] = await once(seed, 'exit')
-  assert.equal(seedCode, 0, seed.diagnostics)
-
-  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   const shots = process.env.SILLAGE_UI_SHOTS ?? await mkdtemp(join(tmpdir(), 'sillage-instructions-shots-'))
   await mkdir(shots, { recursive: true })
 
   let landing
   for (const viewport of [{ name: 'wide', width: 1440, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
-    const context = await browser.newContext({ viewport, locale: 'fr-FR', serviceWorkers: 'block', hasTouch: viewport.name === 'phone' })
-    await context.addInitScript(() => { localStorage.setItem('sillage.locale', 'fr'); localStorage.setItem('sillage.theme', 'dark') })
+    const context = await stack.newContext({ viewport, hasTouch: viewport.name === 'phone' })
+    await context.addInitScript(() => { localStorage.setItem('sillage.theme', 'dark') })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
@@ -236,7 +178,5 @@ try {
   }
   console.log(`Instructions place check passed. Screenshots: ${shots}`)
 } finally {
-  await browser?.close()
-  for (const child of processes) child.kill()
-  await rm(data, { recursive: true, force: true })
+  await stack.stop()
 }

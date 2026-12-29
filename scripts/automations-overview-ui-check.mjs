@@ -118,6 +118,8 @@ try {
   await main.locator('[data-all-automations]').click()
   await page.waitForURL('**/automations')
 
+  // Both bars offer New. Only the overview can choose a project, once its filter is back.
+  await filter.waitFor()
   // Creating from here asks where it goes, in the window that writes it.
   const dialog = page.getByRole('dialog')
   const place = async (name) => {

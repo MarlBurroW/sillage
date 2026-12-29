@@ -1,13 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright'
+import { disabledAgents, startStack } from './checks/harness.mjs'
 import { checkEditor } from './checks/editor.mjs'
 import { checkIde } from './checks/ide.mjs'
 import { checkDownloads } from './checks/downloads.mjs'
@@ -15,70 +7,11 @@ import { checkFavorites } from './checks/favorites.mjs'
 import { checkMedia } from './checks/media.mjs'
 import { pageTabs } from './page-tabs.mjs'
 
-// Real components and API, temporary database. No CLI enabled.
-const root = fileURLToPath(new URL('../', import.meta.url))
-const serverDir = join(root, 'apps/server')
-const webDir = join(root, 'apps/web')
-const data = await mkdtemp(join(tmpdir(), 'sillage-ui-check-'))
-const processes = []
-let browser
-
-async function freePort() {
-  const socket = createServer().listen(0, '127.0.0.1')
-  await once(socket, 'listening')
-  const port = socket.address().port
-  await new Promise((resolve) => socket.close(resolve))
-  return port
-}
-
-function run(args, cwd, env) {
-  const child = spawn(process.execPath, args, { cwd, env, stdio: 'pipe' })
-  processes.push(child)
-  child.diagnostics = ''
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
-  }
-  return child
-}
-
-async function ready(url, child) {
-  for (let i = 0; i < 150; i++) {
-    if (child.exitCode !== null) throw new Error(child.diagnostics)
-    if (await fetch(url).then((response) => response.ok).catch(() => false)) return
-    await delay(100)
-  }
-  throw new Error(`Server did not start: ${child.diagnostics}`)
-}
-
+// Full page loads at phone widths keep thousands of Vite modules open in Chromium. Use a
+// private build throughout, including when a second account resumes its last conversation.
+const stack = await startStack({ web: 'build', config: disabledAgents('claude', 'codex') })
+const { base, browser, context, data, page, errors } = stack
 try {
-  const apiPort = await freePort()
-  const webPort = await freePort()
-  const config = join(data, 'config.toml')
-  await writeFile(config, '[agents.claude]\nenabled = false\n[agents.codex]\nenabled = false\n')
-  const env = {
-    ...process.env,
-    SILLAGE_PORT: String(apiPort),
-    SILLAGE_HOST: '127.0.0.1',
-    SILLAGE_CONFIG: config,
-    SILLAGE_DATA_DIR: join(data, 'data'),
-    SILLAGE_WEB_ROOT: join(data, 'web'),
-  }
-  const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
-  const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
-  const base = `http://127.0.0.1:${webPort}`
-  await Promise.all([ready(`http://127.0.0.1:${apiPort}/api/health`, server), ready(base, vite)])
-  const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
-  const [seedCode] = await once(seed, 'exit')
-  assert.equal(seedCode, 0, seed.diagnostics)
-
-  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' })
-  await context.addInitScript((origin) => {
-    // Browser PDF viewer does not expose application storage.
-    if (window === window.top && location.origin === origin) localStorage.setItem('sillage.locale', 'fr')
-  }, new URL(base).origin)
-  const login = await context.request.post(`${base}/api/auth/login`, { data: { username: 'alex', password: 'sillage-demo' } })
-  assert.ok(login.ok())
   const projects = await (await context.request.get(`${base}/api/projects`)).json()
   const project = projects.find((entry) => entry.name === 'Nimbus')
   const conversations = await (await context.request.get(`${base}/api/projects/${project.id}/conversations`)).json()
@@ -86,9 +19,6 @@ try {
   const cards = await (await context.request.get(`${base}/api/projects/${project.id}/cards`)).json()
   const card = cards.find((entry) => entry.number === 2)
   const board = `${base}/p/${project.id}/board`
-  const page = await context.newPage()
-  const errors = []
-  page.on('pageerror', (error) => errors.push(error.message))
   const description = page.getByRole('textbox', { name: 'Description', exact: true })
   const save = page.getByRole('button', { name: 'Enregistrer', exact: true })
   // Beside its board, in the panel every page has.
@@ -590,14 +520,5 @@ try {
   assert.deepEqual(errors, [])
   console.log('OK : aucune exception navigateur ni débordement du document de 320 à 1440 px.')
 } finally {
-  await browser?.close()
-  await Promise.all(processes.map(async (child) => {
-    if (child.exitCode !== null) return
-    const stopped = once(child, 'exit')
-    child.kill('SIGTERM')
-    const timer = setTimeout(() => child.kill('SIGKILL'), 3000)
-    await stopped
-    clearTimeout(timer)
-  }))
-  await rm(data, { recursive: true, force: true })
+  await stack.stop()
 }

@@ -99,6 +99,10 @@ try {
     const rows = page.locator(mobile ? 'section[data-topic=""] [data-phone-session]' : '[data-sidebar-session][data-sortable]')
     const domOrder = () => rows.evaluateAll((elements) => elements.map((element) => element.dataset.sidebarSession ?? element.dataset.phoneSession))
     const drag = async (from, to) => {
+      // The preceding drop leaves some rows sliding into place. A long press outlasts that
+      // transition, so a coordinate sampled mid-slide can land on the neighbouring row.
+      if (mobile) await page.waitForFunction(() => !Array.from(document.querySelectorAll('[data-phone-session]')).some((row) =>
+        row.getAnimations().some((move) => move.playState === 'running' && move.transitionProperty === 'transform')))
       // The list updates optimistically. Read the stored order only after the write reaches the server.
       const saved = from === to ? null : page.waitForResponse((response) =>
         response.request().method() === 'POST' && response.url() === `${base}/api/projects/${project.id}/conversations/order`)
