@@ -17,6 +17,7 @@ import { useLegacyPinMigration } from '../../lib/rail-projects'
 import { automationCounts, scheduleState, useSchedules } from '../../lib/schedules'
 import { useCurrentUser } from '../../lib/session'
 import { useTabTitle } from '../../lib/tab-title'
+import { prepareThreadReturn } from '../../lib/thread-return'
 
 /**
  * What the navigation knows, whichever form it takes: rail and column beside the page, bottom bar
@@ -33,7 +34,7 @@ function useModel() {
   const { data: pulls } = usePullRequestInbox(useFeature('pullRequests'))
   const reorderProjects = useReorderProjects()
   const visits = useProjectVisits(user?.id ?? '')
-  useStatusFeed()
+  useStatusFeed(prepareThreadReturn)
   useLegacyPinMigration(user?.id ?? '', projects)
 
   const openProjectThread = useMatch('/p/:projectId/c/:conversationId')?.params.conversationId

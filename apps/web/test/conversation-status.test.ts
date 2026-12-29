@@ -7,7 +7,7 @@ import { queryKeys } from '../src/lib/query-keys'
 import { api } from '../src/lib/api'
 import { applyEvent, emptyChatState, serializeChatState } from '@sillage/protocol/chat-state'
 import { keepThread, threadSnapshotKey, type ThreadSnapshot } from '../src/lib/cache-budget'
-import { isThreadBehind, followers, pendingThreadUpdate } from '../src/lib/thread-return'
+import { followers, isThreadBehind, pendingThreadUpdate, prepareThreadReturn } from '../src/lib/thread-return'
 import { forgetAccount, openAccount } from '../src/lib/persisted-map'
 import { installSockets } from './helpers/fake-socket'
 import { installTab } from './helpers/tab'
@@ -30,7 +30,7 @@ async function openFeed(listed?: string[]) {
   }) as QueryClient['invalidateQueries']
   let announced = 0
   live.subscribeStatus(() => { announced += 1 })
-  return { live, feed: live.statusFeed(queryClient), queryClient, reread, announced: () => announced }
+  return { live, feed: live.statusFeed(queryClient, prepareThreadReturn), queryClient, reread, announced: () => announced }
 }
 
 const METRICS: ConversationMetrics = {

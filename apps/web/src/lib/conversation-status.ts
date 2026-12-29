@@ -4,7 +4,6 @@ import type { ConversationDto, ConversationMetrics, ConversationStatus, SessionD
 import { wsClient, type StatusWatcher } from './ws-client'
 import { listFamilies } from './list-kinds'
 import { queryKeys } from './query-keys'
-import { prepareThreadReturn } from './thread-return'
 
 /**
  * Socket-pushed statuses outside the REST cache. The conversation list is a snapshot taken at load
@@ -170,28 +169,28 @@ const LISTS_REFRESH_DELAY_MS = 150
 /** Minimum indicator duration: briefer activity would flash too quickly to read. */
 const MIN_REFRESH_MS = 500
 
-/**
- * Connect the browser tab to the status stream. Mounted by the sidebar, the only view displaying
- * conversations it has not opened.
- */
-export function useStatusFeed(): void {
+// Reading a status (even just for the tab title) should not load the journal or initialize the UI.
+type PrepareThread = (client: QueryClient, id: string, lastNotableSeq: number) => void
+
+/** Connect the browser tab to the status stream once, from the navigation. */
+export function useStatusFeed(prepareThread: PrepareThread): void {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    const feed = statusFeed(queryClient)
+    const feed = statusFeed(queryClient, prepareThread)
     const stop = wsClient.watchStatuses(feed)
     return () => {
       stop()
       feed.dispose()
     }
-  }, [queryClient])
+  }, [queryClient, prepareThread])
 }
 
 /**
  * The status stream's handlers, outside the hook so they run without React (the unit tests).
  * `dispose` drops a list reread still waiting for its burst to end.
  */
-export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose: () => void } {
+export function statusFeed(queryClient: QueryClient, prepareThread: PrepareThread): StatusWatcher & { dispose: () => void } {
   let listsTimer: number | null = null
   /** Kinds the burst named so far; `null` once one signal named none, which rereads everything. */
   let listKinds: Set<string> | null = new Set()
@@ -244,7 +243,7 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
       backgrounds.set(conversationId, background)
       loops.set(conversationId, loopCount)
       seqs.set(conversationId, lastNotableSeq)
-      if (status !== 'running' && lastNotableSeq) prepareThreadReturn(queryClient, conversationId, lastNotableSeq)
+      if (status !== 'running' && lastNotableSeq) prepareThread(queryClient, conversationId, lastNotableSeq)
       // Only when content changed: storing the object on every push would rerender detailed rows
       // even for identical readings.
       if (metricsChanged) metrics.set(conversationId, pushed)
