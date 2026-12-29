@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ChatItem, ChatState } from '../src/lib/chat-fold'
 import type { Signal, SignalKind } from '../src/lib/signals'
-import { saidSignal, turnStep } from '../src/lib/turn-now'
+import { saidSignal, togetherSignals, turnStep } from '../src/lib/turn-now'
 
 const signals = (...kinds: SignalKind[]) => kinds.map((kind) => ({ kind }) as Signal)
 const said = (...kinds: SignalKind[]) => saidSignal(signals(...kinds))?.kind ?? null
@@ -12,7 +12,11 @@ test('one state is said: what is broken, then what waits for someone, then what 
   assert.equal(said('running', 'awaiting', 'error'), 'error')
   assert.equal(said('running', 'subagents', 'awaiting'), 'awaiting')
   assert.equal(said('loop', 'background', 'running'), 'running')
-  assert.equal(said('loop'), 'loop')
+})
+
+test('what can hold several at a time stands apart, and all of it', () => {
+  assert.equal(said('loop', 'subagents', 'background', 'queued', 'pending'), null)
+  assert.deepEqual(togetherSignals(signals('running', 'subagents', 'loop', 'queued', 'awaiting')).map(({ kind }) => kind), ['subagents', 'loop', 'queued'])
 })
 
 const call = (id: string, name: string, ts: number, status = 'running', parentToolCallId: string | null = null) =>

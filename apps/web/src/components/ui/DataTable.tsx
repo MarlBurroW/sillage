@@ -46,6 +46,8 @@ export interface TableColumn<T, Id extends string = string> {
 export interface TableLine {
   /** Opened by its whole surface: an address, or what to do. */
   to?: To
+  /** Kept with that address in the history: where one came from. */
+  state?: unknown
   onOpen?: () => void
   current?: boolean
   /** On a right click or ⇧F10: `ContextMenuItem`s. */
@@ -127,7 +129,7 @@ export function DataTable<T, Id extends string = string>({ label, columns, rows,
         </div>
       ) : null}
       {rows.map((row) => {
-        const { to, onOpen, current = false, menu, data } = line?.(row) ?? {}
+        const { to, state, onOpen, current = false, menu, data } = line?.(row) ?? {}
         const opens = to !== undefined || onOpen !== undefined
         const drawn = (
           <div {...data} role="row" className="desk-tr" data-opens={opens ? '' : undefined} aria-current={current || undefined}>
@@ -136,7 +138,7 @@ export function DataTable<T, Id extends string = string>({ label, columns, rows,
               return (
                 <span key={column.id} role="cell" className="desk-td" data-align={column.align} data-figures={column.figures ? '' : undefined}>
                   {column.id === name && opens
-                    ? <RowLink to={to} onClick={onOpen} className={typeof content === 'string' ? 'text-sm font-medium text-ink' : 'flex-1'}>{content}</RowLink>
+                    ? <RowLink to={to} state={state} onClick={onOpen} className={typeof content === 'string' ? 'text-sm font-medium text-ink' : 'flex-1'}>{content}</RowLink>
                     : typeof content === 'string' || typeof content === 'number' ? <span className="truncate">{content}</span> : content}
                 </span>
               )

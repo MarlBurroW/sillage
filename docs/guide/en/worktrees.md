@@ -23,7 +23,7 @@ A worktree is a copy of the repository on its own branch, in its own folder. A c
 
 Letters, digits and `. _ - /` only are accepted in a branch name. The conversation's panel, terminals and actions then work in that folder.
 
-From the [board](board.md), a card works in its own worktree by default, created with the first message, and a card that already has one resumes it; under {{ui:board.launch.place}}, the launch panel offers {{ui:board.launch.place.root}} instead.
+From the [board](board.md), a card works in its own worktree by default, and a card that already has one resumes it; under {{ui:board.launch.place}}, the launch panel offers {{ui:board.launch.place.root}} instead.
 
 ## Read the state of a worktree
 
@@ -42,7 +42,7 @@ Each state has a colour and an icon, the same everywhere:
 You see them:
 
 - **In the session list**: a session that works in a worktree shows the state icon on its details button, in place of the information icon; hover or click it for {{ui:shell.preview.worktree}}, with the branch and files. The {{ui:sessionRows.git}} and {{ui:sessionRows.complete}} row presets also show the branch with the same icon, commits ahead and behind, and the pull request. See [find your work](find-your-work.md#choose-what-each-row-shows).
-- **In the conversation's header**: the branch with its state, which opens the Worktrees view, {{ui:git.changes.title}} with their number, which opens the {{ui:panel.tab.git}} tab, and the clean-up buttons for the project's owner.
+- **In the conversation's header**: the branch with its state, in words on a wide screen, which opens the Worktrees view, {{ui:git.changes.title}} with their number, which opens the {{ui:panel.tab.git}} tab, and the clean-up buttons for the project's owner.
 - **On board cards**, and in the session wall.
 - **In the Worktrees view**.
 

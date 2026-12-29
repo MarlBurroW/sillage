@@ -1,5 +1,5 @@
 ---
-source: 89011af820da
+source: a94df38d0cc9
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
@@ -62,6 +62,9 @@ pas de réponse. La page les liste jour par jour. Sur un ordinateur, ses onglets
 {{ui:notifications.filter.messages}}, {{ui:notifications.filter.alerts}}) et la colonne dit qui parle :
 {{ui:notifications.sender.all}}, Sillage, puis chaque tâche, session ou profil de navigateur.
 Choisis-en un pour ne garder que ses messages.
+
+Sur ordinateur, un message qui attend que tu le fermes s’affiche en haut à droite, sous les barres de
+la page ; une courte confirmation apparaît dans le coin du bas et s’en va.
 
 Rien ne s’ouvre tout seul. Ouvre une notification pour la lire, avec ses détails, les fichiers que la
 tâche a joints et les liens vers la session ou la tâche ({{ui:notifications.notice.session}},

@@ -20,8 +20,9 @@ function openGit(): void {
 
 /**
  * Where a session works, for its bar: the branch and the pull request it follows in the context
- * line, then the keys that apply to them now. A tree with nothing left to do shows none, and cleaning
- * one up is not something to ask an agent.
+ * line, with the state of the tree in words: its icon alone has to be learnt. Then the keys that apply
+ * to them now. A tree with nothing left to do shows none, and cleaning one up, which is not something
+ * to ask an agent, is written beside the state it follows from.
  */
 export function useWorktreeKeys(conversation: ConversationDto, { project, worktree, canClean }: {
   project: ProjectDto | undefined
@@ -52,12 +53,6 @@ export function useWorktreeKeys(conversation: ConversationDto, { project, worktr
   }
   // The panel reads the session's own folder: a tree it only wrote in is not what it would show.
   if (tree && place?.here) keys.push({ id: 'changes', icon: <GitCompare size={18} />, label: t('git.changes.title'), count: files || undefined, onSelect: openGit })
-  if (canClean && tree?.state === 'leftovers') {
-    keys.push({ id: 'leftovers', icon: <FileCheck size={18} />, label: t('worktrees.leftovers.review'), onSelect: () => setOver({ window: 'leftovers', path: tree.path }) })
-  }
-  if (canClean && tree && (tree.state === 'merged' || tree.state === 'missing')) {
-    keys.push({ id: 'clean', icon: <BrushCleaning size={18} />, label: t('worktrees.clean'), state: t('worktrees.clean.what'), onSelect: () => setOver({ window: 'clean', path: tree.path }) })
-  }
 
   const told = place && tree ? [
     t('conversation.workspace.branch', { branch: place.branch }), place.delivered ? null : place.state, place.detail, place.warning,
@@ -79,6 +74,14 @@ export function useWorktreeKeys(conversation: ConversationDto, { project, worktr
     ) : worktree?.git ? (
       // Its state is on the way: the branch does not wait for it.
       <BarPiece wide to={worktrees} icon={<WorktreeStateIcon state="unknown" size={12} />} label={t('worktrees.conversation.overview')} data-session-place><span className="font-mono">{worktree.git.branch}</span></BarPiece>
+    ) : null}
+    {/* Read with the place itself, and first to leave a narrow bar: the icon beside the branch still says it. */}
+    {place && tree && tree.state !== 'missing' ? <BarPiece secondary data-session-tree-state={tree.state}>{[place.delivered ? null : place.state, place.detail].filter(Boolean).join(' · ')}</BarPiece> : null}
+    {canClean && tree?.state === 'leftovers' ? (
+      <BarPiece onSelect={() => setOver({ window: 'leftovers', path: tree.path })} icon={<FileCheck size={12} />} data-session-leftovers>{t('worktrees.leftovers.review')}</BarPiece>
+    ) : null}
+    {canClean && tree && (tree.state === 'merged' || tree.state === 'missing') ? (
+      <BarPiece onSelect={() => setOver({ window: 'clean', path: tree.path })} icon={<BrushCleaning size={12} />} label={`${t('worktrees.clean')} ${t('worktrees.clean.what')}`} data-session-clean>{t('worktrees.clean')}</BarPiece>
     ) : null}
     {follows ? (
       <BarPiece onSelect={() => setOver({ window: 'watch' })} icon={<WatchIcon watch={follows.watch} size={12} />} label={follows.label} data-session-watch>

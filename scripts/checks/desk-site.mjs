@@ -35,7 +35,8 @@ export async function openDesk(label, { width = 1512, height = 982 } = {}) {
     if (!signed.ok()) throw new Error(`Sign-in failed: ${signed.status()}`)
     const page = await context.newPage()
     page.setDefaultTimeout(15_000)
-    page.on('pageerror', (error) => errors.push(error.message))
+    // Playwright's own script against service workers fails in the frame that shows what an agent made, which is sandboxed.
+    page.on('pageerror', (error) => { if (!/'serviceWorker'.*sandboxed/.test(error.message)) errors.push(error.message) })
     return page
   }
   const page = await newPage()

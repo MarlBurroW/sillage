@@ -167,7 +167,8 @@ A task's history says why the check skipped a run, and
 
 In the list, the bars show the last runs of a task, with the newest on the right. Point at one to see
 its result and its time; a failure also stands in words, with its date. Click the task to open its
-page: its settings, its prompt, and every run.
+page: its settings, its prompt, and every run. On a computer, the arrow at the start of the bar goes back
+to the list you came from.
 
 The play button (**Run now**) starts a run by hand when none is in progress.
 Use the switch to pause or resume the task. Open **More** for the other actions.

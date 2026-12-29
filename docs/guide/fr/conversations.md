@@ -1,5 +1,5 @@
 ---
-source: e9677cd683f5
+source: da7714213449
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -34,7 +34,7 @@ Rien n'existe tant que tu n'as pas envoyé le premier message : quitter la page 
 - Un worktree existant, listé par son nom. Il est marqué {{ui:worktree.dirty}} quand il contient des changements.
 - {{ui:worktree.new}} : saisis un {{ui:worktree.branch.label}} (une branche existante est reprise telle quelle), éventuellement la branche de départ {{ui:worktree.branch.from}}, puis clique sur {{ui:worktree.create.action}}.
 
-Partir d'une carte du board propose le worktree de la carte ou, si elle n'en a pas, un nouveau à son nom, créé au premier message. Vois les [worktrees](worktrees.md).
+Partir d'une carte du board écrit dans le champ la phrase qui la confie à l'agent, que tu peux changer avant d'envoyer, et propose le worktree de la carte quand elle en a un. Sinon, la session démarre dans le dossier du projet, et {{ui:worktree.new}} reprend le nom de la carte. Vois les [worktrees](worktrees.md).
 
 ### Reprendre une session lancée dans un terminal
 
@@ -124,7 +124,7 @@ Un administrateur peut aussi faire archiver les conversations inactives selon un
 
 ## Ce que propose l'en-tête
 
-La barre en haut d'une conversation nomme son projet, sa branche et sa carte ; un clic sur l'un d'eux l'ouvre. Quand la session travaille dans un worktree, elle porte aussi {{ui:review.launch.action}}, {{ui:git.changes.title}} avec leur nombre, la pull request et, une fois la branche fusionnée, {{ui:worktrees.clean}} : vois [les worktrees](worktrees.md). Elle garde visibles {{ui:conversation.search}}, {{ui:conversation.aside.open}} (vois [plus haut](#poser-une-question-en-aparte)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose {{ui:discussions.project.create}} à la place des boutons du projet. Son menu {{ui:toolbar.more}} contient {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, les consignes, {{ui:conversation.compact.action}} pour les CLI qui le gèrent (seulement entre deux tours), {{ui:export.title}} pour le propriétaire (vois [exporter et partager](export-and-share.md)), {{ui:conversation.handoff.menu}} et {{ui:conversation.move.title}} (vois [changer d'agent](switch-agents.md)). C'est toi qui choisis les boutons qui restent visibles : vois [l'interface](interface-tour.md#choisir-ce-qui-reste-visible). Le bouton du panneau ouvre le panneau latéral à côté du fil.
+La barre en haut d'une conversation nomme son projet, sa branche et sa carte ; un clic sur l'un d'eux l'ouvre. Quand la session travaille dans un worktree, elle porte aussi {{ui:review.launch.action}}, {{ui:git.changes.title}} avec leur nombre, la pull request et, une fois la branche fusionnée, {{ui:worktrees.clean}}. Sur un écran large, l'état du worktree est écrit à côté de la branche : vois [les worktrees](worktrees.md). Elle garde visibles {{ui:conversation.search}}, {{ui:conversation.aside.open}} (vois [plus haut](#poser-une-question-en-aparte)), le lien vers une carte, le lanceur d'actions et le bouton du mode concentration. Une discussion personnelle propose {{ui:discussions.project.create}} à la place des boutons du projet. Son menu {{ui:toolbar.more}} contient {{ui:conversation.meta.details}}, {{ui:conversation.usage.title}}, les consignes, {{ui:conversation.compact.action}} pour les CLI qui le gèrent (seulement entre deux tours), {{ui:export.title}} pour le propriétaire (vois [exporter et partager](export-and-share.md)), {{ui:conversation.handoff.menu}} et {{ui:conversation.move.title}} (vois [changer d'agent](switch-agents.md)). C'est toi qui choisis les boutons qui restent visibles : vois [l'interface](interface-tour.md#choisir-ce-qui-reste-visible). Le bouton du panneau ouvre le panneau latéral à côté du fil.
 
 > [!NOTE]
 > Un réglage modifié pendant un tour et qui exige un redémarrage s'applique à la fin du tour ; la ligne {{ui:signal.pending}} l'indique.

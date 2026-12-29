@@ -7,8 +7,6 @@ export type DraftTree =
   /** The project's own directory. */
   | { kind: 'root' }
   | { kind: 'tree'; id: string }
-  /** One that does not exist yet: it is created with the conversation, never by opening a page. */
-  | { kind: 'new'; name: string; baseRef: string }
 
 /**
  * What was chosen for a conversation not yet created, beside its text (lib/composer-drafts.ts). What
@@ -30,10 +28,9 @@ const NONE: DraftChoices = { configs: {} }
 const isText = (value: unknown): value is string => typeof value === 'string'
 
 function readTree(stored: unknown): DraftTree | undefined {
-  const tree = stored as Partial<{ kind: string; id: string; name: string; baseRef: string }> | null | undefined
+  const tree = stored as Partial<{ kind: string; id: string }> | null | undefined
   if (tree?.kind === 'root') return { kind: 'root' }
   if (tree?.kind === 'tree' && isText(tree.id)) return { kind: 'tree', id: tree.id }
-  if (tree?.kind === 'new' && isText(tree.name) && isText(tree.baseRef)) return { kind: 'new', name: tree.name, baseRef: tree.baseRef }
   return undefined
 }
 

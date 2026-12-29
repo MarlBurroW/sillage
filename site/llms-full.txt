@@ -1087,7 +1087,7 @@ Nothing exists until you send the first message: leaving the page creates no emp
 - An existing worktree, listed by name. It is marked **Uncommitted changes** when it holds changes.
 - **New worktree...**: type a **Branch name** (an existing branch is reused as is), optionally the branch to start **From**, then click **Create**.
 
-Starting from a board card proposes the card's worktree or, when it has none, a new one named after it, created with the first message. See [worktrees](worktrees.md).
+Starting from a board card writes in the field the sentence that hands it over, which you can change before you send it, and proposes the card's worktree when it has one. Otherwise the session starts in the project folder, and **New worktree...** takes the name of the card. See [worktrees](worktrees.md).
 
 #### Resume a session started in a terminal
 
@@ -1177,7 +1177,7 @@ An administrator can also have inactive conversations archived on a schedule, in
 
 ### What the header offers
 
-The bar at the top of a conversation names its project, its branch and its card; a click on one opens it. When the session works in a worktree, it also carries **Start a guided review**, **Changes** with their number, the pull request and, once the branch is merged, **Clean up**: see [worktrees](worktrees.md). It keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
+The bar at the top of a conversation names its project, its branch and its card; a click on one opens it. When the session works in a worktree, it also carries **Start a guided review**, **Changes** with their number, the pull request and, once the branch is merged, **Clean up**. On a wide screen, the state of the worktree is written next to the branch: see [worktrees](worktrees.md). It keeps in view **Search the conversation**, **Ask a side question** (see [above](#ask-a-side-question)), the link to a card, the actions launcher and the focus mode button. A personal discussion has **Create a project** instead of the project buttons. Its **More** menu holds **Session details**, **Account usage**, instructions, **Compact the context** for CLIs that support it (only between turns), **Export and share** for the owner (see [export and share](export-and-share.md)), **Continue in another CLI...** and **Move to another project** (see [switch agents](switch-agents.md)). You choose which buttons stay in view: see [the interface](interface-tour.md#choose-what-stays-in-view). The panel button opens the side panel beside the thread.
 
 > [!NOTE]
 > Settings changed during a turn that need a restart apply when the turn ends; the line **Setting not in force yet** says so.
@@ -1241,7 +1241,7 @@ A setting with two states (for example web search) becomes a switch you click. O
 
 While the agent works, an animated indicator below its latest message shows the current step. On a computer the status line keeps that step in view when you scroll up. When the agent needs your answer, the request takes the place of the indicator.
 
-The status line is the strip under the composer. On a computer it starts with the MCP servers and the skills of the session, then says in one sentence what the session does: at rest, the step under way and for how long, or that it waits for your answer, in which case a click goes to the request. The items you choose are at the other end. It shows only what the CLI reports, and an item the CLI does not report hides itself. Hover a figure for its detail, or click it to open its source (usage, details, the panel's agents tab). When the line is too narrow, a +N badge lists the rest; on a touch screen, tapping the line opens the full list.
+The status line is the strip under the composer. On a computer it starts with the MCP servers and the skills of the session, then says in one sentence what the session does: at rest, the step under way and for how long, or that it waits for your answer, in which case a click goes to the request. What can run beside a turn stands above the field: sub-agents, background work, scheduled wake-ups, messages in the queue. The items you choose are at the other end of the line. It shows only what the CLI reports, and an item the CLI does not report hides itself. Hover a figure for its detail, or click it to open its source (usage, details, the panel's agents tab). When the line is too narrow, a +N badge lists the rest; on a touch screen, tapping the line opens the full list.
 
 1. Click the sliders icon at the end of the line (**Customize the status line**), or **Customize the line** on a phone.
 2. Switch items on or off, and drag them to reorder.
@@ -1962,7 +1962,7 @@ A worktree is a copy of the repository on its own branch, in its own folder. A c
 
 Letters, digits and `. _ - /` only are accepted in a branch name. The conversation's panel, terminals and actions then work in that folder.
 
-From the [board](board.md), a card works in its own worktree by default, created with the first message, and a card that already has one resumes it; under **Working directory**, the launch panel offers **Project directory** instead.
+From the [board](board.md), a card works in its own worktree by default, and a card that already has one resumes it; under **Working directory**, the launch panel offers **Project directory** instead.
 
 ### Read the state of a worktree
 
@@ -1981,7 +1981,7 @@ Each state has a colour and an icon, the same everywhere:
 You see them:
 
 - **In the session list**: a session that works in a worktree shows the state icon on its details button, in place of the information icon; hover or click it for **Worktree state**, with the branch and files. The **Git** and **Complete** row presets also show the branch with the same icon, commits ahead and behind, and the pull request. See [find your work](find-your-work.md#choose-what-each-row-shows).
-- **In the conversation's header**: the branch with its state, which opens the Worktrees view, **Changes** with their number, which opens the **Git** tab, and the clean-up buttons for the project's owner.
+- **In the conversation's header**: the branch with its state, in words on a wide screen, which opens the Worktrees view, **Changes** with their number, which opens the **Git** tab, and the clean-up buttons for the project's owner.
 - **On board cards**, and in the session wall.
 - **In the Worktrees view**.
 
@@ -2100,7 +2100,7 @@ Actions belong to the project and show for everyone who sees it. A project holds
 
 Run from any of:
 
-- the **Actions** button in the header, whose badge counts running services;
+- the **Actions** button in the header, whose badge counts running services: a click on one that runs shows its output, and a line of its own stops it;
 - the panel's **Actions** tab;
 - the command palette (**The palette**).
 
@@ -2451,7 +2451,8 @@ To start several cards at once, click **Select**, pick the cards (or
 <kbd>Shift</kbd>-click them), then **Start**. Each card gets its own session; one
 refusal does not stop the others, and the failures are listed.
 
-A card shows when a session is working on it, how many sessions and linked cards it has, and the state
+While a session works on a card, a light goes round it; an amber dot says that one waits for you.
+The card also shows how many sessions and linked cards it has, and the state
 of the worktrees they use. While you edit its text, **Save** takes the place of the
 launch buttons.
 
@@ -3642,7 +3643,8 @@ A task's history says why the check skipped a run, and
 
 In the list, the bars show the last runs of a task, with the newest on the right. Point at one to see
 its result and its time; a failure also stands in words, with its date. Click the task to open its
-page: its settings, its prompt, and every run.
+page: its settings, its prompt, and every run. On a computer, the arrow at the start of the bar goes back
+to the list you came from.
 
 The play button (**Run now**) starts a run by hand when none is in progress.
 Use the switch to pause or resume the task. Open **More** for the other actions.
@@ -4007,6 +4009,9 @@ answer. The page lists them day by day. On a computer, its tabs sort them
 **Messages**, **Alerts**) and the column says who speaks:
 **Everything that comes in**, Sillage, then each task, session or browser profile. Choose one to keep
 its messages only.
+
+On a computer, a message that waits for you to close it stands at the top right, under the bars of the
+page; a short confirmation shows in the bottom corner and goes.
 
 Nothing opens by itself. Open a notification to read it, with its details, files the task attached and
 links to the session or the task (**Open the session**,
@@ -4482,6 +4487,9 @@ Lineups can be saved as presets that keep the variants, their names, the run set
 comparisons, and optionally the prompt and the check script.
 
 ### Read the results
+
+On a computer, the arrow at the start of the bar goes back: from a benchmark to the list, and from the
+session of a run to its benchmark.
 
 On a computer, the benchmark's page opens on **Compare** as soon as one run is
 over. Its tabs:

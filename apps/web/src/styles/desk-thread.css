@@ -73,11 +73,12 @@
   .composer-round { position: relative; display: grid; flex-shrink: 0; place-items: center; width: var(--sg-control); height: var(--sg-control); border: 1px solid var(--sg-line); border-radius: 50%; background: var(--sg-surface-high); color: var(--sg-ink); transition: border-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out, opacity var(--sg-t-touch) ease-out; }
   .composer-round { @variant hover { border-color: var(--sg-line-strong); } }
   .composer-round:disabled { pointer-events: none; opacity: 0.45; }
-  .composer-halt { border-color: var(--sg-line-strong); margin-right: 4px; }
+  .composer-halt { border-color: var(--sg-line-strong); }
   .composer-halt { @variant hover { border-color: color-mix(in oklch, var(--sg-critical) 50%, transparent); color: var(--sg-critical-text); } }
   .composer-go { border: 0; background: var(--sg-gradient-accent); color: var(--sg-accent-ink); outline-offset: 2px; }
   .composer-go { @variant hover { filter: brightness(1.1); } }
   .composer-go:disabled { opacity: 0.5; }
+  .composer-go[data-queue] { display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: var(--sg-control); padding: 0 14px; border-radius: 12px; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 600; justify-content: center; }
   /* As high as any control, one against the next, and lit 2 px inside its edge: 36 to press, 32 drawn. */
   .composer-key, .composer-model, .composer-now { height: var(--sg-control); margin-inline: -2px; border: 2px solid transparent; border-radius: 10px; background-clip: padding-box; outline-offset: -4px; }
   .composer-key { position: relative; display: grid; flex-shrink: 0; place-items: center; width: var(--sg-control); color: var(--sg-ink-faint); transition: background-color var(--sg-t-touch) ease-out, color var(--sg-t-touch) ease-out; }
@@ -107,14 +108,18 @@
   .composer-count { position: absolute; top: 1px; right: -1px; min-width: 0.875rem; height: 0.875rem; padding: 0 3px; border-radius: 7px; background: var(--sg-accent-wash); font-size: 0.625rem; line-height: 0.875rem; text-align: center; color: var(--sg-ink); }
   .composer-now { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 0 8px; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; color: var(--sg-accent-text); transition: background-color var(--sg-t-touch) ease-out; }
   .composer-now { @variant hover { background-color: var(--sg-accent-wash); } }
+  .composer-now:disabled { pointer-events: none; opacity: 0.45; }
   .composer-slot { display: contents; }
   /* What gives way, step by step (ComposerLine). While it is measured the model keeps its whole name, then takes what is left. */
   .composer-line[data-measuring] .composer-model { flex-shrink: 0; }
   .composer-line:not([data-fit='0']) .composer-pin > span { display: none; }
-  .composer-line:not([data-fit='0'], [data-fit='1']) :is(.composer-now > span, .composer-ring > span > span) { display: none; }
-  .composer-line:is([data-fit='3'], [data-fit='4'], [data-fit='5']) :is([data-voice], .composer-rule) { display: none; }
-  .composer-line:is([data-fit='4'], [data-fit='5']) [data-pins] { display: none; }
-  .composer-line[data-fit='5'] [data-mic] { display: none; }
+  .composer-line:not([data-fit='0'], [data-fit='1']) .composer-ring > span > span { display: none; }
+  .composer-line:is([data-fit='2'], [data-fit='3'], [data-fit='4'], [data-fit='5']) :is(.composer-now > svg, .composer-go[data-queue] > svg:not(.animate-spin)) { display: none; }
+  .composer-line:is([data-fit='3'], [data-fit='4'], [data-fit='5'], [data-fit='6']) :is([data-voice], .composer-rule:not([data-send])) { display: none; }
+  .composer-line:is([data-fit='4'], [data-fit='5'], [data-fit='6']) [data-pins] { display: none; }
+  .composer-line:is([data-fit='5'], [data-fit='6']) [data-mic] { display: none; }
+  .composer-line[data-fit='6'] :is(.composer-now, .composer-go[data-queue]) > span { display: none; }
+  .composer-line[data-fit='6'] .composer-go[data-queue] { padding: 0; }
 
   /* What a sign under the caret may stand for, over the composer: never in its flow, which would move the field at each letter. */
   .suggest { display: flex; flex-direction: column; margin-left: -1px; max-width: 32.5rem; max-height: clamp(7.5rem, calc(var(--sg-app-height, 100dvh) - 14rem), 19.875rem); margin-bottom: 6px; padding: 4px; border: 1px solid var(--sg-line-strong); border-radius: 10px; background: var(--sg-surface); box-shadow: var(--sg-shadow-lg); font-size: 0.8125rem; line-height: 1.25rem; color: var(--sg-ink-soft); }

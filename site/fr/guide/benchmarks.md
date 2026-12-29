@@ -70,6 +70,9 @@ vérification.
 
 ## Lire les résultats
 
+Sur ordinateur, la flèche au début de la barre ramène en arrière : d’un benchmark à la liste, et de la
+session d’une exécution à son benchmark.
+
 Sur un ordinateur, la page du benchmark s’ouvre sur **Comparer** dès qu’un run est
 terminé. Ses onglets :
 

@@ -244,7 +244,12 @@ try {
     await page.locator('header').getByRole('button', { name: /^Actions, 1, En marche/ }).click()
     await page.getByRole('menuitem', { name: /^Serveur statique.*En marche/ }).waitFor()
     await page.screenshot({ path: join(shots, 'actions-launcher.png') })
-    await page.keyboard.press('Escape')
+    // What runs is looked at, not stopped: a line of its own does that.
+    await page.getByRole('menuitem', { name: 'Arrêter Serveur statique', exact: true }).waitFor()
+    await page.getByRole('menuitem', { name: /^Serveur statique.*En marche/ }).click()
+    await page.getByText('Serveur statique · logs').waitFor()
+    await actionsTab.click()
+    await panel.getByText(`Écoute sur :${httpPort}`).waitFor()
     // Restart sits beside Stop: a new instance comes up without a separate launch.
     await restartFrom(panel)
 

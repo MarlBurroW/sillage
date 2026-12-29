@@ -8,7 +8,8 @@ import { openDesk } from './checks/desk-site.mjs'
  * stops the turn and says so in between, the request that waits is reached, answered and left with the
  * keys, the thread is read from the field, and the next session that waits is one key away, in its page
  * as in the window over the wall, whose panel opens and closes with its key. What was being written
- * survives an Escape, and concentration gives the focus back to what had it.
+ * survives an Escape, and concentration gives the focus back to what had it. Background work is said
+ * over the field, during a turn and after it.
  * `pnpm test:desk-conversation-ui`; `--base <url>` on an instance that runs already.
  */
 const desk = await openDesk('conversation')
@@ -147,6 +148,19 @@ try {
   await press('Enter')
   await page.getByText('C’est fait : la page est construite.', { exact: true }).waitFor()
 
+  // What goes on beside a turn, and after it, stands over the field: the line under it says one thing at a time.
+  const behind = await start('Contrôle : un serveur en fond', 'fond')
+  await open(behind)
+  const beside = page.locator('[data-signals]').getByText(t('signal.background.one', { count: 1 }), { exact: true })
+  await beside.waitFor()
+  await until('The turn is over', async () => (await statusOf(behind)) === 'idle')
+  await beside.waitFor()
+  const [chip, message] = [await beside.boundingBox(), await page.locator('main .sg-composer-frame').boundingBox()]
+  assert.ok(chip.y + chip.height <= message.y, 'It stands over the field')
+  await shot('beside')
+  await beside.click()
+  await page.locator('[data-panel]').getByText('Serveur de développement de Nimbus').first().waitFor()
+
   // 4. The thread is read without leaving the message.
   const read = await start('Contrôle : un long fil', 'raconte')
   await page.setViewportSize({ width: 1512, height: 560 })
@@ -159,12 +173,14 @@ try {
   const place = () => scroller.evaluate((node) => ({ top: node.scrollTop, bottom: node.scrollHeight - node.clientHeight - node.scrollTop, page: node.clientHeight }))
   const settles = (what, holds) => until(what, async () => holds(await place()))
   await settles('It opens on the latest', ({ bottom }) => bottom < 2)
-  // The timestamp replaces the step on a desktop. It must not lift the last line by a row.
-  const finalFoot = page.locator("[data-thread-scroller] [data-by='agent'] .thread-meta:not([data-floating])").last()
+  // Its time is written under each message, and the row of the step stays reserved below: nothing moves
+  // when the one or the other comes.
+  const finalFoot = page.locator("[data-thread-scroller] [data-by='agent'] .thread-meta").last()
   await finalFoot.waitFor()
   const line = await activity.boundingBox()
   const footer = await finalFoot.boundingBox()
-  assert.ok(footer.y < line.y + line.height && footer.y + footer.height > line.y, 'The timestamp shares the reserved row')
+  assert.ok(footer.y + footer.height <= line.y + 1, 'The timestamp stands above the reserved row')
+  assert.equal(await finalFoot.evaluate((node) => getComputedStyle(node).opacity), '1', 'and is read without the pointer')
   await finalFoot.getByRole('button').first().click({ trial: true })
   await press('PageUp')
   await settles('A page up, less a line or two', ({ bottom, page: high }) => bottom > high / 2 && bottom < high)

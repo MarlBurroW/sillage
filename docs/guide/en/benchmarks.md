@@ -64,6 +64,9 @@ comparisons, and optionally the prompt and the check script.
 
 ## Read the results
 
+On a computer, the arrow at the start of the bar goes back: from a benchmark to the list, and from the
+session of a run to its benchmark.
+
 On a computer, the benchmark's page opens on {{ui:benchmark.tab.compare}} as soon as one run is
 over. Its tabs:
 

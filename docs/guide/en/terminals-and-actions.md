@@ -65,7 +65,7 @@ Actions belong to the project and show for everyone who sees it. A project holds
 
 Run from any of:
 
-- the {{ui:actions.launcher.label}} button in the header, whose badge counts running services;
+- the {{ui:actions.launcher.label}} button in the header, whose badge counts running services: a click on one that runs shows its output, and a line of its own stops it;
 - the panel's {{ui:panel.tab.actions}} tab;
 - the command palette ({{ui:tour.step.palette.title}}).
 

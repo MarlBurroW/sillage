@@ -805,13 +805,13 @@ try {
     if (!narrow) assert.equal(await full.isDisabled(), true)
     await page.evaluate(() => { window.setReadOnly(false); window.setRunning(true) })
     const stop = page.getByRole('button', { name: 'Arrêter', exact: true })
-    // Kept in place, out of sight, until there is a text on a phone.
+    // Kept in place until there is a text: out of sight on a phone, greyed on a larger screen.
     const queue = page.getByRole('button', { name: 'Après le tour', exact: true, includeHidden: true })
     const steer = page.getByRole('button', { name: 'Maintenant', exact: true, includeHidden: true })
     await stop.waitFor()
     await field.fill('')
-    // Off a phone, « Now » is there only with something to say: it stands before Stop and Send, which it does not move.
-    assert.ok(await queue.isDisabled() && (narrow ? await steer.isDisabled() : await steer.count() === 0))
+    assert.ok(await queue.isDisabled() && await steer.isDisabled())
+    if (!narrow) assert.match(await queue.innerText(), /Après le tour/, 'What Send does during a turn is written on it')
     if (narrow) assert.equal(await queue.isVisible() || await steer.isVisible(), false, 'Nothing to send, nothing that sends')
     const queueBox = await queue.boundingBox()
     const stopAtRest = narrow ? null : await stop.boundingBox()
@@ -826,8 +826,8 @@ try {
     const [sideways, smallest] = [narrow && viewport.width > viewport.height, viewport.width === 320]
     assert.ok(sideways || stopBox.y >= textBox.y + textBox.height - 1, 'Stop is below the text')
     assert.ok(smallest ? middle(queueBox) < middle(stopBox) : Math.abs(middle(stopBox) - middle(queueBox)) < 1, 'Stop shares the send row')
-    assert.ok(smallest || stopBox.x + stopBox.width + (narrow ? 0 : 8) <= (narrow ? steerBox : queueBox).x, 'Stop is separated from what sends')
-    assert.ok(steerBox.x + steerBox.width <= (narrow ? queueBox : stopBox).x)
+    assert.ok(smallest || stopBox.x + stopBox.width + (narrow ? 0 : 8) <= steerBox.x, 'Stop is separated from what sends')
+    assert.ok(steerBox.x + steerBox.width <= queueBox.x)
     assert.ok(Math.abs((await insert.boundingBox()).y - stopBox.y) < 1, 'The add button fits on the same row')
     assert.ok(stopBox.width >= (smallest ? 42 : touch ? 44 : 36) && stopBox.height >= (touch ? 44 : 36))
     assert.ok(queueBox.x + queueBox.width <= viewport.width)

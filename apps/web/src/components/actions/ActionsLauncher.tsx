@@ -1,5 +1,5 @@
 import type { ProjectActionDto } from '@sillage/protocol'
-import { Eye, Play, Plus, Settings2, Square, SquareTerminal } from 'lucide-react'
+import { Eye, Play, Plus, ScrollText, Settings2, Square, SquareTerminal } from 'lucide-react'
 import { useEffect, type ReactElement } from 'react'
 import { actionView, useActions, useRunAction } from '../../lib/actions'
 import { useTranslate } from '../../lib/i18n'
@@ -41,23 +41,35 @@ export function ActionsLauncher({ projectId, conversationId, trigger }: {
   )
 }
 
-const ITEM_ICONS = { review: <Eye size={16} />, run: <Play size={16} />, stop: <Square size={16} />, output: <SquareTerminal size={16} /> } as const
+const ITEM_ICONS = { review: <Eye size={16} />, run: <Play size={16} />, stop: <ScrollText size={16} />, output: <SquareTerminal size={16} /> } as const
 
-/** One press does what one expects of an action now: start it, stop it, see what it says, read it before its first run. */
+/**
+ * One press starts an action, shows what one that runs says, or opens a proposal to read. It never
+ * stops anything: whoever presses the name of a service at work may only want to see it. Stopping has
+ * a line of its own under it, which says so.
+ */
 function LaunchItem({ action, conversationId, onReview }: { action: ProjectActionDto; conversationId?: string; onReview: (action: ProjectActionDto) => void }) {
   const t = useTranslate()
   const run = useRunAction()
   const view = actionView(action)
   const state = action.status === 'proposed' ? ['actions.badge.proposed', 'text-caution'] as const : view.live ? ['actions.badge.running', 'text-accent'] as const : view.failed ? ['actions.badge.failed', 'text-critical'] as const : null
+  // The menu is gone by the time it answers: what it could not do is said on its own.
+  const ask = (op: 'run' | 'stop' | 'logs') => run.mutate({ action, op, conversationId }, {
+    onError: (error) => pushToast({ kind: 'said', about: `action:${action.id}`, text: `${action.label} : ${error.message}` }, { ttlMs: 6000 }),
+  })
   return (
-    <MenuItem icon={ITEM_ICONS[view.primary]} onSelect={() => {
-      if (view.primary === 'review') onReview(action)
-      else if (view.primary === 'output' && action.lastRun) showTerminal(action.lastRun.terminalId)
-      // The menu is gone by the time it answers: what it could not do is said on its own.
-      else run.mutate({ action, op: view.primary === 'stop' ? 'stop' : 'run', conversationId }, { onError: (error) => pushToast({ kind: 'said', about: `action:${action.id}`, text: `${action.label} : ${error.message}` }, { ttlMs: 6000 }) })
-    }}>
-      <span className="min-w-0 truncate">{action.label}</span>
-      {state ? <span className={cx('ml-auto pl-6 text-xs', state[1])}>{t(state[0])}</span> : null}
-    </MenuItem>
+    <>
+      <MenuItem icon={ITEM_ICONS[view.primary]} onSelect={() => {
+        if (view.primary === 'review') onReview(action)
+        else if (view.primary === 'run') ask('run')
+        // A service of systemd has a journal; anything else runs in a terminal.
+        else if (action.service) ask('logs')
+        else if (action.lastRun) showTerminal(action.lastRun.terminalId)
+      }}>
+        <span className="min-w-0 truncate">{action.label}</span>
+        {state ? <span className={cx('ml-auto pl-6 text-xs', state[1])}>{t(state[0])}</span> : null}
+      </MenuItem>
+      {view.primary === 'stop' ? <MenuItem icon={<Square size={16} />} onSelect={() => ask('stop')}><span className="min-w-0 truncate">{t('actions.stopNamed', { label: action.label })}</span></MenuItem> : null}
+    </>
   )
 }

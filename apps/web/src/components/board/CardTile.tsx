@@ -176,6 +176,7 @@ export const CardTile = memo(function CardTile({ card, open, picking, picked, ta
         aria-pressed={picking ? picked : undefined} aria-describedby={picking ? undefined : describedBy} className="board-card-open">
         <CardWords card={card} {...looks} activity={activity} />
       </button>
+      {activity === 'running' ? <span aria-hidden="true" className="board-card-light" /> : null}
       {picking ? <span aria-hidden="true" className="board-card-check">{picked ? <Check size={12} /> : null}</span> : (
         <span className="board-card-keys">
           {/* Closed work is rarely restarted from the board: there, only its menu and its page offer it. */}

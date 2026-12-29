@@ -3,7 +3,8 @@ import { settle, visit } from './site.mjs'
 
 /**
  * A whole turn with a request in it, played by the scenes' Claude: nothing around the thread moves,
- * and the thread itself keeps its height from the first word to the last.
+ * and the thread itself keeps its height from the first word to the last. One key may change: Send
+ * says in words that the message leaves after the turn, on the edge it stands on.
  */
 
 /** Runs in the page. */
@@ -30,8 +31,10 @@ function turnHelpers() {
       look()
       const layout = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) for (const { node, previousRect, currentRect } of entry.sources) {
+          const element = node?.nodeType === 1 ? node : node?.parentElement
+          if (element?.closest('.composer-go') && Math.abs(currentRect.right - previousRect.right) < 0.5 && currentRect.y === previousRect.y && currentRect.height === previousRect.height) continue
           const inside = Boolean(node && scroller()?.contains(node))
-          log.shifts.push({ at: name(node?.nodeType === 1 ? node : node?.parentElement), inside, by: [currentRect.x - previousRect.x, currentRect.y - previousRect.y, currentRect.width - previousRect.width, currentRect.height - previousRect.height].map(Math.round), time: Math.round(entry.startTime - from), value: entry.value })
+          log.shifts.push({ at: name(element), inside, by: [currentRect.x - previousRect.x, currentRect.y - previousRect.y, currentRect.width - previousRect.width, currentRect.height - previousRect.height].map(Math.round), time: Math.round(entry.startTime - from), value: entry.value })
         }
       })
       layout.observe({ type: 'layout-shift' })

@@ -4,7 +4,7 @@ import { conversationPath, type ScheduledRunDto, type ScheduledTaskDto } from '@
 import { formatDayTime, relativeDate } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { useIsMuted } from '../../lib/notifications'
-import { automationPath, lastActualRun, movedModel, recentScheduleRuns, runFailed, runUnderWay } from '../../lib/schedules'
+import { automationPath, lastActualRun, movedModel, recentScheduleRuns, runFailed, runUnderWay, useAutomationOrigin } from '../../lib/schedules'
 import { AgentIcon } from '../AgentIcon'
 import { DataTable, IconButton, IconLink, Menu, RowCause, Switch, TableName, Tag, Tooltip, type TableColumn } from '../ui'
 import { RUN_WORDS, runLength, taskCadence } from './run-words'
@@ -28,6 +28,7 @@ export function TaskTable({ label, tasks, acts, asks, head = true }: {
 }) {
   const t = useTranslate()
   const isMuted = useIsMuted()
+  const origin = useAutomationOrigin()
   const columns: TableColumn<ScheduledTaskDto>[] = [
     { id: 'agent', label: t('automations.columns.agent'), silent: true, width: '1rem', cell: (task) => <AgentIcon agent={task.agent} size={16} /> },
     {
@@ -56,7 +57,7 @@ export function TaskTable({ label, tasks, acts, asks, head = true }: {
         const running = acts.running(task)
         return <>
           {task.webhook
-            ? <IconLink size="sm" to={automationPath(task)} label={t('automation.action.configure')}><SlidersHorizontal size={16} /></IconLink>
+            ? <IconLink size="sm" to={automationPath(task)} state={origin} label={t('automation.action.configure')}><SlidersHorizontal size={16} /></IconLink>
             : <RunKey running={running} onRun={() => acts.run(task)} />}
           <Switch label={t(on ? 'schedule.action.pause' : 'schedule.action.resume')} checked={on} disabled={!canSwitch(task)} onCheckedChange={() => acts.toggle(task)} />
           <Menu trigger={<IconButton size="sm" label={t('actions.more')}><Ellipsis size={16} /></IconButton>}><TaskMenu task={task} acts={acts} asks={asks} kind="menu" /></Menu>
@@ -68,6 +69,7 @@ export function TaskTable({ label, tasks, acts, asks, head = true }: {
     <DataTable tall label={label} className="task-table" columns={columns} rows={tasks} rowKey={(task) => task.id} name="name" head={head}
       line={(task) => ({
         to: automationPath(task),
+        state: origin,
         menu: <TaskMenu task={task} acts={acts} asks={asks} kind="context" />,
         data: { 'data-schedule': task.name },
       })}
@@ -111,11 +113,12 @@ function LatestRuns({ task }: { task: ScheduledTaskDto }) {
 
 function RunSquare({ run, task }: { run: ScheduledRunDto; task: ScheduledTaskDto }) {
   const t = useTranslate()
+  const origin = useAutomationOrigin()
   const words = t(RUN_WORDS[run.status])
   const when = [formatDayTime(run.startedAt), runLength(run)].filter(Boolean).join(', ')
   return (
     <Tooltip label={<><p>{words}</p><p className="text-ink-faint tabular-nums">{when}</p></>}>
-      <Link to={run.conversationId ? conversationPath({ projectId: task.projectId, id: run.conversationId }) : automationPath(task)}
+      <Link to={run.conversationId ? conversationPath({ projectId: task.projectId, id: run.conversationId }) : automationPath(task)} state={run.conversationId ? undefined : origin}
         aria-label={`${words}, ${when}`} data-run={run.status} data-above="" />
     </Tooltip>
   )

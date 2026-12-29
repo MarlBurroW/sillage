@@ -1,5 +1,5 @@
 ---
-source: a977c159484b
+source: ccf58a49450b
 title: Travailler en parallèle avec les worktrees
 nav: Worktrees
 summary: Donne à chaque conversation son propre dossier et sa propre branche pour que plusieurs agents travaillent sur un même dépôt, vois ce qui reste à fusionner, et nettoie ce qui est livré.
@@ -24,7 +24,7 @@ Un worktree est une copie du dépôt sur sa propre branche, dans son propre doss
 
 Un nom de branche n’accepte que des lettres, des chiffres et `. _ - /`. Le panneau, les terminaux et les actions de la conversation travaillent ensuite dans ce dossier.
 
-Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, créé au premier message, et une carte qui en a déjà un le reprend ; sous {{ui:board.launch.place}}, le panneau de lancement propose plutôt {{ui:board.launch.place.root}}.
+Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, et une carte qui en a déjà un le reprend ; sous {{ui:board.launch.place}}, le panneau de lancement propose plutôt {{ui:board.launch.place.root}}.
 
 ## Lire l’état d’un worktree
 
@@ -43,7 +43,7 @@ Chaque état a une couleur et une icône, les mêmes partout :
 Tu les vois :
 
 - **Dans la liste des sessions** : une session qui travaille dans un worktree affiche l’icône d’état sur son bouton de détails, à la place de l’icône d’information ; survole-le ou clique dessus pour {{ui:shell.preview.worktree}}, avec la branche et les fichiers. Les préréglages de ligne {{ui:sessionRows.git}} et {{ui:sessionRows.complete}} affichent aussi la branche avec la même icône, les commits en avance et en retard, et la pull request. Vois [retrouver son travail](find-your-work.md#choisir-ce-que-chaque-ligne-montre).
-- **Dans l’en-tête de la conversation** : la branche avec son état, qui ouvre la vue Worktrees, {{ui:git.changes.title}} avec leur nombre, qui ouvre l’onglet {{ui:panel.tab.git}}, et les boutons de nettoyage pour le propriétaire du projet.
+- **Dans l’en-tête de la conversation** : la branche avec son état, écrit en toutes lettres sur un écran large, qui ouvre la vue Worktrees, {{ui:git.changes.title}} avec leur nombre, qui ouvre l’onglet {{ui:panel.tab.git}}, et les boutons de nettoyage pour le propriétaire du projet.
 - **Sur les cartes du board**, et dans le mur de sessions.
 - **Dans la vue Worktrees**.
 

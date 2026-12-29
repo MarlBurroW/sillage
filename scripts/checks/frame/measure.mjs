@@ -58,11 +58,13 @@ export function frameMeasures() {
     if (strip && Math.abs(box(strip).bottom - own - 44) > HALF) say(name(strip), `the strip ends at ${own + 44}`, px(box(strip).bottom))
     const titles = all('.desk-bar-titles', bar)[0]
     const unfold = all('[data-nav-unfold]', bar)[0]
+    const back = all('[data-page-back]', bar)[0]
     if (titles) {
-      const start = unfold ? 92 : 60
+      const start = (unfold ? 92 : 60) + (back ? 32 : 0)
       if (Math.abs(box(titles).left - page.left - start) > HALF) say(name(titles), `title at page + ${start}`, px(box(titles).left - page.left))
     }
     if (unfold && Math.abs((box(unfold).left + box(unfold).right) / 2 - page.left - 26) > HALF) say(name(unfold), 'unfold key centred at page + 26', px((box(unfold).left + box(unfold).right) / 2 - page.left))
+    if (back && Math.abs((box(back).left + box(back).right) / 2 - page.left - (unfold ? 58 : 26)) > HALF) say(name(back), `way back centred at page + ${unfold ? 58 : 26}`, px((box(back).left + box(back).right) / 2 - page.left))
     const last = all(CONTROL, bar.querySelector('.desk-bar-keys') ?? document.createElement('i')).toSorted((a, b) => box(a).right - box(b).right).at(-1)
     if (last) {
       const { left, right, width } = box(last)
@@ -212,9 +214,11 @@ export function frameMeasures() {
 
   /**
    * What still moves on a page where nothing happens. A session at work says so with the typing
-   * indicator its owner chose and with the line of its tool, a wait with its spinner: those alone may
-   * turn, and not while the session waits for an answer: on the wall, the one of its tile. The samples of
-   * Appearance show both without any session at work: they rest like the rest of the page.
+   * indicator its owner chose and with the line of its tool, a wait with its spinner; what works
+   * elsewhere, with the light of its card and the dot of its row, and figures read live with theirs.
+   * Those alone may move, and not while the session waits for an answer: on the wall, the one of its
+   * tile. Bones that still pulse are a page that never came. The samples of Appearance show the
+   * indicator without any session at work: they rest like the rest of the page.
    */
   function motion() {
     const seen = new Map()
@@ -247,7 +251,7 @@ export function frameMeasures() {
     return { zone, at: name(node), key: node.__stop, archives: Boolean(document.querySelector('.sidebar-archives')), sieve }
   }
 
-  const WORKING = '.sg-typing-indicator, [class*="animate-spin"]'
+  const WORKING = '.sg-typing-indicator, [class*="animate-spin"], [data-signal="working"], .board-card-light, .board-card-live:not([data-waits]), .run-dot, .task-runs, .survey-say[data-live="on"]'
   const SAMPLES = '.desk-look, .desk-picks'
 
   window.__frame = { lines, room, title, primary, controls, motion, stop, name, shown }

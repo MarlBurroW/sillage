@@ -1,5 +1,5 @@
 ---
-source: 78401354c0cc
+source: 12015c4985ee
 title: Utiliser les terminaux et les actions de projet
 nav: Terminaux et actions
 summary: Ouvre des shells à côté de la conversation, et enregistre tes commandes récurrentes (tests, serveurs de dev, scripts) comme actions de projet à lancer en un clic, y compris celles que les agents te proposent.
@@ -66,7 +66,7 @@ Les actions appartiennent au projet et sont visibles par tous ceux qui le voient
 
 Lance-la depuis l’un de ces endroits :
 
-- le bouton {{ui:actions.launcher.label}} de l’en-tête, dont le badge compte les services en cours ;
+- le bouton {{ui:actions.launcher.label}} de l’en-tête, dont le badge compte les services en cours : un clic sur l’un d’eux montre sa sortie, et une ligne à part l’arrête ;
 - l’onglet {{ui:panel.tab.actions}} du panneau ;
 - la palette de commandes ({{ui:tour.step.palette.title}}).
 

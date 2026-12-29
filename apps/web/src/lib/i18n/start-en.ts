@@ -14,7 +14,6 @@ export const startEn = {
   'start.agent.install': 'Install {agent}',
   'start.agent.signedOut': '{agent} is not signed in to its account.',
   'start.tree.new': 'New worktree',
-  'start.tree.atSend': 'created with the first message',
   'start.tree.dirty': 'uncommitted changes',
   'start.topic.new': 'New topic',
   'start.resume': 'Resume a session',

@@ -166,7 +166,8 @@ To start several cards at once, click {{ui:board.select.toggle}}, pick the cards
 <kbd>Shift</kbd>-click them), then {{ui:board.select.launch}}. Each card gets its own session; one
 refusal does not stop the others, and the failures are listed.
 
-A card shows when a session is working on it, how many sessions and linked cards it has, and the state
+While a session works on a card, a light goes round it; an amber dot says that one waits for you.
+The card also shows how many sessions and linked cards it has, and the state
 of the worktrees they use. While you edit its text, {{ui:board.card.save}} takes the place of the
 launch buttons.
 

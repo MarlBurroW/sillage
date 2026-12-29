@@ -28,7 +28,7 @@
 .task-runs > :is([data-run='succeeded'], [data-run='notified']) { --run: color-mix(in oklch, var(--sg-positive) 70%, transparent); }
 .task-runs > [data-run='failed'] { --run: var(--sg-critical); }
 .task-runs > [data-run='timed_out'] { --run: var(--sg-caution); }
-.task-runs > :is([data-run='running'], [data-run='checking']) { --run: var(--sg-accent); }
+.task-runs > :is([data-run='running'], [data-run='checking']) { --run: var(--sg-accent); &::before { animation: var(--animate-pulse); } }
 /* Too narrow for a finger: there the line opens, and its runs are on its page. */
 @media (pointer: coarse) { .task-runs > a { pointer-events: none; } }
 
@@ -38,7 +38,7 @@
 .run-dot:is([data-run='succeeded'], [data-run='notified']) { background: var(--sg-positive); }
 .run-dot[data-run='failed'] { background: var(--sg-critical); }
 .run-dot[data-run='timed_out'] { background: var(--sg-caution); }
-.run-dot:is([data-run='running'], [data-run='checking']) { background: var(--sg-accent); }
+.run-dot:is([data-run='running'], [data-run='checking']) { background: var(--sg-accent); animation: var(--animate-pulse); }
 .run-outcome { font-size: 0.75rem; line-height: 1rem; color: var(--sg-ink-faint); }
 .run-outcome[data-run='failed'] { color: var(--sg-critical-text); }
 .run-outcome[data-run='timed_out'] { color: var(--sg-caution-text); }

@@ -135,14 +135,18 @@ try {
     loops: 0, background: 0, lastNotableSeq: 5, metrics: hero.metrics,
   }))
   pushStatus('running')
-  // What a session does is said on its card, and nothing turns there: a board stays open all day.
+  // A card at work moves, for as long as it works: a light goes round it, its dot beats. A board stays
+  // open all day: the graphics card does both alone, and nothing is painted again.
   const working = activityPage.locator(`[data-card-tile="${linked.number}"][data-run]`)
   await working.getByRole('img', { name: 'Une session travaille sur cette carte', exact: true }).waitFor()
-  assert.equal(await tile.evaluate((node) => node.getAnimations({ subtree: true }).filter((one) => one.effect.getTiming().iterations === Infinity).length), 0, 'No endless movement on a card')
+  const moving = () => tile.evaluate((node) => node.getAnimations({ subtree: true }).filter((one) => one.effect.getTiming().iterations === Infinity)
+    .map((one) => Object.keys(one.effect.getKeyframes().at(-1)).filter((name) => !['offset', 'computedOffset', 'easing', 'composite'].includes(name)).join()).sort())
+  assert.deepEqual(await moving(), ['opacity', 'rotate'], 'A light goes round the card and its dot beats')
   await tile.screenshot({ path: join(shots, 'board-card-running.png') })
   pushStatus('awaiting_input')
   await working.waitFor({ state: 'detached' })
   await tile.getByRole('img', { name: /^Une session t.attend$/ }).waitFor()
+  assert.deepEqual(await moving(), [], 'A session that waits is still')
   pushStatus('idle')
   await tile.getByRole('img', { name: /^Une session/ }).waitFor({ state: 'detached' })
   await activityPage.close()

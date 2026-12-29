@@ -42,7 +42,7 @@ export function BenchmarkDesk({ page }: { page: BenchmarkPageState }) {
   const gone = missing && !page.unreadable
   return (
     <Page>
-      <PageBar mark={<FlaskConical size={20} />} context={gone || (!missing && !query.isError) ? <BarPiece to="/benchmarks">{t('benchmark.title')}</BarPiece> : undefined} belongs={t('benchmark.title')} title={t(gone ? 'benchmark.notFound' : 'benchmark.title')}
+      <PageBar back={{ to: '/benchmarks', label: t('benchmark.back') }} mark={<FlaskConical size={20} />} context={gone || (!missing && !query.isError) ? <BarPiece to="/benchmarks">{t('benchmark.title')}</BarPiece> : undefined} belongs={t('benchmark.title')} title={t(gone ? 'benchmark.notFound' : 'benchmark.title')}
         heading={missing || query.isError ? undefined : <Bone className="h-3 w-56" />} />
       <PageBody width="survey">
         {missing ? (
@@ -134,6 +134,7 @@ function Opened({ page }: { page: OpenBenchmark }) {
   return (
     <Page data-benchmark={benchmark.id}>
       <PageBar<BenchmarkTab>
+        back={{ to: '/benchmarks', label: t('benchmark.back') }}
         mark={<FlaskConical size={20} />}
         context={<>
           <BarPiece to="/benchmarks" data-benchmark-back="">{t('benchmark.title')}</BarPiece>

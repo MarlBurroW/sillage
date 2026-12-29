@@ -44,7 +44,7 @@ function TurnChangesStep({ checkpoint, onShow, onRestore, review }: TurnChangesP
         detail={[t(files.length > 1 ? 'checkpoint.files.many' : 'checkpoint.files.one', { count: files.length }), checkpoint.truncated ? t('checkpoint.summary.truncated') : null].filter(Boolean).join(' ')}
         open={open} onToggle={() => setOpen(!open)}
         keys={<>
-          {onRestore ? <IconButton size="sm" label={t('checkpoint.restore.action')} title={<KeyTip label={t('checkpoint.restore.action')} detail={t('checkpoint.restore.title')} />} data-restore="" className="step-hidden" onClick={() => onRestore(checkpoint, false)}><Undo2 size={14} /></IconButton> : null}
+          {onRestore ? <IconButton size="sm" label={t('checkpoint.restore.action')} title={<KeyTip label={t('checkpoint.restore.action')} detail={t('checkpoint.restore.title')} />} data-restore="" onClick={() => onRestore(checkpoint, false)}><Undo2 size={14} /></IconButton> : null}
           {added || removed ? <ToolCounts added={added} removed={removed} label={t('tool.edit.counts', { added, removed })} /> : null}
           {review ? (
             <Tooltip label={t(guide ? 'review.open' : 'review.launch.action')}>

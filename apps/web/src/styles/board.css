@@ -79,8 +79,28 @@
 }
 .board-card { @variant hover { border-color: var(--sg-line-strong); } }
 .board-card:has(> .board-card-open:active) { border-color: var(--sg-accent); }
-/* At work, and still: what turns is on the screen all day. */
 .board-card[data-run] { border-color: color-mix(in oklch, var(--sg-accent) 60%, transparent); }
+/*
+ * At work: a light goes round it. A disc of its colours that only turns, cut to the border by its
+ * parent: the graphics card does it alone. A gradient whose angle moves has the board painted again
+ * for every frame, all day long.
+ */
+.board-card-light { position: absolute; inset: -1.5px; overflow: hidden; padding: 1.5px; border-radius: inherit; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.board-card-light::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -50%;
+  width: 200%;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  background: conic-gradient(transparent 0 35%, color-mix(in oklch, var(--sg-accent), transparent 50%) 65%, var(--sg-accent) 95%, oklch(0.85 0.12 calc(var(--sg-hue) + 60)) 100%);
+  animation: sg-primary-turn 1s linear infinite;
+}
+/* High contrast forbids gradients: the border alone says it, in full. */
+:root[data-theme='dark-contrast'] .board-card[data-run] { border-color: var(--sg-accent); }
+:root[data-theme='dark-contrast'] .board-card-light { display: none; }
+@media (prefers-reduced-motion: reduce) { .board-card-light { display: none; } }
 .board-card[data-open] { border-color: var(--sg-accent); background: color-mix(in oklch, var(--sg-accent-wash) 55%, var(--sg-surface)); }
 .board-card[data-picked] { border-color: var(--sg-accent); }
 .board-card[data-taken] { opacity: 0.4; }
@@ -98,8 +118,8 @@
 .board-card-pair { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .board-card-tree { gap: 6px; margin-top: 6px; }
 .board-card-tree > .board-card-branch { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
-.board-card-live { width: 6px; height: 6px; border-radius: 50%; background: var(--sg-accent); }
-.board-card-live[data-waits] { background: var(--sg-caution); }
+.board-card-live { width: 6px; height: 6px; border-radius: 50%; background: var(--sg-accent); animation: var(--animate-pulse); }
+.board-card-live[data-waits] { background: var(--sg-caution); animation: none; }
 
 /* Over the end of the title, which goes under them: they take no room from a board one only reads. */
 .board-card-keys { position: absolute; top: 5px; right: 5px; display: flex; border-radius: 6px; background: var(--sg-surface); box-shadow: -10px 0 10px -2px var(--sg-surface); opacity: 0; pointer-events: none; }

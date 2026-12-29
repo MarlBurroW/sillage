@@ -21,20 +21,21 @@ import { CLAUDE } from './checks/scenes/store.mjs'
  * the page has:
  *
  *   1 lines      the bar ends at 53, the strip at 97, the title starts at the page's edge + 60 (+ 92
- *                with the column folded), the last key is centred at 26 from the right; ±0.5 px
+ *                with the column folded, 32 more after a way back), the last key is centred at 26 from the right; ±0.5 px
  *   2 room       nothing of a bar, strip, row or foot goes out of it, wraps or stands over its neighbour,
  *                and the page stands at every width in between
  *   3 title      one `h1`, and the browser's tab starts with it
  *   4 primary    one main action at most
  *   5 controls   every control is 28 or 36 high, 36 or 44 under a finger
- *   6 turn       through a whole turn with a request, the thread keeps its height and nothing moves
+ *   6 turn       through a whole turn with a request, the thread keeps its height and nothing moves (Send
+ *                says « after the turn » on its own edge)
  *   7 send       at the first message the composer slides from the middle to its place, in one direction
  *   8 accounts   with one, two and three accounts, every limit is in sight and the composer never moves
  *   9 windows    the keyboard goes to the first field, then back; Escape never loses what was typed
  *  10 lists      refused, then awaited for 3 s, then empty: the page says each, and never « None » too soon
  *  11 stops      Tab: 1 skip link, 1 rail, 5 for the column (7 with archives and its grip), 3 for the bar
  *                and the strip (4 with tabs, a search and filters or a switch: the arrows of a field are its caret's)
- *  12 rest       5 s later, nothing moves on the page
+ *  12 rest       5 s later, nothing moves on the page but what says that something works
  *  13 phone      the phone as an earlier build drew it, to the pixel (`phone` in the table)
  *  14 keyboard   a try or a save that fails, a strip that moves: the keyboard never falls off the page
  *

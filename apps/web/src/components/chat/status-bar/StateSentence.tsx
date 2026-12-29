@@ -5,12 +5,11 @@ import { agentLabel } from '../../../lib/agent-identities'
 import { formatDuration } from '../../../lib/format'
 import { useTranslate } from '../../../lib/i18n'
 import { useNow } from '../../../lib/now'
-import { showAgentList } from '../../../lib/panel'
 import { saidSignal, TurnNowContext } from '../../../lib/turn-now'
 import { typingIndicator } from '../../../lib/typing-indicator'
 import { cx, KeyTip, Tooltip } from '../../ui'
 import { shortcutKeys } from '../../../lib/shortcuts'
-import { OPENS_PANEL, SIGNAL_ICONS, SIGNAL_TEXT } from '../Signals'
+import { SIGNAL_ICONS, SIGNAL_TEXT } from '../Signals'
 import { TypingIndicator } from '../TypingIndicator'
 
 /**
@@ -54,7 +53,6 @@ function useSentence(agent: AgentKind, warm: boolean | null): Said | null {
     }
   }
 
-  // A message in the queue, a setting that waits: the turn goes on under them, and its beat says so.
   const beat = step ? <TypingIndicator variant={variant} size={16} /> : null
   if (!signal || signal.kind === 'running') return { words: step?.label ?? t('activity.starting'), tone: 'text-ink-soft', icon: beat, since: step?.since }
   // A failure has one sign on this screen, in the thread and here.
@@ -63,10 +61,7 @@ function useSentence(agent: AgentKind, warm: boolean | null): Said | null {
     words: t('signal.awaiting.you'), tone: SIGNAL_TEXT.awaiting, icon: <Icon size={14} />, onPress: goToRequest,
     tip: <KeyTip label={t('signal.awaiting.go')} shortcut={shortcutKeys('goToRequest')} />,
   }
-  return {
-    words: signal.label, tone: SIGNAL_TEXT[signal.family], icon: beat ?? <Icon size={14} />, tip: signal.detail || undefined,
-    onPress: OPENS_PANEL.has(signal.kind) ? showAgentList : undefined,
-  }
+  return { words: signal.label, tone: SIGNAL_TEXT[signal.family], icon: <Icon size={14} />, tip: signal.detail || undefined }
 }
 
 function Sentence({ words, icon, tone, tip, since, onPress }: Said) {

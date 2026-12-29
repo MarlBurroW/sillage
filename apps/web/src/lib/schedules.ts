@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { useLocation, useParams } from 'react-router-dom'
 import type {
   AgentConfig,
   AutomationTemplateId,
@@ -268,6 +268,25 @@ export function useAutomationPaths(): { list: string; task: (id: string) => stri
   const { projectId } = useParams()
   const list = projectId ? `/p/${projectId}/schedules` : '/automations'
   return { list, task: (id) => `${list}/${id}` }
+}
+
+/** For the history entry of an automation opened from this list: what `useAutomationBack` reads there. */
+export function useAutomationOrigin(): { from: string } | undefined {
+  const { projectId } = useParams()
+  const { pathname, search } = useLocation()
+  return useMemo(() => (projectId ? undefined : { from: pathname + search }), [projectId, pathname, search])
+}
+
+/**
+ * The list an automation's page leads back to: the one it was opened from, with its filter. A
+ * project's automation has its page in that project, and whoever came from all of them would be left
+ * in one. Read once: going through the page's own tabs forgets where one came from.
+ */
+export function useAutomationBack(): string {
+  const { list } = useAutomationPaths()
+  const { state } = useLocation()
+  const [from] = useState(() => (state as { from?: unknown } | null)?.from)
+  return typeof from === 'string' && /^\/automations(\?|$)/.test(from) ? from : list
 }
 
 function formatMinutes(minutes: number): string {

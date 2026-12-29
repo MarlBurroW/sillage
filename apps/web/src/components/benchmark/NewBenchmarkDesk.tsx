@@ -49,7 +49,7 @@ export function NewBenchmarkDesk({ benchmark }: {
   const t = useTranslate()
   return benchmark ? <Form benchmark={benchmark} /> : (
     <Page>
-      <PageBar mark={<FlaskConical size={20} />} context={<BarPiece to="/benchmarks">{t('benchmark.title')}</BarPiece>} belongs={t('benchmark.title')} title={t('benchmark.new')} />
+      <PageBar back={{ to: '/benchmarks', label: t('benchmark.back') }} mark={<FlaskConical size={20} />} context={<BarPiece to="/benchmarks">{t('benchmark.title')}</BarPiece>} belongs={t('benchmark.title')} title={t('benchmark.new')} />
       <PageBody>
         <Bones label={t('schedule.loading')}>
           <div className="bench-new">
@@ -96,7 +96,7 @@ function Form({ benchmark }: { benchmark: NewBenchmark }) {
 
   return (
     <Page>
-      <PageBar mark={<FlaskConical size={20} />} context={<BarPiece to="/benchmarks">{t('benchmark.title')}</BarPiece>} belongs={t('benchmark.title')} title={t('benchmark.new')}
+      <PageBar back={{ to: '/benchmarks', label: t('benchmark.back') }} mark={<FlaskConical size={20} />} context={<BarPiece to="/benchmarks">{t('benchmark.title')}</BarPiece>} belongs={t('benchmark.title')} title={t('benchmark.new')}
         primary={{
           variant: 'secondary', icon: <Bookmark size={16} />, label: presets.loaded?.name ?? t('benchmark.preset.menu'), state: presets.loaded?.modified ? t('benchmark.preset.changedSince') : undefined, hint: t('benchmark.preset.menuHint'),
           menu: <PresetItems {...choices} />, data: { 'data-presets-menu': '' },

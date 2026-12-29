@@ -255,13 +255,13 @@ html[data-sheet-strip] .app-layer { background-color: var(--sg-canvas); }
     transition: top 240ms var(--sg-ease-sheet);
   }
   /*
-   * Larger screens: what stays until it is closed stands under the page's bar, where it covers no key
-   * and no Send; what leaves by itself says its words in the bottom corner.
+   * Larger screens: what stays until it is closed stands under the bars of the page (`useUnderBars`),
+   * where it covers no key and no Send; what leaves by itself says its words in the bottom corner.
    */
   @variant roomy {
     &:not([data-passing]) {
       --toast-from: -0.5rem;
-      top: calc(var(--sg-window-bar, 0px) + var(--sg-bar) + var(--sg-panel-strip, 0px) + 1rem);
+      top: calc(max(var(--tray-bar, 0px), var(--sg-window-bar, 0px) + var(--sg-bar) + var(--sg-panel-strip, 0px)) + 1rem);
       /* Beside an open panel, whose tools have a second row of keys there (`usePanelRoom`). */
       right: max(1rem, var(--sg-safe-right), min(var(--sg-panel-over, 0px) + 1rem, 100vw - 25rem));
       bottom: auto;
@@ -270,7 +270,7 @@ html[data-sheet-strip] .app-layer { background-color: var(--sg-canvas); }
   }
 }
 /* Under a sheet's own bar, when one covers the page's. */
-body:has(> .sg-sheet) .sg-tray { --tray-bar: calc(var(--sg-safe-top) + 4.25rem) !important; --tray-drop: 1rem; }
+@variant phone { body:has(> .sg-sheet) .sg-tray { --tray-bar: calc(var(--sg-safe-top) + 4.25rem) !important; --tray-drop: 1rem; } }
 .sg-toast { animation: sg-toast-in 340ms var(--sg-ease-sheet); }
 .sg-toast[data-leaving] { animation: sg-toast-out var(--sg-exit-time, 200ms) ease-in forwards; }
 @variant roomy {

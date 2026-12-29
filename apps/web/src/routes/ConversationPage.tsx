@@ -46,7 +46,7 @@ import { wsClient } from '../lib/ws-client'
 import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
 import { answers } from '../lib/shortcuts'
-import { TurnNowContext, useTurnStep } from '../lib/turn-now'
+import { togetherSignals, TurnNowContext, useTurnStep } from '../lib/turn-now'
 import { useStatusBar } from '../lib/status-bar'
 import { useStatusStream } from '../lib/status-data'
 import { useStructuralSharing } from '../lib/structural-sharing'
@@ -352,10 +352,10 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     return steerMessage(...message)
   }, [showSentMessage, steerMessage])
   const statusStream = useStatusStream(stream)
-  // A phone has a line of its own for it, but in concentration; a larger screen says it in the line under the composer.
-  const signalRow = useMemo(() => phone && concentration && signals.length > 0
-    ? <SignalRow signals={signals} onSelect={showAgentList} />
-    : null, [phone, concentration, signals])
+  // A phone has a line of its own for all of it, but in concentration. On a larger screen the line under
+  // the composer says the one state of the session: here stands what goes on beside it.
+  const besides = useMemo(() => phone ? (concentration ? signals : []) : togetherSignals(signals), [phone, concentration, signals])
+  const signalRow = useMemo(() => besides.length > 0 ? <SignalRow signals={besides} onSelect={showAgentList} /> : null, [besides])
   const footer = useMemo(() => conversation ? (
     <ConversationStatusBar
       conversation={conversation}

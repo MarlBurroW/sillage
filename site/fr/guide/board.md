@@ -177,8 +177,8 @@ Pour lancer plusieurs cartes d’un coup, clique sur **Sélectionner**, choisis 
 <kbd>Maj</kbd>-clic), puis **Lancer**. Chaque carte a sa propre session ; un refus
 n’arrête pas les autres, et les échecs sont listés.
 
-Une carte indique quand une session y travaille, combien de sessions et de cartes liées elle a, et
-l’état des worktrees utilisés. Pendant que tu modifies son texte, **Enregistrer** prend la place
+Tant qu’une session travaille sur une carte, une lumière en fait le tour ; un point ambré dit qu’une
+session t’attend. La carte indique aussi combien de sessions et de cartes liées elle a, et l’état des worktrees utilisés. Pendant que tu modifies son texte, **Enregistrer** prend la place
 des boutons de lancement.
 
 ## Rattacher une session à une carte

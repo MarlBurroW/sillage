@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from 'react'
 import { MAX_SCHEDULE_NAME_CHARS, type ScheduledTaskDto } from '@sillage/protocol'
 import { formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import { automationPath, useAutomationPaths, useUpdateSchedule } from '../../lib/schedules'
+import { automationPath, useAutomationBack, useUpdateSchedule } from '../../lib/schedules'
 import { answers } from '../../lib/shortcuts'
 import { AgentIcon } from '../AgentIcon'
 import { ProjectPanelRow } from '../panel/ProjectPanelRow'
@@ -30,7 +30,7 @@ const PARTS = { connection: ConnectionPart, trigger: TriggerPart, prompt: Prompt
 export function WebhookPage({ editor, onRemoved }: { editor: WebhookEditorModel; onRemoved: () => void }) {
   const t = useTranslate()
   const id = useId()
-  const paths = useAutomationPaths()
+  const back = useAutomationBack()
   const acts = useTaskActs()
   const { task, webhook, project, view, section, navigate, sectionSearch, settings, list, deliveries, dirty, undo, save, saving, saveError, invalidSection, complete } = editor
   const mute = useTaskMute(task)
@@ -66,8 +66,8 @@ export function WebhookPage({ editor, onRemoved }: { editor: WebhookEditorModel;
 
   const page = (
     <Page className={project ? 'flex-1' : undefined} data-schedule={task.name}>
-      <PageBar<EditorView> panel={Boolean(project)} mark={<AgentIcon agent={task.agent} size={20} />} title={task.name} belongs={project?.name ?? t('schedule.title')}
-        context={<><BarPiece to={paths.list}>{t('schedule.title')}</BarPiece><BarPiece secondary>{project ? webhookWords(webhook) : t('automations.task.personal')}</BarPiece></>}
+      <PageBar<EditorView> back={{ to: back, label: t('automation.back') }} panel={Boolean(project)} mark={<AgentIcon agent={task.agent} size={20} />} title={task.name} belongs={project?.name ?? t('schedule.title')}
+        context={<><BarPiece to={back}>{t('schedule.title')}</BarPiece><BarPiece secondary>{project ? webhookWords(webhook) : t('automations.task.personal')}</BarPiece></>}
         badge={on ? undefined : <Tag tone={webhook.trippedAt ? 'caution' : undefined}>{t('automation.state.paused')}</Tag>}
         tabs={[
           { value: 'configuration', label: t('automation.navigation.configuration'), to: tab('configuration') },

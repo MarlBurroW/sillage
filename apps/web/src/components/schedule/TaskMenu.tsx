@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { ScheduledTaskDto } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
 import { useSourceMute } from '../../lib/notifications'
-import { automationPath } from '../../lib/schedules'
+import { automationPath, useAutomationOrigin } from '../../lib/schedules'
 import { useCurrentUser } from '../../lib/session'
 import { MENU_KITS, type MenuKit } from '../menu-kits'
 import type { TaskActs } from './use-task-acts'
@@ -43,17 +43,18 @@ export function TaskMenu({ task, acts, asks, kind, onPage = false, rename }: {
   const check = webhook ? null : task.check
   const running = acts.running(task)
   const on = acts.on(task)
-  const open = () => void navigate(automationPath(task))
+  const origin = useAutomationOrigin()
+  const open = (search = '') => void navigate(`${automationPath(task)}${search}`, { state: origin })
   return (
     <>
       {rename ? <Item icon={<Pencil size={16} />} onSelect={rename}>{t('automation.name.edit')}</Item> : null}
       {onPage ? null : webhook
-        ? <Item icon={<SlidersHorizontal size={16} />} onSelect={open}>{t('automation.action.configure')}</Item>
+        ? <Item icon={<SlidersHorizontal size={16} />} onSelect={() => open()}>{t('automation.action.configure')}</Item>
         : <Item icon={<Pencil size={16} />} onSelect={() => asks.edit(task)}>{t('schedule.action.edit')}</Item>}
       {check && !check.approved ? <Item icon={<ShieldAlert size={16} />} onSelect={() => asks.review(task)}>{t('schedule.check.review')}</Item> : null}
       {!onPage && !webhook && kind === 'context' ? <Item icon={<Play size={16} />} disabled={running} onSelect={() => acts.run(task)}>{t('schedule.action.runNow')}</Item> : null}
       {check ? <Item icon={<FlaskConical size={16} />} disabled={running} onSelect={() => acts.run(task, { skipCheck: true })}>{t('schedule.action.runWithoutCheck')}</Item> : null}
-      {onPage ? null : <Item icon={<History size={16} />} onSelect={() => void navigate(`${automationPath(task)}${webhook ? '?view=history' : ''}`)}>{t('automations.runs.menu', { count: task.runCount })}</Item>}
+      {onPage ? null : <Item icon={<History size={16} />} onSelect={() => open(webhook ? '?view=history' : '')}>{t('automations.runs.menu', { count: task.runCount })}</Item>}
       {/* A webhook's page has it in its bar. */}
       {(onPage && !webhook) || kind === 'context' ? (
         <Item icon={on ? <Pause size={16} /> : <Play size={16} />} disabled={!canSwitch(task)} onSelect={() => acts.toggle(task)}>{t(on ? 'schedule.action.pause' : 'schedule.action.resume')}</Item>

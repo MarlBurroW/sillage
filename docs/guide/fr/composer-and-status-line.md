@@ -1,5 +1,5 @@
 ---
-source: 5c6ece30e55f
+source: 13224c350323
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -59,7 +59,7 @@ Un réglage à deux états (par exemple la recherche web) devient un interrupteu
 
 Pendant que l’agent travaille, un indicateur animé sous son dernier message montre l’étape en cours. Sur ordinateur, la barre d’état garde cette étape visible quand tu remontes le fil. Quand l’agent attend ta réponse, sa demande remplace l’indicateur.
 
-La barre d'état est la bande sous le composeur. Sur ordinateur, elle commence par les serveurs MCP et les skills de la session, puis dit en une phrase ce que fait la session : au repos, l'étape en cours et depuis quand, ou qu'elle attend ta réponse, et un clic mène alors à la demande. Les éléments que tu choisis sont à l'autre bout. Elle ne montre que ce que le CLI rapporte : un élément que le CLI ne rapporte pas se masque seul. Survole un chiffre pour son détail, ou clique dessus pour ouvrir sa source (consommation, détails, onglet des agents du panneau). Quand la barre est trop étroite, un badge +N liste le reste ; sur écran tactile, toucher la barre ouvre la liste complète.
+La barre d'état est la bande sous le composeur. Sur ordinateur, elle commence par les serveurs MCP et les skills de la session, puis dit en une phrase ce que fait la session : au repos, l'étape en cours et depuis quand, ou qu'elle attend ta réponse, et un clic mène alors à la demande. Ce qui peut avancer à côté d'un tour s'affiche au-dessus du champ : sous-agents, travaux en arrière-plan, réveils programmés, messages en file. Les éléments que tu choisis sont à l'autre bout de la barre. Elle ne montre que ce que le CLI rapporte : un élément que le CLI ne rapporte pas se masque seul. Survole un chiffre pour son détail, ou clique dessus pour ouvrir sa source (consommation, détails, onglet des agents du panneau). Quand la barre est trop étroite, un badge +N liste le reste ; sur écran tactile, toucher la barre ouvre la liste complète.
 
 1. Clique sur l'icône à curseurs au bout de la barre ({{ui:statusBar.configure}}), ou sur {{ui:statusBar.sheet.customize}} sur téléphone.
 2. Active ou désactive les éléments, et fais-les glisser pour les réordonner.
