@@ -1,0 +1,144 @@
+<header>
+  <time datetime="2026-12-29">29 December 2026</time>
+  <h1>One pull request, from phone to desk</h1>
+  <p class="lede">Camille wants to block sign-in after five failed attempts. You spot a question on your phone. At your desk, Sillage 0.64.0 takes you through the lines that decide who gets locked out and for how long.</p>
+  <picture class="devblog-cover">
+    <source media="(prefers-color-scheme: dark)" srcset="art/devblog-chart-dark.svg">
+    <img src="art/devblog-chart-light.svg" width="1000" height="600" alt="A sailboat passes two buoys on the lake. On the folded chart in the foreground, dividers span two points of the same course.">
+  </picture>
+</header>
+<p>On the way to work, you have time to read a few lines of code. There are four pull requests waiting across three repositories. Which one needs a closer look? Here’s how we’d review #482 in Workshop, the example project in these screenshots.</p>
+
+<section id="phone">
+  <h2>Start with the question on the line</h2>
+  <p>Once you’ve <a href="guide/review-pull-requests.html#connect-github">connected GitHub.com</a>, open Pull requests and choose To review. You’ll see requests for you and your team, even in repositories you haven’t added to Sillage. On a <a href="guide/interface-tour.html#on-a-phone">phone</a>, use More › Edit to keep Pull requests in the bottom bar.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:2.16410;--ratio:780/1688;--w:1;--x:0;--y:0;max-width:19rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the review list on a phone"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/phone-dark.webp">
+      <img src="screenshots/devblog-064/phone-light.webp" width="780" height="1688" alt="To review lists four pull requests grouped under Workshop, acme/billing and acme/infra. The Pull requests icon in the bottom bar carries a 4." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Workshop comes first here. The other two repositories have no project in Sillage.</figcaption>
+  </figure>
+  <p>Open “Limit sign-in attempts” and tap Files. Inès has already asked whether <code>request.ip</code> identifies the visitor behind the proxy. The new line checks an email address. Where does the visitor’s address enter the count?</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:2.16410;--ratio:780/1688;--w:1;--x:0;--y:0;max-width:19rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the comment in login.ts"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/files-dark.webp">
+      <img src="screenshots/devblog-064/files-light.webp" width="780" height="1688" alt="The Files tab of #482 on a phone. An open thread under a line in login.ts asks whose IP address the proxy passes along." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The question sits below the line it refers to. A reply there goes straight to GitHub.</figcaption>
+  </figure>
+  <p>Tap the back arrow to return to the list. If you have a sheet open, Back closes that first. Save your own line remarks for the device you’ll send them from. They survive a reload but stay on that device until you send the review.</p>
+</section>
+
+<section id="desk">
+  <h2>Find the same change at your desk</h2>
+  <p>On a computer, open Pull requests in the rail. The column on the left narrows the list to a project or repository. Search for <code>482</code> and open Camille’s row. The list stays beside the open request, ready for the next one.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" data-narrow style="--a:0.62500;--ratio:2560/980;--w:1;--x:0;--y:0;--nratio:995/668;--nw:0.38867;--nx:0.26484;--ny:0.07875" type="button" data-zoom disabled aria-label="Enlarge the review queue on a computer"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/desktop-dark.webp">
+      <img src="screenshots/devblog-064/desktop-light.webp" width="2560" height="1600" alt="Pull requests on a computer, with a repository column and groups for direct requests, new commits since a review and requests for a team." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The review you owe Camille and the one that changed since your last comment now have separate headings.</figcaption>
+  </figure>
+  <p>The distinction matters if you’ve already read a change once. The <a href="guide/review-pull-requests.html#find-what-to-review">review queue</a> brings it back when a new commit lands after your comment or request for changes. You can also read the discussion and check the test results here.</p>
+</section>
+
+<section id="guide">
+  <h2>Read the lockout rule before the imports</h2>
+  <p>The first file in this diff is <code>index.ts</code>. The rule you care about is in the third. Open <a href="guide/review-pull-requests.html#have-an-agent-order-the-reading">Guided review</a>, click Start a guided review and choose one of the six built-in CLIs, a model and an account. The reader uses that account’s quota. It needs the repository as a Sillage project so it can read the commits.</p>
+  <p>The first step takes you to the counter. The fifth failure starts a fifteen-minute lockout. Restarting the server clears the counter. Click line 6 to ask whether the interval can be configured, then choose Mark as read to see where sign-in checks the counter.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" data-narrow style="--a:0.83074;--ratio:1926/1340;--w:1;--x:0;--y:0;--nratio:1120/874;--nw:0.58152;--nx:0.03271;--ny:0.14000" type="button" data-zoom disabled aria-label="Enlarge the first reading step"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/guided-dark.webp">
+      <img src="screenshots/devblog-064/guided-light.webp" width="1926" height="1600" alt="The first step quotes registerFailure in throttle.ts and points out the counter resets on restart. A draft remark follows the line that sets the interval." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Sillage takes these lines from Git. The last step lists any files the reader skipped.</figcaption>
+  </figure>
+  <p>For a change from someone you don’t know, read the <a href="guide/review-pull-requests.html#have-an-agent-order-the-reading">permission notes</a> first. Prefer Claude Code or Codex for that review. With other CLIs, your own automatic approvals may still let a command run. You can also <a href="guide/files-editor-git.html#review-a-change-step-by-step">review a local turn or worktree</a>. Those remarks go back to your session.</p>
+</section>
+
+<section id="send">
+  <h2>Send one review to Camille</h2>
+  <p>Return to Files and click <a href="guide/review-pull-requests.html#read-and-send-a-review">Finish my review</a>. It gathers your remarks from both tabs. Choose Comment to ask about the interval while the proxy question is open. If Camille pushes another commit in the meantime, Sillage won’t let you approve a revision you haven’t read.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:1.12917;--ratio:960/1084;--w:1;--x:0;--y:0;max-width:29rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the review ready to send"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/pulls-dark.webp">
+      <img src="screenshots/devblog-064/pulls-light.webp" width="960" height="1084" alt="Finish my review shows the question about the interval at src/throttle.ts line 6, with Comment selected above Approve and Request changes." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The line number travels with your question. Sending the review publishes it under your GitHub account.</figcaption>
+  </figure>
+  <p>Need to try two clients behind the same proxy? Choose <a href="guide/review-pull-requests.html#hand-it-over-to-an-agent">Hand over to an agent</a> to run the tests. The session gets its own worktree at the pull request’s commit. This runs the author’s code on your machine, so check the files and permissions before you start it.</p>
+</section>
+
+<section id="discussion">
+  <h2>Keep the decisions that came before a project</h2>
+  <p>Suppose a personal discussion about offline sign-in has grown into a plan for a new project called Atlas. The reasons for each decision are scattered across twenty messages. From the discussion, choose <a href="guide/personal-discussions.html#turn-a-discussion-into-a-project">Create a project</a>, name it Atlas and select <code>offline.md</code> to copy the plan.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:0.76562;--ratio:1280/980;--w:1;--x:0;--y:0;max-width:35rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the choice of files for Atlas"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/move-dark.webp">
+      <img src="screenshots/devblog-064/move-light.webp" width="1280" height="980" alt="Create a project for Atlas. The plan in offline.md is selected, notes.txt is unchecked and the option to start a separate session is off." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Only the checked file is copied. The entire discussion moves, including its attachments. Its link stays the same.</figcaption>
+  </figure>
+  <p>Your next message uses the project’s folder, instructions and tools. Personal memory stays separate. If the project already exists, choose Move to a project. In that case the files stay in the original folder.</p>
+  <p>Check who can read the project before you move. Members of a shared project can read the whole thread. To keep the earlier exchange private when creating Atlas, choose <a href="guide/personal-discussions.html#keep-the-original-discussion-private">a separate session with a brief</a> and write just the decisions you want to pass on.</p>
+</section>
+
+<section id="agents">
+  <h2>Give Atlas an agent you already use</h2>
+  <p>You’ve set up goose on the computer running Sillage. To use it for the first Atlas task, open Settings › Other agents (ACP) as an administrator. Choose <a href="guide/added-agents.html#add-an-agent-with-its-command">With a command</a>. Enter <code>goose</code> as the command and <code>acp</code> as one argument. Click Check, then Add. If you haven’t installed the agent yet, start with From the registry.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:0.85000;--ratio:960/816;--w:1;--x:0;--y:0;max-width:29rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the command for goose"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/acp-dark.webp">
+      <img src="screenshots/devblog-064/acp-light.webp" width="960" height="816" alt="Add an agent, with goose in the Name and Command fields, and acp in the first argument field." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Check tests whether the program speaks the Agent Client Protocol. Once connected, goose appears in the agent picker.</figcaption>
+  </figure>
+  <p>Start a conversation and ask goose to turn <code>offline.md</code> into test cases. You can also choose it for cards, schedules and benchmarks. Guided reviews still need a built-in CLI. On a shared instance, <a href="guide/added-agents.html#sign-it-in">one sign-in</a> serves everyone who uses that agent. Only install software you trust.</p>
+  <p><strong>Back up your data before using an added agent.</strong> Going back to 0.63.1 or earlier afterwards breaks several lists, including conversations, even if you remove the agent.</p>
+</section>
+
+<section id="voice">
+  <h2>Dictate the next test on the way home</h2>
+  <p>“Start with a valid session, switch on airplane mode and reopen Atlas.” Tap the microphone in the composer, dictate the steps and stop. With Parakeet the text appears when you finish. Correct the product name if necessary, then send it.</p>
+  <p>For spoken replies too, tap the sound waves in an empty composer. On first setup, an administrator can choose <a href="guide/voice.html#talk-without-a-subscription">Parakeet + Edge TTS</a> and click Install. The one-time download is about 650 MB. Neither service needs a key.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:0.70833;--ratio:960/680;--w:1;--x:0;--y:0;max-width:29rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the voice setup"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/voice-dark.webp">
+      <img src="screenshots/devblog-064/voice-light.webp" width="960" height="680" alt="The Parakeet and Edge TTS setup shows the model download size and a warning that Microsoft receives the text of spoken replies." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Parakeet transcribes on the machine running Sillage, your server or your Desktop computer. Edge TTS sends the reply text to Microsoft to read it aloud.</figcaption>
+  </figure>
+  <p>For dictation alone you can also <a href="guide/composer-and-status-line.html#dictate-with-your-browser">use a compatible browser</a>. This choice belongs to that browser on that device. Its speech service receives the audio. The Desktop window doesn’t offer this option.</p>
+</section>
+
+<section id="memory">
+  <h2>Leave room for the second test</h2>
+  <p>A browser test opens dozens of pages while another session builds the app. How much memory can the first one take? On Linux with a user systemd instance, an administrator can set <a href="guide/services-and-resources.html#limit-the-memory-of-sessions">two limits</a> in Settings › Sessions. The first includes everything a CLI or terminal starts. The second covers all of them together.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:1.70769;--ratio:780/1332;--w:1;--x:0;--y:0;max-width:23rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the session memory limits"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/memory-dark.webp">
+      <img src="screenshots/devblog-064/memory-light.webp" width="780" height="1332" alt="The two memory fields in Settings show 12 GB per session or terminal and 40 GB in total." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>With 12 GB each and 40 GB together, four sessions cannot all reach 12 GB at once. Changes apply to running sessions too.</figcaption>
+  </figure>
+  <p>The owner gets a warning as a session approaches its limit. If Linux stops a process, the thread explains why the command ended. These controls are available on Server and Desktop with user systemd. They’re absent in Docker, on macOS and on Windows.</p>
+</section>
+
+<section id="resume">
+  <h2>Pick up an interrupted test run</h2>
+  <p>Suppose Sillage restarts while two agents are checking sign-in. On Server, eligible sessions <a href="guide/updates-and-release-notes.html#after-a-restart-or-a-crash">start again</a> in small groups after about fifteen seconds. Each agent is asked to check what finished before repeating a command. A pending question comes back to you.</p>
+  <figure class="guide-shot">
+    <button class="shot crop" style="--a:0.47708;--ratio:960/458;--w:1;--x:0;--y:0;max-width:30rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the list of interrupted sessions"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-064/resume-dark.webp">
+      <img src="screenshots/devblog-064/resume-light.webp" width="960" height="458" alt="Two Workshop sessions, Sign-in tests and Lockout duration, each have a Resume button. The footer offers Leave them stopped and Resume all." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>In Activity you can resume just the sign-in tests and leave the other session stopped.</figcaption>
+  </figure>
+  <p>Desktop asks first so opening the app won’t spend your quota. Server asks too after repeated crashes or if you turn automatic recovery off. Scheduled runs, benchmarks and API tasks interrupted by a restart are reported as failed.</p>
+</section>
+
+<section id="update">
+  <h2>If you issue task API tokens</h2>
+  <p>Update Server promptly. Earlier versions could accept a task token outside the task API with its owner’s permissions. Sillage 0.64.0 restricts those tokens to the task API. See the <a href="security.html">security notes</a> and the <a href="changelog.html#v0.64.0">full list of changes</a> before updating.</p>
+</section>

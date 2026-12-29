@@ -1,5 +1,5 @@
 ---
-source: ff6e7c66269e
+source: 0d232e15d2ab
 title: Garder Sillage à jour et lire ce qui change
 nav: Mises à jour et notes de version
 summary: Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.
@@ -7,7 +7,7 @@ who: Mettre Server à jour revient aux administrateurs. Chacun lit les notes de 
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.about}} | /settings/a-propos", "{{ui:settings.title > settings.section.releaseNotes}} | /settings/notes-de-version"]
 keywords: [mise à jour, upgrade, version, changelog, nouveautés, release, redémarrer, docker pull, helm upgrade, installeur]
-features: [release-notes, desktop-updates]
+features: [release-notes, desktop-updates, restart-resume]
 related: [install-server, install-desktop, connect-agents, storage-and-backup, getting-started]
 ---
 
@@ -68,4 +68,4 @@ Sur Server, après une mise à jour, une page laissée ouverte fait encore tourn
 
 {{ui:settings.title > settings.section.releaseNotes}} liste les versions récentes, la plus récente d’abord. Les versions plus récentes que la tienne et celle installée s’ouvrent en entier ; les plus anciennes se replient sur leur première phrase. Quand une version plus récente existe, un avis en haut propose {{ui:releaseNotes.update.open}}, qui mène à {{ui:settings.title > settings.section.about}}. {{ui:releaseNotes.older}} mène à GitHub. Les notes elles-mêmes sont publiées en anglais.
 
-Après une mise à jour, la première fois que tu ouvres la nouvelle version, Sillage affiche une fenêtre {{ui:whatsNew.title}} avec ses temps forts, dans ta langue. Une version corrective sans temps forts n’affiche qu’une notification, {{ui:whatsNew.toast.title}}, avec {{ui:whatsNew.toast.open}}. Sur la page des notes de version, tu peux rouvrir la fenêtre avec le bouton « Revoir les nouveautés de la <version> » et la désactiver avec {{ui:whatsNew.settings.show}}.
+Après une mise à jour, la première fois que tu ouvres la nouvelle version, Sillage affiche une fenêtre {{ui:whatsNew.title}} avec ses temps forts, dans ta langue. Passe à la suite avec {{ui:whatsNew.next}} ou balaie l’écran sur téléphone. Quand il y a beaucoup de nouveautés, ouvre la liste depuis le numéro de page pour choisir un titre ou aller directement aux notes. Une version corrective sans temps forts n’affiche qu’une notification, {{ui:whatsNew.toast.title}}, avec {{ui:whatsNew.toast.open}}. Sur la page des notes de version, tu peux rouvrir la fenêtre avec le bouton « Revoir les nouveautés de la <version> » et la désactiver avec {{ui:whatsNew.settings.show}}.

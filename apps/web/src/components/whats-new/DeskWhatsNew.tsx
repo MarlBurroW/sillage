@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { ChevronLeft, X } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLocale, useTranslate } from '../../lib/i18n'
@@ -8,6 +8,7 @@ import { highlightsIn, type WhatsNewRange } from '../../lib/whats-new'
 import { highlightImages, type Highlight } from '../../lib/whats-new-highlights'
 import { Button, IconButton, Tag } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { PagePicker } from './PagePicker'
 import { Releases } from './Releases'
 
 /**
@@ -54,6 +55,7 @@ function Pages({ highlights, range, versions, onClose, onLeave }: {
   const highlight = highlights[index]
   const go = (next: number) => { if (next >= 0 && next < total && next !== index) setPage({ index: next, forward: next > index }) }
   const onKeyDown = (event: KeyboardEvent) => {
+    if (!event.currentTarget.contains(event.target as Node)) return
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
     event.preventDefault()
     go(index + (event.key === 'ArrowRight' ? 1 : -1))
@@ -89,12 +91,13 @@ function Pages({ highlights, range, versions, onClose, onLeave }: {
       <p aria-live="polite" className="sr-only">{t('whatsNew.slide', { index: index + 1, total })} {highlight ? t(highlight.title) : t('whatsNew.alsoTitle')}</p>
       <Sheet.Close asChild><IconButton label={t('common.close')} className="desk-news-close"><X size={18} /></IconButton></Sheet.Close>
       <footer className="desk-news-foot">
-        <span role="group" aria-label={t('whatsNew.pages')} className="desk-news-dots">
-          {Array.from({ length: total }, (_, position) => (
-            <button key={position} type="button" tabIndex={-1} aria-label={position < highlights.length ? t(highlights[position]!.title) : t('whatsNew.alsoTitle')} aria-current={position === index ? 'step' : undefined} onClick={() => go(position)} />
-          ))}
-        </span>
-        {index > 0 ? <Button variant="ghost" onClick={() => go(index - 1)}>{t('whatsNew.previous')}</Button> : null}
+        <PagePicker highlights={highlights} index={index} go={go} />
+        {index > 0 ? (
+          <Button variant="ghost" onClick={() => go(index - 1)}>
+            <ChevronLeft size={16} aria-hidden className="lg:hidden" />
+            <span className="max-lg:sr-only">{t('whatsNew.previous')}</span>
+          </Button>
+        ) : null}
         <Button data-first="" onClick={() => (highlight ? go(index + 1) : onClose())}>{t(highlight ? 'whatsNew.next' : 'whatsNew.done')}</Button>
       </footer>
     </Sheet.Content>

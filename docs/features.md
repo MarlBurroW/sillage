@@ -50,6 +50,14 @@ The periodic cleanup removes expired, revoked and orphaned files.
 
 ## Working with your agents
 
+- **Phone and computer.** Pin the places you visit most in the bottom bar of a
+  phone. Hold the new conversation button to start a discussion or create a
+  project. On a computer, use the keyboard to move through a list in the column
+  and open an item beside it. [Find your way around](guide/en/interface-tour.md).
+- **From a discussion to a project.** Move a personal discussion to a new or
+  existing project with its history, attachments and link. Members of a shared
+  project can then read the whole thread. To share only a brief, create a
+  project with a separate session. [Where files go](guide/en/personal-discussions.md).
 - **Sessions that outlive the client.** The event journal on the server is the
   source of truth, not the browser: close the browser mid-turn and reopen on a
   phone through your configured remote connection. While the host stays awake and
@@ -62,8 +70,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   what is working or what is unread. Click a session and it grows to the foreground,
   a complete conversation with its composer, then goes back to its place. Save
   the views you come back to by picking filters, or with a GitHub-style query.
-- **A queue, and steering.** Write while a turn runs. The message waits on the
-  server and can be withdrawn, or goes straight into the turn already in flight.
+  Choose the details on the cards and whether to show the project logo.
+- **A queue, and steering.** A sent message appears in the thread immediately.
+  While a turn runs, queue a message on the server or send it straight into
+  the turn if the agent supports steering. You can withdraw a queued message.
 - **One grammar for every CLI.** Claude Code, Codex, OpenCode, Grok Build, Google Antigravity and GitHub Copilot CLI are translated
   into a single event schema, so history, search, the board and the panel behave the
   same way whichever one ran the conversation.
@@ -71,7 +81,16 @@ The periodic cleanup removes expired, revoked and orphaned files.
   Client Protocol, from its public registry or by its command (Settings › Other agents).
   It is then offered for conversations, cards, scheduled tasks and benchmarks, with the
   models and modes it announces. Sillage offers only what the agent says it can do, and
-  does not count its tokens. [How to add one, and which were tried](guide/en/added-agents.md).
+  does not count its tokens. All accounts share the agent's sign-in. Back up
+  before using one for the first time. Older versions through 0.63.1 can no
+  longer display several lists after that. [Adding and testing agents](guide/en/added-agents.md).
+- **Pull requests across repositories.** Read GitHub.com checks and comments,
+  leave remarks on lines and submit one review. Link a card or give an agent
+  a worktree to test the change. [Review a pull request](guide/en/review-pull-requests.md).
+- **Guided reviews.** Choose a built-in CLI to take you through the changes
+  from a turn, a worktree or a project's pull request. Read the actual diff,
+  add remarks and check what the guide skipped. The guide uses the selected
+  account's quota. [Review a change](guide/en/files-editor-git.md).
 - **The repository, one panel away.** File explorer, editor, diffs, a branch graph
   and terminals, beside the conversation that changed them. Stage changes, commit,
   manage branches and remotes, or copy and move several files at once. The commit
@@ -80,8 +99,10 @@ The periodic cleanup removes expired, revoked and orphaned files.
   workspaces, searches file names and contents, and shows symlinks; open files follow
   what agents write to disk and compare an unsaved draft with the disk version.
   Images that agents read or produce open in a viewer with zoom, rotation, copy and
-  download. Markdown images also resolve in worktrees linked after the conversation
-  started. The journal keeps a copy of local Markdown images when an agent finishes
+  download. The file explorer also supports zoom. In Desktop you can open a file
+  in its own application or reveal it on disk. Markdown images also resolve in
+  worktrees linked after the conversation started. The journal keeps a copy
+  of local Markdown images when an agent finishes
   a message, so replacing a file preserves earlier iterations in the thread and exports.
   The outputs folder, cwd and linked worktrees qualify, up to 20 MiB per image and
   40 MiB per completion. Other images use the live file with a distinct URL per message.
@@ -112,7 +133,8 @@ The periodic cleanup removes expired, revoked and orphaned files.
   you where you are: the button shows the run's state and a notice reports how it
   ended, with its output one click away. Agents can propose actions for you to
   review before their first launch from the interface, and read the output of the
-  latest run, yours included.
+  latest run, yours included. Selecting a running service in Actions opens
+  its output. Stopping it takes a separate click.
   Definitions stay in Sillage, without adding files to your repository.
 - **Worktrees, followed to the end.** Start a conversation on the project root, on
   an existing worktree, or on a branch Sillage creates for it. The project page lists
@@ -200,7 +222,9 @@ The periodic cleanup removes expired, revoked and orphaned files.
   CLI, model, effort, working directory and an optional instruction. The board stays on
   screen, and each card works in its own worktree by default. The panel reopens on your
   last launch's settings; several selected cards start together. Cards show the state of
-  the worktrees their sessions work in.
+  the worktrees their sessions work in. **More options** opens the full composer
+  with an editable first message. There the card's existing worktree is selected,
+  or the project folder if the card has none.
 - **Topics.** A topic groups a project's sessions and cards under a name and a colour.
   Sessions without a topic stay at the top; drag a session under a topic or use **Move
   to**, and fold a topic to shorten the list. The board filters on a topic and shows it
@@ -280,7 +304,11 @@ The periodic cleanup removes expired, revoked and orphaned files.
 - **Dictation** written in the message as you speak, then an optional correction by a
   chat model that knows the project's words: a lexicon read from the project itself, plus
   the current branch. A connection lost on the way costs no word. The browser's own
-  recognition can listen instead, chosen per device.
+  recognition can listen instead, chosen per device in supported browsers.
+  The Desktop app window lacks browser dictation.
+- **Voice without an API key.** Install Parakeet on the machine running Sillage
+  to transcribe speech there. Edge TTS can read the replies aloud by sending
+  their text to Microsoft. [Voice setup and privacy](guide/en/voice.md).
 - **Voice mode.** Talk to a session hands-free, while walking for instance: your words are
   written down as you say them, and the reply is read aloud as it streams, by an agent told
   that it is heard rather than read. Speak over it to interrupt, answer its permissions and
@@ -465,7 +493,7 @@ The periodic cleanup removes expired, revoked and orphaned files.
   as a zip in both editions; **Present** opens the slideshow live from the benchmark.
   Your comments can go out with them, under each production and on its slide; they
   stay private unless you tick them.
-- **Consumption, at API prices.** The **Consumption** entry of the rail shows the
+- **Consumption, at API prices.** **Monitoring › Consumption** shows the
   tokens the instance processed and what the same work would cost through the public
   APIs: totals for a period, a chart per day or month by CLI, and one breakdown at a
   time by CLI, model, project, account or session. Every turn records what each model
@@ -476,7 +504,7 @@ The periodic cleanup removes expired, revoked and orphaned files.
   the page is read, so a corrected price also corrects the past. The figure is an
   equivalent, not an invoice: standard list rates, without long-context tiers, priority
   processing or per-request tools. Every account sees the whole instance.
-- **Resources.** The **Resources** entry of the rail shows processor, memory, disk and
+- **Resources.** **Monitoring › Resources** shows processor, memory, disk and
   network with two minutes of history. On Linux it also says who uses what: each session
   counts its CLI and everything it started, next to apps, Sillage itself and, for
   administrators, the services outside Sillage and the folders that fill the disk.
@@ -540,6 +568,13 @@ The periodic cleanup removes expired, revoked and orphaned files.
   host can run it; when it cannot, the choice stays greyed out with the reason, and
   a reload button checks again once the packages are installed. A session asked to
   run confined never falls back to running unconfined.
+- **Never ask in Claude Code.** This account-wide option is off by default.
+  In **Allow everything**, it accepts remaining safety checks, including those
+  for destructive removals. Explicit ask rules, hooks, questions and plans still
+  wait for you. [Claude Code permissions](guide/en/connect-agents.md).
+- **Work in progress.** The current step appears under the latest message.
+  A computer also keeps it under the composer when you scroll up. Several
+  activities can appear together above the field. [Read the status line](guide/en/composer-and-status-line.md).
 - **A status line you choose.** Under the composer, one line shows what you want
   to watch: account quota as a bar, ring or text (the busiest window or all of
   them), context, session and last-turn tokens, API-equivalent cost, running
@@ -552,7 +587,8 @@ The periodic cleanup removes expired, revoked and orphaned files.
 - **A task API for machines.** `/api/v1` speaks tasks rather than screens: open
   one in a project, follow its events, answer what it asks, steer or interrupt
   it, and take a webhook when it lands. Bearer tokens carry their own scopes and
-  an optional list of allowed projects, separate from the browser session.
+  an optional list of allowed projects. They work only on the task API.
+  For an added agent, a token must name that agent and have `tasks:autonomous`.
   Create projects with `POST /api/v1/projects` and the explicit `projects:write`
   scope on an unrestricted token. [Project creation API](api.md).
 - **Sillage's MCP from your own tools.** Connect an external CLI to project history,

@@ -168,9 +168,13 @@ les nouvelles issues et les commentaires ; il est traité dans
 5. Clique sur **Lancer**. Le board reste ouvert, et une notification mène à la
    nouvelle session.
 
+Choisis **Plus d'options** pour ouvrir la page complète de [nouvelle conversation](conversations.md).
+Sur ordinateur, tu peux modifier le premier message, ajouter des pièces jointes et mentionner
+un fichier. Vérifie le dossier de travail avant l’envoi. Cette page te propose le worktree
+de la carte si elle en a un, sinon le dossier du projet. Pour en créer un, choisis **Nouveau worktree...**.
+
 Une carte en **À faire** passe en **En cours** quand une session
-démarre depuis elle. **Plus d'options** ouvre plutôt la page complète de nouvelle conversation,
-pour les pièces jointes et les mentions. Une fois que la carte a des sessions,
+démarre depuis elle. Une fois que la carte a des sessions,
 **Reprendre la session** dans son panneau rouvre la plus récente.
 
 Pour lancer plusieurs cartes d’un coup, clique sur **Sélectionner**, choisis les cartes (ou

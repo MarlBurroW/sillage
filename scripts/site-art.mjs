@@ -2,7 +2,7 @@
 // Run with --check to verify the committed sheets without rewriting them.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { capabilityDrawings } from './site-art-capabilities.mjs'
-import { pullRequestCover, voiceCover, welcomeCover } from './site-art-devblog.mjs'
+import { chartCover, pullRequestCover, voiceCover, welcomeCover } from './site-art-devblog.mjs'
 import { fleetDrawing } from './site-art-fleet.mjs'
 import { firstSession, guideBook } from './site-art-journey.mjs'
 import { pageDrawings } from './site-art-pages.mjs'
@@ -926,4 +926,11 @@ for (const mode of ['lake', 'light', 'dark']) {
     { sun, constellation, ranges, lake, forest, markers, boat },
   )
   emit('devblog-pull-requests-' + mode + '.svg', svg(1000, 600, pullRequests, defs + tree))
+
+  const chart = chartCover(
+    { dark, paper, blue, indigo, warm, edge, bright, shade },
+    { many, round, group, line, seg, shape, box, dot, cross },
+    { sun, constellation, ranges, lake, forest, markers, boat },
+  )
+  emit('devblog-chart-' + mode + '.svg', svg(1000, 600, chart, defs + tree))
 }

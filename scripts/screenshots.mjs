@@ -204,8 +204,11 @@ function buildShots(t) {
     {
       name: 'wall-mobile',
       path: '/wall',
-      waitFor: '.wall-tile',
       viewport: MOBILE_VIEWPORT,
+      interact: async (page) => {
+        await page.locator('[data-activity-wall]').click()
+        await page.locator('article.wall-tile').first().waitFor()
+      },
     },
     {
       name: 'consumption-mobile',
@@ -240,8 +243,8 @@ function buildShots(t) {
       path: `/p/${t.nimbus.id}/schedules`,
       waitFor: 'text=CLI release watch',
       interact: async (page) => {
-        await page.getByRole('button', { name: /Run history/ }).click()
-        await page.getByText('finished').first().waitFor({ timeout: 10000 })
+        await page.locator('[data-schedule="CLI release watch"]').getByRole('link', { name: /^CLI release watch/ }).click()
+        await page.locator('[data-run-line]').first().waitFor()
       },
     },
     {
@@ -274,14 +277,15 @@ function buildShots(t) {
       name: 'panel-git-mobile',
       path: `/p/${t.nimbus.id}/c/${t.hero.id}`,
       waitFor: 'text=Offline fallback is in place',
-      storage: { 'sillage.panelOpen': '1' },
       viewport: MOBILE_VIEWPORT,
       interact: async (page) => {
+        await page.getByRole('button', { name: 'Open the panel', exact: true }).first().click()
         const panel = page.locator('[data-panel="workspace"]')
         await panel.getByRole('button', { name: 'Git', exact: true }).click()
-        await panel.getByRole('button', { name: /Working tree/ }).click()
-        await panel.getByText('forecast.ts', { exact: true }).click()
-        await panel.getByText(/fromCache/).first().waitFor({ timeout: 10000 })
+        await panel.getByRole('tab', { name: /^Changes/ }).click()
+        await panel.getByRole('button', { name: /^forecast\.ts / }).click()
+        // The phone opens the diff over the panel, in its own sheet.
+        await page.getByText(/fromCache/).first().waitFor({ timeout: 10000 })
         await page.mouse.move(0, 0)
       },
     },
@@ -289,7 +293,7 @@ function buildShots(t) {
       name: 'panel-git',
       path: `/p/${t.nimbus.id}/c/${t.hero.id}`,
       waitFor: 'text=Offline fallback is in place',
-      // Wide enough for graph and working tree side by side.
+      // Keep the thread alongside the working tree.
       storage: { 'sillage.panelOpen': '1', 'sillage.panelDockedWidth': '1040' },
       viewport: BOARD_VIEWPORT,
       interact: async (page) => {
@@ -297,12 +301,10 @@ function buildShots(t) {
         await panel.waitFor({ timeout: 10000 })
         // Panel rail has icons: tab name is its aria-label.
         await panel.getByRole('button', { name: 'Git', exact: true }).click()
-        await panel.locator('text=Cache the last forecast per city').first().waitFor({ timeout: 10000 })
-        // Expand main-file diff to show real hunks.
-        await panel.getByText('forecast.ts', { exact: true }).click()
-        await panel.locator('text=fromCache').first().waitFor({ timeout: 10000 })
-        await panel.locator('button[title="Cache the last forecast per city"]').click()
-        await panel.locator('[data-git-inspector]').waitFor({ timeout: 10000 })
+        await panel.getByRole('tab', { name: /^Changes/ }).click()
+        await panel.locator('.tool-file[data-path$="forecast.ts"]').getByRole('button').first().click()
+        await panel.locator('[data-diff-file$="forecast.ts"] table').waitFor({ timeout: 10000 })
+        await page.mouse.move(0, 0)
       },
     },
   ]

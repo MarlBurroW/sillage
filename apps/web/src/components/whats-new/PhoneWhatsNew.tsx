@@ -10,6 +10,7 @@ import { highlightImages, type Highlight } from '../../lib/whats-new-highlights'
 import { Logo } from '../Logo'
 import { Button, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { PagePicker } from './PagePicker'
 import { Releases } from './Releases'
 
 /**
@@ -39,6 +40,7 @@ export function PhoneWhatsNew({ range, onClose }: { range: WhatsNewRange; onClos
     if (to) navigate(to)
   }
   const onKeyDown = (event: KeyboardEvent) => {
+    if (!event.currentTarget.contains(event.target as Node)) return
     if (event.key === 'ArrowRight') go(index + 1)
     else if (event.key === 'ArrowLeft') go(index - 1)
   }
@@ -95,20 +97,7 @@ export function PhoneWhatsNew({ range, onClose }: { range: WhatsNewRange; onClos
               </section>
             </div>
             <Sheet.Footer className="justify-start gap-3 px-4">
-              <div className="flex">
-                {Array.from({ length: slides }, (_, position) => (
-                  <button
-                    key={position}
-                    type="button"
-                    aria-label={position < highlights.length ? t(highlights[position]!.title) : t('whatsNew.alsoTitle')}
-                    aria-current={position === index}
-                    onClick={() => go(position)}
-                    className={cx('group grid h-6 place-items-center', position === index ? 'w-8' : 'w-6')}
-                  >
-                    <span className={cx('h-[7px] rounded-full transition-[width,background-color]', position === index ? 'w-5 bg-accent' : 'w-[7px] bg-line-strong group-hover:bg-ink-faint')} />
-                  </button>
-                ))}
-              </div>
+              <PagePicker phone highlights={highlights} index={index} go={go} />
               <div className="ml-auto flex gap-2">
                 {/* On phones a swipe goes back. */}
                 <Button variant="ghost" className={cx('max-sm:hidden', index === 0 && 'invisible')} onClick={() => go(index - 1)}>

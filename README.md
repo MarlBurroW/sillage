@@ -5,7 +5,7 @@
 <h1 align="center">Your coding agents, in one workspace.</h1>
 
 <p align="center">
-  Run Claude Code, Codex, OpenCode, Grok Build, Antigravity and GitHub Copilot CLI with your own accounts.<br>
+  Run Claude Code, Codex, OpenCode, Grok Build, Antigravity, GitHub Copilot CLI and other ACP agents.<br>
   Review their changes and pick up any session from your computer or your phone.
 </p>
 
@@ -61,6 +61,31 @@ there for all of them.
 [GitHub Copilot CLI](docs/COPILOT.md)
 
 ## What you can do
+
+### Move between your phone and computer
+
+Choose the places in the bottom bar on your phone. Open a list, tap a row and
+swipe back to the same spot. On a computer, the column stays beside the work.
+[Find your way around](https://usesillage.dev/guide/interface-tour.html)
+
+### Review pull requests across repositories
+
+Open Pull requests to see who needs a review. Read the checks, comment on
+lines and send one verdict to GitHub. Give an agent a worktree to test the
+change, or link it to a card for later.
+[Review a pull request](https://usesillage.dev/guide/review-pull-requests.html)
+
+### Follow a guided review
+
+Choose one of the six built-in CLIs to walk you through a turn, a worktree or a
+pull request. The reader chooses the order. Git supplies the lines. Mark each
+step as read and check any files the reader skipped.
+[Start a guided review](https://usesillage.dev/guide/files-editor-git.html#review-a-change-step-by-step)
+
+<picture>
+  <source srcset="site/screenshots/devblog-064/guided-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="site/screenshots/devblog-064/guided-light.webp" width="800" alt="Example guided review of a sign-in change, with a question on the line that sets the lockout duration">
+</picture>
 
 ### Read the diff while the agent is still working
 
@@ -154,6 +179,42 @@ same conversation on a phone, read what the agent did, then allow, deny or reply
 Claude Code and Codex wrote most of Sillage this way: from inside Sillage, often
 from a phone.
 
+### Turn a discussion into a project
+
+Start with a personal discussion. Move the same thread, link and attachments
+to a new or existing project. Members of a shared project can read the entire
+history. To share only a brief, create a project with a separate session.
+[Move a discussion](https://usesillage.dev/guide/personal-discussions.html#turn-a-discussion-into-a-project)
+
+### Add an agent over ACP
+
+An administrator can install a registry entry or enter a local command such
+as `goose acp`. Each added agent has one sign-in for everyone on the instance.
+Back up before adding the first one. After you use it, versions through 0.63.1
+can no longer display several lists, even after removal.
+[Connect an agent](https://usesillage.dev/guide/added-agents.html)
+
+### Dictate without an API key
+
+Dictate in a compatible browser or install Parakeet on the machine running
+Sillage. To hear the answers, Edge TTS sends the reply text to Microsoft.
+A local Piper or Kokoro server can read it instead.
+[Set up voice](https://usesillage.dev/guide/voice.html#talk-without-a-subscription)
+
+### Resume interrupted conversations
+
+After a restart, Server picks up eligible conversations automatically.
+Desktop lists them in Activity so you decide which ones to resume. After
+repeated crashes, Server waits for your choice too.
+[See what resumes](https://usesillage.dev/guide/updates-and-release-notes.html#after-a-restart-or-a-crash)
+
+### Limit the memory a build can take
+
+On Linux with user systemd, set a memory limit for each CLI or terminal and
+another for all of them together. The limit includes the processes they start.
+The owner sees a warning as the session approaches its limit.
+[Set memory limits](https://usesillage.dev/guide/services-and-resources.html#limit-the-memory-of-sessions)
+
 ### Plan on a board the agents can read
 
 Each project has a board. A card keeps the branch and the sessions that work on it,
@@ -223,7 +284,7 @@ reorder them: the layout belongs to your account and follows you to every device
 
 ### And the rest
 
-The website lists 88 features, each one written down, with what works in Desktop,
+The website lists 96 features, each one written down, with what works in Desktop,
 in Server or in both.
 
 | Chapter | What it covers |

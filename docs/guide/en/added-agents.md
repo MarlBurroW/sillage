@@ -6,7 +6,7 @@ who: Adding, setting, signing in and removing an agent, an administrator. Everyo
 editions: [desktop, server]
 where: ['{{ui:settings.title > acp.settings.title}} | /settings/other-agents']
 keywords: [acp, agent client protocol, custom agent, third-party agent, registry, goose, kimi, kimi code, qwen, qwen code, gemini cli, cline, junie, droid, api key, docker, permission, GEMINI_CLI_TRUST_WORKSPACE]
-features: []
+features: [added-agents]
 related: [connect-agents, conversations, secrets-and-git, users-and-permissions, api-and-external-mcp, consumption]
 ---
 

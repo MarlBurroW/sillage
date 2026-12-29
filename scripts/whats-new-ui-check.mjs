@@ -124,6 +124,55 @@ try {
         assert.equal(await dialog.count(), 0, `${tag}: no window expected`)
       }
 
+      // A long update still leaves a usable way to finish on the narrowest screens.
+      const viewport = page.viewportSize()
+      await page.setViewportSize({ width: phone ? 320 : 768, height: phone ? 640 : 768 })
+      await stubVersion(context, '0.64.0')
+      await reset('0.63.1')
+      await page.goto(origin)
+      await dialog.waitFor()
+      const keysFit = async () => {
+        await dialog.evaluate((node) => Promise.allSettled(node.getAnimations().map((animation) => animation.finished)))
+        assert.ok(await dialog.locator('footer').evaluate((footer) => {
+          const box = footer.getBoundingClientRect()
+          return [...footer.querySelectorAll('button')].every((button) => {
+            const key = button.getBoundingClientRect()
+            return !key.width || (key.width >= 24 && key.left >= box.left && key.right <= box.right && key.right <= innerWidth)
+          })
+        }), `${tag}: all page controls fit`)
+      }
+      await keysFit()
+      await next.click()
+      await settled(async () => (await shown()) === 1, `${tag}: second slide`)
+      await keysFit()
+      const picker = dialog.getByRole('button', { name: /Les nouveautés, page par page/ })
+      await picker.click()
+      const choices = page.getByRole('menuitemradio')
+      await choices.first().waitFor()
+      assert.equal(await choices.count(), 10)
+      if (!phone) {
+        await page.keyboard.press('ArrowDown')
+        await page.keyboard.press('ArrowRight')
+        await page.keyboard.press('Escape')
+        await choices.first().waitFor({ state: 'detached' })
+        await settled(() => picker.evaluate((button) => button === document.activeElement), `${tag}: the menu restores focus`)
+        assert.equal(await shown(), 1, 'The menu keeps arrow keys to itself')
+        await picker.press('Enter')
+      }
+      await page.getByRole('menuitemradio', { name: 'Limite la mémoire de chaque session' }).click()
+      await settled(async () => (await shown()) === 8, `${tag}: jump to a feature`)
+      await slide('9 sur 10').getByRole('heading', { name: 'Limite la mémoire de chaque session' }).waitFor()
+      await next.click()
+      await settled(async () => (await shown()) === 9, `${tag}: last of ten`)
+      await keysFit()
+      await picker.click()
+      await choices.first().click()
+      await settled(async () => (await shown()) === 0, `${tag}: back to the start`)
+      await dialog.getByRole('button', { name: 'Fermer' }).click()
+      await dialog.waitFor({ state: 'detached' })
+      await seen('0.64.0')
+      await page.setViewportSize(viewport)
+
       // Highlights first, then the notes; closing records the release.
       await stubVersion(context, '0.63.0')
       await reset('0.62.0')

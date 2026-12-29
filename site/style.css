@@ -633,10 +633,10 @@ button.shot:focus-visible::before, button.shot:focus-visible::after { opacity: 1
  */
 [data-zoom-crop="handoff"] {
   --a: .625;
-  --ratio: 444 / 805;
-  --w: .2775;
-  --x: .3613;
-  --y: .098;
+  --ratio: 480 / 462;
+  --w: .3;
+  --x: .35;
+  --y: .120;
 }
 .crop { aspect-ratio: var(--ratio); }
 
@@ -1906,7 +1906,7 @@ dialog::backdrop { background: #050a14b8; -webkit-backdrop-filter: blur(3px); ba
 .zoom-viewport { overflow: auto; overscroll-behavior: contain; background: var(--sunken); }
 .zoom-viewport > img, .zoom-frame:not(.crop) img { width: 100%; }
 .zoom-dialog:has(.zoom-frame.crop) {
-  width: min(100% - 1rem, 31rem, max(22rem, (100dvh - 6rem) * 444 / 805));
+  width: min(100% - 1rem, 31rem, max(22rem, (100dvh - 6rem) * 480 / 462));
 }
 .zoom-frame.crop { overflow: hidden; min-height: 0; }
 .viewer-message:not([hidden]) + .zoom-frame { display: none; }

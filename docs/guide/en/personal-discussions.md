@@ -6,7 +6,7 @@ who: Each account has its own discussions, folders and personal memory; nobody e
 editions: [desktop, server]
 where: ["{{ui:discussions.title}} | /discussions/new", "{{ui:discussions.memory}} | /discussions/memory", "{{ui:discussions.files}} | /discussions/files"]
 keywords: [personal, assistant, no project, scratch, idea, brainstorm, memory, notes, folder, create a project, continue in project]
-features: []
+features: [personal-discussions]
 related: [conversations, projects, instructions-and-memory, switch-agents, export-and-share]
 ---
 

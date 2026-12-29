@@ -1,0 +1,276 @@
+<!doctype html>
+<!-- Built by scripts/site-i18n.mjs from ../devblog-v0-64-0.html: edit the English page and the catalog, not this file. -->
+<!-- Generated from scripts/site-devblog/v0.64.0.html by scripts/site-i18n.mjs -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Une pull request, du téléphone au bureau · Sillage v0.64.0</title>
+  <meta name="description" content="Camille veut bloquer la connexion après cinq tentatives infructueuses. Sur ton téléphone, une question t’interpelle. Une fois au bureau, Sillage 0.64.0 te guide dans les lignes qui décident qui bloquer et pour combien de temps.">
+  <link rel="canonical" href="https://usesillage.dev/fr/devblog-v0-64-0.html">
+  <link rel="alternate" hreflang="en" href="https://usesillage.dev/devblog-v0-64-0.html">
+  <link rel="alternate" hreflang="fr" href="https://usesillage.dev/fr/devblog-v0-64-0.html">
+  <link rel="alternate" hreflang="x-default" href="https://usesillage.dev/devblog-v0-64-0.html">
+  <link rel="icon" href="../favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="preload" href="../fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=trace-7">
+  <meta name="theme-color" content="#f7f9fd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081327" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Sillage">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Une pull request, du téléphone au bureau">
+  <meta property="og:description" content="Camille veut bloquer la connexion après cinq tentatives infructueuses. Sur ton téléphone, une question t’interpelle. Une fois au bureau, Sillage 0.64.0 te guide dans les lignes qui décident qui bloquer et pour combien de temps.">
+  <meta property="og:url" content="https://usesillage.dev/fr/devblog-v0-64-0.html">
+  <meta property="og:image" content="https://usesillage.dev/og/fr/devblog-v0-64-0.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Un voilier passe entre deux bouées sur le lac. Au premier plan, sur la carte pliée, un compas à pointes sèches relie deux points du même trajet.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>document.documentElement.classList.add('js'); try { const theme = localStorage.getItem('sillage-site-theme'); if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme } catch {}</script>
+  <script src="../main.js?v=trace-7" defer onerror="document.documentElement.classList.remove('js')"></script>
+  <link rel="alternate" type="application/atom+xml" title="Devblog de Sillage" href="devblog.atom">
+  <meta property="article:published_time" content="2026-12-29">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="topbar">
+    <div class="nav-inner wrap">
+      <a class="brand" href="index.html" aria-label="Accueil de Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+      <nav id="site-nav" aria-label="Navigation principale"><a href="features.html">Fonctionnalités</a> <a href="agents.html">Agents</a> <a href="docs.html">Docs</a> <a href="devblog.html" aria-current="page">Devblog</a> <a href="changelog.html">Nouveautés</a> <a href="download.html">Télécharger</a> <a href="https://github.com/MarlBurroW/sillage">GitHub</a></nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../devblog-v0-64-0.html" hreflang="en" lang="en" data-lang-switch title="English version">EN</a>
+        <button class="icon-button theme-toggle" data-theme-toggle type="button" aria-label="Changer de thème"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="moon"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8Z"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+        <a class="button button-small button-primary" href="download.html">Installer Sillage</a>
+        <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Ouvrir la navigation" aria-expanded="false" aria-controls="site-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="menu"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-icon="close"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <article class="devblog-article wrap">
+      <header class="devblog-feature">
+        <div>
+          <a class="link" href="devblog.html">Tous les articles</a>
+          <div class="devblog-meta"><span>v0.64.0</span><time datetime="2026-12-29">29 décembre 2026</time></div>
+          <h1>Une pull request, du téléphone au bureau</h1>
+          <p class="lede">Camille veut bloquer la connexion après cinq tentatives infructueuses. Sur ton téléphone, une question t’interpelle. Une fois au bureau, Sillage 0.64.0 te guide dans les lignes qui décident qui bloquer et pour combien de temps.</p>
+        </div>
+        <picture class="devblog-cover">
+          <source media="(prefers-color-scheme: dark)" srcset="../art/devblog-chart-dark.svg">
+          <img src="../art/devblog-chart-light.svg" width="1000" height="600" alt="Un voilier passe entre deux bouées sur le lac. Au premier plan, sur la carte pliée, un compas à pointes sèches relie deux points du même trajet.">
+        </picture>
+      </header>
+      <div class="devblog-reading">
+        <aside>
+          <nav data-devblog-toc aria-label="Dans cet article">
+            <ul><li><a href="#phone">Partir de la question posée dans le code</a></li><li><a href="#desk">Retrouver la modification au bureau</a></li><li><a href="#guide">Lire la règle de blocage avant les imports</a></li><li><a href="#send">Envoyer une seule revue à Camille</a></li><li><a href="#discussion">Garder les décisions prises avant la création du projet</a></li><li><a href="#agents">Confier Atlas à un agent que tu utilises déjà</a></li><li><a href="#voice">Dicter le prochain test en rentrant</a></li><li><a href="#memory">Laisser de la place au deuxième test</a></li><li><a href="#resume">Reprendre un test interrompu</a></li><li><a href="#update">Si tu crées des jetons pour l’API de tâches</a></li></ul>
+          </nav>
+          <a class="link" href="changelog.html#v0.64.0">Notes de version</a>
+        </aside>
+        <div class="devblog-prose">
+          <p>Sur le trajet du bureau, tu as le temps de lire quelques lignes de code. Quatre pull requests t’attendent sur trois dépôts. Laquelle mérite que tu t’y attardes ? Voyons comment relire la n° 482 de Workshop, le projet qui sert d’exemple dans ces captures.</p>
+
+          <section id="phone">
+            <h2>Partir de la question posée dans le code</h2>
+            <p>Une fois <a href="guide/review-pull-requests.html#relier-github">GitHub.com connecté</a>, ouvre Pull requests et choisis À relire. Tu retrouves les demandes qui te sont adressées ou qui s’adressent à ton équipe, même dans les dépôts que tu n’as pas ajoutés à Sillage. Sur <a href="guide/interface-tour.html#sur-telephone">téléphone</a>, passe par Plus › Modifier pour garder Pull requests dans la barre du bas.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:2.16410;--ratio:780/1688;--w:1;--x:0;--y:0;max-width:19rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir la liste des revues sur téléphone"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/phone-dark.webp">
+                <img src="../screenshots/devblog-064/fr/phone-light.webp" width="780" height="1688" alt="À relire regroupe quatre pull requests sous Workshop, acme/billing et acme/infra. L’icône Pull requests dans la barre du bas affiche un 4." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Workshop apparaît en tête. Les deux autres dépôts n’ont pas de projet dans Sillage.</figcaption>
+            </figure>
+            <p>Ouvre « Limiter les tentatives de connexion » et touche Fichiers. Inès a déjà demandé si <code>request.ip</code> identifie bien la personne qui se connecte derrière le proxy. La nouvelle ligne vérifie une adresse e-mail. Où l’adresse IP du visiteur entre-t-elle dans le décompte ?</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:2.16410;--ratio:780/1688;--w:1;--x:0;--y:0;max-width:19rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir le commentaire dans login.ts"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/files-dark.webp">
+                <img src="../screenshots/devblog-064/fr/files-light.webp" width="780" height="1688" alt="L’onglet Fichiers de la n° 482 sur téléphone. Sous une ligne de login.ts, une discussion ouverte demande à qui appartient l’adresse IP transmise par le proxy." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>La question figure sous la ligne concernée. Si tu y réponds, ta réponse part directement sur GitHub.</figcaption>
+            </figure>
+            <p>Touche la flèche de retour pour retrouver la liste. Si une fenêtre est ouverte, Retour la ferme d’abord. Écris tes remarques sur les lignes depuis l’appareil qui servira à les envoyer. Elles résistent au rechargement de la page, mais restent sur cet appareil jusqu’à l’envoi de la revue.</p>
+          </section>
+
+          <section id="desk">
+            <h2>Retrouver la modification au bureau</h2>
+            <p>Sur ordinateur, ouvre Pull requests dans le rail. La colonne de gauche permet de limiter la liste à un projet ou à un dépôt. Cherche <code>482</code> et ouvre la ligne de Camille. La liste reste à côté de la pull request ouverte pour passer à la suivante.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" data-narrow style="--a:0.62500;--ratio:2560/980;--w:1;--x:0;--y:0;--nratio:995/668;--nw:0.38867;--nx:0.26484;--ny:0.07875" type="button" data-zoom disabled aria-label="Agrandir la liste des revues sur ordinateur"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/desktop-dark.webp">
+                <img src="../screenshots/devblog-064/fr/desktop-light.webp" width="2560" height="1600" alt="Pull requests sur ordinateur, avec une colonne de dépôts et des groupes pour les demandes directes, les nouveaux commits depuis une revue et les demandes adressées à une équipe." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>La demande de Camille et la pull request qui a changé depuis ton dernier commentaire ont maintenant chacune leur rubrique.</figcaption>
+            </figure>
+            <p>C’est utile quand tu as déjà relu une modification. Elle revient dans la <a href="guide/review-pull-requests.html#trouver-quoi-relire">liste des revues</a> si un commit arrive après ton commentaire ou ta demande de modifications. Tu peux aussi y lire la discussion et consulter les résultats des tests.</p>
+          </section>
+
+          <section id="guide">
+            <h2>Lire la règle de blocage avant les imports</h2>
+            <p>Le premier fichier du diff est <code>index.ts</code>. La règle qui t’intéresse se trouve dans le troisième. Ouvre <a href="guide/review-pull-requests.html#faire-ordonner-la-lecture-par-un-agent">Revue guidée</a>, clique sur Lancer une revue guidée et choisis l’un des six CLI intégrés, un modèle et un compte. L’agent qui prépare la lecture utilise le quota de ce compte. Il lui faut un projet Sillage associé au dépôt pour lire les commits.</p>
+            <p>La première étape t’amène au compteur. Le cinquième échec déclenche un blocage de quinze minutes. Un redémarrage du serveur remet le compteur à zéro. Clique sur la ligne 6 pour demander si on peut rendre la durée réglable, puis sur Marquer comme lu pour voir où la connexion consulte le compteur.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" data-narrow style="--a:0.83074;--ratio:1926/1340;--w:1;--x:0;--y:0;--nratio:1120/874;--nw:0.58152;--nx:0.03271;--ny:0.14000" type="button" data-zoom disabled aria-label="Agrandir la première étape de lecture"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/guided-dark.webp">
+                <img src="../screenshots/devblog-064/fr/guided-light.webp" width="1926" height="1600" alt="La première étape cite registerFailure dans throttle.ts et signale qu’un redémarrage remet le compteur à zéro. Un brouillon suit la ligne qui fixe la durée." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Sillage extrait ces lignes de Git. La dernière étape recense les fichiers que l’agent aurait oubliés.</figcaption>
+            </figure>
+            <p>Pour une modification proposée par quelqu’un que tu ne connais pas, lis d’abord les <a href="guide/review-pull-requests.html#faire-ordonner-la-lecture-par-un-agent">précautions sur les permissions</a>. Privilégie Claude Code ou Codex pour cette revue. Avec les autres CLI, tes autorisations automatiques peuvent encore laisser passer une commande. Tu peux aussi <a href="guide/files-editor-git.html#relire-un-changement-etape-par-etape">relire un tour ou un worktree en local</a>. Tes remarques reviennent alors dans ta session.</p>
+          </section>
+
+          <section id="send">
+            <h2>Envoyer une seule revue à Camille</h2>
+            <p>Reviens dans Fichiers et clique sur <a href="guide/review-pull-requests.html#lire-et-envoyer-une-revue">Terminer ma revue</a>. Tu retrouves tes remarques des deux onglets. Choisis Commenter pour poser ta question sur la durée en attendant la réponse sur le proxy. Si Camille pousse un autre commit entre-temps, Sillage t’empêche d’approuver une version que tu n’as pas lue.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:1.12917;--ratio:960/1084;--w:1;--x:0;--y:0;max-width:29rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir la revue prête à envoyer"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/pulls-dark.webp">
+                <img src="../screenshots/devblog-064/fr/pulls-light.webp" width="960" height="1084" alt="Terminer ma revue affiche la question sur la durée à la ligne 6 de src/throttle.ts. Commenter est sélectionné au-dessus d’Approuver et de Demander des modifications." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Ta question garde son numéro de ligne. Quand tu envoies la revue, elle est publiée sous ton compte GitHub.</figcaption>
+            </figure>
+            <p>Tu veux essayer avec deux clients derrière le même proxy ? Choisis <a href="guide/review-pull-requests.html#la-confier-a-un-agent">Confier à un agent</a> pour lancer les tests. La session dispose de son propre worktree sur le commit de la pull request. Le code de l’auteur va s’exécuter sur ta machine. Vérifie les fichiers et les permissions avant de lancer la session.</p>
+          </section>
+
+          <section id="discussion">
+            <h2>Garder les décisions prises avant la création du projet</h2>
+            <p>Imagine qu’une discussion personnelle sur la connexion hors ligne ait débouché sur le plan d’un nouveau projet, Atlas. Les raisons de chaque choix sont éparpillées dans vingt messages. Dans la discussion, choisis <a href="guide/personal-discussions.html#transformer-une-discussion-en-projet">Créer un projet</a>, donne-lui le nom Atlas et coche <code>offline.md</code> pour copier le plan.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:0.76562;--ratio:1280/980;--w:1;--x:0;--y:0;max-width:35rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir le choix des fichiers pour Atlas"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/move-dark.webp">
+                <img src="../screenshots/devblog-064/fr/move-light.webp" width="1280" height="980" alt="Création du projet Atlas. Le plan dans offline.md est coché, notes.txt ne l’est pas et l’option de créer une autre session est désactivée." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Seul le fichier coché est copié. La discussion se déplace en entier, pièces jointes comprises. Son lien reste le même.</figcaption>
+            </figure>
+            <p>Ton prochain message utilise le dossier, les consignes et les outils du projet. La mémoire personnelle reste à part. Si le projet existe déjà, choisis Déplacer vers un projet. Dans ce cas, les fichiers restent dans le dossier d’origine.</p>
+            <p>Vérifie qui a accès au projet avant le déplacement. Les membres d’un projet partagé peuvent lire tout le fil. Pour garder le début de l’échange privé à la création d’Atlas, choisis <a href="guide/personal-discussions.html#garder-la-discussion-d-origine-privee">une session séparée avec un résumé</a> et indique uniquement les décisions à transmettre.</p>
+          </section>
+
+          <section id="agents">
+            <h2>Confier Atlas à un agent que tu utilises déjà</h2>
+            <p>Tu as configuré goose sur l’ordinateur qui fait tourner Sillage. Pour lui confier la première tâche d’Atlas, ouvre Réglages › Autres agents (ACP) avec un compte administrateur. Choisis <a href="guide/added-agents.html#ajouter-un-agent-par-sa-commande">Par une commande</a>. Saisis <code>goose</code> comme commande et <code>acp</code> comme seul argument. Clique sur Vérifier, puis sur Ajouter. Si l’agent n’est pas encore installé, commence par Depuis le registre.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:0.85000;--ratio:960/816;--w:1;--x:0;--y:0;max-width:29rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir la commande de goose"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/acp-dark.webp">
+                <img src="../screenshots/devblog-064/fr/acp-light.webp" width="960" height="816" alt="Ajout d’un agent avec goose dans les champs Nom et Commande et acp comme premier argument." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Vérifier permet de savoir si le programme comprend l’Agent Client Protocol. Une fois connecté, goose apparaît dans le sélecteur d’agents.</figcaption>
+            </figure>
+            <p>Ouvre une conversation et demande à goose de tirer des cas de test de <code>offline.md</code>. Tu peux aussi le choisir pour les cartes, les tâches planifiées et les benchmarks. Les revues guidées demandent encore un CLI intégré. Sur une instance partagée, <a href="guide/added-agents.html#le-connecter">une seule connexion</a> sert à toutes les personnes qui utilisent cet agent. N’installe que des logiciels de confiance.</p>
+            <p><strong>Sauvegarde tes données avant d’utiliser un agent ajouté.</strong> Revenir ensuite à la version 0.63.1 ou à une version antérieure empêche plusieurs listes de s’afficher, dont celle des conversations, même si tu retires l’agent.</p>
+          </section>
+
+          <section id="voice">
+            <h2>Dicter le prochain test en rentrant</h2>
+            <p>« Pars d’une session valide, passe en mode avion et rouvre Atlas. » Touche le micro dans le composeur, dicte les étapes, puis arrête la dictée. Avec Parakeet, le texte apparaît à la fin. Corrige le nom du produit si besoin, puis envoie le message.</p>
+            <p>Pour entendre aussi les réponses, touche les ondes sonores dans le composeur vide. À la première configuration, un administrateur peut choisir <a href="guide/voice.html#parler-sans-abonnement">Parakeet + Edge TTS</a> et cliquer sur Installer. Le téléchargement se fait une fois et pèse environ 650 Mo. Aucun des deux services ne demande de clé.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:0.70833;--ratio:960/680;--w:1;--x:0;--y:0;max-width:29rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir la configuration du mode vocal"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/voice-dark.webp">
+                <img src="../screenshots/devblog-064/fr/voice-light.webp" width="960" height="680" alt="La configuration de Parakeet et Edge TTS indique la taille du modèle à télécharger et prévient que Microsoft reçoit le texte des réponses lues à voix haute." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Parakeet transcrit sur la machine qui fait tourner Sillage, ton serveur ou ton ordinateur avec Desktop. Edge TTS envoie le texte de la réponse à Microsoft pour la lire à voix haute.</figcaption>
+            </figure>
+            <p>Pour la dictée seule, tu peux aussi <a href="guide/composer-and-status-line.html#dicter-avec-ton-navigateur">utiliser un navigateur compatible</a>. Ce choix ne vaut que pour ce navigateur sur cet appareil. Son service de reconnaissance vocale reçoit l’audio. La fenêtre de Desktop ne propose pas cette option.</p>
+          </section>
+
+          <section id="memory">
+            <h2>Laisser de la place au deuxième test</h2>
+            <p>Un test ouvre des dizaines de pages dans le navigateur pendant qu’une autre session compile l’application. Combien de mémoire le premier peut-il prendre ? Sous Linux avec un systemd utilisateur, un administrateur peut fixer <a href="guide/services-and-resources.html#limiter-la-memoire-des-sessions">deux limites</a> dans Réglages › Sessions. La première couvre tout ce qu’un CLI ou un terminal lance. La seconde s’applique à leur ensemble.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:1.70769;--ratio:780/1332;--w:1;--x:0;--y:0;max-width:23rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir les limites de mémoire des sessions"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/memory-dark.webp">
+                <img src="../screenshots/devblog-064/fr/memory-light.webp" width="780" height="1332" alt="Dans les réglages, les deux champs de mémoire indiquent 12 Go par session ou terminal et 40 Go au total." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Avec 12 Go par session et 40 Go au total, quatre sessions ne peuvent pas atteindre 12 Go en même temps. Les changements s’appliquent aussi aux sessions en cours.</figcaption>
+            </figure>
+            <p>Le propriétaire reçoit une alerte quand sa session approche de la limite. Si Linux arrête un processus, le fil explique pourquoi la commande s’est arrêtée. Ces réglages existent sur Server et Desktop avec un systemd utilisateur. Ils sont absents sous Docker, macOS et Windows.</p>
+          </section>
+
+          <section id="resume">
+            <h2>Reprendre un test interrompu</h2>
+            <p>Imaginons que Sillage redémarre pendant que deux agents vérifient la connexion. Sur Server, les sessions concernées <a href="guide/updates-and-release-notes.html#apres-un-redemarrage-ou-un-crash">reprennent</a> par petits groupes au bout d’une quinzaine de secondes. Chaque agent reçoit la consigne de vérifier ce qui a abouti avant de relancer une commande. Si une question était en attente, elle revient vers toi.</p>
+            <figure class="guide-shot">
+              <button class="shot crop" style="--a:0.47708;--ratio:960/458;--w:1;--x:0;--y:0;max-width:30rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Agrandir la liste des sessions interrompues"><picture>
+                <source media="(prefers-color-scheme: dark)" srcset="../screenshots/devblog-064/fr/resume-dark.webp">
+                <img src="../screenshots/devblog-064/fr/resume-light.webp" width="960" height="458" alt="Deux sessions de Workshop sur les tests de connexion et la durée du blocage ont chacune un bouton Reprendre. En bas, on peut les laisser à l’arrêt ou tout reprendre." loading="lazy" decoding="async">
+              </picture></button>
+              <figcaption>Dans Activité, tu peux reprendre uniquement les tests de connexion et laisser l’autre session à l’arrêt.</figcaption>
+            </figure>
+            <p>Desktop te demande d’abord ton avis pour éviter d’entamer ton quota à l’ouverture de l’application. Server pose aussi la question après plusieurs plantages ou si tu désactives la reprise automatique. Les tâches planifiées, les benchmarks et les tâches lancées par API qu’un redémarrage interrompt sont signalés en échec.</p>
+          </section>
+
+          <section id="update">
+            <h2>Si tu crées des jetons pour l’API de tâches</h2>
+            <p>Mets Server à jour rapidement. Les versions précédentes pouvaient accepter un jeton de tâche en dehors de l’API de tâches avec les droits de son propriétaire. Sillage 0.64.0 limite ces jetons à l’API de tâches. Consulte les <a href="security.html">notes de sécurité</a> et la <a href="changelog.html#v0.64.0">liste complète des changements</a> avant la mise à jour.</p>
+          </section>
+          <div class="devblog-end"><a class="link" href="changelog.html#v0.64.0">Notes de version complètes</a><a class="link" href="download.html">Installer Sillage</a></div>
+        </div>
+      </div>
+    </article>
+  </main>
+  <dialog class="zoom-dialog" data-zoom-dialog aria-label="Capture d’écran du produit">
+    <div class="viewer-toolbar">
+      <p data-zoom-title></p>
+      <button type="button" class="viewer-size" data-zoom-size aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7.5 10.5h6"/><path d="M10.5 7.5v6"/></svg> <span>Agrandir</span></button>
+      <button class="icon-button" type="button" data-dialog-close aria-label="Fermer la capture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="zoom-viewport">
+      <p class="viewer-message" data-zoom-message role="status" hidden></p>
+      <div class="zoom-frame"><img data-zoom-image alt=""></div>
+    </div>
+  </dialog>
+  <footer class="footer">
+    <div class="footer-inner wrap">
+      <div class="footer-brand">
+        <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
+        <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
+        <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.64.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.64.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-29">29 décembre 2026</time></a><!-- /release-badge --></p>
+      </div>
+      <nav class="footer-nav" aria-label="Pied de page">
+        <div>
+          <h2>Produit</h2>
+          <ul>
+            <li><a href="index.html">Présentation</a></li>
+            <li><a href="features.html">Fonctionnalités</a></li>
+            <li><a href="agents.html">Agents</a></li>
+            <li><a href="download.html">Télécharger</a></li>
+            <li><a href="devblog.html">Devblog</a></li>
+            <li><a href="changelog.html">Nouveautés</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Ressources</h2>
+          <ul>
+            <li><a href="docs.html">Documentation</a></li>
+            <li><a href="docs.html#start">Premiers pas</a></li>
+            <li><a href="security.html">Sécurité et confidentialité</a></li>
+            <li><a href="download.html#compare">Desktop ou Server</a></li>
+            <li><a href="index.html#faq">Questions</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>Projet</h2>
+          <ul>
+            <li><a href="https://github.com/MarlBurroW/sillage">Code source</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases">Toutes les versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/releases.atom">Flux des versions</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/issues">Signaler un problème</a></li>
+            <li><a href="https://github.com/MarlBurroW/sillage/blob/main/LICENSE">Licence MIT</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="footer-base wrap">
+      <p>© 2026 MarlBurroW</p>
+      <p class="footer-languages" data-lang-menu><a href="../devblog-v0-64-0.html" hreflang="en" lang="en">English</a><span aria-current="true" lang="fr">Français</span></p>
+      <p>Ni cookies ni statistiques. Ton choix de thème reste dans ton navigateur.</p>
+      <a class="footer-top" href="#main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-5 5m5-5 5 5"/></svg>Haut de page</a>
+    </div>
+    <div class="footer-mark" aria-hidden="true"><div data-word="Sillage"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg></div></div>
+  </footer>
+</body>
+</html>

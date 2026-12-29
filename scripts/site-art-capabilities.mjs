@@ -51,6 +51,9 @@ export function capabilityDrawings(
     line('M-5 112H66M574 112H645', blue, 1.65) +
     line('M66 112C114 112 112 47 161 47H480C528 47 526 112 574 112M66 112H574M66 112C114 112 112 177 161 177H480C528 177 526 112 574 112', blue, 1.65) +
     line('M66 106C109 106 108 41 161 41H216M66 118C109 118 108 183 161 183H252M503 104H575', edge, .9, .7) +
+    // An open berth for a command or an agent from the ACP registry.
+    line('M320 47C345 47 341 80 372 80H406C432 80 428 47 453 47', indigo, 1.4, .94, 'stroke-dasharray="4 4"') +
+    dot(390, 80, 14, bg, indigo, 1.5) + line('M384 80H396M390 74V86', warm, 2.8) +
     dot(66, 112, 17, 'none', blue, .9, .4) + knot(66, 112, 9.5) +
     glow(574, 112, 37) + line('M574 111V71', indigo, 2) +
     shape('M575 71C587 65 598 80 608 71C597 92 586 79 575 87Z', sail, warm, 1.1) +
@@ -75,6 +78,8 @@ export function capabilityDrawings(
       'translate(146 91) rotate(-46)') +
     line('M93 89H195', blue, 3.2) +
     line('M115 71l18 -19M120 77l21 -23M174 116l8 -8', bright, 4.5, .76) +
+    knot(106, 89, 6, warm) + knot(182, 89, 6) +
+    line('M138 121l6 5 6 -5', indigo, 1.6) +
     dot(144, 89, 20, bg, blue, 2.5) + dot(144, 89, 10, sail)
 
   // Both screens have the same wallpaper. Neither depicts application UI.
@@ -101,6 +106,12 @@ export function capabilityDrawings(
     box(214, 57, 61, 120, 10, blue, indigo, 1.4) + box(211, 57, 61, 120, 10, ink, indigo, 1.4) +
     box(215, 61, 53, 112, 7, bg) + box(232, 64, 18, 4, 2, ink) + box(231, 167, 21, 2, 1, ink) +
     wallpaper(215, 111, 53, 48) +
+    // A spoken message across the two devices, and a session picking up again.
+    many(7, (i) => {
+      const h = [3, 8, 13, 6, 11, 6, 2][i]
+      return seg(176 + 4.5 * i, 100 - h, 176 + 4.5 * i, 100 + h, indigo, 2.6)
+    }) +
+    line('M225 49l-9 1m9 -1l-2 -9M153 61l1 -9m-1 9l8 -3', indigo, 1.6) +
     line('M153 61C170 27 208 29 224 49', indigo, 1.6, .9, 'stroke-dasharray="3 5"')
 
   const subjects = [35, 85, 135, 185, 235, 285]
@@ -171,6 +182,8 @@ export function capabilityDrawings(
     many(12, (i) => seg(i % 4 === 0 ? 63 : 68, 171 - 11 * i, 73, 171 - 11 * i, indigo, 1.2)) +
     many(9, (i) => line(`M${x(i)} 19V191`, edge, .8, .83, dash)) +
     cross(73, 32, 4) + cross(573, 80, 4) +
+    line('M92 21H560', indigo, 1.8, .97, 'stroke-dasharray="6 4"') +
+    shape('M84 15h9v12h-9Z', sail, indigo, 1.3) + shape('M559 15h9v12h-9Z', sail, indigo, 1.3) +
     many(heights.length, (i) => {
       const px = x(i), y = heights[i] + 14, h = 171 - y
       return box(px - 13, y, 26, h, 1, bg, indigo, 1.25) +
@@ -216,6 +229,11 @@ export function capabilityDrawings(
     shape('M385 39L400 25L415 39Z', indigo) + dot(400, 23, 2.2, warm) +
     line('M372 40Q365 49 372 58M362 33Q351 49 362 65', blue, 1.6, .85) +
     line('M438 158H520V164M446 158V174M470 158V176M494 158V174M518 158V176', indigo, 1.4) +
+    // A discussion, with its paper trail, arriving on the project quay.
+    surface('M429 153V124H445L451 130H471V153Z', shade) +
+    group(surface('M0 0H30V20H0Z') + line('M5 5H25M5 10H17', blue, 1.4), 'translate(433 121) rotate(-8)') +
+    surface('M429 153L435 135H477L471 153Z', sail) +
+    line('M447 144H457', bright, 2.2) +
     box(436, 154, 86, 5, 1.5, shade, indigo, 1.2)
 
   // A question goes out to a session that keeps sailing on its own line,
@@ -289,6 +307,8 @@ export function capabilityDrawings(
     line('M431 61L478 48M431 131L478 146', indigo, 3.8) + line('M431 61L478 48M431 131L478 146', bright, 1, .5) +
     box(416, 55, 16, 16, 3, shade, indigo, 1.5) + box(416, 121, 16, 16, 3, shade, indigo, 1.5) +
     line('M424 71L409 96L424 121', indigo, 3.6) + line('M421 75L411 96', bright, 1.1, .6) +
+    dot(495, 97, 17, bg, indigo, 1.6) +
+    line('M487 97l6 6 11 -13', warm, 3) +
     keeper + beacon +
     knot(52, 188, 5.5) + knot(140, 188, 7) + knot(300, 188, 5) + knot(436, 188, 5) +
     dot(552, 188, 9, bg, indigo, 1.4) + dot(552, 188, 13, 'none', edge, 1, .6)

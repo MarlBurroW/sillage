@@ -6,6 +6,7 @@ who: Each account reads and answers with its own GitHub token, so you see what G
 editions: [desktop, server]
 where: ["{{ui:pulls.title}} | /pulls", "{{ui:shell.project.views > pulls.title}} | /p/:project/pulls", "{{ui:settings.title > settings.section.git}} | /settings/git"]
 keywords: [github, pull request, PR, review, code review, guided review, approve, request changes, merge, line comment, colleagues, SSO, token]
+features: [pull-request-review]
 related: [pull-requests, board, secrets-and-git, projects, features]
 ---
 

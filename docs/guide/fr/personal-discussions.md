@@ -1,5 +1,5 @@
 ---
-source: f3eb791176c6
+source: 2651e96e744e
 title: Utiliser les discussions hors projet
 nav: Discussions personnelles
 summary: Parle à un agent sans choisir de projet, garde ses fichiers et ta mémoire personnelle, et transforme une idée en projet quand elle est mûre.
@@ -7,7 +7,7 @@ who: Chaque compte a ses propres discussions, dossiers et mémoire personnelle ;
 editions: [desktop, server]
 where: ["{{ui:discussions.title}} | /discussions/new", "{{ui:discussions.memory}} | /discussions/memory", "{{ui:discussions.files}} | /discussions/files"]
 keywords: [personnel, assistant, sans projet, brouillon, idée, brainstorming, mémoire, notes, dossier, créer un projet, continuer dans un projet]
-features: []
+features: [personal-discussions]
 related: [conversations, projects, instructions-and-memory, switch-agents, export-and-share]
 ---
 

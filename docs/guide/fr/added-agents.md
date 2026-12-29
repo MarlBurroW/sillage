@@ -1,5 +1,5 @@
 ---
-source: 4c4890643a0a
+source: f9b5d1989011
 title: Ajouter d’autres agents
 nav: Autres agents
 summary: Ajoute un agent de code en plus des six CLI intégrés, depuis une liste publique ou par sa commande, donne-lui une clé ou connecte-le, et sache ce qu’il ne fait pas.
@@ -7,7 +7,7 @@ who: Ajouter, régler, connecter et retirer un agent, un administrateur. Chacun 
 editions: [desktop, server]
 where: ['{{ui:settings.title > acp.settings.title}} | /settings/other-agents']
 keywords: [acp, agent client protocol, agent personnalisé, agent tiers, registre, goose, kimi, kimi code, qwen, qwen code, gemini cli, cline, junie, droid, clé d’API, docker, permission, GEMINI_CLI_TRUST_WORKSPACE]
-features: []
+features: [added-agents]
 related: [connect-agents, conversations, secrets-and-git, users-and-permissions, api-and-external-mcp, consumption]
 ---
 

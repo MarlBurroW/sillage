@@ -155,9 +155,13 @@ sessions; it is covered in [webhooks and issues](webhooks-and-issues.md).
    too, see [topics](topics.md).
 5. Click **Start**. The board stays open, and a toast links to the new session.
 
+Choose **More options** to open the full [new conversation](conversations.md) page.
+On a computer you can edit the first message, add attachments and mention a file. Check the
+working folder before sending. This page proposes the card’s existing worktree or, if it has
+none, the project folder. Choose **New worktree...** to create one.
+
 A card in **To do** moves to **In progress** when a session starts
-from it. **More options** opens the full new-conversation page instead, for attachments
-and mentions. Once a card has sessions, **Resume session** in its panel reopens the latest.
+from it. Once a card has sessions, **Resume session** in its panel reopens the latest.
 
 To start several cards at once, click **Select**, pick the cards (or
 <kbd>Shift</kbd>-click them), then **Start**. Each card gets its own session; one

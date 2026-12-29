@@ -6,7 +6,7 @@ who: Installing, updating and renewing a CLI's own sign-in, an administrator. An
 editions: [desktop, server]
 where: ['{{ui:settings.title > "Claude Code"}} | /settings/claude', '{{ui:settings.title > "Codex"}} | /settings/codex', '{{ui:settings.title > "OpenCode"}} | /settings/opencode', '{{ui:settings.title > "Grok Build"}} | /settings/grok', '{{ui:settings.title > "Google Antigravity"}} | /settings/antigravity', '{{ui:settings.title > "GitHub Copilot"}} | /settings/copilot']
 keywords: [connect Claude Code, claude code, new model missing, codex, opencode, grok build, antigravity, copilot, cli, install, update, version, login, sign in, expired, token, npm, co-authored-by, generated with claude code, attribution, commit signature, never ask, permission prompt, dangerous rm, allow everything, bypass]
-features: [native-agents, cli-updates, cli-settings, sign-in-renewal]
+features: [native-agents, cli-updates, cli-settings, sign-in-renewal, claude-never-ask]
 related: [added-agents, agent-accounts, usage-limits, switch-agents, desktop-or-server, users-and-permissions]
 ---
 

@@ -1,5 +1,5 @@
 ---
-source: 05e647bce53b
+source: ebf3c2223e0b
 title: Voir ce qui tourne sur l’hôte et ce que ça coûte
 nav: Services et ressources
 summary: La page Services liste les processus lancés par Sillage, avec leurs ports, et permet de les arrêter ; la page Ressources montre processeur, mémoire, disque et réseau, et quelles sessions les utilisent.
@@ -7,7 +7,7 @@ who: Chaque compte voit et arrête les entrées des projets qu’il peut ouvrir 
 editions: [desktop, server]
 where: ["{{ui:supervision.title > services.title}} | /services", "{{ui:supervision.title > resources.title}} | /resources"]
 keywords: [processus, port, tuer, arrêter, systemd, sillage-app, mémoire, cpu, processeur, disque, réseau, charge, swap, supervision, plafond, limite, tué, 137, détaché]
-features: [services, resources]
+features: [services, resources, session-memory]
 related: [terminals-and-actions, previews, storage-and-backup, consumption, worktrees]
 ---
 

@@ -1,5 +1,5 @@
 ---
-source: 44b616259dad
+source: dbeeeffc73fe
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -7,7 +7,7 @@ who: Toute personne qui peut ouvrir le projet, y compris les membres d’un proj
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.files}}", "{{ui:tour.step.panel.title > panel.tab.git}}", "{{ui:tour.step.panel.title > panel.tab.history}}", "{{ui:project.settings.title > project.section.general > project.settings.checkpoints}} | /p/:project?section=general"]
 keywords: [explorateur, éditeur, diff, commit, branche, stash, push, pull, historique, annuler, revenir en arrière, ouverture rapide, téléverser, télécharger, lien symbolique, revue de code, revue guidée]
-features: [file-explorer, editor, git, checkpoints]
+features: [file-explorer, editor, git, checkpoints, guided-review]
 related: [conversations, worktrees, projects, terminals-and-actions, secrets-and-git]
 ---
 

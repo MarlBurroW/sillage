@@ -6,7 +6,7 @@ who: Every account sees and stops the entries of the projects it can open (its o
 editions: [desktop, server]
 where: ["{{ui:supervision.title > services.title}} | /services", "{{ui:supervision.title > resources.title}} | /resources"]
 keywords: [process, port, kill, stop, systemd, sillage-app, memory, cpu, processor, disk, network, load, swap, monitoring, out of memory, ceiling, limit, killed, 137, detached]
-features: [services, resources]
+features: [services, resources, session-memory]
 related: [terminals-and-actions, previews, storage-and-backup, consumption, worktrees]
 ---
 

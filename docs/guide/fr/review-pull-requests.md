@@ -1,5 +1,5 @@
 ---
-source: a0b08ab1c625
+source: 9c9432fa1a27
 title: Relire les pull requests GitHub
 nav: Relire les pull requests
 summary: Retrouve les pull requests qui attendent ta revue dans tous tes dépôts, lis-les, commente des lignes et envoie ton verdict sans quitter Sillage.
@@ -7,6 +7,7 @@ who: Chaque compte lit et répond avec son propre jeton GitHub. Tu vois ce que G
 editions: [desktop, server]
 where: ["{{ui:pulls.title}} | /pulls", "{{ui:shell.project.views > pulls.title}} | /p/:project/pulls", "{{ui:settings.title > settings.section.git}} | /settings/git"]
 keywords: [github, pull request, PR, revue, relecture, revue guidée, approuver, demander des modifications, fusionner, commentaire de ligne, collègues, SSO, jeton]
+features: [pull-request-review]
 related: [pull-requests, board, secrets-and-git, projects, features]
 ---
 

@@ -158,9 +158,13 @@ sessions; it is covered in [webhooks and issues](webhooks-and-issues.md).
    too, see [topics](topics.md).
 5. Click {{ui:board.launch.submit}}. The board stays open, and a toast links to the new session.
 
+Choose {{ui:board.launch.more}} to open the full [new conversation](conversations.md) page.
+On a computer you can edit the first message, add attachments and mention a file. Check the
+working folder before sending. This page proposes the card’s existing worktree or, if it has
+none, the project folder. Choose {{ui:worktree.new}} to create one.
+
 A card in {{ui:board.column.todo}} moves to {{ui:board.column.inProgress}} when a session starts
-from it. {{ui:board.launch.more}} opens the full new-conversation page instead, for attachments
-and mentions. Once a card has sessions, {{ui:board.card.resume}} in its panel reopens the latest.
+from it. Once a card has sessions, {{ui:board.card.resume}} in its panel reopens the latest.
 
 To start several cards at once, click {{ui:board.select.toggle}}, pick the cards (or
 <kbd>Shift</kbd>-click them), then {{ui:board.select.launch}}. Each card gets its own session; one

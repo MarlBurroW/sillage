@@ -2443,9 +2443,13 @@ sessions; it is covered in [webhooks and issues](webhooks-and-issues.md).
    too, see [topics](topics.md).
 5. Click **Start**. The board stays open, and a toast links to the new session.
 
+Choose **More options** to open the full [new conversation](conversations.md) page.
+On a computer you can edit the first message, add attachments and mention a file. Check the
+working folder before sending. This page proposes the card’s existing worktree or, if it has
+none, the project folder. Choose **New worktree...** to create one.
+
 A card in **To do** moves to **In progress** when a session starts
-from it. **More options** opens the full new-conversation page instead, for attachments
-and mentions. Once a card has sessions, **Resume session** in its panel reopens the latest.
+from it. Once a card has sessions, **Resume session** in its panel reopens the latest.
 
 To start several cards at once, click **Select**, pick the cards (or
 <kbd>Shift</kbd>-click them), then **Start**. Each card gets its own session; one
@@ -4991,5 +4995,5 @@ On Server, after an update, a page you left open still runs the previous version
 
 **Settings › Release notes** lists recent versions, most recent first. Versions newer than yours and the installed one open in full; older ones fold to their first sentence. When a newer version exists, a notice at the top has **Go to update**, leading to **Settings › About**. **Older versions on GitHub** leads to GitHub. The notes themselves are published in English.
 
-After an update, the first time you open the new version, Sillage shows a **What’s new** window with its highlights, in your language. A patch release without highlights only shows a toast, **Update installed**, with **See the notes**. On the release notes page you can reopen the window with the "See what's new in <version>" button and switch it off with **Show what’s new after an update**.
+After an update, the first time you open the new version, Sillage shows a **What’s new** window with its highlights, in your language. Use **Next** or swipe on a phone. In a long list, select the page number to jump to a feature by name or go straight to the notes. A patch release without highlights only shows a toast, **Update installed**, with **See the notes**. On the release notes page you can reopen the window with the "See what's new in <version>" button and switch it off with **Show what’s new after an update**.
 

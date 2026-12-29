@@ -6,7 +6,7 @@ who: Updating Server is for administrators. Everyone reads the release notes.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.about}} | /settings/a-propos", "{{ui:settings.title > settings.section.releaseNotes}} | /settings/notes-de-version"]
 keywords: [update, upgrade, version, changelog, what's new, release, restart, docker pull, helm upgrade, installer]
-features: [release-notes, desktop-updates]
+features: [release-notes, desktop-updates, restart-resume]
 related: [install-server, install-desktop, connect-agents, storage-and-backup, getting-started]
 ---
 
@@ -67,4 +67,4 @@ On Server, after an update, a page you left open still runs the previous version
 
 {{ui:settings.title > settings.section.releaseNotes}} lists recent versions, most recent first. Versions newer than yours and the installed one open in full; older ones fold to their first sentence. When a newer version exists, a notice at the top has {{ui:releaseNotes.update.open}}, leading to {{ui:settings.title > settings.section.about}}. {{ui:releaseNotes.older}} leads to GitHub. The notes themselves are published in English.
 
-After an update, the first time you open the new version, Sillage shows a {{ui:whatsNew.title}} window with its highlights, in your language. A patch release without highlights only shows a toast, {{ui:whatsNew.toast.title}}, with {{ui:whatsNew.toast.open}}. On the release notes page you can reopen the window with the "See what's new in <version>" button and switch it off with {{ui:whatsNew.settings.show}}.
+After an update, the first time you open the new version, Sillage shows a {{ui:whatsNew.title}} window with its highlights, in your language. Use {{ui:whatsNew.next}} or swipe on a phone. In a long list, select the page number to jump to a feature by name or go straight to the notes. A patch release without highlights only shows a toast, {{ui:whatsNew.toast.title}}, with {{ui:whatsNew.toast.open}}. On the release notes page you can reopen the window with the "See what's new in <version>" button and switch it off with {{ui:whatsNew.settings.show}}.

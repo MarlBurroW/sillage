@@ -315,3 +315,57 @@ export function pullRequestCover(
 
   return sky + beam + water + courses + gate + quay + hails + beacon
 }
+
+// On the chart table, the dividers span two successive marks of the same voyage.
+// A fold changes the bearing of every line on the paper, including the route.
+export function chartCover(
+  { dark, paper, blue, indigo, warm, edge, bright, shade },
+  { many, group, line, seg, shape, box, dot, cross },
+  { sun, constellation, ranges, lake, forest, markers, boat },
+) {
+  const rim = dark ? '#87a8ff' : '#173e98'
+  const navy = dark ? '#122446' : '#dfe9ff'
+  const brass = dark ? '#ffae64' : '#ec641c'
+  const dash = 'stroke-dasharray="5 8"'
+  const sky =
+    box(0, 0, 1000, 600, 0, paper) +
+    box(0, 0, 1000, 380, 0, 'url(#glow)') +
+    group(box(0, 0, 1000, 380, 0, 'url(#grid)'), '', .18) +
+    group(sun, 'translate(235 138) scale(.72) translate(-364 -206)') +
+    group(constellation, 'translate(245 0) scale(.69)') +
+    line('M-3 167H89m16 0h48m-81 -9h105M617 124h162m16 0h205m-300 9h52M96 27V362M526 32V392', edge, 1.4, .58, dash) +
+    many(6, i => cross(96 + i * 143, 49, 5, blue, .5)) +
+    group(ranges + markers, 'translate(0 60) scale(1 .843)', .84) + lake + forest +
+    line('M0 449Q144 432 292 444T564 454Q734 457 846 430', blue, 2, .8, dash) +
+    group(boat, 'translate(258 432) scale(.53) translate(-515 -492)')
+  const mark = (x, y) => dot(x, y, 10, paper, blue, 2.5) + dot(x, y, 4.5, warm)
+  const chart =
+    shape('M-40 642L997 398L1090 425V640Z', navy, indigo, 3) +
+    shape('M21 618L236 492L464 463L669 376L861 383L1040 302V640Z', shade, edge, 2) +
+    shape('M8 617L234 480L463 451L663 361L855 367L1020 298V622Z', paper, rim, 3) +
+    shape('M463 451L663 361L772 614H544Z', navy) +
+    shape('M855 367L1020 298V628H969Z', navy) +
+    line('M463 451L544 614M663 361L772 614M855 367L969 628', edge, 2) +
+    many(8, i => group(line('M160 582Q195 524 279 521C373 517 352 489 393 479M684 402Q714 433 757 420T839 410M738 583Q770 538 849 538T988 451', blue, 1.3, .46), 'translate(' + i * 6 + ' ' + i * 7 + ')')) +
+    many(4, i => seg(438 + i * 104, 511 - i * 30, 470 + i * 110, 579 - i * 28, edge, 1, .6)) +
+    line('M202 615L314 554L426 534L493 514L586 471L688 421L792 438L879 423L1015 346', blue, 3.2, 1, dash) +
+    mark(314, 554) + mark(426, 534) + mark(586, 471) + mark(792, 438) + mark(942, 387)
+  const leg = (x, y) => {
+    const angle = Math.atan2(696 - x, y - 183) * 180 / Math.PI
+    const length = Math.hypot(x - 696, y - 183)
+    return group(shape('M-5 -14L0 0L5 -14L4 -65H-4Z', rim, rim, 1.5) +
+      box(-10, -length, 20, length - 48, 4, navy, rim, 3) +
+      box(-10, -length, 8, length - 49, 2, edge) + box(-12, -70, 24, 21, 3, 'url(#sail)', rim, 2) +
+      many(5, i => seg(-9, -73 - i * 8, 0, -73 - i * 8, rim, 1.5)),
+    'translate(' + x + ' ' + y + ') rotate(' + angle + ')')
+  }
+  const divider =
+    line('M590 474L861 578M796 439L1008 503', blue, 13, .12) +
+    line('M632 313Q701 347 749 301', rim, 10) + line('M632 313Q701 347 749 301', paper, 5) +
+    leg(586, 471) + leg(792, 438) +
+    box(686, 108, 20, 72, 4, navy, rim, 3) + box(679, 95, 34, 39, 5, brass, rim, 3) +
+    many(4, i => seg(685 + i * 7, 100, 685 + i * 7, 127, bright, 2, .78)) +
+    dot(696, 183, 35, navy, rim, 3) + dot(696, 183, 27, 'url(#sail)', rim, 2) +
+    dot(696, 183, 12, paper, rim, 2) + line('M689 188L703 178', rim, 3)
+  return sky + chart + divider
+}

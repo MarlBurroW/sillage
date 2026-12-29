@@ -6,7 +6,7 @@ who: Anyone who can open the project, including members of a shared project. Tur
 editions: [desktop, server]
 where: ["{{ui:tour.step.panel.title > panel.tab.files}}", "{{ui:tour.step.panel.title > panel.tab.git}}", "{{ui:tour.step.panel.title > panel.tab.history}}", "{{ui:project.settings.title > project.section.general > project.settings.checkpoints}} | /p/:project?section=general"]
 keywords: [explorer, editor, diff, commit, branch, stash, push, pull, history, revert, undo, rollback, quick open, upload, download, symlink, code review, guided review]
-features: [file-explorer, editor, git, checkpoints]
+features: [file-explorer, editor, git, checkpoints, guided-review]
 related: [conversations, worktrees, projects, terminals-and-actions, secrets-and-git]
 ---
 

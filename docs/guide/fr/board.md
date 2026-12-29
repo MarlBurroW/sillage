@@ -1,5 +1,5 @@
 ---
-source: 63f9d4208638
+source: 4bc7f535b5bc
 title: Planifier le travail sur le board du projet
 nav: Board
 summary: Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.
@@ -172,9 +172,13 @@ les nouvelles issues et les commentaires ; il est traité dans
 5. Clique sur {{ui:board.launch.submit}}. Le board reste ouvert, et une notification mène à la
    nouvelle session.
 
+Choisis {{ui:board.launch.more}} pour ouvrir la page complète de [nouvelle conversation](conversations.md).
+Sur ordinateur, tu peux modifier le premier message, ajouter des pièces jointes et mentionner
+un fichier. Vérifie le dossier de travail avant l’envoi. Cette page te propose le worktree
+de la carte si elle en a un, sinon le dossier du projet. Pour en créer un, choisis {{ui:worktree.new}}.
+
 Une carte en {{ui:board.column.todo}} passe en {{ui:board.column.inProgress}} quand une session
-démarre depuis elle. {{ui:board.launch.more}} ouvre plutôt la page complète de nouvelle conversation,
-pour les pièces jointes et les mentions. Une fois que la carte a des sessions,
+démarre depuis elle. Une fois que la carte a des sessions,
 {{ui:board.card.resume}} dans son panneau rouvre la plus récente.
 
 Pour lancer plusieurs cartes d’un coup, clique sur {{ui:board.select.toggle}}, choisis les cartes (ou

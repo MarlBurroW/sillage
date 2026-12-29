@@ -5,7 +5,14 @@
   <author><name>MarlBurroW</name></author>
   <link href="https://usesillage.dev/devblog.html"/>
   <link rel="self" href="https://usesillage.dev/devblog.atom"/>
-  <updated>2026-12-21T00:00:00Z</updated>
+  <updated>2026-12-29T00:00:00Z</updated>
+  <entry>
+    <id>https://usesillage.dev/devblog-v0-64-0.html</id>
+    <title>One pull request, from phone to desk · Sillage v0.64.0</title>
+    <link href="https://usesillage.dev/devblog-v0-64-0.html"/>
+    <updated>2026-12-29T00:00:00Z</updated>
+    <summary>Camille wants to block sign-in after five failed attempts. You spot a question on your phone. At your desk, Sillage 0.64.0 takes you through the lines that decide who gets locked out and for how long.</summary>
+  </entry>
   <entry>
     <id>https://usesillage.dev/devblog-v0-63-0.html</id>
     <title>The pull request goes back to its session · Sillage v0.63.0</title>

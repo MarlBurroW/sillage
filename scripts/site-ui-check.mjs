@@ -482,8 +482,7 @@ async function checkLandmarks() {
   assert.ok(await page.locator('#spot-files button:focus').isVisible())
   assert.equal(new URL(page.url()).hash, '#preview-code')
 
-  // Only the dark 1x phone capture is scrolled differently. The edit
-  // is 55% down that screenshot, not at the blank space above it.
+  // In both phone captures, CityList.tsx sits just above the latest reply.
   await page.goto(base + 'index.html#spot-edit')
   const mobileEdit = page.locator('#preview-conversation .handset .landmark-window')
   await mobileEdit.waitFor()
@@ -492,7 +491,7 @@ async function checkLandmarks() {
     const image = el.parentElement.querySelector('img').getBoundingClientRect()
     return (row.top + row.height / 2 - image.top) / image.height
   })
-  assert.ok(Math.abs(fileRow - .55) < .01, 'The ring targets CityList.tsx on the dark phone')
+  assert.ok(Math.abs(fileRow - .662) < .01, 'The ring targets CityList.tsx on the dark phone')
 
   for (const width of [1440, 601, 320]) {
     await page.setViewportSize({ width, height: 900 })
@@ -1045,7 +1044,9 @@ async function checkAgentFleet() {
   await example.tap()
   const viewport = page.locator('.zoom-viewport')
   await page.waitForFunction(() => document.querySelector('[data-zoom-image]').naturalWidth > 0)
-  assert.ok(await viewport.evaluate((el) => el.clientHeight > el.clientWidth && el.scrollWidth === el.clientWidth))
+  assert.ok(await viewport.evaluate((el) =>
+    Math.abs(el.clientHeight - el.clientWidth * 462 / 480) <= 1 && el.scrollWidth === el.clientWidth && el.scrollHeight === el.clientHeight,
+  ), 'The whole 480 × 462 handoff dialog fits without panning')
   assert.match(await page.locator('[data-zoom-title]').textContent(), /Claude Code.*Codex/)
   await page.locator('[data-zoom-size]').tap()
   await page.waitForFunction(() => {
@@ -1054,7 +1055,7 @@ async function checkAgentFleet() {
   })
   assert.ok(await viewport.evaluate((el) => {
     const img = el.querySelector('img')
-    return Math.abs(el.scrollLeft / img.clientWidth - .3613) < .01 && Math.abs(el.scrollTop / img.clientHeight - .098) < .01
+    return Math.abs(el.scrollLeft / img.clientWidth - .35) < .01 && Math.abs(el.scrollTop / img.clientHeight - .12) < .01
   }), 'The zoom button starts on the dialog heading')
   await page.keyboard.press('Escape')
   assert.ok(await example.evaluate((el) => document.activeElement === el))
