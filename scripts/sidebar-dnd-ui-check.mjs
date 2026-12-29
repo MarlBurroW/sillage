@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { disabledAgents } from './checks/harness.mjs'
 
 // Reordering sessions in the sidebar must keep working drop after drop, with archived and
 // scheduled rows interleaved in the stored order, with rows hidden behind "show more", and by
@@ -60,7 +61,9 @@ try {
   // This check creates extra Claude sessions to exceed the ten-row list. A disabled CLI refuses new sessions
   // (503 cli_disabled), so Claude stays enabled but points at a binary that does not exist:
   // creating a session never launches the CLI, and nothing can reach the real `claude`.
-  await writeFile(config, `[agents.claude]\nbinary = ${JSON.stringify(join(data, 'claude-absent'))}\n[agents.codex]\nenabled = false\n`)
+  // Disable the other CLIs so the new-session form cannot fall back to one installed on the host.
+  const disabled = disabledAgents('codex', 'opencode', 'grok', 'antigravity', 'copilot')
+  await writeFile(config, `[agents.claude]\nbinary = ${JSON.stringify(join(data, 'claude-absent'))}\n` + disabled)
   const env = {
     ...process.env,
     SILLAGE_PORT: String(apiPort),

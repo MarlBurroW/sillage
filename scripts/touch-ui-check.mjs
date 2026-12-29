@@ -372,9 +372,17 @@ try {
   await tablet.finger.move([pulled.x + pulled.width / 2, over.y + over.height * 0.75], { ms: 200 })
   await tablet.page.locator(`[data-toolbar-item="${upper}"][data-dragging]`).waitFor({ timeout: 1000 })
   await delay(300)
+  // The grip leaves its dragging state before the settings query notifies the toolbar.
+  const saved = tablet.page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith('/api/me/settings')
+    && response.request().postDataJSON()?.conversationToolbar !== undefined)
   await tablet.finger.up()
   await tablet.page.locator('[data-toolbar-item][data-dragging]').waitFor({ state: 'detached' })
-  assert.deepEqual(await tools(), [lower, upper, ...others], 'A line pulled by its grip takes the place it is let go on')
+  const response = await saved
+  assert.ok(response.ok(), `Saving the toolbar returned ${response.status()}`)
+  const expected = [lower, upper, ...others]
+  assert.deepEqual((await response.json()).conversationToolbar.map((item) => item.key), expected, 'The account keeps the new order')
+  await tablet.page.locator(`[data-toolbar-item="${lower}"]:first-child`).waitFor()
+  assert.deepEqual(await tools(), expected, 'A line pulled by its grip takes the place it is let go on')
   done('tablet: a line is lifted by its grip, at once.')
 
   // --- Mouse: none of this ------------------------------------------------------------------------

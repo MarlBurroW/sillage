@@ -28,6 +28,16 @@ export async function checkIde({ page, context, base, project }) {
 
   await openFile('vite.config.ts')
   const original = await code.innerText()
+  const undoToOriginal = async (reason) => {
+    await page.keyboard.press('Control+z')
+    // After undoing a long edit, CodeMirror can show just the first and last lines of the
+    // short file until it scrolls back. Wait for the gap between them to be painted too.
+    await page.waitForFunction(() => {
+      const content = document.querySelector('[data-panel="workspace"] .cm-content')
+      return content?.textContent.includes('defineConfig') && !content.querySelector('.cm-gap')
+    })
+    assert.equal((await code.innerText()).trimEnd(), original.trimEnd(), reason)
+  }
   await pos.click()
   await panel.locator('.cm-panel input[name="line"]').fill('3')
   await page.keyboard.press('Enter')
@@ -59,9 +69,7 @@ export async function checkIde({ page, context, base, project }) {
   await page.waitForFunction(() => document.activeElement?.closest('[data-editor-file]')?.getAttribute('data-editor-file') === 'vite.config.ts')
   assert.equal(await pos.getAttribute('aria-label'), location, 'Returning to a file restores the selection')
   await page.waitForFunction((scroll) => Math.abs(document.querySelector('[data-panel="workspace"] .cm-scroller').scrollTop - scroll) < 30, scroll)
-  await page.keyboard.press('Control+z')
-  await page.waitForFunction(() => document.querySelector('[data-panel="workspace"] .cm-content')?.textContent.includes('defineConfig'))
-  assert.equal((await code.innerText()).trimEnd(), original.trimEnd(), 'Undo must survive changing files')
+  await undoToOriginal('Undo must survive changing files')
   await page.keyboard.press('Control+Shift+z')
   await page.waitForFunction(() => document.querySelector('[data-panel="workspace"] .cm-content')?.textContent.includes('// Ligne 180'))
   await panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).click()
@@ -69,9 +77,7 @@ export async function checkIde({ page, context, base, project }) {
   await page.getByRole('button', { name: 'Ouvrir le panneau', exact: true }).click()
   await code.waitFor()
   await code.focus()
-  await page.keyboard.press('Control+z')
-  await page.waitForFunction(() => document.querySelector('[data-panel="workspace"] .cm-content')?.textContent.includes('defineConfig'))
-  assert.equal((await code.innerText()).trimEnd(), original.trimEnd(), 'Undo must survive closing the workspace')
+  await undoToOriginal('Undo must survive closing the workspace')
   console.log('OK : ouverture rapide ⌘/Ctrl P, recherche dans le fichier, ligne, curseur, défilement et annulation conservés.')
 
   await code.evaluate(node => { window.ideCodeNode = node })
