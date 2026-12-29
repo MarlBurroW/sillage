@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { Signal, SignalFamily, SignalKind } from '../../lib/signals'
-import { cx } from '../ui'
+import { cx, Tooltip } from '../ui'
 
 /**
  * Shared conversation-signal rendering. One icon/color table makes consistency structural across
@@ -55,7 +55,11 @@ function pulses(signal: Signal): boolean {
   return signal.family === 'working'
 }
 
-export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () => void }) {
+export function SignalChip({ signal, onClick, withTooltip }: {
+  signal: Signal
+  onClick?: () => void
+  withTooltip?: boolean
+}) {
   const Icon = SIGNAL_ICONS[signal.kind]
   const content = (
     <>
@@ -67,21 +71,22 @@ export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () =
     'flex min-w-0 shrink items-center gap-1.5 text-[0.6875rem] font-medium',
     SIGNAL_TEXT[signal.family],
   )
-  const title = signal.detail || signal.label
-
-  if (!onClick) {
-    return (
-      <span className={className} title={title}>
-        {content}
-      </span>
-    )
-  }
-
-  return (
+  const detail = withTooltip && signal.detail
+  const title = detail ? undefined : signal.detail || signal.label
+  const chip = onClick ? (
     <button type="button" onClick={onClick} title={title} className={cx(className, 'hover:underline')}>
       {content}
     </button>
+  ) : (
+    <span className={className} title={title} tabIndex={detail ? 0 : undefined}>
+      {content}
+    </span>
   )
+  return detail ? (
+    <Tooltip label={detail} className="max-h-[min(16rem,var(--radix-tooltip-content-available-height))] overflow-y-auto whitespace-pre-line">
+      {chip}
+    </Tooltip>
+  ) : chip
 }
 
 /**
@@ -90,7 +95,7 @@ export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () =
  */
 export const OPENS_PANEL = new Set<SignalKind>(['subagents', 'background'])
 
-/** Signal row renders nothing when empty instead of a blank line. */
+/** The composer offers details directly. A session preview is itself a tooltip. */
 export function SignalRow({
   signals,
   onSelect,
@@ -109,6 +114,7 @@ export function SignalRow({
         <SignalChip
           key={signal.kind}
           signal={signal}
+          withTooltip={onSelect !== undefined}
           onClick={onSelect && OPENS_PANEL.has(signal.kind) ? () => onSelect(signal.kind) : undefined}
         />
       ))}

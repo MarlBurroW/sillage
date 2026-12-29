@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
+import { t } from './checks/harness.mjs'
 import { hasToolbarAction, toolbarAction } from './checks/toolbar.mjs'
 
 // GitHub Copilot journeys on both editions, against the fixture agent: defaults, adoption of a
@@ -234,15 +235,27 @@ try {
       { event: { type: 'session.schedule_cancelled', data: { id: 2 } } },
     ] }))
     await page.getByText('Scheduled both.', { exact: true }).first().waitFor()
-    // The sentence of the status row counts them; each is told in its tooltip.
-    await page.locator('[data-state-word]', { hasText: '2 boucles' }).hover()
+    // Loops stay above the field while the sentence below it follows the current step.
+    const loops = page.locator('[data-signals]')
+    await loops.getByText(t('signal.loop.many', { count: 2 }), { exact: true }).hover()
     const told = page.getByRole('tooltip').filter({ hasText: 'une fois, dans 30m' }).first()
     await told.waitFor()
     assert.match(await told.textContent(), /^1h · 0 réveil · aucun réveil pour le moment\nCheck the build/)
     await page.screenshot({ path: `/var/tmp/sillage-copilot-${profile}-loops.png` })
     await page.getByText('Hello from the schedule.', { exact: true }).first().waitFor()
     await page.getByText('[Scheduled prompt #2]', { exact: false }).first().waitFor()
-    await page.locator('[data-state-word]', { hasText: '1 boucle' }).waitFor()
+    await loops.getByText(t('signal.loop.one', { count: 1 }), { exact: true }).waitFor()
+
+    await page.mouse.move(1, 1)
+    await told.waitFor({ state: 'hidden' })
+    await page.locator('[data-composer-input]').focus()
+    await page.keyboard.press('Shift+Tab')
+    assert.ok(await loops.evaluate(row => row.contains(document.activeElement)), 'The remaining loop takes keyboard focus')
+    const remaining = page.getByRole('tooltip').filter({ hasText: 'Check the build' }).first()
+    await remaining.waitFor()
+    assert.doesNotMatch(await remaining.textContent(), /Say hello/)
+    await page.keyboard.press('Escape')
+    await remaining.waitFor({ state: 'hidden' })
 
     // 5c. The user's own Copilot hooks run under ACP: the thread says so, and says when one fails.
     await send(fixture({ steps: [
