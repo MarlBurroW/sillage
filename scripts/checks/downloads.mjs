@@ -83,7 +83,9 @@ export async function checkDownloads({ page, context, base, project, hero, data 
   // The header only shows its quick-open button while the explorer is hidden: use the shortcut,
   // which the panel takes from wherever focus sits inside it.
   const quickOpen = async () => {
-    if (!(await panel.evaluate((node) => node.contains(document.activeElement)))) {
+    // The PDF reader can hold focus inside the panel but in its own document. The
+    // shortcut must reach Sillage, not the viewer's Print command.
+    if (!(await panel.evaluate((node) => node.contains(document.activeElement) && !(document.activeElement instanceof HTMLIFrameElement)))) {
       await panel.getByRole('button', { name: 'Fermer le panneau', exact: true }).focus()
     }
     await page.keyboard.press('Control+p')

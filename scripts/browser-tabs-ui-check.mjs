@@ -56,7 +56,9 @@ try {
       if (!img?.naturalWidth) return false
       const ctx = document.createElement('canvas').getContext('2d')
       ctx.drawImage(img, 0, 0)
-      return ctx.getImageData(5, 5, 1, 1).data[channel] > 220
+      // A white loading frame is bright in both red and blue, before the button can be clicked.
+      const pixel = ctx.getImageData(5, 5, 1, 1).data
+      return [0, 1, 2].every((i) => i === channel ? pixel[i] > 220 : pixel[i] < 35)
     }, channel, { timeout: 10000 })
     const click = (element, options) => mobile ? element.tap(options) : element.click(options)
     await expectColor(0)

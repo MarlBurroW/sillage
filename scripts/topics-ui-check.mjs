@@ -240,6 +240,9 @@ try {
       await page.waitForFunction(() => document.querySelectorAll('[data-card-tile]').length === 1, null, { timeout: 5000 })
         .catch(async (error) => { console.error('URL', page.url(), 'tiles', await page.locator('[data-card-tile]').count()); await page.screenshot({ path: join(shots, `board-fail-${tag}.png`) }); throw error })
       await page.screenshot({ path: join(shots, `board-${tag}.png`) })
+      // Closing the phone's filter sheet takes its history entry back. That step can cancel
+      // the navigation to the card if the browser is still taking it when the deep link opens.
+      if (phone) await page.waitForFunction(() => !history.state?.sg?.depth)
       await page.goto(`${base}/p/${project.id}/board?carte=${card.number}`)
       await page.getByRole('button', { name: phone ? /^Topic Astreinte, changer/ : /^Topic, Astreinte$/ }).click()
       await page.getByRole('menuitem', { name: 'Migration' }).click()
