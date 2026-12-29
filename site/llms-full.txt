@@ -1863,7 +1863,7 @@ If you have unsaved edits and the file changes on disk, the editor keeps your dr
 1. Click **Compare** to see your draft against the disk version (green only in your draft, red only on disk). **Keep** or **Restore** each chunk.
 2. Or click **Use disk version** to drop your draft, or **Replace with my draft** to replace the disk version.
 
-Drafts are kept on the device until saved, and a button lists the saved drafts of closed tabs. **Discard changes** reloads the file from disk.
+Drafts are kept on the device until saved, and a button lists the saved drafts of closed tabs. **Discard changes** reloads the file from disk. When you rename or move a file or folder in the explorer, open tabs and drafts follow it to the new path.
 
 ### Review and use Git
 

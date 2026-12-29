@@ -12,16 +12,18 @@ export function checkPaths(scope: WorkspaceScope, paths: string[]): Promise<Chec
   return api.post(`${workspaceApiBase(scope)}/files/exist`, { paths, ...(desktopFiles() ? { desktop: true } : {}) })
 }
 
-export function readFile(scope: WorkspaceScope, path: string): Promise<FileContentDto> {
+export function readFile(scope: WorkspaceScope, path: string, signal?: AbortSignal): Promise<FileContentDto> {
   return api.get<FileContentDto>(
     `${workspaceApiBase(scope)}/file?path=${encodeURIComponent(path)}`,
+    signal,
   )
 }
 
 /** Fingerprint only: cheap enough to ask each time the file's directory changes. Null when the file is gone. */
-export function readFingerprint(scope: WorkspaceScope, path: string): Promise<{ fingerprint: string | null }> {
+export function readFingerprint(scope: WorkspaceScope, path: string, signal?: AbortSignal): Promise<{ fingerprint: string | null }> {
   return api.get<{ fingerprint: string | null }>(
     `${workspaceApiBase(scope)}/file/fingerprint?path=${encodeURIComponent(path)}`,
+    signal,
   )
 }
 

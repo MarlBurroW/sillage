@@ -1,5 +1,5 @@
 ---
-source: dbeeeffc73fe
+source: 3db99682100f
 title: Parcourir les fichiers, éditer le code et relire les changements Git
 nav: Fichiers, éditeur et Git
 summary: Le panneau à côté d’une conversation réunit l’explorateur de fichiers, un éditeur qui suit ce que les agents écrivent, l’historique et la relecture Git, et des checkpoints pour voir et annuler ce que chaque tour a changé.
@@ -61,7 +61,7 @@ Si tu as des modifications non enregistrées et que le fichier change sur le dis
 1. Clique sur {{ui:editor.conflict.compare}} pour voir ton brouillon face à la version du disque (en vert ce qui n’existe que dans ton brouillon, en rouge ce qui n’existe que sur le disque). {{ui:editor.compare.keep}} ou {{ui:editor.compare.restore}} chaque bloc.
 2. Ou clique sur {{ui:editor.conflict.reload}} pour abandonner ton brouillon, ou sur {{ui:editor.conflict.overwrite}} pour remplacer la version du disque.
 
-Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, et un bouton liste ceux des onglets fermés. {{ui:editor.discard}} recharge le fichier depuis le disque.
+Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, et un bouton liste ceux des onglets fermés. {{ui:editor.discard}} recharge le fichier depuis le disque. Quand tu renommes ou déplaces un fichier ou un dossier dans l’explorateur, les onglets ouverts et les brouillons suivent le nouveau chemin.
 
 ## Relire et utiliser Git
 

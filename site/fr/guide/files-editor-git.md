@@ -59,7 +59,7 @@ Si tu as des modifications non enregistrées et que le fichier change sur le dis
 1. Clique sur **Comparer** pour voir ton brouillon face à la version du disque (en vert ce qui n’existe que dans ton brouillon, en rouge ce qui n’existe que sur le disque). **Garder** ou **Rétablir** chaque bloc.
 2. Ou clique sur **Utiliser la version du disque** pour abandonner ton brouillon, ou sur **Remplacer par mon brouillon** pour remplacer la version du disque.
 
-Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, et un bouton liste ceux des onglets fermés. **Abandonner les modifications** recharge le fichier depuis le disque.
+Les brouillons restent sur l’appareil tant qu’ils ne sont pas enregistrés, et un bouton liste ceux des onglets fermés. **Abandonner les modifications** recharge le fichier depuis le disque. Quand tu renommes ou déplaces un fichier ou un dossier dans l’explorateur, les onglets ouverts et les brouillons suivent le nouveau chemin.
 
 ## Relire et utiliser Git
 

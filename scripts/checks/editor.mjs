@@ -184,8 +184,9 @@ export async function checkEditor({ page, context, base, project }) {
     await page.setViewportSize({ width, height: 900 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `Editor overflow at ${width}px`)
     // From a phone's panel to a larger screen's, the text is moved and each draws a key of its own.
-    await save.waitFor()
-    const box = await save.boundingBox()
+    await panel.locator('[data-editor-foot]').waitFor({ state: width < 768 ? 'detached' : 'visible' })
+    const box = await save.evaluate((button) => button.getBoundingClientRect().toJSON())
+    assert.ok(box.width > 0 && box.height > 0, `Save button hidden at ${width}px`)
     assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `Save button outside the viewport at ${width}px`)
     if (width < 768) assert.ok(box.height >= 44)
   }

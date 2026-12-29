@@ -75,7 +75,8 @@ try {
   // Own directory in demo workspace, sorted first at root.
   const fixture = join(project.workspace_path, 'aa-explorer')
   await mkdir(join(fixture, 'inner'), { recursive: true })
-  for (const name of ['a.txt', 'b.txt', 'c.txt', 'd.md']) await writeFile(join(fixture, name), `${name}\n`)
+  await writeFile(join(fixture, 'd.md'), 'Ferry timetable\n')
+  for (const name of ['a.txt', 'b.txt', 'c.txt']) await writeFile(join(fixture, name), `${name}\n`)
   // Editor files apart, so they stay out of the ranges selected above.
   const editorFixture = join(project.workspace_path, 'ab-editor')
   await mkdir(editorFixture)
@@ -177,8 +178,16 @@ try {
   await row('a.txt').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Dupliquer' }).click()
   await until(() => exists(join(fixture, 'a copy.txt')), 'Duplicate failed')
-  // Opened by the click too: moved before it is read, it would only be missing.
-  const opened = page.waitForResponse((response) => response.url().includes('/file?') && response.url().endsWith('d.md'))
+  // The answer for the old path can come after the tab and the file have moved.
+  const pathBefore = `${base}/api/conversations/${conversation.id}/file?path=aa-explorer%2Fd.md`
+  const response = await context.request.get(pathBefore)
+  assert.ok(response.ok())
+  const resume = Promise.withResolvers()
+  await page.route(pathBefore, async (route) => {
+    await resume.promise
+    await route.fulfill({ response })
+  }, { times: 1 })
+  const opened = page.waitForRequest(pathBefore)
   await row('d.md').click()
   await opened
   await page.keyboard.press('ControlOrMeta+x')
@@ -186,6 +195,12 @@ try {
   await row('inner').click()
   await page.keyboard.press('ControlOrMeta+v')
   await until(async () => (await exists(join(fixture, 'inner/d.md'))) && !(await exists(join(fixture, 'd.md'))), 'Cut/paste did not move')
+
+  await panel.locator('[aria-label="Ouvrir aa-explorer/inner/d.md"]').waitFor()
+  resume.resolve()
+  const movedFile = panel.locator('[data-editor-file="aa-explorer/inner/d.md"]')
+  await movedFile.getByRole('status').filter({ hasText: 'À jour' }).waitFor()
+  assert.match(await movedFile.innerText(), /Ferry timetable/)
 
   // Dragging two selected files onto a directory moves both.
   await row('a.txt').click()
@@ -448,6 +463,16 @@ try {
   await page.keyboard.press('ControlOrMeta+Home')
   await page.keyboard.type('unsaved ')
   await editorOf('draft.txt').getByText('Brouillon conservé sur cet appareil').waitFor()
+  // Renaming moves the only stored draft as well. Leaving a copy would offer to recreate the old file.
+  await editorRow('draft.txt').focus()
+  await page.keyboard.press('F2')
+  await panel.getByRole('textbox', { name: 'Nom' }).fill('renamed.txt')
+  await page.keyboard.press('Enter')
+  await editorOf('renamed.txt').getByText('Brouillon conservé sur cet appareil').waitFor()
+  const savedDrafts = await page.evaluate(() => [localStorage, sessionStorage].flatMap((storage) =>
+    Object.keys(storage).filter((key) => key.startsWith('sillage.fileDraft:')).map((key) => JSON.parse(storage.getItem(key)).file.path)))
+  assert.ok(savedDrafts.includes('ab-editor/renamed.txt'))
+  assert.ok(!savedDrafts.includes('ab-editor/draft.txt'))
   await page.close()
   const reopened = await context.newPage()
   reopened.on('pageerror', (error) => errors.push(error.message))
@@ -456,12 +481,12 @@ try {
   // Open tabs come back with the page.
   await reopenedPanel.locator('[data-file-tabs] [aria-label="Ouvrir ab-editor/long.txt"]').waitFor()
   // Its tab comes back with the others, marked unsaved.
-  await reopenedPanel.locator('[data-file-tabs] [data-editor-tab][aria-label*="ab-editor/draft.txt"]').click()
+  await reopenedPanel.locator('[data-file-tabs] [data-editor-tab][aria-label*="ab-editor/renamed.txt"]').click()
   await until(
-    async () => (await reopenedPanel.locator('[data-editor-file="ab-editor/draft.txt"] .cm-content').textContent().catch(() => '')) === 'unsaved draft base',
+    async () => (await reopenedPanel.locator('[data-editor-file="ab-editor/renamed.txt"] .cm-content').textContent().catch(() => '')) === 'unsaved draft base',
     'Draft did not survive closing the page',
   )
-  assert.equal(await readFile(join(editorFixture, 'draft.txt'), 'utf8'), 'draft base\n')
+  assert.equal(await readFile(join(editorFixture, 'renamed.txt'), 'utf8'), 'draft base\n')
   await reopened.close()
 
   // Touch: “Select” opens selection mode, where tapping selects.

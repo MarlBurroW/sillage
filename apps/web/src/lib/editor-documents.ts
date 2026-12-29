@@ -5,6 +5,8 @@ import { readFile, readFingerprint, writeFile } from './files-io'
 import { translate } from './i18n'
 
 interface Document {
+  /** A move retires this path, even if another file immediately takes its name. */
+  requests: AbortController
   file: FileContentDto | null
   content: string
   loading: boolean
@@ -26,7 +28,7 @@ interface Document {
  */
 type Persistence = 'device' | 'tab' | 'memory'
 
-const EMPTY: Document = { file: null, content: '', loading: false, saving: false, conflict: false, disk: null, error: null, persisted: 'device', revision: 0 }
+const EMPTY: Document = { requests: new AbortController(), file: null, content: '', loading: false, saving: false, conflict: false, disk: null, error: null, persisted: 'device', revision: 0 }
 const PREFIX = 'sillage.fileDraft:'
 /**
  * Characters drafts may take in localStorage. The origin's quota, about five million, also holds
@@ -106,7 +108,7 @@ function read(key: string): Document {
         typeof stored.file?.fingerprint === 'string' && typeof stored.file?.path === 'string' &&
         typeof stored.file?.extension === 'string') document = { ...EMPTY, file: stored.file, content: stored.content }
     } catch { /* Unavailable storage must not prevent editing. */ }
-    documents.set(key, document)
+    documents.set(key, { ...document, requests: new AbortController() })
   }
   return documents.get(key)!
 }
@@ -135,9 +137,11 @@ window.addEventListener('beforeunload', (event) => {
 async function load(key: string, scope: string, path: string, discard: boolean) {
   const before = read(key)
   if (before.loading || before.saving) return
+  const { signal } = before.requests
   update(key, { loading: true, error: null })
   try {
-    const file = await readFile(scope, path)
+    const file = await readFile(scope, path, signal)
+    if (signal.aborted) return
     const current = read(key)
     // Editing remains possible while loading. Even explicit discard must preserve text written
     // after it was triggered.
@@ -149,6 +153,7 @@ async function load(key: string, scope: string, path: string, discard: boolean) 
       update(key, { conflict: changed, disk: changed ? file : null })
     }
   } catch (error) {
+    if (signal.aborted) return
     const size = error instanceof ApiRequestError ? error.params.sizeBytes : undefined
     update(key, { error: {
       kind: 'read',
@@ -156,25 +161,28 @@ async function load(key: string, scope: string, path: string, discard: boolean) 
       ...(typeof size === 'number' ? { sizeBytes: size } : {}),
       message: error instanceof Error ? error.message : translate('editor.error.read'),
     } })
-  } finally { update(key, { loading: false }) }
+  } finally { if (!signal.aborted) update(key, { loading: false }) }
   if (changedWhileBusy.delete(key)) await refresh(key, scope, path)
 }
 
 async function save(key: string, scope: string, path: string, force: boolean) {
   const before = read(key)
   if (!before.file || !dirty(before) || before.saving || before.loading) return
+  const { signal } = before.requests
   update(key, { saving: true, error: null })
   let stale = false
   try {
     const { fingerprint } = await writeFile(scope, path, before.content, force ? null : before.file.fingerprint)
+    if (signal.aborted) return
     // Advance the saved version while retaining current input. Slow replies may arrive after tab
     // changes or new keystrokes.
     update(key, { file: { ...before.file, content: before.content, fingerprint }, conflict: false, disk: null })
   } catch (error) {
+    if (signal.aborted) return
     stale = error instanceof ApiRequestError && error.code === 'stale_write'
     if (stale) update(key, { conflict: true })
     else update(key, { error: { kind: 'write', message: error instanceof Error ? error.message : translate('editor.error.write') } })
-  } finally { update(key, { saving: false }) }
+  } finally { if (!signal.aborted) update(key, { saving: false }) }
   // Fetch what is on disk now, so the draft can be compared with it.
   if (stale) await load(key, scope, path, false)
   else if (changedWhileBusy.delete(key)) await refresh(key, scope, path)
@@ -193,8 +201,9 @@ async function refresh(key: string, scope: string, path: string) {
   }
   if (!before.file) return
   // Unreachable server: the next change or return to the page tries again.
-  const latest = await readFingerprint(scope, path).then(({ fingerprint }) => fingerprint, () => undefined)
-  if (latest === undefined) return
+  const { signal } = before.requests
+  const latest = await readFingerprint(scope, path, signal).then(({ fingerprint }) => fingerprint, () => undefined)
+  if (signal.aborted || latest === undefined) return
   const current = read(key)
   if (latest === null) {
     // Deleted on disk: say so and keep the text, a draft included; it comes back with the file.
@@ -255,6 +264,13 @@ function documentsWithin(scope: string, path: string): Array<{ key: string; user
   })
 }
 
+function forgetDocument(key: string): void {
+  documents.get(key)?.requests.abort()
+  changedWhileBusy.delete(key)
+  documents.delete(key)
+  unstore(key)
+}
+
 /**
  * Documents follow renamed files, including drafts. A draft retained at the old path would recreate
  * the moved file when saved.
@@ -263,11 +279,18 @@ export function moveDocuments(scope: string, from: string, to: string): void {
   for (const entry of documentsWithin(scope, from)) {
     const document = read(entry.key)
     const next = to + entry.path.slice(from.length)
-    documents.delete(entry.key)
-    try { sessionStorage.removeItem(entry.key) } catch { /* Keep the draft in memory. */ }
-    update(keyOf(entry.userId, scope, next), {
+    forgetDocument(entry.key)
+    const key = keyOf(entry.userId, scope, next)
+    // The tab will read the new path. No request on the old one could clear a busy flag here.
+    documents.get(key)?.requests.abort()
+    changedWhileBusy.delete(key)
+    update(key, {
       ...document,
+      requests: new AbortController(),
+      loading: false,
+      saving: false,
       file: document.file && { ...document.file, path: next },
+      disk: document.disk && { ...document.disk, path: next },
     })
   }
 }
@@ -293,8 +316,7 @@ export function forgetDrafts(userId: string): void {
   const prefix = PREFIX + JSON.stringify([userId]).slice(0, -1) + ','
   for (const key of new Set([...storedKeys(), ...documents.keys()])) {
     if (!key.startsWith(prefix)) continue
-    unstore(key)
-    documents.delete(key)
+    forgetDocument(key)
   }
   for (const scope of recovered) if (scope.startsWith(prefix)) recovered.delete(scope)
   for (const notify of listeners) notify()
