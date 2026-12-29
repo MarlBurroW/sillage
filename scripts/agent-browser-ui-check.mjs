@@ -157,7 +157,9 @@ try {
       await page.getByRole('button', { name: 'Pourquoi ?' }).hover()
       await page.getByText("N'utiliser que les serveurs déclarés dans Sillage", { exact: false }).last().waitFor({ timeout: 5000 })
       await page.screenshot({ path: join(shots, `access-strict-hint-${name}.png`) })
-      await page.keyboard.press('Escape')
+      // Escape on a phone navigates back through the panel history, which
+      // can cancel the next page load while the tooltip is disappearing.
+      await page.mouse.move(0, 0)
     }
     assert.equal((await call('PATCH', `/api/conversations/${strictOne.id}`, { config: { ...strictConfig, strictMcp: false } })).status, 200)
 

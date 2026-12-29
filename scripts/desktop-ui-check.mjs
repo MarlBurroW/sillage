@@ -157,8 +157,11 @@ try {
   assert.equal(await page.getByRole('link', { name: /^(Fichiers|Files)/ }).count(), 1, 'catégorie Fichiers visible')
   await page.screenshot({ path: join(shots, 'settings.png') })
   // Without push, Notifications keeps the toast switches only: no Devices tab, nothing to subscribe.
-  await page.getByRole('link', { name: /^Notifications$/ }).first().click()
-  await page.getByText(/Ce qui t’alerte dans Sillage|What alerts you in Sillage/).first().waitFor()
+  await page.locator('a[href="/settings/notifications"]').getByText('Notifications', { exact: true }).first().click()
+  // The description lives in the page hint. Check what the user can actually turn on.
+  const alerts = page.locator('[data-notification-alerts]')
+  await alerts.locator('[data-alert-cell="app"]').getByRole('switch').first().waitFor()
+  assert.equal(await alerts.locator('[data-alert-cell="devices"]').count(), 0, 'No push switches on Desktop')
   assert.equal(await page.getByRole('tab', { name: /^(Appareils|Devices)$/ }).count(), 0, 'pas d’onglet Appareils sans push')
 
   // Only the window talks to the server: another origin, another `Host` (DNS

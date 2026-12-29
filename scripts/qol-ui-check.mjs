@@ -83,7 +83,9 @@ try {
   assert.equal(seedCode, 0, seed.diagnostics)
 
   const db = new Database(join(data, 'data', 'sillage.db'))
-  const hero = db.prepare("SELECT c.id, c.project_id AS projectId, c.title FROM events e JOIN conversations c ON c.id = e.conversation_id WHERE e.payload LIKE '%msg_user_1%' LIMIT 1").get()
+  // Only the offline-cache conversation has a second user message. The first
+  // ID is reused in scheduled runs, whose generated prompts cannot be recalled.
+  const hero = db.prepare("SELECT c.id, c.project_id AS projectId, c.title FROM events e JOIN conversations c ON c.id = e.conversation_id WHERE json_extract(e.payload, '$.messageId') = 'msg_user_2'").get()
   assert.ok(hero, 'The demo seeds a conversation with user messages')
   const lastUser = db.prepare("SELECT payload FROM events WHERE conversation_id = ? AND type = 'message.completed' AND payload LIKE '%\"role\":\"user\"%' ORDER BY seq DESC LIMIT 1").get(hero.id)
   const lastText = JSON.parse(lastUser.payload).blocks.filter((block) => block.type === 'text').map((block) => block.text).join('\n').trim()
@@ -103,6 +105,7 @@ try {
   const field = page.locator('form textarea').first()
   await field.waitFor()
   await page.waitForFunction((title) => document.title.endsWith(`${title} · Nimbus · Sillage`), hero.title, { timeout: 15000 }).catch(async (error) => { throw new Error(`Title: ${await page.title()} / expected ${hero.title}: ${error.message}`) })
+  await page.getByText(lastText, { exact: true }).first().waitFor()
   await field.click()
   await page.keyboard.press('ArrowUp')
   assert.equal(await field.inputValue(), lastText, '↑ in an empty field recalls the last message')

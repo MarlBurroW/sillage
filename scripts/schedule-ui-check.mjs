@@ -107,17 +107,24 @@ try {
   await dialog.getByRole('textbox', { name: 'Nom', exact: true }).fill('Veille de test')
   await dialog.getByRole('textbox', { name: 'Prompt', exact: true }).fill('Réponds seulement « OK », sans utiliser aucun outil.')
   await dialog.getByRole('tab', { name: 'Calendrier', exact: true }).click()
-  // Without valid cadence nothing is submitted: button must indicate it.
-  await dialog.getByRole('spinbutton', { name: 'Tous les', exact: true }).fill('0')
+  // The number field clamps out-of-range values on blur. Use a malformed
+  // cron expression to check that an invalid schedule cannot be submitted.
+  const every = dialog.getByRole('spinbutton', { name: 'Tous les', exact: true })
+  await every.fill('0')
+  await every.press('Tab')
+  assert.equal(await every.inputValue(), '1')
   const create = dialog.getByRole('button', { name: "Créer l'automatisation", exact: true })
-  assert.equal(await create.isDisabled(), true)
   await dialog.getByRole('radio', { name: 'Cron', exact: true }).click()
+  await dialog.getByRole('textbox', { name: 'Motif cron', exact: true }).fill('invalid')
+  await dialog.getByRole('alert').waitFor()
+  assert.equal(await create.isDisabled(), true)
+  await dialog.getByRole('button', { name: 'Le lundi, 9 h', exact: true }).click()
   // The next runs, and the pattern in words over them; the foot repeats it after the agent.
   await dialog.getByRole('tabpanel').getByText('À 09:00, uniquement le lundi', { exact: true }).waitFor()
   await dialog.getByRole('list', { name: 'Prochains passages', exact: true }).waitFor()
   await dialog.getByRole('status').getByText('Claude Code, à 09:00, uniquement le lundi', { exact: true }).waitFor()
   await dialog.getByRole('radio', { name: 'Intervalle', exact: true }).click()
-  await dialog.getByRole('spinbutton', { name: 'Tous les', exact: true }).fill('1')
+  await every.fill('1')
   await dialog.getByRole('combobox', { name: 'Unité' }).click()
   await page.getByRole('option', { name: 'minutes', exact: true }).click()
   await dialog.getByRole('tab', { name: 'Garde-fous', exact: true }).click()

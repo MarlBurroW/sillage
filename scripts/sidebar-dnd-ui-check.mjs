@@ -99,6 +99,9 @@ try {
     const rows = page.locator(mobile ? 'section[data-topic=""] [data-phone-session]' : '[data-sidebar-session][data-sortable]')
     const domOrder = () => rows.evaluateAll((elements) => elements.map((element) => element.dataset.sidebarSession ?? element.dataset.phoneSession))
     const drag = async (from, to) => {
+      // The list updates optimistically. Read the stored order only after the write reaches the server.
+      const saved = from === to ? null : page.waitForResponse((response) =>
+        response.request().method() === 'POST' && response.url() === `${base}/api/projects/${project.id}/conversations/order`)
       const a = await rows.nth(from).boundingBox()
       const b = await rows.nth(to).boundingBox()
       const x = a.x + a.width / 2
@@ -121,7 +124,7 @@ try {
         await delay(100)
         await page.mouse.up()
       }
-      await page.waitForTimeout(900)
+      if (saved) assert.ok((await saved).ok())
     }
     const expectMove = async (from, to) => {
       const before = await domOrder()

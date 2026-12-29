@@ -30,7 +30,8 @@ export const CHECKS = {
   'test:thread-content-ui': { tier: 'local' },
   'test:touch-ui': { tier: 'local' },
   'test:sheets-ui': { tier: 'local' },
-  'test:desk-frame': { tier: 'local' },
+  // Over a hundred screens at five sizes, then hundreds of dialogs, focus checks and live turns.
+  'test:desk-frame': { tier: 'local', timeoutSeconds: 2400 },
   'test:desk-conversation-ui': { tier: 'local' },
   'test:desk-board-ui': { tier: 'local' },
   'test:desk-automations-ui': { tier: 'local' },
@@ -246,6 +247,9 @@ export function manifestProblems(root = join(import.meta.dirname, '../..')) {
   for (const [name, entry] of Object.entries(CHECKS)) {
     if (!aliases[name]) problems.push(`${name} is in the manifest but package.json has no such script`)
     if (!TIERS.includes(entry.tier)) problems.push(`${name}: unknown tier ${entry.tier}`)
+    if (entry.timeoutSeconds !== undefined && (!Number.isSafeInteger(entry.timeoutSeconds) || entry.timeoutSeconds < 1)) {
+      problems.push(`${name}: timeoutSeconds must be a positive integer`)
+    }
     if ((entry.tier === 'host' || entry.tier === 'workflow') && !entry.needs) problems.push(`${name}: a ${entry.tier} check says what it needs`)
   }
   const reached = new Set(Object.values(aliases).flatMap((command) => [...command.matchAll(/scripts\/([\w.-]+\.(?:mjs|sh))/g)].map((match) => match[1])))

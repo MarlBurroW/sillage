@@ -13,7 +13,8 @@
  *   node scripts/ui-checks.mjs --verify         check the manifest against package.json, run nothing
  *   node scripts/ui-checks.mjs --list
  *
- * Options: --jobs N (4), --timeout seconds per check (600), --out DIR (a new temporary folder).
+ * Options: --jobs N (4), --timeout overrides each check's limit in seconds (600 unless the
+ * manifest says otherwise), --out DIR (a new temporary folder).
  * Exits 1 when a check fails.
  */
 import { spawn, spawnSync } from 'node:child_process'
@@ -62,7 +63,7 @@ if (only?.length) {
 const out = option('--out', '') || mkdtempSync(join(tmpdir(), 'sillage-ui-checks-'))
 mkdirSync(out, { recursive: true })
 const jobs = Math.max(1, Number(option('--jobs', '4')))
-const timeoutMs = Number(option('--timeout', '600')) * 1000
+const timeout = option('--timeout', null)
 
 // A server started from an agent's shell inherits the daemon's install directory and update
 // channel, and would act on the production install (scratch-server-prod-guard.test.ts).
@@ -81,6 +82,7 @@ if (flag('--build')) {
 /** One check in its own process group, so a timeout also stops the servers and browser it started. */
 function runOne(run, log) {
   const started = Date.now()
+  const timeoutMs = Number(timeout ?? CHECKS[run.name]?.timeoutSeconds ?? 600) * 1000
   return new Promise((resolve) => {
     const child = spawn('sh', ['-c', `${run.command} > ${JSON.stringify(log)} 2>&1`], { cwd: root, env, detached: true, stdio: 'ignore' })
     const timer = setTimeout(() => {
