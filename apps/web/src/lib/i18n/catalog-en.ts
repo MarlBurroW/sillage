@@ -435,7 +435,7 @@ export const en = {
   'thinkingDisplay.hidden': "Hidden",
   'thinkingDisplay.folded': "Folded",
   'thinkingDisplay.live': "Live",
-  'thinkingDisplay.aboutText': "Folded keeps one line per thought with its duration; click it to read. Live opens the thinking while the agent writes it and folds it once the answer starts. Hidden removes it from the thread; the activity line still shows when the agent is thinking. Only the display changes: past thinking comes back if you switch.",
+  'thinkingDisplay.aboutText': "Folded shows the duration on one line. Live follows the words as they arrive, then keeps the opening words when the agent replies, starts a tool or finishes the turn. Click to read the full text. Hidden leaves only the activity indicator. Switch back to see past thinking again.",
   'thinkingDisplay.sampleThinking': "The test fails only on Windows: the path uses `/` where the runner expects `\\`. I'll normalize it in `paths.ts` rather than in the test.",
   'thinkingDisplay.sampleAnswer': "Fixed: paths are normalized in `paths.ts`, and the Windows test passes.",
   'toolStyle.context': "Project context",

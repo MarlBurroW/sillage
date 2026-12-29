@@ -125,6 +125,8 @@ export function ConversationThreadContent({
             rows={view.rows}
             revealTools={revealTools}
             turnRunning={stream.state.turnRunning}
+            turnStartedAt={stream.state.turnStartedAt}
+            activityShown={!!step}
             conversationId={conversationId}
             canDecide={isOwner && stream.confirmed}
             agentSessionId={stream.state.agentSessionId}

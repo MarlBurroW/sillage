@@ -11,14 +11,14 @@
 .sg-thinking-duration{flex-shrink:0;font-variant-numeric:tabular-nums}
 .sg-thinking-duration::before{content:'· '}
 /* Closed while still thinking: the label breathes so the line says the reasoning is under way. */
-.sg-thinking-pending .sg-thinking-label{animation:sg-thinking-pulse 1.6s ease-in-out infinite}
+.sg-thinking-pending :is(.sg-thinking-label,.step-name){animation:sg-thinking-pulse 1.6s ease-in-out infinite}
 @keyframes sg-thinking-pulse{50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.sg-thinking-pending .sg-thinking-label{animation:none}}
+@media (prefers-reduced-motion:reduce){.sg-thinking-pending :is(.sg-thinking-label,.step-name){animation:none}}
 .sg-thinking-preview{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sg-ink-soft)}
 .sg-thinking-preview::before{content:'— ';color:var(--sg-ink-faint)}
 .sg-thinking-body{margin:4px 0 2px 1px;padding-left:12px;border-left:1px solid var(--sg-line-strong);border-radius:0;font-size:0.8125rem;font-style:italic;color:var(--sg-ink-soft)}
 .sg-thinking-body .sg-markdown{color:inherit}
 .sg-thinking-body code,.sg-thinking-body pre{font-style:normal}
 /* While it is written, show the latest lines: column-reverse keeps the bottom in view. */
-.sg-thinking-live .sg-thinking-body{display:flex;flex-direction:column-reverse;max-height:14em;overflow:hidden}
-.sg-thinking-live .sg-thinking-clipped{mask-image:linear-gradient(to bottom,transparent,#000 3em)}
+.sg-thinking-follow .sg-thinking-body{display:flex;flex-direction:column-reverse;max-height:14em;overflow:hidden}
+.sg-thinking-follow .sg-thinking-clipped{mask-image:linear-gradient(to bottom,transparent,#000 3em)}

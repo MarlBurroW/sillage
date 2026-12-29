@@ -36,8 +36,10 @@ The setting follows your account on every device.
 Under {{ui:thinkingDisplay.title}}, in the same category:
 
 - {{ui:thinkingDisplay.folded}}: the default. One line per thought with its duration; click it to read.
-- {{ui:thinkingDisplay.live}}: the thinking opens while the agent writes it and folds when the answer starts.
+- {{ui:thinkingDisplay.live}} follows the latest lines as they arrive. The first reply, tool call or end of the turn folds the text down to its opening words. Click the line to read the full text.
 - {{ui:thinkingDisplay.hidden}}: removed from the thread. The activity line still shows when the agent is thinking.
+
+Claude Code can send a token estimate before it sends any words. Watch the count in the activity line. If Claude sends the whole summary with the next reply or tool call, you see its opening words straight away and can click to read the rest.
 
 With recent Claude models, what the agent writes between two tool calls, including its answer to a message you send while it works, may reach Sillage as a summary only. It shows as a normal message marked **{{ui:message.summarized}}** next to the time; the exact wording is not available.
 

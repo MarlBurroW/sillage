@@ -56,7 +56,7 @@ Pick the **Interface font** (menus, buttons and messages) and the **Code font** 
 ### Agent: tools and thinking
 
 - **Tools in conversations** chooses how tools appear: **Discreet lines** (the default), **Timeline**, **By purpose**, **Useful previews**, **Compact console**, **Classic** or **Minimal**. Completed sequences fold when the agent speaks again, without interrupting your reading. See [tool-activity](tool-activity.md).
-- **Thinking** chooses how the agent's thinking appears: **Folded** keeps one line per thought with its duration, which you click to read; **Live** opens it while the agent writes it and folds it once the answer starts; **Hidden** removes it from the thread. Only the display changes, so past reasoning returns when you switch back.
+- Under **Thinking**, **Folded** keeps one line per thought with its duration. **Live** follows the text as it arrives, then keeps the opening words when the agent replies, starts a tool or finishes the turn. Click a line to read it in full. **Hidden** removes thinking from the thread. Past thinking returns when you switch back.
 
 If you told the welcome conversation you are not technical, you start from **Minimal** and **Hidden** until you choose; a choice made here stays, even one matching the default.
 

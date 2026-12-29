@@ -1,9 +1,9 @@
 import { resetStorage } from './helpers/storage'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ChatItem, ToolItem } from '../src/lib/chat-fold'
+import { applyEvent, emptyChatState, type ChatItem, type ToolItem } from '../src/lib/chat-fold'
 import { buildRows } from '../src/lib/tool-rows'
-import { thinkingDisplay, thinkingDuration } from '../src/lib/thinking-display'
+import { currentThinking, thinkingDisplay, thinkingDuration } from '../src/lib/thinking-display'
 
 function tool(id: string): ToolItem {
   return { kind: 'tool', id, name: 'Read', ts: 0, input: {}, output: null, outputBytes: null, status: 'done', durationMs: 10, parentToolCallId: null } as ToolItem
@@ -43,4 +43,29 @@ test('reasoning time reads in whole seconds, then minutes, and nothing under a s
   assert.equal(thinkingDuration(12_000), '12 s')
   assert.equal(thinkingDuration(59_600), '1 min 00 s')
   assert.equal(thinkingDuration(125_000), '2 min 05 s')
+})
+
+test('a summary closing its own block does not start the answer', () => {
+  const state = emptyChatState()
+  const emit = (event: Parameters<typeof applyEvent>[3]) => applyEvent(state, state.lastSeq + 1, (state.lastSeq + 1) * 1000, event)
+  const current = () => currentThinking(buildRows(state.items, null, true), state.turnRunning, state.turnStartedAt)
+  const base = { messageId: 'claude', parentToolCallId: null }
+  emit({ type: 'thinking.delta', ...base, text: '' })
+  emit({ type: 'thinking.progress', estimatedTokens: 200 })
+  emit({ type: 'thinking.delta', ...base, text: 'Read the file.' })
+  assert.equal(current(), 'claude')
+  emit({ type: 'message.completed', ...base, role: 'assistant', blocks: [{ type: 'thinking', text: 'Read the file.' }] })
+  assert.equal(current(), 'claude', 'The last delta can arrive in the same frame as the completed summary')
+  assert.equal(currentThinking(buildRows(state.items), false), null)
+  assert.equal(currentThinking(buildRows(state.items), true, 5000), null, 'A resumed turn can have no new user message')
+  assert.equal(currentThinking(buildRows([...state.items, tool('read')]), true), null, 'A tool immediately folds the summary')
+  assert.equal(currentThinking(buildRows([...state.items, { kind: 'notice', id: 'notice', text: 'Status' }]), true), 'claude')
+  emit({ type: 'message.delta', ...base, text: 'Checking.' })
+  assert.equal(current(), null, 'Answer in the same message')
+  emit({ type: 'message.completed', ...base, role: 'assistant', blocks: [{ type: 'text', text: 'Checking.' }] })
+  assert.equal(current(), null)
+  emit({ type: 'thinking.delta', ...base, messageId: 'second', text: 'Look again.' })
+  assert.equal(current(), 'second')
+  emit({ type: 'message.delta', ...base, messageId: 'reply', text: 'Done.' })
+  assert.equal(current(), null, 'A separate answer cuts off an unfinished summary')
 })

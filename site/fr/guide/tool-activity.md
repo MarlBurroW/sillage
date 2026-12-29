@@ -33,8 +33,10 @@ Ce réglage suit ton compte sur tous tes appareils.
 Sous **Réflexion**, dans la même catégorie :
 
 - **Repliée** : le choix par défaut. Une ligne par pensée avec sa durée ; clique dessus pour la lire.
-- **En direct** : la réflexion s'ouvre pendant que l'agent l'écrit et se replie quand la réponse commence.
+- **En direct** fait défiler les dernières lignes à mesure qu’elles arrivent. Dès que l’agent répond, lance un outil ou termine son tour, seuls les premiers mots restent visibles. Clique sur la ligne pour tout lire.
 - **Masquée** : retirée du fil. La ligne d'activité indique toujours quand l'agent réfléchit.
+
+Claude Code peut envoyer une estimation du nombre de tokens avant les premiers mots. Tu peux suivre le compteur dans la ligne d’activité. Si Claude envoie tout le résumé en même temps que sa réponse ou un appel d’outil, tu vois directement les premiers mots et tu peux cliquer pour lire la suite.
 
 Avec les modèles Claude récents, ce que l'agent écrit entre deux appels d'outils, y compris sa réponse à un message envoyé pendant qu'il travaille, peut n'arriver dans Sillage que sous forme de résumé. Il s'affiche comme un message normal, marqué ****résumé**** à côté de l'heure ; le texte exact n'est pas disponible.
 

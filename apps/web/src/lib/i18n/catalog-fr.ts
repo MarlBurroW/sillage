@@ -428,7 +428,7 @@ export const fr: Catalog = {
   'thinkingDisplay.hidden': "Masquée",
   'thinkingDisplay.folded': "Repliée",
   'thinkingDisplay.live': "En direct",
-  'thinkingDisplay.aboutText': "Repliée garde une ligne par réflexion avec sa durée ; clique dessus pour la lire. En direct l’ouvre pendant que l’agent l’écrit et la replie quand la réponse commence. Masquée la retire du fil ; la ligne d’activité indique toujours quand l’agent réfléchit. Seul l’affichage change : les réflexions passées reviennent si tu changes d’avis.",
+  'thinkingDisplay.aboutText': "Repliée affiche la durée sur une ligne. En direct fait défiler le texte au fil de sa réception, puis garde les premiers mots dès que l’agent répond, lance un outil ou termine son tour. Clique pour tout lire. Masquée ne laisse que l’indicateur d’activité. Les réflexions passées reviennent si tu changes d’avis.",
   'thinkingDisplay.sampleThinking': "Le test n’échoue que sous Windows : le chemin utilise `/` là où le lanceur attend `\\`. Je normalise dans `paths.ts` plutôt que dans le test.",
   'thinkingDisplay.sampleAnswer': "C’est corrigé : les chemins sont normalisés dans `paths.ts` et le test Windows passe.",
   'toolStyle.context': "Contexte du projet",

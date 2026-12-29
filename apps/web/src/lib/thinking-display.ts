@@ -1,6 +1,8 @@
+import { hasThinking, hasVisibleContent } from './chat-fold'
 import { formatDuration } from './format'
 import type { MessageKey } from './i18n'
 import { createPreference, withProfileDefault } from './preference'
+import type { ChatRow } from './tool-rows'
 
 /**
  * How threads show the agent's reasoning. Display only: the CLIs keep sending it, so changing
@@ -30,6 +32,22 @@ export const thinkingDisplay = withProfileDefault(createPreference({
 /** Whether reasoning takes a place in threads at all, for `buildRows`. */
 export function useThinkingShown(): boolean {
   return thinkingDisplay.use() !== 'hidden'
+}
+
+/**
+ * Claude can finish a whole summary in one frame, then take time to start its next call.
+ * Follow the last step until the first answer or tool, without keeping the message open
+ * in the journal. A resumed turn may start without a new user message.
+ */
+export function currentThinking(rows: readonly ChatRow[], running: boolean, startedAt?: number | null): string | null {
+  if (!running) return null
+  const row = rows.findLast((entry) => entry.kind !== 'item' || entry.item.kind !== 'notice')
+  if (row?.kind !== 'item' || row.item.kind !== 'message') return null
+  const message = row.item
+  if (message.role !== 'assistant' || message.cutOff || hasVisibleContent(message, false)) return null
+  if (startedAt != null && (message.thinkingEndedAt ?? message.ts) < startedAt && !message.thinkingPending) return null
+  if (message.blocks.some((block) => block.type === 'tool_use')) return null
+  return message.thinkingPending || hasThinking(message) ? message.id : null
 }
 
 /**

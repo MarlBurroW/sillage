@@ -87,11 +87,13 @@ function PhoneMessageActions({ held, actions, copyLabel }: { held: HeldMessage; 
  */
 export const MessageBubble = memo(function MessageBubble({
   message,
+  thinkingNow = false,
   onFork,
   reveal = false,
   actions = 'none',
 }: {
   message: MessageItem
+  thinkingNow?: boolean
   /** Absent in read-only or nonforkable conversations. */
   onFork?: (message: MessageItem) => void
   /** Thread search is open: folded reasoning opens so matches inside are found. */
@@ -121,7 +123,8 @@ export const MessageBubble = memo(function MessageBubble({
   const images = blocks.filter((block) => block.type === 'image')
   const files = blocks.filter((block) => block.type === 'file')
 
-  const liveThinking = message.streamingThinking
+  // A whitespace delta before the first words must not open an empty Markdown area.
+  const liveThinking = message.streamingThinking.trim() ? message.streamingThinking : ''
   const liveText = message.streamingText
   // Final text takes precedence over streaming buffers cleared on completion. Copy the same text to clipboard.
   const shown = text || liveText
@@ -195,7 +198,7 @@ export const MessageBubble = memo(function MessageBubble({
       {reasoningShown ? (
         <ThinkingBlock
           text={reasoning}
-          live={!thinking && !liveText && !message.cutOff}
+          live={thinkingNow}
           display={thinkingDisplay}
           reveal={reveal}
           durationMs={message.thinkingEndedAt === undefined ? null : message.thinkingEndedAt - message.ts}
@@ -352,7 +355,7 @@ function Attachments({
 /**
  * The agent's reasoning, set apart from tool calls: tools are actions shown as rows or cards,
  * reasoning is prose, so it gets no frame, only a left rule and the agent's own words. In the
- * live display it unfolds while it is being written and folds once the answer starts, unless the
+ * live display it unfolds as the words arrive and folds on the first reply or call, unless the
  * reader chose; folded, it stays one line with its duration until clicked, without a preview,
  * since its text is what that reader keeps out of sight. Running state belongs to turn activity,
  * which remains visible after reasoning completes.
@@ -375,7 +378,10 @@ function ThinkingBlock({ text, live, display, reveal, durationMs }: {
     if (reveal) setChosen(null)
   }
   // Nothing to unfold before the first words: the pulsing label alone says reasoning is under way.
-  const open = !!text && (chosen ?? (reveal || (display === 'live' && live)))
+  const follow = display === 'live' && live && !reveal && chosen === null
+  const open = !!text && (chosen ?? (reveal || follow))
+  const className = cx('sg-thinking', live && 'sg-thinking-live', follow && 'sg-thinking-follow',
+    live && !open && durationMs === null && 'sg-thinking-pending')
   const t = useTranslate()
   const preview = display === 'live' ? thinkingPreview(text) : ''
   const duration = durationMs === null ? null : thinkingDuration(durationMs)
@@ -385,18 +391,18 @@ function ThinkingBlock({ text, live, display, reveal, durationMs }: {
   // Fade the top only once early lines are actually cut off, or short reasoning looks dimmed.
   useLayoutEffect(() => {
     const node = body.current
-    setClipped(!!node && live && node.scrollHeight > node.clientHeight)
-  }, [text, live, open])
+    setClipped(!!node && follow && node.scrollHeight > node.clientHeight)
+  }, [text, follow, open])
 
   if (!phone) return (
     <StepLine name={t('message.thinking.label')} detail={open ? null : preview} end={duration ? <StepTime>{duration}</StepTime> : null}
       open={open} onToggle={text ? () => setChosen(!open) : undefined}
-      className={cx('sg-thinking', live && 'sg-thinking-live', live && !open && 'sg-thinking-pending')}>
+      className={className}>
       <div ref={body} className={cx('sg-thinking-body', clipped && 'sg-thinking-clipped')}><Markdown text={text} /></div>
     </StepLine>
   )
   return (
-    <div className={cx('sg-thinking', live && 'sg-thinking-live', live && !open && 'sg-thinking-pending')}>
+    <div className={className}>
       <button
         type="button"
         onClick={() => setChosen(!open)}

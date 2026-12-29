@@ -7,9 +7,10 @@ import { DiffCard } from './DiffCard'
 import { ShieldOff } from 'lucide-react'
 import { Fragment, Suspense, type ComponentProps, type RefObject } from 'react'
 import { closingAnswers } from '../../lib/closing-answers'
-import { noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
+import { hasThinking, hasVisibleContent, noticeText, type MessageItem, type TurnCheckpoint } from '../../lib/chat-fold'
 import { MessageTurnContext, messageTurn, type MessageTurn } from '../../lib/file-excerpt'
 import { isOutgoing } from '../../lib/outbox'
+import { currentThinking, thinkingDisplay } from '../../lib/thinking-display'
 import type { ChatRow } from '../../lib/tool-rows'
 import { translate, translateError } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
@@ -92,6 +93,8 @@ export function ChatThread({
   onRestoreCheckpoint,
   reviewOf,
   turnRunning,
+  turnStartedAt,
+  activityShown = false,
 }: {
   rows: ChatRow[]
   conversationId: string
@@ -128,10 +131,15 @@ export function ChatThread({
   reviewOf?: (checkpoint: TurnCheckpoint) => ComponentProps<typeof TurnChanges>['review']
   /** The answer of the last turn gets its time and its actions once this says the turn is over. */
   turnRunning?: boolean
+  turnStartedAt?: number | null
+  /** The main thread and its wall tile can already show a live step beneath the rows. */
+  activityShown?: boolean
 }) {
   const concentration = useConcentration()
   const phone = usePhoneLayout()
   const answers = closingAnswers(rows, turnRunning ?? true)
+  const thinking = currentThinking(rows, turnRunning === true, turnStartedAt)
+  const live = thinkingDisplay.use() === 'live'
   // Earlier restarts keep their notice; only one nobody wrote after can still be resumed.
   const lastWord = rows.findLast((row) => row.kind === 'item' && ((row.item.kind === 'error' && row.item.code === 'daemon_restarted') || (row.item.kind === 'message' && row.item.role === 'user' && !row.item.parentToolCallId)))
   const lastCut = lastWord?.kind === 'item' && lastWord.item.kind === 'error' ? lastWord.item.id : null
@@ -202,6 +210,9 @@ export function ChatThread({
         const item = row.item
         switch (item.kind) {
           case 'message':
+            // Until the first words, the moving activity line (and any token count) says it all.
+            // Subagent threads without that line still need their own pulsing label.
+            if (live && activityShown && item.thinkingPending && !hasThinking(item) && !hasVisibleContent(item, false)) return null
             // data-seq applies to both roles because search may target agent replies. Turn anchors
             // apply only to user messages delimiting navigation turns.
             return (
@@ -226,6 +237,7 @@ export function ChatThread({
                 <MessageTurnContext.Provider value={turnOf(item.role === 'user' ? null : current)}>
                   <MessageBubble
                     message={item}
+                    thinkingNow={thinking === item.id}
                     onFork={item.role === 'user' && !isOutgoing(item) ? onFork : undefined}
                     reveal={revealTools}
                     actions={answers.last === item.id ? 'full' : !answers.earlier.has(item.id) ? 'none' : phone ? 'more' : 'full'}

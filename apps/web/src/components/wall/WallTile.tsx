@@ -236,7 +236,8 @@ export const WallTile = memo(function WallTile({ conversation, facts, project, t
             <div className="wall-tile-thread-body">
               {stream.loading && items.length === 0 ? <p className="wall-tile-note">{t('wall.tile.loading')}</p> : null}
               {stream.error ? <p className="wall-tile-note sg-notice sg-notice-critical sg-notice-message">{stream.error}</p> : null}
-              <ChatThread {...thread} rows={rows} turn={turn} turnRunning={phone ? undefined : turnRunning} onShowChanges={opened ? noop : undefined} />
+              <ChatThread {...thread} rows={rows} turn={turn} turnRunning={phone && !turnRunning ? undefined : turnRunning}
+                turnStartedAt={stream.state.turnStartedAt} activityShown={!!activity} onShowChanges={opened ? noop : undefined} />
             </div>
           </div>
           {request ? <div className="wall-tile-request"><ChatThread {...thread} rows={request} /></div> : null}

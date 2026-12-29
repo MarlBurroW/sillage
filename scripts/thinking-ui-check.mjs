@@ -1,5 +1,5 @@
 // Reasoning must read differently from tool calls in every tool style. Live unfolds it while
-// written and folds it once the answer starts; Folded keeps one line with its duration until
+// written and folds it at the first answer or call; Folded keeps one line with its duration until
 // clicked; Hidden leaves no trace. Screenshots go to THINKING_UI_OUTPUT.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -43,6 +43,8 @@ async function mount(page, toolStyle, display) {
     const routerSource = await (await fetch('/src/routes/SettingsPage.tsx')).text()
     const { MemoryRouter } = await import(routerSource.match(/from ["']([^"']*react-router-dom[^"']+)["']/)[1])
     const { ChatThread } = await import('/src/components/chat/ChatThread.tsx')
+    const { TurnActivity } = await import('/src/components/chat/TurnActivity.tsx')
+    const { applyEvent, emptyChatState, describeActivity } = await import('/src/lib/chat-fold.ts')
     const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
     const { buildRows } = await import('/src/lib/tool-rows.ts')
     const styles = await import('/src/lib/tool-style.ts')
@@ -74,13 +76,38 @@ async function mount(page, toolStyle, display) {
       liveShort: [message('m4', [], { streamingThinking: 'Je vérifie le découpage.' })],
       answering: [message('m3', [], { streamingThinking: long, streamingText: 'Voici le résultat.' })],
     }
+    // Replay the public stream. Claude can send empty deltas with an estimate long before
+    // the first words, and finish the whole summary in a single paint.
+    const stream = emptyChatState()
+    const part = { messageId: 'claude', parentToolCallId: null }
+    const fragment = (text) => ({ ...part, type: 'thinking.delta', text })
+    const summary = (text) => ({ ...part, type: 'message.completed', role: 'assistant', blocks: [{ type: 'thinking', text }] })
+    const count = (estimatedTokens) => ({ type: 'thinking.progress', estimatedTokens })
+    const words = 'Les deux dates sont en janvier.'
+    window.steps = {
+      wait: [{ type: 'turn.started' }, fragment(''), count(200)],
+      space: [fragment(' '), count(350)],
+      first: [fragment('Les deux dates')],
+      more: [fragment(' sont en janvier.'), count(500)],
+      settled: [summary(words)],
+      tool: [{ type: 'tool.started', toolCallId: 'read', name: 'Read', input: { file_path: 'calendar.ts' }, parentToolCallId: null }],
+      burst: [fragment(words), summary(words)].map((event) => ({ ...event, messageId: 'burst' })),
+      answer: [{ ...part, type: 'message.delta', messageId: 'burst', text: 'Voici la date.' }],
+      together: [fragment(long), summary(long), { ...part, type: 'message.delta', text: 'Terminé.' }]
+        .map((event) => ({ ...event, messageId: 'together' })),
+    }
     function Screen() {
       const [items, setItems] = React.useState(window.cases.done)
       const [reveal, setReveal] = React.useState(false)
       window.setItems = setItems
       window.setReveal = setReveal
+      window.step = (name) => {
+        for (const event of window.steps[name]) applyEvent(stream, stream.lastSeq + 1, (stream.lastSeq + 1) * 1000, event)
+        setItems(stream.items)
+      }
       return React.createElement('main', { className: 'mx-auto max-w-3xl p-4' },
-        React.createElement(ChatThread, { rows: buildRows(items, null, false, display !== 'hidden'), conversationId: 'fixture', mayCollapseTools: false, revealTools: reveal }))
+        React.createElement(ChatThread, { rows: buildRows(items, null, true, display !== 'hidden'), turnRunning: true, activityShown: stream.turnRunning, conversationId: 'fixture', mayCollapseTools: false, revealTools: reveal }),
+        stream.turnRunning && React.createElement(TurnActivity, { label: describeActivity(stream) }))
     }
     createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null, React.createElement(Screen)))))
   }, [toolStyle, display])
@@ -105,6 +132,45 @@ try {
     const row = width >= 700
       ? { heading: '.step-line', preview: '.step-detail', duration: '.step-time', pending: '.sg-thinking-live' }
       : { heading: '.sg-thinking-heading', preview: '.sg-thinking-preview', duration: '.sg-thinking-duration', pending: '.sg-thinking-pending' }
+    {
+      const { context, page } = await open(width, 'sober', 'live')
+      const step = (name) => page.evaluate((name) => window.step(name), name)
+      const block = page.locator('.sg-thinking').last()
+      const body = block.locator('.sg-thinking-body')
+      await step('wait')
+      await page.locator('[data-turn-activity]', { hasText: '200 tokens' }).waitFor()
+      await step('space')
+      await page.locator('[data-turn-activity]', { hasText: '350 tokens' }).waitFor()
+      assert.equal(await block.count(), 0, 'No duplicate line or blank block above the live token count')
+      await step('first')
+      await body.getByText('Les deux dates', { exact: true }).waitFor()
+      await step('more')
+      await page.locator('[data-turn-activity]', { hasText: '500 tokens' }).waitFor()
+      assert.equal(await body.innerText(), 'Les deux dates sont en janvier.')
+      await step('settled')
+      await block.locator(row.duration).waitFor()
+      assert.equal(await body.count(), 1, 'Closing a summary is not the first tool or answer')
+      await step('tool')
+      await page.locator('[data-turn-activity]', { hasText: 'Read' }).waitFor()
+      assert.equal(await body.count(), 0, 'The first tool immediately folds the summary')
+      assert.equal(await block.locator(row.preview).innerText(), 'Les deux dates sont en janvier.')
+      await step('burst')
+      await page.locator('.sg-thinking').nth(1).waitFor()
+      assert.equal(await body.count(), 1, 'A complete summary in one paint is visible until the answer')
+      await step('answer')
+      await page.locator('.sg-bubble', { hasText: 'Voici la date.' }).waitFor()
+      assert.equal(await body.count(), 0, 'No delay after the first answer fragment')
+      await block.locator(row.heading).click()
+      assert.equal(await body.innerText(), 'Les deux dates sont en janvier.')
+      await step('together')
+      await page.locator('.sg-bubble', { hasText: 'Terminé.' }).waitFor()
+      assert.equal(await body.count(), 0, 'No flash when the whole summary and reply arrive together')
+      assert.match(await block.locator(row.preview).innerText(), /Étape 1 /)
+      await block.locator(row.heading).click()
+      assert.match(await body.innerText(), /Étape 14/)
+      assert.equal(await body.evaluate((node) => node.scrollHeight > node.clientHeight), false, 'A click opens the entire summary')
+      await context.close()
+    }
     for (const style of ['console', 'inline', 'cards']) {
       const { context, page } = await open(width, style, 'live')
       const thinking = page.locator('.sg-thinking')
@@ -149,6 +215,11 @@ try {
         await page.evaluate(() => window.setItems(window.cases.starting))
         await page.locator(row.pending).waitFor()
         assert.equal(await page.locator('.sg-thinking-body, .sg-thinking svg').count(), 0, 'Started reasoning shows its pulsing line, nothing to unfold')
+        const pulsing = () => live.evaluate((node) => node.getAnimations({ subtree: true }).some((a) => a.animationName === 'sg-thinking-pulse'))
+        assert.ok(await pulsing(), 'Without an activity line, pending thinking pulses on both layouts')
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        assert.equal(await pulsing(), false)
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
         await page.screenshot({ path: `${output}/starting-${width}.png`, fullPage: true })
         await page.evaluate(() => window.setItems(window.cases.liveShort))
         await page.locator('.sg-thinking-live .sg-thinking-body').waitFor()

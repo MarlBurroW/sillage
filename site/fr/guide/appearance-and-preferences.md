@@ -56,7 +56,7 @@ Choisis la **Police de l'interface** (menus, boutons et messages) et la **Police
 ### Agent : outils et réflexion
 
 - **Outils dans les conversations** choisit comment les outils apparaissent : **Lignes discrètes** (par défaut), **Chronologie**, **Par intention**, **Aperçus utiles**, **Console compacte**, **Classique** ou **Sobre**. Les séquences terminées se replient quand l’agent reprend la parole, sans interrompre ta lecture. Voir [tool-activity](tool-activity.md).
-- **Réflexion** choisit comment la réflexion de l’agent apparaît : **Repliée** garde une ligne par pensée avec sa durée, sur laquelle tu cliques pour lire ; **En direct** l’ouvre pendant que l’agent l’écrit et la replie quand la réponse commence ; **Masquée** la retire du fil. Seul l’affichage change : la réflexion passée revient quand tu rebascules.
+- Sous **Réflexion**, **Repliée** garde une ligne par réflexion avec sa durée. **En direct** fait défiler le texte à mesure qu’il arrive, puis garde les premiers mots dès que l’agent répond, lance un outil ou termine son tour. Clique sur une ligne pour tout lire. **Masquée** retire les réflexions du fil. Elles reviennent si tu changes d’avis.
 
 Si tu as dit à la discussion de bienvenue que tu n’es pas technique, tu pars de **Sobre** et **Masquée** tant que tu n’as pas choisi ; un choix fait ici reste, même s’il correspond au réglage par défaut.
 
