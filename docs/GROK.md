@@ -180,7 +180,9 @@ stores in the home's `auth.json`. Sign-out runs `grok logout`, then removes that
 
 The gauge comes from the `_x.ai/billing` extension (`creditUsagePercent`,
 `currentPeriod`, `onDemandCap`/`onDemandUsed`, `prepaidBalance`, `subscription_tier`),
-read in a disposable process for both the CLI sign-in and every account.
+read in a disposable process for both the CLI sign-in and every account. At the start of a
+period xAI can omit `creditUsagePercent` (seen on 29 Dec 2026): with a `currentPeriod`, its
+absence reads as 0 %, as in Grok's own TUI.
 
 ## Out of scope
 

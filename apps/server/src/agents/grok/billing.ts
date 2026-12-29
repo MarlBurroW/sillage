@@ -35,14 +35,16 @@ export function toGrokUsage(response: unknown): GrokUsage {
   const plan = typeof body.subscription_tier === 'string' ? body.subscription_tier : null
 
   const windows: UsageWindow[] = []
-  if (typeof config.creditUsagePercent === 'number') {
-    const period = fields(config.currentPeriod)
+  const period = fields(config.currentPeriod)
+  // xAI can leave the percentage out at the start of a period; Grok's own TUI reads that as 0 %.
+  const percent = typeof config.creditUsagePercent === 'number' ? config.creditUsagePercent : typeof period.end === 'string' ? 0 : null
+  if (percent !== null) {
     const end = typeof period.end === 'string' ? period.end : config.billingPeriodEnd
     const resetsAt = typeof end === 'string' ? Date.parse(end) : NaN
     windows.push({
       id: 'credits',
       label: `Crédits · ${periodLabel(period.type)}`,
-      utilization: Math.min(1, Math.max(0, config.creditUsagePercent / 100)),
+      utilization: Math.min(1, Math.max(0, percent / 100)),
       resetsAt: Number.isFinite(resetsAt) ? resetsAt : null,
     })
   }

@@ -7,6 +7,7 @@ import { DEFAULT_GROK_CONFIG, isPermissiveConfig, parseAgentConfig } from '@sill
 import type { Config } from '../src/config.js'
 import type { EventLog } from '../src/events/event-log.js'
 import { GrokAdapter } from '../src/agents/grok/adapter.js'
+import { toGrokUsage } from '../src/agents/grok/billing.js'
 import { describeEdit, describeTool } from '../src/agents/grok/tools.js'
 import { ForkError } from '../src/agents/registry.js'
 
@@ -103,4 +104,19 @@ test('configuration : défauts relus, modes permissifs', () => {
   assert.equal(isPermissiveConfig({ ...DEFAULT_GROK_CONFIG, permissionMode: 'plan' }), false)
   assert.equal(isPermissiveConfig({ ...DEFAULT_GROK_CONFIG, permissionMode: 'auto' }), true)
   assert.equal(isPermissiveConfig({ ...DEFAULT_GROK_CONFIG, permissionMode: 'bypassPermissions' }), true)
+})
+
+test('billing: a period with no percentage yet reads as 0 %, a response without a period as no limit', () => {
+  // As the host account got it on 29 Dec 2026, a few hours into a new week (Grok 1.0.116 and 1.0.122).
+  const end = '2027-01-04T22:23:39.867362+00:00'
+  const usage = toGrokUsage({
+    config: {
+      currentPeriod: { type: 'USAGE_PERIOD_TYPE_WEEKLY', start: '2026-12-28T22:23:39.867362+00:00', end },
+      onDemandCap: { val: 0 }, onDemandUsed: { val: 0 }, prepaidBalance: { val: 0 }, billingPeriodEnd: end,
+    },
+    subscription_tier: 'X Premium',
+  })
+  assert.equal(usage.limitsAvailable, true)
+  assert.deepEqual(usage.windows.map((window) => [window.id, window.utilization, window.resetsAt]), [['credits', 0, Date.parse(end)]])
+  assert.equal(toGrokUsage({ config: { onDemandCap: { val: 0 } } }).limitsAvailable, false)
 })
