@@ -138,6 +138,9 @@ test('a conversation whose agent is off or gone says so, and asks nothing of it'
   // Nothing is known yet: neither a refusal, nor a question that could only be refused.
   assert.deepEqual(of('acp-goose'), { refusal: null, usable: false })
   const list: AgentAvailabilityListDto = { agents: [gooseIn('sign_in_required')], retired: [{ agent: 'acp-kimi', label: 'Kimi', vendor: null, mark: null }] }
+  // A list restored from the device can still offer an agent that was switched off before reloading.
+  client.setQueryData(queryKeys.agents.availability(), list, { updatedAt: 0 })
+  assert.deepEqual(of('acp-goose'), { refusal: null, usable: false })
   client.setQueryData(queryKeys.agents.availability(), list)
   rememberAgents(list)
   assert.deepEqual(of('acp-goose'), { refusal: null, usable: true })

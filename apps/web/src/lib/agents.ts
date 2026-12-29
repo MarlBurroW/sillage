@@ -304,9 +304,10 @@ export function checkWarning(entry: AgentAvailabilityDto | undefined): string | 
  * removed while they stay, and would only refuse; a built-in CLI answers for itself.
  */
 export function useConversationAgent(agent: AgentKind | undefined): { refusal: string | null; usable: boolean } {
-  const { data } = useAgentAvailability()
+  const { data, dataUpdatedAt } = useAgentAvailability()
   if (!agent || !isAcpAgent(agent)) return { refusal: null, usable: agent !== undefined }
-  return { refusal: startRefusal(data, agent), usable: availabilityOf(data?.agents, agent)?.installed === true }
+  // The list revived by local-store has timestamp zero. It can name an agent disabled since the last visit.
+  return { refusal: startRefusal(data, agent), usable: dataUpdatedAt > 0 && availabilityOf(data?.agents, agent)?.installed === true }
 }
 
 const modelsPath = (agent: AgentKind, account: string | null, refresh: boolean) => {

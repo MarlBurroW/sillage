@@ -157,7 +157,7 @@ The image does not contain `uv`, which a few agents of the registry need. The re
 All of this is on the agent's page.
 
 - **Update.** {{ui:cliUpdates.available}} appears for an agent of the registry. Sillage installs the new version beside the current one, checks it, then switches. {{ui:acp.version.previous.action}} returns to the former one.
-- **Turn off.** {{ui:acp.offer.title}} withdraws the agent from everyone. Its conversations stay readable.
+- **Turn off.** {{ui:acp.offer.title}} withdraws the agent from everyone. Its conversations stay readable. Opening the defaults page no longer asks it for its models.
 - **Remove.** {{ui:acp.remove.title}} deletes its installation or its command, and the secrets made for it. Its conversations stay readable and can go on [with another agent](switch-agents.md). Its files in the home folder stay, its sign-in included.
 - **Bring it back.** A removed agent is in the {{ui:acp.list.removed}} tab of {{ui:acp.settings.title}}, with {{ui:acp.list.restore}}. Its conversations, API tokens and scheduled tasks work again.
 

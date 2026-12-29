@@ -174,7 +174,8 @@ async function life(stack, tour) {
 const config = disabledAgents('claude', 'codex', 'opencode', 'grok', 'copilot', 'antigravity')
 let left = []
 let desktop
-const stack = await startStack({ config, env: { FIXTURE_SERVER_TOKEN: 'server-value' } })
+// Visiting every agent page repeatedly on a phone otherwise pins several GB of Vite modules.
+const stack = await startStack({ web: 'build', config, env: { FIXTURE_SERVER_TOKEN: 'server-value' } })
 try {
   const sent = async (method, path, data, request = stack.context.request) => {
     const response = await request[method](path, { data })
@@ -476,6 +477,8 @@ try {
     await held.waitFor()
     assert.equal(await remove.isDisabled(), true)
     await shot('remove-held')
+    // The server can already be running the turn while the draft is still at /discussions/new.
+    await talk.waitForURL(/\/discussions\/[0-9a-f-]{36}$/)
     await sent('post', `/api${new URL(talk.url()).pathname.replace('discussions', 'conversations')}/interrupt`, undefined, request)
     await page.waitForFunction((name) => ![...document.querySelectorAll('[role=dialog] button')].find((node) => node.textContent === name).matches(':disabled, [aria-disabled=true]'), t('acp.remove.action'))
     assert.deepEqual([await held.count(), await asked().getByRole('alert').count()], [0, 0], 'nothing holds it any more')

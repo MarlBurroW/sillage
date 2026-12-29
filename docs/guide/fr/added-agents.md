@@ -1,5 +1,5 @@
 ---
-source: f9b5d1989011
+source: 2a36eb8a13a2
 title: Ajouter d’autres agents
 nav: Autres agents
 summary: Ajoute un agent de code en plus des six CLI intégrés, depuis une liste publique ou par sa commande, donne-lui une clé ou connecte-le, et sache ce qu’il ne fait pas.
@@ -158,7 +158,7 @@ L’image ne contient pas `uv`, dont quelques agents du registre ont besoin. Le 
 Tout cela se fait sur la page de l’agent.
 
 - **Mettre à jour.** {{ui:cliUpdates.available}} apparaît pour un agent du registre. Sillage installe la nouvelle version à côté de l’actuelle, la vérifie, puis passe à elle. {{ui:acp.version.previous.action}} ramène l’ancienne.
-- **Désactiver.** {{ui:acp.offer.title}} retire l’agent à tout le monde. Ses conversations restent lisibles.
+- **Désactiver.** {{ui:acp.offer.title}} retire l’agent à tout le monde. Ses conversations restent lisibles. Ouvrir ses réglages par défaut ne lui demande plus sa liste de modèles.
 - **Retirer.** {{ui:acp.remove.title}} supprime son installation ou sa commande, et les secrets créés pour lui. Ses conversations restent lisibles et peuvent continuer [avec un autre agent](switch-agents.md). Ses fichiers du dossier personnel restent, sa connexion comprise.
 - **Le faire revenir.** Un agent retiré est dans l’onglet {{ui:acp.list.removed}} de {{ui:acp.settings.title}}, avec {{ui:acp.list.restore}}. Ses conversations, ses jetons d’API et ses tâches planifiées marchent à nouveau.
 
