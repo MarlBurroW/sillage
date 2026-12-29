@@ -1,55 +1,18 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright'
+import { disabledAgents, startStack } from './checks/harness.mjs'
 
 // The nine cards a session shows when it needs the user, side by side: each real card in a real
 // conversation of a disposable server, pending and answered, on a wide screen and on a phone. They
 // share one frame (RequestCard), and this measures that they still look like one family: same box,
 // same header, content on the same edge, main answer first, way out last, rim only while the viewer's
 // answer is expected. No CLI enabled: requests are journal entries.
-const root = fileURLToPath(new URL('../', import.meta.url))
-const serverDir = join(root, 'apps/server')
-const webDir = join(root, 'apps/web')
-const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
+const Database = createRequire(join(import.meta.dirname, '../apps/server/package.json'))('better-sqlite3')
 const shots = process.env.SILLAGE_UI_SHOTS || '/var/tmp/sillage-request-cards-shots'
-const data = await mkdtemp(join(tmpdir(), 'sillage-request-cards-'))
-const processes = []
-let browser
-
-async function freePort() {
-  const socket = createServer().listen(0, '127.0.0.1')
-  await once(socket, 'listening')
-  const port = socket.address().port
-  await new Promise((resolve) => socket.close(resolve))
-  return port
-}
-
-function run(args, cwd, env) {
-  const child = spawn(process.execPath, args, { cwd, env, stdio: 'pipe' })
-  processes.push(child)
-  child.diagnostics = ''
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.on('data', (chunk) => { child.diagnostics = (child.diagnostics + chunk).slice(-6000) })
-  }
-  return child
-}
-
-async function ready(url, child) {
-  for (let i = 0; i < 150; i++) {
-    if (child.exitCode !== null) throw new Error(child.diagnostics)
-    if (await fetch(url).then((response) => response.ok).catch(() => false)) return
-    await delay(100)
-  }
-  throw new Error(`Server did not start: ${child.diagnostics}`)
-}
 
 const skill = '---\nname: pdf\ndescription: Read, fill and merge PDF files.\n---\n\n# PDF\n\nUse `scripts/fill.py` to fill a form, then check the result with `scripts/check.py`.\nNever overwrite the original file.'
 
@@ -230,33 +193,22 @@ async function past(card, { card: { key, exit, told }, state }, name, shot) {
 }
 const page = (locator) => locator.page()
 
+// Hundreds of phone navigations over Vite can exhaust Chromium's temporary storage.
+const stack = await startStack({ web: 'build', config: disabledAgents('claude', 'codex', 'opencode', 'grok', 'copilot', 'antigravity') })
 try {
   await mkdir(shots, { recursive: true })
-  const apiPort = await freePort()
-  const webPort = await freePort()
-  const config = join(data, 'config.toml')
-  await writeFile(config, ['claude', 'codex', 'opencode', 'grok'].map((agent) => `[agents.${agent}]\nenabled = false\n`).join(''))
-  // A scratch server must never pass for the installed one.
-  const { SILLAGE_INSTALL_DIR: _install, SILLAGE_UPDATE_CHANNEL: _channel, ...inherited } = process.env
-  const env = { ...inherited, NODE_ENV: 'development', SILLAGE_PORT: String(apiPort), SILLAGE_HOST: '127.0.0.1', SILLAGE_CONFIG: config, SILLAGE_DATA_DIR: join(data, 'data'), SILLAGE_WEB_ROOT: join(data, 'web') }
-  const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
-  const vite = run([join(webDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], webDir, env)
-  const base = `http://127.0.0.1:${webPort}`
-  await Promise.all([ready(`http://127.0.0.1:${apiPort}/api/health`, server), ready(base, vite)])
-  const seed = run(['--import', 'tsx', 'src/cli/demo-seed.ts'], serverDir, env)
-  assert.equal((await once(seed, 'exit'))[0], 0, seed.diagnostics)
-
+  const { base, data } = stack
   const dbPath = join(data, 'data', 'sillage.db')
   const db = new Database(dbPath)
   const project = db.prepare("SELECT id, owner_id AS owner FROM projects WHERE name = 'Nimbus'").get()
-  const setup = run(['--import', 'tsx', '--input-type=module', '-e', [
+  const setup = stack.run('request fixtures', ['--import', 'tsx', '--input-type=module', '-e', [
     "import { openDatabase, conversations } from '@sillage/db'",
     "import { DEFAULT_CLAUDE_CONFIG } from '@sillage/protocol'",
     'const [dbPath, raw] = process.argv.slice(1); const f = JSON.parse(raw)',
     'const { db, sqlite } = openDatabase(dbPath)',
     "for (const c of f.items) db.insert(conversations).values({ id: c.id, title: c.title, projectId: f.project, userId: f.owner, agent: 'claude', config: JSON.stringify(DEFAULT_CLAUDE_CONFIG), status: 'idle', createdAt: Date.now(), updatedAt: Date.now() - 86400000 }).run()",
     'sqlite.close()',
-  ].join('\n'), dbPath, JSON.stringify({ project: project.id, owner: project.owner, items: fixtures.map((f) => ({ id: f.id, title: `Carte ${f.card.key} ${f.state}` })) })], serverDir, env)
+  ].join('\n'), dbPath, JSON.stringify({ project: project.id, owner: project.owner, items: fixtures.map((f) => ({ id: f.id, title: `Carte ${f.card.key} ${f.state}` })) })])
   assert.equal((await once(setup, 'exit'))[0], 0, setup.diagnostics)
   const write = db.prepare('INSERT INTO events (conversation_id, seq, ts, type, payload) VALUES (?, ?, ?, ?, ?)')
   for (const fixture of fixtures) {
@@ -264,12 +216,11 @@ try {
     db.prepare('UPDATE conversations SET last_seq = ? WHERE id = ?').run(fixture.events.length, fixture.id)
   }
 
-  browser = await chromium.launch()
   const errors = []
   const open = async ({ theme = 'dark', locale = 'fr', username = 'alex', password = 'sillage-demo', ...options }) => {
-    const context = await browser.newContext({ locale: locale === 'fr' ? 'fr-FR' : 'en-GB', serviceWorkers: 'block', deviceScaleFactor: 2, ...options })
-    await context.addInitScript(([theme, locale]) => { localStorage.setItem('sillage.locale', locale); localStorage.setItem('sillage.theme', theme) }, [theme, locale])
-    assert.ok((await context.request.post(`${base}/api/auth/login`, { data: { username, password } })).ok())
+    const context = await stack.newContext({ locale, signIn: false, deviceScaleFactor: 2, ...options })
+    await context.addInitScript((theme) => localStorage.setItem('sillage.theme', theme), theme)
+    await stack.signIn(context, { username, password })
     // On a clean commit the build carries its release's version, and the post-update window would cover the cards.
     assert.ok((await context.request.patch(`${base}/api/me/settings`, { data: { whatsNew: { lastSeenVersion: null, showAfterUpdate: false } } })).ok())
     const page = await context.newPage()
@@ -632,8 +583,5 @@ try {
   db.close()
   console.log(`request cards UI check passed. Screenshots: ${shots}`)
 } finally {
-  await browser?.close()
-  for (const child of processes) child.kill()
-  await delay(300)
-  await rm(data, { recursive: true, force: true })
+  await stack.stop()
 }

@@ -240,12 +240,17 @@ try {
     await card(5).getByText('n’existe plus').waitFor()
 
     // Phone width on a wide thread only; enlarged on both.
-    await card(0).scrollIntoViewIfNeeded()
+    // The lazy frame was off screen. Its picker appears beside the width button when the
+    // frame is ready and can move that button between a pointer press and its release.
+    await open(0)
+    await button(0, 'Choisir un élément pour le message').waitFor()
     assert.equal(await button(0, 'Largeur téléphone').count(), phone ? 0 : 1)
     if (!phone) {
       await press(button(0, 'Largeur téléphone'))
+      await button(0, 'Pleine largeur').waitFor()
       assert.equal(await card(0).locator('iframe').evaluate((node) => node.offsetWidth), 390)
       await press(button(0, 'Pleine largeur'))
+      await button(0, 'Largeur téléphone').waitFor()
     }
     await press(button(0, 'Agrandir'))
     const enlarged = tab.locator('[data-mockup-enlarged]')
