@@ -40,9 +40,9 @@ const until = async (what, check, timeoutMs = 30_000) => {
   }
 }
 
-/** A phone whose link to the server the check controls: `up`, `refused`, or `silent` as a tailnet that is down. */
-async function openPhone(options = {}) {
-  const context = await stack.newContext({ ...phone, ...options })
+/** A device whose link to the server the check controls: `up`, `refused`, or `silent` as a tailnet that is down. */
+async function openClient(options = phone) {
+  const context = await stack.newContext(options)
   const page = await context.newPage()
   page.setDefaultTimeout(20_000)
   page.on('pageerror', (error) => errors.push(error.message))
@@ -100,7 +100,46 @@ try {
   const menuPath = `/p/${project.id}/c/${menu.id}`
   const paymentPath = `/p/${project.id}/c/${payment.id}`
 
-  const { page, link } = await openPhone()
+  // The desktop list knows a session has finished before it is opened again.
+  // Hold just its journal, never the list or the live status announcing the answer.
+  {
+    const { context, page, link } = await openClient({ viewport: { width: 1440, height: 940 } })
+    const thread = page.locator('[data-thread-scroller]')
+    const pick = (path) => page.locator(`a[href="${path}"]`).first().click()
+    const journal = new RegExp(`/api/conversations/${payment.id}/(?:thread|events)\\?`)
+    const ask = (text) => api('POST', `/api/conversations/${payment.id}/messages`, { clientMessageId: randomUUID(), text })
+    await page.goto(paymentPath)
+    await thread.getByText(/Still here/).last().waitFor()
+    await pick(menuPath)
+    await thread.getByText('Range le menu').waitFor()
+    link.requests.length = 0
+    const finish = link.holding(journal)
+    await ask('Reprends le paiement')
+    await until('the list fetching the missed answer', () => link.requests.some((url) => url.endsWith(`/${payment.id}/thread`)))
+    const row = (await api('GET', '/api/conversations')).find((entry) => entry.id === payment.id)
+    assert.ok(row.lastReadSeq < row.lastNotableSeq, 'Preparing the return must not mark the answer read')
+    await pick(paymentPath)
+    await page.locator('.sg-thread-loading').waitFor()
+    assert.equal(await thread.getByText('Teste le paiement').count(), 0, 'No stale answer during the catch-up')
+    assert.equal(link.requests.filter((url) => url.endsWith(`/${payment.id}/events`)).length, 0, 'Reuse the pending update')
+    finish()
+    await thread.getByText('Reprends le paiement').waitFor()
+
+    await pick(menuPath)
+    await thread.getByText('Range le menu').waitFor()
+    const refreshed = page.waitForResponse(async (response) =>
+      journal.test(response.url()) && response.ok() && !(await response.json()).building)
+    await ask('Vérifie le dernier reçu')
+    await refreshed
+    const resume = link.holding(journal)
+    await pick(paymentPath)
+    await thread.getByText('Vérifie le dernier reçu').waitFor()
+    assert.equal(await thread.getByText(/Still here/).count(), 3, 'The latest answer is visible before a new request can finish')
+    resume()
+    await context.close()
+  }
+
+  const { page, link } = await openClient()
   await page.addInitScript(() => {
     window.__icon = []
     navigator.setAppBadge = async (count) => { window.__icon.push(count) }

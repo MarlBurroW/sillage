@@ -1,5 +1,5 @@
 ---
-source: da7714213449
+source: b0b5885c6f3b
 title: Travailler dans une conversation
 nav: Conversations
 summary: Démarre une conversation avec un agent, infléchis son travail ou pose-lui une question en aparté en cours de route, réponds à ses demandes, puis garde, renomme, archive ou supprime la conversation.
@@ -12,6 +12,8 @@ related: [composer-and-status-line, tool-activity, switch-agents, find-your-work
 ---
 
 Une conversation est une session d'un agent : Claude Code, Codex, OpenCode, Grok Build, Google Antigravity ou GitHub Copilot CLI. Sillage lance le CLI de l'agent avec ton compte et tes outils, et garde tout le fil dans un journal sur l'hôte. Tu peux fermer le navigateur, revenir plus tard ou ouvrir le fil depuis un autre appareil : les réponses et l'activité des outils sont toujours là. Le travail continue tant que l'hôte est allumé et que Sillage tourne.
+
+Si une session que tu viens de lire termine son travail pendant que tu es ailleurs dans Sillage, la liste récupère les nouvelles réponses sans les marquer comme lues. Si tu l’ouvres pendant la mise à jour, le fil attend les nouveaux messages. Une session inchangée s’ouvre à partir de la copie gardée sur ton appareil. Cette copie reste aussi accessible hors ligne.
 
 ![Un agent qui demande une autorisation dans une conversation](screenshot:permission)
 

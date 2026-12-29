@@ -111,7 +111,7 @@ interface WallTileProps {
 export const WallTile = memo(function WallTile({ conversation, facts, project, tree, decision, run, index, span, opened, away, pinned, onOpen, onPin, onDismiss }: WallTileProps) {
   const t = useTranslate()
   const phone = usePhoneLayout()
-  const stream = useChatStream(conversation.id, conversation.status)
+  const stream = useChatStream(conversation.id, conversation.status, conversation.lastNotableSeq)
 
   const { items, turnRunning, checkpoints, tasks } = stream.state
   const thinkingShown = useThinkingShown()

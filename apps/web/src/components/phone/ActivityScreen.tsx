@@ -204,7 +204,7 @@ function WaitingCard({ icon, title, detail, to, onOpen, children, ...data }: {
 
 function WaitingSession({ conversation, project, tree }: { conversation: ConversationDto; project: ProjectDto | null; tree: WorktreeStatusDto | null }) {
   const t = useTranslate()
-  const { state, loading } = useChatStream(conversation.id, conversation.status)
+  const { state, loading } = useChatStream(conversation.id, conversation.status, conversation.lastNotableSeq)
   const { metrics } = useSessionState(conversation)
   const doing = useSessionDoing(conversation)
   // The one asked first: a session may wait for several answers, and takes them in turn.

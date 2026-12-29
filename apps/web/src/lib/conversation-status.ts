@@ -4,6 +4,7 @@ import type { ConversationDto, ConversationMetrics, ConversationStatus, SessionD
 import { wsClient, type StatusWatcher } from './ws-client'
 import { listFamilies } from './list-kinds'
 import { queryKeys } from './query-keys'
+import { prepareThreadReturn } from './thread-return'
 
 /**
  * Socket-pushed statuses outside the REST cache. The conversation list is a snapshot taken at load
@@ -243,6 +244,7 @@ export function statusFeed(queryClient: QueryClient): StatusWatcher & { dispose:
       backgrounds.set(conversationId, background)
       loops.set(conversationId, loopCount)
       seqs.set(conversationId, lastNotableSeq)
+      if (status !== 'running' && lastNotableSeq) prepareThreadReturn(queryClient, conversationId, lastNotableSeq)
       // Only when content changed: storing the object on every push would rerender detailed rows
       // even for identical readings.
       if (metricsChanged) metrics.set(conversationId, pushed)

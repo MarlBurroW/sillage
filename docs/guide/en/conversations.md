@@ -12,6 +12,8 @@ related: [composer-and-status-line, tool-activity, switch-agents, find-your-work
 
 A conversation is one session of one agent: Claude Code, Codex, OpenCode, Grok Build, Google Antigravity or GitHub Copilot CLI. Sillage runs the agent's own CLI with your account and tools, and keeps the whole thread in a journal on the host. You can close the browser, come back later or open the thread from another device: the replies and the tool activity are still there. The work continues as long as the host is awake and Sillage is running.
 
+When a session you recently read finishes while you are elsewhere in Sillage, the list fetches the new replies without marking them read. If you open it during the update, the thread waits for the new messages. An unchanged session opens from the copy on this device. That copy also stays available offline.
+
 ![An agent asking for a permission in a conversation](screenshot:permission)
 
 ## Start a conversation

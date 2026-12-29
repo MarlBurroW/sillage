@@ -4,6 +4,11 @@ import { QueryClient, type QueryKey } from '@tanstack/react-query'
 import type { ConversationDto, ConversationMetrics, ConversationStatus } from '@sillage/protocol'
 import type { StatusUpdate } from '../src/lib/ws-client'
 import { queryKeys } from '../src/lib/query-keys'
+import { api } from '../src/lib/api'
+import { applyEvent, emptyChatState, serializeChatState } from '@sillage/protocol/chat-state'
+import { keepThread, threadSnapshotKey, type ThreadSnapshot } from '../src/lib/cache-budget'
+import { isThreadBehind, followers, pendingThreadUpdate } from '../src/lib/thread-return'
+import { forgetAccount, openAccount } from '../src/lib/persisted-map'
 import { installSockets } from './helpers/fake-socket'
 import { installTab } from './helpers/tab'
 
@@ -25,7 +30,7 @@ async function openFeed(listed?: string[]) {
   }) as QueryClient['invalidateQueries']
   let announced = 0
   live.subscribeStatus(() => { announced += 1 })
-  return { live, feed: live.statusFeed(queryClient), reread, announced: () => announced }
+  return { live, feed: live.statusFeed(queryClient), queryClient, reread, announced: () => announced }
 }
 
 const METRICS: ConversationMetrics = {
@@ -34,6 +39,59 @@ const METRICS: ConversationMetrics = {
 }
 const push = (conversationId: string, status: ConversationStatus, change: Partial<StatusUpdate> = {}): StatusUpdate => ({
   conversationId, status, warm: true, background: 0, loops: 0, lastNotableSeq: 7, metrics: METRICS, ...change,
+})
+
+test('only an unchanged thread is safe to show before its journal answers', () => {
+  const state = applyEvent(emptyChatState(), 1, 1, {
+    type: 'message.completed', messageId: 'reply', role: 'assistant', parentToolCallId: null, blocks: [{ type: 'text', text: 'Ready.' }],
+  })
+  state.turnRunning = false
+  assert.equal(isThreadBehind(state, 5, 5, 'idle'), false, 'The examined cursor, not the last rendered event')
+  assert.equal(isThreadBehind(state, 5, 6, 'idle'), true, 'An answer arrived elsewhere')
+  assert.equal(isThreadBehind(state, 5, 5, 'running'), true, 'The work is still in progress')
+  assert.equal(isThreadBehind({ ...state, turnRunning: true }, 5, 5, 'interrupted'), true)
+  assert.equal(isThreadBehind(emptyChatState(), 0, 0, 'running'), false, 'A draft can show its first message immediately')
+})
+
+test('the list refreshes only a missed answer, once, and never restores a dropped copy', async (t) => {
+  const { feed, queryClient } = await openFeed(['seen', 'open', 'unread'])
+  openAccount('reader')
+  t.after(() => {
+    followers.delete('open')
+    queryClient.clear()
+    forgetAccount()
+    feed.dispose()
+  })
+  for (const id of ['seen', 'open']) keepThread(queryClient, id, { state: emptyChatState(), cursor: 5, before: 2, hasMore: true })
+  followers.set('open', new Set())
+  let cursor = 8
+  const get = t.mock.method(api, 'get', async () => ({
+    state: serializeChatState(emptyChatState()), cursor, before: 0, hasMore: false, reset: false,
+  }))
+  const key = threadSnapshotKey('seen')
+  const saved = () => queryClient.getQueryData<ThreadSnapshot>(key)!
+  feed.onStatus(push('unread', 'idle'))
+  feed.onStatus(push('open', 'idle'))
+  feed.onStatus(push('seen', 'idle', { lastNotableSeq: 5 }))
+  feed.onStatus(push('seen', 'running'))
+  assert.equal(get.mock.callCount(), 0)
+  feed.onStatus(push('seen', 'idle'))
+  const pending = pendingThreadUpdate(saved())
+  assert.ok(pending)
+  feed.onStatus(push('seen', 'idle', { background: 1 }))
+  assert.equal(get.mock.callCount(), 1)
+  assert.equal(get.mock.calls[0]!.arguments[0], '/api/conversations/seen/thread?before=0&after=5')
+  await pending
+  assert.equal(saved().cursor, 8)
+  assert.equal(saved().before, 2)
+  assert.equal(saved().hasMore, true)
+  cursor = 10
+  feed.onStatus(push('seen', 'idle', { lastNotableSeq: 9 }))
+  const late = pendingThreadUpdate(saved())
+  assert.ok(late)
+  queryClient.removeQueries({ queryKey: key })
+  assert.equal(await late, null)
+  assert.equal(saved(), undefined)
 })
 
 test('the first status of a thread the lists lack rereads them; a listed one does not', async () => {

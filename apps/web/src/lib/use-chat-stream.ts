@@ -11,7 +11,8 @@ import { fetchThreadPage, joinThreadPage } from './thread-pages'
 import { copyState, keepThread, threadSnapshotKey, type ThreadSnapshot } from './cache-budget'
 import { keptThread } from './local-store'
 import { currentAccount } from './persisted-map'
-import { liveSeq, useLiveStatus } from './conversation-status'
+import { liveSeq, liveStatus, useLiveSeq, useLiveStatus } from './conversation-status'
+import { isThreadBehind, followers, pendingThreadUpdate, type FollowedThread } from './thread-return'
 import { atNextBeat, leaveBeat } from './thread-beat'
 import { queryKeys } from './query-keys'
 
@@ -19,9 +20,6 @@ import { queryKeys } from './query-keys'
  * Threads followed live in this tab, by each view that shows them. Another view of one of them
  * starts from where it stands: a session opened from its card has nothing to fetch nor wait for.
  */
-type FollowedThread = Omit<ThreadSnapshot, 'bytes'>
-const followers = new Map<string, Set<() => FollowedThread | null>>()
-
 function followedThread(conversationId: string | undefined): FollowedThread | null {
   for (const read of followers.get(conversationId ?? '') ?? []) {
     const thread = read()
@@ -84,6 +82,7 @@ export interface ChatStream {
 export function useChatStream(
   conversationId: string | undefined,
   initialStatus: ConversationStatus,
+  lastNotableSeq = 0,
 ): ChatStream {
   const queryClient = useQueryClient()
   const [opening, setOpening] = useState(() => openingOf(queryClient, conversationId))
@@ -91,6 +90,7 @@ export function useChatStream(
   // A tile and the conversation opened over it must agree from the first frame. Its cached
   // detail can still say "running" after the status stream has announced an interruption.
   const status = useLiveStatus(conversationId ?? '') ?? initialStatus
+  const notable = Math.max(lastNotableSeq, useLiveSeq(conversationId ?? ''))
   const [warm, setWarm] = useState<boolean | null>(null)
   const [appliedConfig, setAppliedConfig] = useState<AgentConfig | null>(null)
   const [loading, setLoading] = useState(opening.thread === null)
@@ -186,6 +186,18 @@ export function useChatStream(
 
     /** Catches up from the cursor: event by event, or by changed rows after a long absence. */
     const catchUp = async () => {
+      const request = snapshot && cursor === snapshot.cursor && liveStatus(id) !== 'running' && pendingThreadUpdate(snapshot)
+      if (request) {
+        const updated = await request
+        if (signal.aborted) return
+        if (updated && updated.cursor >= liveSeq(id) && liveStatus(id) !== 'running') {
+          currentState = copyState(updated.state)
+          ;({ cursor, before, hasMore: more } = updated)
+          setHasMore(more)
+          setState(currentState)
+          return
+        }
+      }
       const listed = queryClient.getQueryData<ConversationDto[]>(queryKeys.conversations.visible())?.find((entry) => entry.id === id)
       if (Math.max(liveSeq(id), listed?.lastSeq ?? 0) - cursor > FAR_BEHIND) {
         try {
@@ -386,9 +398,13 @@ export function useChatStream(
     }
   }, [opening, queryClient])
 
+  // Don't place an obsolete last message, then scroll to a different one when the
+  // journal answers. Offline, the device copy is still the best available version.
+  const waiting = !confirmed && !loading && !error && connected
+    && isThreadBehind(state, opening.thread?.cursor ?? state.lastSeq, notable, status)
   // A turn the kept thread left running is believed only when the lists say so too.
   const believed = confirmed || status === 'running' || status === 'awaiting_input'
-  const shown = useMemo(() => believed || !state.turnRunning ? state : { ...state, turnRunning: false }, [believed, state])
+  const shown = useMemo(() => waiting ? emptyChatState() : believed || !state.turnRunning ? state : { ...state, turnRunning: false }, [waiting, believed, state])
 
   return {
     state: shown,
@@ -396,7 +412,7 @@ export function useChatStream(
     connected,
     warm,
     appliedConfig,
-    loading,
+    loading: loading || waiting,
     confirmed,
     instant: opening.thread !== null,
     error, hasMore, loadingOlder, loadOlder,

@@ -143,7 +143,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
       void queryClient.invalidateQueries({ queryKey })
     }
   }, [inForeground, conversation, fromList, location.pathname, location.search, location.hash, navigate, queryClient])
-  const stream = useWithOutbox(conversationId, useChatStream(conversationId, conversation?.status ?? 'idle'))
+  const notable = Math.max(listed?.lastNotableSeq ?? 0, conversation?.lastNotableSeq ?? 0)
+  const stream = useWithOutbox(conversationId, useChatStream(conversationId, conversation?.status ?? 'idle', notable))
   // ↑ in the composer: the user's own messages, sent or still queued. Rebuilt with each streamed
   // row, shared while equal: a new list would redraw the memoized composer at every beat.
   const history = useStructuralSharing(useMemo(() => messageHistory(stream.state.items, stream.state.queued), [stream.state.items, stream.state.queued]))
