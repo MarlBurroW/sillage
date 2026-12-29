@@ -106,8 +106,8 @@ export function useRenameConversation() {
 export function useMoveConversation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, project }: { id: string; project: string }) =>
-      api.post<{ projectId: string; projectName: string; pending: boolean }>(`/api/conversations/${id}/move`, { project }),
+    mutationFn: ({ id, project, allowShared }: { id: string; project: string; allowShared: boolean }) =>
+      api.post<{ projectId: string; projectName: string; pending: boolean }>(`/api/conversations/${id}/move`, { project, allowShared }),
     onSuccess: (_result, { id }) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
       void queryClient.invalidateQueries({ queryKey: queryKeys.conversation.detail(id) })

@@ -313,7 +313,7 @@ test('personal MCP resolves its account from the session, and creates, searches,
   const session = await create()
   const other = await create('other')
   const listing = await mcp(session.id, 'tools/list')
-  for (const name of ['create_project', 'continue_in_project', 'delete_project', 'find_files', 'write_memory', 'rename_session', 'list_projects']) assert.ok(listing.tools?.some(tool => tool.name === name), name)
+  for (const name of ['create_project', 'continue_in_project', 'move_session', 'delete_project', 'find_files', 'write_memory', 'rename_session', 'list_projects']) assert.ok(listing.tools?.some(tool => tool.name === name), name)
   assert.equal((await mcp(session.id, 'read_conversation', { id: other.id })).isError, true)
   assert.equal((await mcp(session.id, 'write_memory', { file: 'idea.md', content: 'Reusable preference' })).isError, undefined)
   assert.match((await mcp(session.id, 'read_memory', { file: 'idea.md' })).content[0]!.text, /Reusable preference/)

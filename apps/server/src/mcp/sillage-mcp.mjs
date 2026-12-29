@@ -1674,9 +1674,26 @@ const PROJECT_CREATE_PROPERTIES = {
 const PERSONAL_SCHEDULE_TOOLS = ['schedule_task', 'list_schedules', 'update_schedule', 'run_schedule', 'create_automation']
 const PERSONAL_SCHEDULE_NOTE = "Omit project for this account's personal automations: they belong to no project, only this account sees them, and each runs in its own directory, shared by its runs, with this account's default settings. Pass project only when the user targets one of their projects."
 
+const SHARED_CONSENT = { type: 'boolean', description: 'Set true only after the user explicitly agrees to share all messages and attachments with members of a shared project.' }
 const PERSONAL_TOOLS = [
-  { name: 'create_project', description: 'Create a Sillage project for this account, in a new folder or an existing directory. For continuing the current idea with selected context, use continue_in_project.', inputSchema: { type: 'object', properties: PROJECT_CREATE_PROPERTIES, required: ['name'] } },
-  { name: 'continue_in_project', description: 'Create a project and a linked session using an explicit brief and selected relative file paths from this discussion. The original discussion and personal memory stay private. Only selected files are copied, including large media, without overwriting existing files or moving the originals. When the user asks to continue ongoing work, pass prompt with the next action to start this linked session immediately. Otherwise its brief is visible and it waits for the user or message_session. Reuse the returned session ID; do not create a duplicate continuation.', inputSchema: { type: 'object', properties: { project: { type: 'object', properties: PROJECT_CREATE_PROPERTIES, required: ['name'] }, brief: { type: 'string', maxLength: 40000 }, prompt: { type: 'string', description: 'First action requested by the user, sent to the linked session after the brief and files are ready. Omit to prepare it without starting a turn.', maxLength: 40000 }, files: { type: 'array', items: { type: 'string' }, maxItems: 100 } }, required: ['project', 'brief'] } },
+  {
+    name: 'move_session',
+    description: 'Move this discussion itself into an existing project, preserving its ID, all messages and attachments. Use even if the project already has another session. Original files and personal memory stay in place. Finish this turn immediately after success. The move waits for background work, then the next turn uses the project workspace. For a new project use continue_in_project with mode move.',
+    inputSchema: { type: 'object', properties: { project: { type: 'string', description: 'Exact destination project name or ID from list_projects.' }, allowShared: SHARED_CONSENT }, required: ['project'], additionalProperties: false },
+  },
+  { name: 'create_project', description: 'Create a Sillage project for this account, in a new folder or an existing directory. To turn this discussion into a project use continue_in_project with mode move instead.', inputSchema: { type: 'object', properties: PROJECT_CREATE_PROPERTIES, required: ['name'] } },
+  {
+    name: 'continue_in_project',
+    description: 'Create a project for this discussion. Normally use mode move to keep this same session and its entire history. Finish your turn after success. Use mode brief only for a separate linked session that leaves the original discussion private. Both copy only selected files without overwriting. For an existing project use move_session.',
+    inputSchema: { type: 'object', properties: {
+      mode: { type: 'string', enum: ['move', 'brief'] },
+      project: { type: 'object', description: 'A name creates the usual project folder. Override parentDir and directory, or supply workspacePath for an existing folder.', properties: PROJECT_CREATE_PROPERTIES, required: ['name'] },
+      allowShared: SHARED_CONSENT,
+      brief: { type: 'string', description: 'Required only in brief mode. The only history sent to the separate session.', maxLength: 40000 },
+      prompt: { type: 'string', description: 'Next action to run automatically in the project, only when requested. Otherwise wait for the user.', maxLength: 40000 },
+      files: { type: 'array', description: 'Relative file paths from this discussion to copy. Originals stay here.', items: { type: 'string' }, maxItems: 100 },
+    }, required: ['project', 'mode'] },
+  },
   { name: 'delete_project', description: 'Delete a project owned by this account from Sillage, including its conversations and board. Its disk workspace is preserved. Use an exact project name or ID; resolve ambiguous requests before deleting.', annotations: { destructiveHint: true, readOnlyHint: false }, inputSchema: { type: 'object', properties: { project: { type: 'string' } }, required: ['project'] } },
   { name: 'find_files', description: 'Find filenames in accessible Sillage project folders; optionally target one project. Returns absolute directory and relative file paths. To search elsewhere, use native CLI tools subject to their permissions and the user request.', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 2 }, project: { type: 'string' } }, required: ['query'] } },
 ]
@@ -1882,7 +1899,7 @@ const REVIEW_TOOLS = new Set(['read_review_change', 'publish_review_guide'])
 const WELCOME_TOOLS = new Set(['show_welcome_card', 'apply_user_setting', 'show_interface'])
 
 /** Session tools a personal discussion keeps, though it runs without a project. */
-const PERSONAL_SESSION_TOOLS = new Set(['rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature', 'notify_user', ...WELCOME_TOOLS])
+const PERSONAL_SESSION_TOOLS = new Set(['move_session', 'rename_session', 'describe_preview', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature', 'notify_user', ...WELCOME_TOOLS])
 
 /** Tools permitting some calls without projects. */
 const PROJECT_OPTIONAL_TOOLS = new Set(['count_active_sessions', 'read_instructions', 'edit_instructions', 'write_instructions'])
@@ -1930,7 +1947,7 @@ function globalTools() {
 /** Global call project set in `callScope().projectId` and `callScope().memoryDir`, or rejection returned unchanged. Resolve by ID, exact name, then unique approximate name; guessing between two would write to the wrong project. */
 function selectProject(name, args) {
   if (name === 'list_projects') return null
-  if (PERSONAL && (['rename_session', 'describe_preview', 'create_project', 'continue_in_project', 'list_browser_profiles', 'use_browser_profile', 'request_browser_signin', 'request_git_access', 'propose_feature', 'notify_user'].includes(name) || WELCOME_TOOLS.has(name) || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
+  if (PERSONAL && (PERSONAL_SESSION_TOOLS.has(name) || name === 'create_project' || name === 'continue_in_project' || (PERSONAL_DEFAULT_TOOLS.has(name) && !args?.project))) {
     callScope().projectId = ''
     callScope().memoryDir = join(MEMORY_ROOT, 'users', USER.id)
     return null
@@ -2241,7 +2258,7 @@ function listProjects() {
   const visible = new Set(visibleProjects().map((row) => row.id))
   return db
     .prepare(
-      `SELECT p.id AS id, p.name AS name, p.workspace_path AS path,
+      `SELECT p.id AS id, p.name AS name, p.workspace_path AS path, p.visibility,
               sum(CASE WHEN ${WORKING} THEN 1 ELSE 0 END) AS working,
               max(c.updated_at) AS lastActivity
        FROM projects AS p
@@ -2259,7 +2276,7 @@ function renderProjects(rows) {
     `${rows.length} project(s):`,
     ...rows.map(
       (row) =>
-        `- ${row.name} (id ${row.id}) — ${row.path}${row.working ? ` — ${row.working} working session(s)` : ''}${row.lastActivity ? ` — latest activity ${ago(row.lastActivity)}` : ' — no conversations'}`,
+        `- ${row.name} (id ${row.id}) — ${row.path}${PERSONAL && row.visibility === 'shared' ? ' — shared (members can read moved sessions)' : ''}${row.working ? ` — ${row.working} working session(s)` : ''}${row.lastActivity ? ` — latest activity ${ago(row.lastActivity)}` : ' — no conversations'}`,
     ),
   ].join('\n')
 }
@@ -3721,8 +3738,8 @@ function missingTargetCard(args) {
 }
 
 async function callTool(name, args) {
-  if (name === 'move_session') return requestDaemon(name, args ?? {})
   if (PERSONAL && !db.prepare('SELECT id FROM conversations WHERE id = ? AND user_id = ? AND project_id IS NULL').get(CURRENT_CONVERSATION, USER.id)) return { ...text('The personal discussion no longer exists.'), isError: true }
+  if (name === 'move_session') return requestDaemon(name, args ?? {})
   if (PERSONAL && PERSONAL_TOOLS.some(tool => tool.name === name)) return requestDaemon(name, args ?? {})
   if (PERSONAL && !callScope().projectId && (name === 'write_memory' || name === 'delete_memory')) return requestDaemon(name === 'write_memory' ? 'write_personal_memory' : 'delete_personal_memory', args ?? {})
 

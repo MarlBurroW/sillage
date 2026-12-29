@@ -46,6 +46,7 @@ import { SessionAccounts } from './session-accounts.js'
 import { RunnerContextFactory, type RunnerTools } from './runner-context.js'
 import { hasMessageReceipt, identity, MessageQueue } from './message-queue.js'
 import { TurnCheckpoints, type RestoreResult } from './turn-checkpoints.js'
+import type { MoveOptions } from '../conversations/project-transfer.js'
 import { ProjectMoves } from './project-moves.js'
 import { RunnerPool } from './runner-pool.js'
 import { MessageDelivery } from './message-delivery.js'
@@ -167,6 +168,9 @@ export class SessionManager {
         return (phase === 'idle' || phase === 'cold') && !this.hasDetachedWork(conversationId)
       },
       stopRunner: (conversationId, options) => this.pool.stop(conversationId, options),
+      queuePrompt: (conversationId, clientMessageId, text) => {
+        this.queue.accept(conversationId, { clientMessageId, text, attachments: [], mentions: [], skills: [] }, 'queued')
+      },
       flushQueue: (conversationId) => this.flushQueue(conversationId),
       broadcastStatus: (conversationId, status, warm) => this.broadcastStatus(conversationId, status, warm),
     })
@@ -426,8 +430,8 @@ export class SessionManager {
   }
 
   /** Agents request their own move during a turn; acknowledge it before stopping their MCP process. */
-  async moveToProject(conversationId: string, userId: string, target: string) {
-    return this.moves.moveToProject(conversationId, userId, target)
+  async moveToProject(conversationId: string, userId: string, target: string, options?: MoveOptions) {
+    return this.moves.moveToProject(conversationId, userId, target, options)
   }
 
   /** Also swept by the daemon after recovery and when detached work finishes. */

@@ -44,3 +44,9 @@ test("the offer to set up the user's browser has a label, and other servers stay
   assert.equal(toolOrigin('mcp__github__search_issues').kind, 'mcp')
   assert.equal(toolOrigin('mcp__browser_tools__browser_click').kind, 'mcp')
 })
+
+test('project transfers name the destination instead of repeating a follow-up prompt', () => {
+  const summary = { text: 'Studio', mono: false }
+  assert.deepEqual(toolSummary(tool('sillage/continue_in_project', { project: { name: 'Studio' }, prompt: 'Check the draft' })), summary)
+  assert.deepEqual(toolSummary(tool('mcp__sillage__move_session', { project: 'Studio' })), summary)
+})

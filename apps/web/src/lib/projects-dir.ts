@@ -1,3 +1,4 @@
+import { suggestedProjectsDir } from '@sillage/protocol'
 import { useInstance } from './instance'
 import { useUserSettings } from './user-settings'
 
@@ -11,9 +12,5 @@ export function useProjectsDirSuggestion(): string {
   const { data: settings } = useUserSettings()
   const { data: instance } = useInstance()
   if (!settings || !instance) return ''
-  if (settings.projectsDir) return settings.projectsDir
-  const home = instance.homeDir?.replace(/[\\/]+$/, '')
-  if (!home) return ''
-  // A Windows home keeps its own separator.
-  return `${home}${home.includes('\\') && !home.includes('/') ? '\\' : '/'}projects`
+  return suggestedProjectsDir(settings.projectsDir, instance.homeDir)
 }

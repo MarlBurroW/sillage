@@ -505,7 +505,7 @@ export function registerConversationRoutes(
     const { id } = request.params as { id: string }
     await loadWritable(id, user.id)
     const body = moveConversationBodySchema.parse(request.body)
-    return sessions.moveToProject(id, user.id, body.project)
+    return sessions.moveToProject(id, user.id, body.project, { allowShared: body.allowShared })
   })
 
   /** Context received from the source, allowing users to see what the agent knows. */

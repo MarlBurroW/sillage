@@ -36,6 +36,6 @@ export function welcomeToolDecision(toolName: string): PermissionDecision {
  * after the recap, and personal instructions go through the review card.
  */
 export const WELCOME_TOOLS_OFF = [
-  'create_project', 'continue_in_project', 'delete_project', 'start_session', 'message_session', 'steer_session', 'interrupt_session',
+  'create_project', 'continue_in_project', 'move_session', 'delete_project', 'start_session', 'message_session', 'steer_session', 'interrupt_session',
   'edit_instructions', 'write_instructions',
 ]

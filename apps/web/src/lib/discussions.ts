@@ -24,10 +24,10 @@ export function useDeletePersonalWorkspace() {
 export function useContinueInProject(conversationId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { project: CreateProjectInput; brief: string; files: string[]; prompt?: string }) =>
+    mutationFn: (input: { project: CreateProjectInput; mode: 'move' | 'brief'; allowShared?: boolean; brief?: string; files: string[]; prompt?: string }) =>
       api.post<ConversationDto>(`/api/conversations/${conversationId}/project`, input),
     onSuccess: async () => {
-      await Promise.all([queryKeys.projects.root(), queryKeys.conversations.root(), queryKeys.userSettings.root()].map((queryKey) => client.invalidateQueries({ queryKey })))
+      await Promise.all([queryKeys.projects.root(), queryKeys.conversations.root(), queryKeys.conversation.detail(conversationId), queryKeys.userSettings.root()].map((queryKey) => client.invalidateQueries({ queryKey })))
     },
   })
 }

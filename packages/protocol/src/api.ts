@@ -151,6 +151,14 @@ export const createSampleProjectBodySchema = z.object({
   visibility: projectVisibilitySchema.default('private'),
 })
 
+/** The agent and the web form use the host's separator, including on Windows. */
+export function suggestedProjectsDir(saved: string | null | undefined, homeDir: string | undefined): string {
+  if (saved) return saved
+  const home = homeDir?.replace(/[\\/]+$/, '')
+  if (!home) return ''
+  return `${home}${home.includes('\\') ? '\\' : '/'}projects`
+}
+
 /**
  * Directory name derived from a project name: `Mon Projet Été` becomes `mon-projet-ete`.
  *
@@ -364,6 +372,7 @@ export const reorderConversationsBodySchema = z.object({
 })
 
 export const moveConversationBodySchema = z.object({
+  allowShared: z.boolean().optional(),
   project: z.string().trim().min(1).max(200),
 }).strict()
 

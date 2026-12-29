@@ -17,7 +17,7 @@ import { FolderKey, InlineField, LinksKey, ProjectChoiceKeys } from '../start/pr
 import { Button, CheckBox, Field, FieldLabel, PageNotice, TextArea } from '../ui'
 import * as Sheet from '../ui/Sheet'
 
-/** The explicit brief is the only conversation content crossing into the project. */
+/** Move the same thread by default. A separate brief keeps the discussion private. */
 export function CreateProjectDialog({ source, onOpenChange }: { source: ConversationDto; onOpenChange: (open: boolean) => void }) {
   const Window = usePhoneLayout() ? PhoneWindow : DeskWindow
   const continuation = useContinuation(source, () => onOpenChange(false))
@@ -29,6 +29,9 @@ function useContinuation(source: ConversationDto, done: () => void) {
   const t = useTranslate()
   const navigate = useNavigate()
   const create = useContinueInProject(source.id)
+  const canMove = !source.welcome && !source.scheduleId && !source.benchmarkId
+  const [separate, setSeparate] = useState(!canMove)
+  const [consent, setConsent] = useState(false)
   const [brief, setBrief] = useState('')
   const [start, setStart] = useState(false)
   const [prompt, setPrompt] = useState(() => t('conversation.continuation.prompt'))
@@ -38,30 +41,43 @@ function useContinuation(source: ConversationDto, done: () => void) {
   const { data: search } = useFileSearch(source.id, query)
   const entries = query.trim().length >= 2 ? search?.entries : root?.entries
   return {
+    canMove, separate, setSeparate, consent, setConsent,
     brief, setBrief, start, setStart, prompt, setPrompt, query, setQuery, selected,
     select: (file: string, on: boolean) => setSelected((current) => on ? [...current, file] : current.filter((entry) => entry !== file)),
     files: [...new Set([...selected, ...(entries ?? []).filter((entry) => !entry.isDirectory).map((entry) => entry.path)])],
     pending: create.isPending,
     error: create.error?.message,
-    create: (project: CreateProjectInput) => create.mutate({ project, brief, files: selected, ...(start ? { prompt } : {}) }, {
+    create: (project: CreateProjectInput) => create.mutate({
+      project, files: selected, ...(start ? { prompt } : {}),
+      ...(separate ? { mode: 'brief', brief } : { mode: 'move', allowShared: project.visibility === 'shared' && consent }),
+    }, {
       onSuccess: (session) => {
         done()
-        navigate(conversationPath(session))
+        // The current URL follows the move when the server applies it, possibly after this turn.
+        if (session.id !== source.id) navigate(conversationPath(session))
       },
     }),
   }
 }
 type Continuation = ReturnType<typeof useContinuation>
 
-function PhoneWindow({ continuation: { brief, setBrief, start, setStart, prompt, setPrompt, query, setQuery, selected, select, files, pending, error, create } }: { continuation: Continuation }) {
+function PhoneWindow({ continuation }: { continuation: Continuation }) {
+  const { canMove, separate, setSeparate, consent, setConsent, brief, setBrief, start, setStart, prompt, setPrompt, query, setQuery, selected, select, files, pending, error, create } = continuation
   const t = useTranslate()
   return (
     <Sheet.Content width="36rem" size="full" busy={pending}>
       <Sheet.Header title={t('discussions.project.create')} />
       <Sheet.Body className="flex flex-col gap-4">
-        <Sheet.Description className="text-sm text-ink-soft">{t('discussions.project.description')}</Sheet.Description>
-        <NewFolderForm pending={pending} error={error} onCreate={create}>
-          <label className="flex flex-col gap-2 text-sm">{t('discussions.project.brief')}<textarea className="min-h-32 rounded-md border border-line bg-canvas p-3" value={brief} onChange={(event) => setBrief(event.target.value)} required maxLength={40000} placeholder={t('discussions.project.briefHint')} /></label>
+        <Sheet.Description className="text-sm text-ink-soft">{t(separate ? 'discussions.project.description' : 'discussions.project.history')}</Sheet.Description>
+        {canMove && <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={separate} disabled={pending} onChange={event => setSeparate(event.target.checked)} />
+          {t('discussions.project.separate')}
+        </label>}
+        <NewFolderForm pending={pending} error={error} onCreate={create} sharedNotice={!separate && <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" required checked={consent} onChange={event => setConsent(event.target.checked)} />
+          {t('discussions.project.shareHistory')}
+        </label>}>
+          {separate && <label className="flex flex-col gap-2 text-sm">{t('discussions.project.brief')}<textarea className="min-h-32 rounded-md border border-line bg-canvas p-3" value={brief} onChange={(event) => setBrief(event.target.value)} required maxLength={40000} placeholder={t('discussions.project.briefHint')} /></label>}
           <Field type="search" label={t('discussions.project.files')} optional={t('common.optional')} hint={t('discussions.project.filesHint')} value={query} onChange={(event) => setQuery(event.target.value)} />
           <div className="max-h-48 overflow-y-auto">{files.map((file) => <label key={file} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={selected.includes(file)} onChange={(event) => select(file, event.target.checked)} /><span className="break-all font-mono text-xs">{file}</span></label>)}</div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={start} onChange={(event) => setStart(event.target.checked)} />{t('discussions.project.start')}</label>
@@ -77,14 +93,16 @@ function DeskWindow({ continuation }: { continuation: Continuation }) {
   const t = useTranslate()
   const id = useId()
   const { data: instance } = useInstance()
-  const { brief, setBrief, start, setStart, prompt, setPrompt, query, setQuery, selected, select, files, pending, error } = continuation
+  const { canMove, separate, setSeparate, consent, setConsent, brief, setBrief, start, setStart, prompt, setPrompt, query, setQuery, selected, select, files, pending, error } = continuation
   const [parentDir, setParentDir] = useParentFolder('new', useProjectsDirSuggestion())
   const choices = useProjectChoices('new')
   const folder = useNewFolderProject({ parentDir, choices, onCreate: continuation.create })
+  const sharingHistory = !separate && choices.visibility === 'shared'
   const missing = !folder.name.trim() ? { text: t('start.new.lack.name'), field: 'project-name' }
     : !folder.parent ? { text: t('start.new.lack.parent') }
     : !folder.directory.trim() ? { text: t('start.new.lack.directory') }
-    : !brief.trim() ? { text: t('start.new.lack.brief'), field: 'project-brief' }
+    : sharingHistory && !consent ? { text: t('error.project_move_shared'), field: 'share-history' }
+    : separate && !brief.trim() ? { text: t('start.new.lack.brief'), field: 'project-brief' }
     : start && !prompt.trim() ? { text: t('start.new.lack.prompt'), field: 'project-prompt' } : null
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -92,7 +110,7 @@ function DeskWindow({ continuation }: { continuation: Continuation }) {
   }
   return (
     <Sheet.Content width="parts" busy={pending}>
-      <Sheet.Header title={t('discussions.project.create')} hint={t('discussions.project.description')} />
+      <Sheet.Header title={t('discussions.project.create')} hint={t(separate ? 'discussions.project.description' : 'discussions.project.history')} />
       <Sheet.Body>
         <form id={id} noValidate onSubmit={submit} className="flex flex-col gap-4">
           <div>
@@ -104,10 +122,11 @@ function DeskWindow({ continuation }: { continuation: Continuation }) {
             </div>
           </div>
           {folder.nested ? <PageNotice box icon={<TriangleAlert size={16} />}>{t(`projects.create.nested.${folder.nested}`, { parent: folder.parentName })}</PageNotice> : null}
-          <div>
+          {canMove && <CheckBox checked={separate} onChange={setSeparate} disabled={pending}>{t('discussions.project.separate')}</CheckBox>}
+          {separate && <div>
             <FieldLabel htmlFor={`${id}-brief`}>{t('discussions.project.brief')}</FieldLabel>
             <TextArea id={`${id}-brief`} name="project-brief" rows={5} maxLength={40000} value={brief} onChange={(event) => setBrief(event.target.value)} placeholder={t('discussions.project.briefHint')} />
-          </div>
+          </div>}
           <div>
             <Field type="search" label={t('discussions.project.files')} optional={t('common.optional')} explain={t('discussions.project.filesHint')} value={query} onChange={(event) => setQuery(event.target.value)} />
             {files.length ? (
@@ -130,6 +149,7 @@ function DeskWindow({ continuation }: { continuation: Continuation }) {
             <span className="flex-1" />
             <NewProjectFolders paths={choices.folderPaths} onChange={choices.setFolderPaths} initialPath={parentDir} trigger={<LinksKey count={choices.folderPaths.length} />} />
           </div>
+          {sharingHistory && <CheckBox name="share-history" checked={consent} onChange={setConsent}>{t('discussions.project.shareHistory')}</CheckBox>}
           {error ? <PageNotice box tone="critical">{error}</PageNotice> : null}
         </form>
       </Sheet.Body>

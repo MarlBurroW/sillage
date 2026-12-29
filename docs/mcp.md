@@ -164,7 +164,7 @@ mounts the same MCP server with `SILLAGE_MCP_PERSONAL=1`, no
 resolved from that conversation; `SILLAGE_MCP_USER` cannot override it.
 
 The assistant can use `list_projects`, project tools with an explicit target,
-and `create_project`, `continue_in_project`, `delete_project` and `find_files`.
+and `create_project`, `continue_in_project`, `move_session`, `delete_project` and `find_files`.
 Project deletion removes Sillage data and preserves the project's disk folder.
 File discovery covers accessible project folders; native CLI tools can search
 elsewhere within the user's request and CLI permissions. Global instruction
@@ -205,17 +205,19 @@ the directory in **Discussion folders**; deletion of an unused folder is a
 separate, explicit operation. Server stores these files on its host, Desktop on
 the local machine.
 
-`continue_in_project` creates a project and a linked session from an explicit
-brief and selected files, including large media. It copies only those files,
-without overwriting and subject to available disk space; the
-original discussion, its files and personal memory remain in place. The new
-session shows its transferred context immediately. Supply `prompt` to start the
-requested next action after the files and brief are ready; omit it to prepare
-the session without starting a turn. Resume that same session with
-`message_session` instead of creating another continuation.
-The UI offers the same operation under
-**Create a project** in the conversation menu. The source discussion remains
-private even when the new project is shared.
+`continue_in_project` with `mode: "move"` creates a project and moves the current
+discussion into it. A name alone uses the same folder suggestion as the interface.
+Override it with `workspacePath` or `parentDir` and `directory`. Use `move_session({ project })` for an existing project. Finish the
+turn after requesting either move. The session keeps its ID and full history.
+Before a move to a shared project, explain that members will see all past messages
+and attachments and obtain explicit agreement before setting `allowShared: true`.
+
+For a separate linked session, use `mode: "brief"` and supply a `brief`. This keeps
+the discussion private. Older callers supplying a brief without a mode keep this
+behavior. Both creation modes accept selected relative `files` to copy without
+overwriting, and an optional `prompt` for the first action in the project.
+Original files and personal memory remain in place. The interface offers both
+choices under **Create a project** and existing projects under **Move to a project**.
 
 These capabilities belong to personal sessions. External global MCP clients and
 project-scoped API tokens do not gain access to personal discussions.

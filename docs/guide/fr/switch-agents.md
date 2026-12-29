@@ -1,5 +1,5 @@
 ---
-source: bd6b0e933a75
+source: 384d19e50b0c
 title: Changer d'agent, forker et relier des conversations
 nav: Passage de relais et forks
 summary: Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.
@@ -67,4 +67,4 @@ Utilise-le quand une session a été démarrée dans le mauvais projet.
 
 La conversation garde son identifiant, son titre, son historique, ses pièces jointes et sa marque de favori, et son ancien lien l'ouvre toujours. Si l'agent travaille, le déplacement attend la fin du tour et du travail de fond. Le message suivant démarre un nouveau fil natif dans le dossier de destination, avec les consignes, la mémoire, les skills et les serveurs MCP de ce projet ; l'agent reçoit une sélection de messages passés et peut relire le reste. Les fichiers et la mémoire du projet ne sont pas déplacés. La carte, le sujet et le worktree sont détachés, et les anciens points de retour en arrière ne s'appliquent plus. Déplacer vers un projet partagé rend la conversation lisible par ses membres ({{ui:conversation.move.shared}}).
 
-Seul le propriétaire peut déplacer une conversation. Les discussions personnelles, les exécutions planifiées et les exécutions de benchmark ne se déplacent pas ; une discussion devient un projet avec {{ui:discussions.project.create}} (vois les [discussions personnelles](personal-discussions.md)). Un agent peut faire de même avec son outil `move_session`, après t'avoir demandé la destination.
+Seul le propriétaire peut déplacer une conversation. Les exécutions planifiées, les benchmarks et la conversation d’accueil ne se déplacent pas. Pour une [discussion personnelle](personal-discussions.md), utilise {{ui:discussions.project.move}} ou {{ui:discussions.project.create}}. L’agent peut déplacer ce même fil avec `move_session` dès que tu lui indiques la destination.

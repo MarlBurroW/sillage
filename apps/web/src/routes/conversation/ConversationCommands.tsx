@@ -83,7 +83,7 @@ export function ConversationCommands({
       : []),
     ...(review ? [{ key: 'review', label: t(review.guide ? 'review.open' : 'review.launch.action'), icon: <ListChecks size={15} className="roomy:size-4" />, run: review.open }] : []),
     ...(features('handoff') ? [{ key: 'handoff', label: t('conversation.handoff.menu'), icon: <ArrowRightLeft size={15} className="roomy:size-4" />, run: () => dialogs.setHandoffOpen(true) }] : []),
-    ...(canMove ? [{ key: 'move', label: t('conversation.move.title'), icon: <FolderInput size={15} className="roomy:size-4" />, run: () => dialogs.setMoveProjectOpen(true) }] : []),
+    ...(canMove ? [{ key: 'move', label: t(conversation.projectId ? 'conversation.move.title' : 'discussions.project.move'), icon: <FolderInput size={15} className="roomy:size-4" />, run: () => dialogs.setMoveProjectOpen(true) }] : []),
     ...(!conversation.projectId
       ? [{ key: 'create-project', label: t('discussions.project.create'), icon: <FolderPlus size={15} className="roomy:size-4" />, run: () => dialogs.setCreateProjectOpen(true) }]
       : []),

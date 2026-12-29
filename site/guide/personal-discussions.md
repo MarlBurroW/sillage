@@ -36,17 +36,15 @@ Deleting a discussion keeps the memory and the folder. For how agents use memory
 
 ## Turn a discussion into a project
 
-When an idea needs a repository, a board or several sessions, create a project from the discussion. The discussion itself stays private, even if the new project is shared.
+Ask the agent to “turn this discussion into a project called Studio” or “move this conversation into Studio”. You keep the same conversation, title, history, attachments and link. If work is running, the move waits for the turn and background tasks to finish. The next message uses the project's folder, instructions and tools. The agent gets selected past messages and can reread the full thread.
 
-1. In the discussion's header, click **Create a project**.
-2. Write the **Brief for the new session**: the idea, decisions and next steps to carry over. This is the only conversation content that crosses.
-3. Optionally tick files from the discussion's folder under **Files to copy**; type two characters or more to search subfolders. They are copied; the originals stay.
-4. Fill in the new project's name, parent folder and visibility, as when you create a project (see [projects](projects.md)).
-5. To launch the agent at once, tick **Start the agent after creating the project** and edit **First request in the project**; otherwise the session is prepared and waits for your message.
+- **New project.** Click **Create a project** in the header and enter the [project](projects.md) name and folder. Under **Files to copy**, select any files to copy. Type at least two characters to search subfolders. To continue work automatically, tick **Start the agent after creating the project** and edit **First request in the project**.
+- **Existing project.** Choose **Move to a project** from the toolbar or **More**, select the destination and click **Move session**. Files stay in the original folder. Other sessions in that project stay separate.
 
-You land in a new session of the new project, with the brief as its transferred context. The discussion lists the sessions created from it under **Project sessions created from this discussion**. The new session uses the same agent as the discussion.
+The original folder remains under **Discussion folders**. Personal memory stays separate. In a shared project, members can read **the entire conversation and its attachments**, including anything sensitive you wrote earlier.
 
-> [!NOTE]
-> A discussion cannot be moved into an existing project, only used to create a new one. A session started in a project can be moved to another project (see [switch agents](switch-agents.md)).
+### Keep the original discussion private
 
-An agent in a discussion can also list, read and steer project sessions, start one, and create a project with a brief, through its Sillage tools. It reaches only what your account can open. See [agent tools](agent-tools.md).
+When creating a new project, tick **Keep this discussion private and start a separate session with a brief** and fill in **Brief for the new session**. Only the brief, selected files and optional first request go to the new session. Find it again under **Project sessions created from this discussion** in the original discussion.
+
+The [agent tools](agent-tools.md) for these actions are `continue_in_project` (new project, normally in `move` mode, or `brief` for a separate session) and `move_session` (existing project).

@@ -63,6 +63,7 @@ const BROWSER_LABELS: Record<string, MessageKey> = {
 const SILLAGE_LABELS: Record<string, MessageKey> = {
   rename_session: 'sillageTool.rename_session',
   set_topic: 'sillageTool.set_topic',
+  continue_in_project: 'sillageTool.continue_in_project',
   move_session: 'sillageTool.move_session',
   search_history: 'sillageTool.search_history',
   read_conversation: 'sillageTool.read_conversation',
@@ -206,6 +207,11 @@ export function toolSummary(tool: ToolItem, edits: EditPresentation | null = too
   const description = DESCRIBED_TOOLS.has(tool.name) ? text(input, 'description')?.trim() : null
   const title = tool.title?.trim() || description || tool.presentation?.title?.trim()
   if (title) return { text: title, mono: false }
+  const origin = toolOrigin(tool.name, tool.presentation)
+  if (origin.kind === 'sillage' && (origin.name === 'continue_in_project' || origin.name === 'move_session')) {
+    const project = text(input, 'project') ?? text(fields(input?.project), 'name')
+    if (project) return { text: project, mono: false }
+  }
   // The advisor gets no question, only the conversation: what it consulted is the model.
   if (tool.name === ADVISOR_TOOL) {
     const model = readAdvisorOutcome(tool.output)?.model

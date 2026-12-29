@@ -167,7 +167,7 @@ export function useConversationTools({
   }
   if (isOwner && features('sharing') && !welcome) add({ key: 'export', label: t('export.title'), icon: TOOL_ICONS.export, run: () => dialogs.setExportOpen(true) })
   if (features('handoff') && !welcome) add({ key: 'handoff', label: t('conversation.handoff.menu'), icon: TOOL_ICONS.handoff, run: () => dialogs.setHandoffOpen(true) })
-  if (canMove) add({ key: 'move', label: t('conversation.move.title'), icon: TOOL_ICONS.move, run: () => dialogs.setMoveProjectOpen(true) })
+  if (canMove) add({ key: 'move', label: t(conversation.projectId ? 'conversation.move.title' : 'discussions.project.move'), icon: TOOL_ICONS.move, run: () => dialogs.setMoveProjectOpen(true) })
 
   return entries
 }

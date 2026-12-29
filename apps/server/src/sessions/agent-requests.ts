@@ -11,7 +11,7 @@ import { readUserSettings } from '../settings/user-settings.js'
 import { publicUrlOf } from '../settings/app-settings.js'
 import { continueInProject } from '../conversations/continue-in-project.js'
 import { personalMemoryDir, writePersonalMemory } from '../memory/personal.js'
-import { createProject } from '../projects/create.js'
+import { agentProjectInput, createProject } from '../projects/create.js'
 import { attachProjectFolder } from '../projects/folders.js'
 import { readProjectImageFile, writeProjectImage } from '../projects/image.js'
 import { deleteProject } from '../projects/delete.js'
@@ -338,12 +338,12 @@ export class AgentRequests {
         return
       }
       if (request.kind === 'move_session') {
-        if (!conversation || !conversation.projectId) throw new Refusal('This tool moves your own project session only.')
+        if (!conversation) throw new Refusal('This tool moves your own session only.')
         const target = typeof payload.project === 'string' ? payload.project.trim() : ''
         if (!target) throw new Refusal('Provide the exact destination project name or ID.')
-        const moved = await this.sessions.moveToProject(conversation.id, userId, target)
+        const moved = await this.sessions.moveToProject(conversation.id, userId, target, { allowShared: payload.allowShared === true })
         this.settle(request.id, moved.pending
-          ? `Move to “${moved.projectName}” scheduled. Finish this turn now; Sillage moves this same session when the turn and background work finish. The full journal is retained. No files or project memory are moved. Do not create a replacement session.`
+          ? `Move to “${moved.projectName}” scheduled. Finish this turn now; Sillage moves this same session when the turn and background work finish. The full journal is retained. Original files and memory stay in place. Do not create a replacement session.`
           : `This same session now belongs to “${moved.projectName}”. History is retained. The next turn uses its directory and instructions.`, false)
         return
       }
@@ -358,10 +358,16 @@ export class AgentRequests {
       if (request.kind === 'create_project' || request.kind === 'continue_in_project') {
         if (!conversation || conversation.projectId !== null) throw new Refusal('This action requires a personal discussion.')
         if (request.kind === 'continue_in_project') {
-          const result = await continueInProject(this.ctx, { sessions: this.sessions, events: this.events }, conversation, userId, payload)
+          const result = await continueInProject(this.ctx, { sessions: this.sessions, events: this.events }, conversation, userId, {
+            ...payload, project: agentProjectInput(this.ctx, userId, payload.project),
+          })
+          if (result.move) {
+            this.settle(request.id, `Project “${result.project.name}” created at ${result.project.workspacePath}. This same session ${result.move.pending ? 'will move there after the turn and background work finish' : 'has moved there'} with its full history. Selected files were copied. ${payload.prompt ? 'The next action starts automatically after the move.' : 'The next message continues there.'} Finish this turn now. Do not start or message another session.`, false)
+            return
+          }
           this.settle(request.id, `Project “${result.project.name}” created at ${result.project.workspacePath}. Continue in session:${result.conversation.id} (${conversationPath(result.conversation)}). The brief is saved and visible there. ${payload.prompt ? 'The requested first turn has been sent.' : 'The session is ready: use message_session with this ID to begin the next action; do not create a second continuation.'} This discussion stays personal and its original files are preserved.`, false, result.conversation.id)
         } else {
-          const project = await createProject(this.ctx, this.events, userId, payload)
+          const project = await createProject(this.ctx, this.events, userId, agentProjectInput(this.ctx, userId, payload))
           this.settle(request.id, `Project “${project.name}” created: ${project.id}, ${project.workspacePath}.`, false)
         }
         return

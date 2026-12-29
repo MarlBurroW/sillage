@@ -14,13 +14,15 @@ import { AGENT_CAPABILITIES, builtinAgentSchema, defaultConfigFor } from '@silla
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
 import type { RunnerContext } from '../src/agents/types.js'
 import { loadConfig } from '../src/config.js'
-import { pendingProjectMove, requestProjectMove } from '../src/conversations/project-transfer.js'
+import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
+import { pendingProjectMove, previousProjectRoots, requestProjectMove } from '../src/conversations/project-transfer.js'
 import { EventLog } from '../src/events/event-log.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerConversationRoutes } from '../src/http/routes/conversations.js'
 import { registerFileRoutes } from '../src/http/routes/files.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
 import { workspaceImagePath } from '../src/workspace-images.js'
+import { writeProjectsDir } from '../src/settings/user-settings.js'
 import { AppEvents } from '../src/events/app-events.js'
 import { fakeCli, fakeRunner, makeSessionManager } from './session-support.js'
 
@@ -80,7 +82,7 @@ async function harness(t: TestContext) {
   const row = (id = 'session') => db.select().from(conversations).where(eq(conversations.id, id)).get()!
   const mcp = async (name: string, args = {}) => {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp/sillage-mcp.mjs', import.meta.url))], {
-      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: row().projectId!, SILLAGE_MCP_CONVERSATION: 'session' },
+      env: { ...process.env, SILLAGE_MCP_DB: dbPath, SILLAGE_MCP_PROJECT: row().projectId ?? '', SILLAGE_MCP_PERSONAL: row().projectId ? '0' : '1', SILLAGE_MCP_CONVERSATION: 'session' },
     })
     let output = '', errors = ''
     child.stdout.on('data', chunk => { output += String(chunk) })
@@ -93,7 +95,12 @@ async function harness(t: TestContext) {
     } finally { child.kill() }
   }
   t.after(async () => { await app.close(); await sessions.stopAll(); sqlite.close(); await rm(root, { recursive: true, force: true }) })
-  return { root, db, log, sessions, contexts, sent, row, app, mcp, create, manager, stops: () => stops }
+  const personal = () => {
+    const workspace = createPersonalWorkspace(db, join(root, 'discussions'), 'owner', 'Draft')
+    db.update(conversations).set({ projectId: null, workspaceId: workspace.id }).where(eq(conversations.id, 'session')).run()
+    return workspace.path
+  }
+  return { root, db, log, sessions, contexts, sent, row, app, mcp, create, personal, manager, stops: () => stops }
 }
 
 test('moves preserve the same journal and resume every CLI with the destination cwd and portable context', async t => {
@@ -281,4 +288,73 @@ test('moving context reaches the first message of each launch, never the system 
   assert.match(first, /Other Sillage sessions in this project/)
   assert.match(first, /rename_session/)
   assert.equal(context.sessionReferenceContext!('And the niche', context.config), null)
+})
+
+test('a discussion becomes a project in one agent call and continues there once, after the last reply', async t => {
+  const h = await harness(t)
+  const root = h.personal()
+  await writeFile(join(root, 'idea.md'), 'Draft')
+  await writeFile(join(root, 'private.md'), 'Private')
+  await h.sessions.sendMessage('session', 'first', 'Make this a project and continue')
+  await until(() => h.sent.length === 1)
+  const source = h.contexts[0]!
+  assert.match(source.projectOverview(source.config)!, /mode "move"/)
+  writeProjectsDir(h.db, 'owner', h.root)
+  const input = { mode: 'move', project: { name: 'Studio' }, files: ['idea.md'], prompt: 'Check the draft' }
+  const result = await h.mcp('continue_in_project', input)
+  assert.equal(result.isError, undefined, result.content[0]?.text)
+  assert.equal(h.row().projectId, null)
+  assert.equal(h.sent.length, 1)
+  assert.equal((await h.mcp('continue_in_project', { ...input, project: { ...input.project, directory: 'duplicate' } })).isError, true)
+  assert.equal(existsSync(join(h.root, 'duplicate')), false)
+  source.emit({ type: 'message.completed', messageId: 'last', role: 'assistant', parentToolCallId: null, blocks: [{ type: 'text', text: 'Keep the blue icons.' }] })
+  source.setStatus('idle')
+  await until(() => h.sent.length === 2)
+  assert.equal(h.db.select().from(conversations).all().length, 1)
+  assert.ok(h.row().projectId)
+  assert.equal(h.row().workspaceId, null)
+  assert.equal(h.sent[1], 'Check the draft')
+  const next = h.contexts[1]!
+  assert.equal(next.cwd, join(h.root, 'studio'))
+  assert.match(next.projectOverview(next.config)!, /Keep the blue icons/)
+  assert.doesNotMatch(next.projectOverview(next.config)!, /This is a personal Sillage discussion/)
+  assert.equal(await readFile(join(next.cwd, 'idea.md'), 'utf8'), 'Draft')
+  assert.equal(existsSync(join(next.cwd, 'private.md')), false)
+  assert.equal(existsSync(join(root, 'idea.md')), true)
+  assert.deepEqual(previousProjectRoots(h.db, 'session', 'owner'), [root])
+  next.setStatus('idle')
+})
+
+test('personal move_session targets an existing project without touching its other session', async t => {
+  const h = await harness(t)
+  const root = h.personal()
+  h.create('existing', 'member')
+  const prior = h.row('existing')
+  assert.equal((await h.mcp('move_session', { project: 'hidden' })).isError, true)
+  assert.match((await h.mcp('list_projects')).content[0]!.text, /source .*shared \(members/)
+  const refused = await h.mcp('move_session', { project: 'source' })
+  assert.equal(refused.isError, true)
+  assert.match(refused.content[0]!.text, /allowShared/)
+  const moved = await h.mcp('move_session', { project: 'source', allowShared: true })
+  assert.equal(moved.isError, undefined, moved.content[0]?.text)
+  assert.equal(h.row().projectId, 'source')
+  assert.deepEqual(h.row('existing'), prior)
+  assert.deepEqual(previousProjectRoots(h.db, 'session', 'member'), [])
+  assert.deepEqual(previousProjectRoots(h.db, 'session', 'owner'), [root])
+})
+
+test('a personal move rechecks visibility after recovery and never starts work on a failed move', async t => {
+  const h = await harness(t)
+  h.personal()
+  await requestProjectMove(h.db, 'session', 'owner', 'target', { prompt: 'Work in target' })
+  h.db.update(projects).set({ visibility: 'shared' }).where(eq(projects.id, 'target')).run()
+  await h.sessions.applyPendingProjectMoves()
+  assert.equal(h.row().projectId, null)
+  assert.deepEqual(h.sent, [])
+  assert.match(h.db.select().from(conversationProjectMoves).get()!.error!, /allowShared/)
+  const move = (user: string, project: string) => h.app.inject({ method: 'POST', url: '/api/conversations/session/move', headers: { 'x-user': user }, payload: { project } })
+  assert.equal((await move('admin', 'shared')).statusCode, 404)
+  assert.equal((await move('owner', 'shared')).statusCode, 400)
+  h.db.update(conversations).set({ welcome: true }).run()
+  assert.equal((await move('owner', 'shared')).statusCode, 400)
 })

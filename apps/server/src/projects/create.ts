@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
 import { mkdir, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { max } from 'drizzle-orm'
 import { projectFolders, projects, writeTransaction } from '@sillage/db'
-import { createProjectBodySchema, type InstructionsMode, type MemoryMode } from '@sillage/protocol'
+import { createProjectBodySchema, slugifyProjectName, suggestedProjectsDir, type InstructionsMode, type MemoryMode } from '@sillage/protocol'
 import { readUserSettings } from '../settings/user-settings.js'
 import { repoInstructionFiles } from '../instructions/store.js'
 import type { AppContext } from '../context.js'
@@ -101,6 +102,16 @@ export const insertProject = async (
   })
   events.listsChanged({ reach: 'shared', kinds: ['projects'] })
   return row
+}
+
+/** A discussion agent can supply just a name, like the new-folder form. */
+export function agentProjectInput(ctx: AppContext, userId: string, input: unknown): unknown {
+  if (!input || typeof input !== 'object' || 'workspacePath' in input || !('name' in input) || typeof input.name !== 'string') return input
+  return {
+    parentDir: suggestedProjectsDir(readUserSettings(ctx.db, userId).projectsDir, homedir()),
+    directory: slugifyProjectName(input.name),
+    ...input,
+  }
 }
 
 /** Shared with the interface to keep validation and initial values consistent. */

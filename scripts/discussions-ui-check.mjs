@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { toolbarAction } from './checks/toolbar.mjs'
 import { t } from './checks/harness.mjs'
 import { defaultConfigFor, DEFAULT_ONBOARDING } from '../packages/protocol/src/index.ts'
 
@@ -14,7 +15,7 @@ import { defaultConfigFor, DEFAULT_ONBOARDING } from '../packages/protocol/src/i
 // its own database. Both serve apps/web/dist, so build the web first. The Server side used to log
 // into whatever listened on 127.0.0.1:7489, an instance only one machine had.
 const root = fileURLToPath(new URL('../', import.meta.url))
-const artifacts = '/var/tmp/sillage-discussions-check'
+const artifacts = process.env.SILLAGE_UI_SHOTS ?? '/var/tmp/sillage-discussions-check'
 await mkdir(artifacts, { recursive: true })
 const browser = await chromium.launch({ chromiumSandbox: true })
 const instances = []
@@ -108,6 +109,8 @@ async function exercise(profile, base, handshake) {
   await page.goto(`${base}/discussions/${session.id}`)
   await page.locator('header').getByRole('button', { name: 'Créer un projet', exact: true }).click()
   await page.getByLabel('Nom', { exact: true }).fill(`Carnet ${profile}`)
+  assert.equal(await page.getByLabel(t('discussions.project.brief')).count(), 0)
+  await page.getByRole('checkbox', { name: t('discussions.project.separate') }).check()
   await page.getByLabel('Résumé pour la nouvelle session').fill('Créer un carnet de lecture simple, avec une liste de livres et des notes personnelles.')
   await page.getByRole('checkbox', { name: 'Démarrer l’agent après la création du projet' }).check()
   await page.getByLabel('Première demande dans le projet').fill('Commence par définir les écrans du carnet.')
@@ -193,6 +196,46 @@ async function exercise(profile, base, handshake) {
   await page.goBack()
   await page.locator('main').getByRole('link').filter({ hasText: session.title }).waitFor()
   assert.equal(new URL(page.url()).search, '')
+  // The default keeps the discussion ID, including on the phone where dialogs own history entries.
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const fresh = async () => json(await context.request.post(`${base}/api/discussions`, { data: { agent: 'codex', config: defaultConfigFor('codex'), title: `Draft ${width}` } }))
+    const draft = await fresh()
+    const name = `Studio ${width}`
+    await page.goto(`${base}/discussions/${draft.id}`)
+    await (await toolbarAction(page, t('discussions.project.create'))).click()
+    await page.getByLabel('Nom', { exact: true }).fill(name)
+    if (profile === 'server' && width === 1440) {
+      await page.locator('[data-start-visibility]').click()
+      await page.getByRole('option', { name: t('project.visibility.shared') }).click()
+      const consent = page.getByRole('checkbox', { name: t('discussions.project.shareHistory') })
+      assert.ok(await page.getByRole('button', { name: t('projects.create.submit'), exact: true }).isDisabled())
+      await consent.check()
+    }
+    await shot(page, `${profile}-move-new-${width}`)
+    await page.getByRole('button', { name: t('projects.create.submit'), exact: true }).click()
+    await page.waitForURL(`**/p/*/c/${draft.id}`)
+    const moved = await json(await context.request.get(`${base}/api/conversations/${draft.id}`))
+    assert.ok(moved.projectId)
+    assert.equal(moved.title, draft.title)
+    const second = await fresh()
+    await page.goto(`${base}/discussions/${second.id}`)
+    await (await toolbarAction(page, t('discussions.project.move'))).click()
+    const dialog = page.getByRole('dialog', { name: t('discussions.project.move'), exact: true })
+    await dialog.getByRole('button', { name: t('conversation.move.project'), exact: true }).click()
+    await page.getByRole('radio', { name, exact: true }).click()
+    await page.getByRole('dialog', { name: t('conversation.move.project'), exact: true }).waitFor({ state: 'detached' })
+    if (profile === 'server' && width === 1440) await dialog.getByText(t('conversation.move.shared')).waitFor()
+    // The selector leaves the accessible tree before its closing animation ends.
+    await page.waitForTimeout(350)
+    await shot(page, `${profile}-move-existing-${width}`)
+    await dialog.getByRole('button', { name: t('conversation.move.action'), exact: true }).click()
+    await page.waitForURL(`${base}/p/${moved.projectId}/c/${second.id}`)
+    await page.goto(`${base}/discussions/${second.id}`)
+    await page.waitForURL(`${base}/p/${moved.projectId}/c/${second.id}`)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+  }
+  await rm(projectsDir, { recursive: true, force: true })
   assert.deepEqual(failures, [])
   await context.close()
   console.log(`${profile}: discussion, personal memory, explicit project transfer, retained folder, desktop and phone passed`)

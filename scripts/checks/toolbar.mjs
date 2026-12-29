@@ -29,6 +29,7 @@ const TOOL_LABELS = {
 }
 
 function keyNamed(name) {
+  if (['fr', 'en'].some(locale => translator(locale)('discussions.project.move') === name)) return 'move'
   const key = Object.keys(TOOL_LABELS).find((key) => ['fr', 'en'].some((locale) => translator(locale)(TOOL_LABELS[key]) === name))
   if (!key) throw new Error(`No conversation tool is called « ${name} »`)
   return key

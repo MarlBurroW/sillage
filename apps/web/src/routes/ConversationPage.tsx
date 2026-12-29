@@ -421,7 +421,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
   const canCompact = isOwner && capabilities.compact && features('compact')
   const compactBusy = actions.compacting || stream.state.compacting
-  const canMove = isOwner && Boolean(conversation.projectId) && !conversation.scheduleId && !conversation.benchmarkId
+  const canMove = isOwner && !conversation.welcome && !conversation.scheduleId && !conversation.benchmarkId
   // Spends the owner's quota and may resume their CLI, like a message.
   // The installed release decides: OpenCode 1.x has no side questions, so none is offered.
   const canAskAside = isOwner && capabilities.sideQuestion && features('sideQuestion')

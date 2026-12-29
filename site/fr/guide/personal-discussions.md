@@ -36,17 +36,15 @@ Supprimer une discussion conserve la mémoire et le dossier. Pour savoir comment
 
 ## Transformer une discussion en projet
 
-Quand une idée a besoin d'un dépôt, d'un board ou de plusieurs sessions, crée un projet depuis la discussion. La discussion elle-même reste privée, même si le nouveau projet est partagé.
+Demande à l’agent « Crée un projet Studio à partir de cette discussion » ou « Transfère cette conversation dans le projet Studio ». Tu gardes le même fil, son titre, son historique, ses pièces jointes et son lien. Si l’agent travaille, le déplacement attend la fin du tour et des tâches en arrière-plan. Au prochain message, l’agent utilise le dossier, les consignes et les outils du projet. Il reçoit une sélection des échanges et peut relire tout le fil.
 
-1. Dans l'en-tête de la discussion, clique sur **Créer un projet**.
-2. Écris **Résumé pour la nouvelle session** : l'idée, les décisions et les prochaines étapes à emporter. C'est le seul contenu de la conversation qui passe.
-3. Si tu veux, coche des fichiers du dossier de la discussion sous **Fichiers à copier** ; tape au moins deux caractères pour chercher dans les sous-dossiers. Ils sont copiés ; les originaux restent.
-4. Renseigne le nom, le dossier parent et la visibilité du nouveau projet, comme quand tu crées un projet (vois [projets](projects.md)).
-5. Pour lancer l'agent tout de suite, coche **Démarrer l’agent après la création du projet** et modifie **Première demande dans le projet** ; sinon la session est préparée et attend ton message.
+- **Nouveau projet.** Clique sur **Créer un projet** dans l’en-tête et indique le nom et le dossier du [projet](projects.md). Sous **Fichiers à copier**, coche les fichiers à copier. Tape au moins deux caractères pour chercher dans les sous-dossiers. Pour poursuivre automatiquement, coche **Démarrer l’agent après la création du projet** et adapte **Première demande dans le projet**.
+- **Projet existant.** Choisis **Déplacer vers un projet** dans la barre d’actions ou dans **Plus**, sélectionne la destination et clique sur **Déplacer la session**. Les fichiers restent dans le dossier d’origine. Les autres sessions du projet restent distinctes.
 
-Tu arrives dans une nouvelle session du nouveau projet, avec le résumé comme contexte transmis. La discussion liste les sessions créées depuis elle sous **Sessions de projet créées depuis cette discussion**. La nouvelle session utilise le même agent que la discussion.
+Le dossier d’origine reste accessible dans **Dossiers des discussions**. Ta mémoire personnelle reste séparée. Dans un projet partagé, les membres peuvent lire **tout l’historique et les pièces jointes**, y compris les informations sensibles que tu as pu écrire plus tôt.
 
-> [!NOTE]
-> Une discussion ne peut pas être déplacée dans un projet existant, seulement servir à en créer un nouveau. Une session démarrée dans un projet peut, elle, être déplacée vers un autre projet (vois [changer d'agent](switch-agents.md)).
+### Garder la discussion d’origine privée
 
-Un agent dans une discussion peut aussi lister, lire et infléchir des sessions de projet, en démarrer une, et créer un projet avec un résumé, grâce à ses outils Sillage. Il n'atteint que ce que ton compte peut ouvrir. Vois les [outils des agents](agent-tools.md).
+À la création du projet, coche **Garder cette discussion privée et créer une session avec un résumé** et remplis **Résumé pour la nouvelle session**. Seuls le résumé, les fichiers choisis et la première demande éventuelle passent dans la nouvelle session. Tu la retrouves sous **Sessions de projet créées depuis cette discussion** dans la discussion d’origine.
+
+Les [outils de l’agent](agent-tools.md) sont `continue_in_project` pour un nouveau projet (mode `move` par défaut, ou `brief` pour une session séparée) et `move_session` pour un projet existant.

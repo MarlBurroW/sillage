@@ -19,7 +19,7 @@ import { Banner, Button, Field, Select } from '../ui'
  * last creation, else `projects` in the home folder (`useProjectsDirSuggestion`). The common case
  * therefore requires only one field, and the simple form shows only that one.
  */
-export function NewFolderForm({ onCreate, onUseExisting, simple = false, onMore, children, pending = false, error: externalError }: {
+export function NewFolderForm({ onCreate, onUseExisting, simple = false, onMore, children, sharedNotice, pending = false, error: externalError }: {
   onCreate?: (input: CreateProjectInput) => void
   /** Only the name and the button, the folder proposed; `onMore` opens the whole form. */
   simple?: boolean
@@ -27,6 +27,7 @@ export function NewFolderForm({ onCreate, onUseExisting, simple = false, onMore,
   /** Offered when the parent is itself a project: register it instead of nesting a new folder. */
   onUseExisting?: (draft: { name: string; path: string }) => void
   children?: ReactNode
+  sharedNotice?: ReactNode
   pending?: boolean
   error?: string
 } = {}) {
@@ -124,6 +125,7 @@ export function NewFolderForm({ onCreate, onUseExisting, simple = false, onMore,
           options={visibilityOptions}
         />
       ) : null}
+      {choices.visibility === 'shared' && sharedNotice}
       <InstructionsModeSelect value={choices.instructionsMode} onChange={choices.setInstructionsMode} />
       {children}
       {preview ? (

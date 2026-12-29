@@ -1285,7 +1285,10 @@ export const conversationHandoffs = sqliteTable('conversation_handoffs', {
 export const conversationProjectMoves = sqliteTable('conversation_project_moves', {
   id: text('id').primaryKey(),
   conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
-  fromProjectId: text('from_project_id').notNull(),
+  /** NULL for a personal discussion. Recheck consent if visibility changes while waiting. */
+  fromProjectId: text('from_project_id'),
+  allowShared: integer('allow_shared', { mode: 'boolean' }).notNull().default(false),
+  nextPrompt: text('next_prompt'),
   toProjectId: text('to_project_id').notNull(),
   fromCwd: text('from_cwd').notNull(),
   throughSeq: integer('through_seq'),

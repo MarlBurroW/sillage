@@ -8,8 +8,15 @@ from the user, request the move, and finish its turn.
 The session keeps its Sillage ID, title, full journal, attachments, bookmarks and read
 positions. Its old URL follows the ID to the destination. The conversation owner can move
 it into any accessible, non-archived project, including a shared project owned by someone
-else. Administrators cannot move someone else's conversation. Personal discussions,
-scheduled runs and benchmark runs retain their existing workflows.
+else. Administrators cannot move someone else's conversation. Welcome conversations,
+scheduled runs and benchmark runs cannot move.
+
+Personal discussions offer **Move to a project** for existing projects and
+**Create a project** for new ones. The latter copies explicitly selected files first.
+A personal source has a null `from_project_id`. Only its owner retains historical
+directory access while the personal folder exists. A shared destination requires
+`allowShared` on personal moves, checked again when applying the move. An optional
+next prompt waits with the move and only enters the queue after success.
 
 Active turns, questions, startup and detached work finish before the move. Pending moves
 are stored in `conversation_project_moves` and recovered after daemon restarts. Queued
