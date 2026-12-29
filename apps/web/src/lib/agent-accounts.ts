@@ -308,6 +308,9 @@ export function useAccountLoginStatus<A extends HomeAccountAgent>(agent: A, id: 
 export function useStartAccountLogin<A extends HomeAccountAgent>(agent: A, id: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    // The device code requested on open can arrive after an API key was accepted. Keep sign-in
+    // and cancellation in order for this account, even after closing the dialog.
+    scope: { id: accountPath(agent, id) },
     mutationFn: (input: StartLoginBody<A>) => api.post<AccountLoginStatus<A>>(`${accountPath(agent, id)}/login`, input),
     onSuccess: (status) => {
       queryClient.setQueryData(loginKey(agent, id), status)
@@ -322,6 +325,7 @@ export function useStartAccountLogin<A extends HomeAccountAgent>(agent: A, id: s
 export function useStopAccountLogin(agent: HomeAccountAgent, id: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    scope: { id: accountPath(agent, id) },
     mutationFn: () => api.delete<void>(`${accountPath(agent, id)}/login`),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: loginKey(agent, id) })

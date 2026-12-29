@@ -88,7 +88,21 @@ try {
   await page.getByText('Aucun compte supplémentaire').waitFor()
   await page.getByRole('button', { name: 'Ajouter un compte' }).click()
   await page.getByRole('textbox', { name: 'Nom', exact: true }).fill('Boulot')
-  // Its sign-in opens at once, and asks Codex for a code by itself.
+  // Hold the automatic code request until the user has switched to a key. A late code used
+  // to leave a successful sign-in pending, so the first sign-out only cancelled that code.
+  const device = Promise.withResolvers()
+  const started = page.waitForRequest((request) => request.url().endsWith('/login') && request.method() === 'POST'
+    && request.postDataJSON().type === 'deviceCode')
+  const order = []
+  await page.route('**/api/codex-accounts/*/login', async (route) => {
+    const request = route.request()
+    if (request.method() === 'POST') {
+      const { type } = request.postDataJSON()
+      order.push(type)
+      if (type === 'deviceCode') await device.promise
+    } else if (request.method() === 'DELETE') order.push('cancel')
+    await route.continue()
+  })
   await page.getByRole('button', { name: 'Créer et connecter' }).click()
   const signIn = page.getByRole('dialog', { name: 'Connecter Boulot', exact: true })
   await signIn.waitFor()
@@ -96,17 +110,22 @@ try {
   const listed = await (await context.request.get(`${base}/api/codex-accounts`)).json()
   assert.equal(listed.accounts[0].status, 'pending')
   const id = listed.accounts[0].id
+  await started
 
   // API key: Codex writes it in account home without contacting OpenAI.
   await signIn.getByRole('button', { name: 'Utiliser plutôt une clé API' }).click()
   await signIn.locator('input[type=password]').fill('sk-test-bogus-key')
   await signIn.getByRole('button', { name: 'Se connecter', exact: true }).click()
+  device.resolve()
   // The host CLI's sign-in sits above with its own “Connecté” badge, and the key field is labelled
   // “Clé API” too: read the account's row, once its sign-in window has closed by itself.
   const saved = page.getByRole('region', { name: 'Comptes enregistrés' })
   await saved.getByText('Connecté', { exact: true }).waitFor({ timeout: 30000 })
   await saved.getByText('Clé API', { exact: true }).waitFor()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
+  assert.deepEqual(order, ['deviceCode', 'cancel', 'apiKey'])
+  await page.unroute('**/api/codex-accounts/*/login')
+  assert.equal((await (await context.request.get(`${base}/api/codex-accounts/${id}/login`)).json()).state, 'done')
   assert.ok(!(await page.content()).includes('sk-test-bogus-key'), 'La clé ne revient jamais au navigateur')
   const authFile = join(data, 'data', 'codex-accounts', id, 'auth.json')
   assert.ok((await readFile(authFile, 'utf8')).includes('sk-test-bogus-key'), 'auth.json est dans le home du compte')
@@ -118,8 +137,10 @@ try {
   const account = page.getByRole('combobox', { name: 'Compte' })
   await account.waitFor()
   await account.click()
+  const defaultSaved = page.waitForResponse((response) => response.url().endsWith('/api/me/settings')
+    && response.request().method() === 'PATCH' && response.request().postDataJSON()?.agentDefault?.account === id)
   await page.getByRole('option', { name: 'Boulot' }).click()
-  await delay(500)
+  assert.ok((await defaultSaved).ok(), 'The default account was saved')
   const settings = await (await context.request.get(`${base}/api/me/settings`)).json()
   assert.equal(settings.agentDefaults.codex.account, id)
   assert.equal(settings.agentDefaults.claude.account, null)

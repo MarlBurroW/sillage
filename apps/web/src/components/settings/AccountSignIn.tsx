@@ -67,12 +67,15 @@ function DeviceSignIn({ agent, account, text, onClose }: WindowProps & { agent: 
   const waiting = start.isSuccess && status?.state === 'pending'
   const failure = start.isPending ? null : refusalOf(start.error) ?? (!keyed && start.isSuccess && status?.state === 'failed' ? status.error ?? t('hostLogin.failedToStart') : null)
   const over = !keyed && failure !== null
+  const cancelCode = () => {
+    if (!keyed && (start.isPending || waiting)) stop.mutate()
+  }
   const leave = () => {
-    if (waiting) stop.mutate()
+    cancelCode()
     onClose()
   }
   const switchToKey = () => {
-    if (waiting) stop.mutate()
+    cancelCode()
     start.reset()
     setKeyed(true)
   }
