@@ -31,6 +31,15 @@ test('the step is the call that runs, and since when', () => {
   assert.deepEqual(turnStep(turn([call('a', 'Bash', 5), call('b', 'Read', 6, 'done'), call('c', 'Read', 7, 'running', 'a')]), { starting: false, word }), { label: 'a', since: 5 })
 })
 
+test('the indicator stays between calls while the turn is open', () => {
+  const done = call('a', 'Bash', 5, 'done')
+  const step = turnStep(turn([done]), { starting: false, word })
+  assert.ok(step?.label)
+  assert.equal(step.since, null)
+  assert.deepEqual(turnStep(turn([done, call('b', 'Read', 9)]), { starting: false, word }), { label: 'b', since: 9 })
+  assert.equal(turnStep(turn([done], { turnRunning: false }), { starting: false, word }), null)
+})
+
 test('a step without a call has no start to count from', () => {
   assert.equal(turnStep(turn([call('a', 'Bash', 5), message('assistant', [{ type: 'text', text: 'Done' }])]), { starting: false, word })?.since, null)
   assert.equal(turnStep(turn([call('a', 'Bash', 5)], { thinkingTokens: 12 }), { starting: false, word })?.since, null)

@@ -36,7 +36,6 @@ import { clearSubAgent, setPanelOpen, setPanelTab, showAgentList, usePanelLayout
 import { useProjects } from '../lib/projects'
 import { useTrackRead } from '../lib/reads'
 import { useCurrentUser } from '../lib/session'
-import { describeActivity } from '../lib/chat-fold'
 import { useRunningToolLabel } from '../lib/tool-style'
 import { messageHistory } from '../lib/turns'
 import { SignalRow } from '../components/chat/Signals'
@@ -206,7 +205,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // On a phone the header and the toolbar are other components, over the same thread and composer.
   const phone = usePhoneLayout()
   const runningTool = useRunningToolLabel()
-  const activity = plain ? (stream.state.turnRunning ? t('activity.writing') : null) : describeActivity(stream.state, runningTool)
+  const doing = useTurnStep(stream.state, { starting: stream.status === 'running' && !stream.state.turnRunning, plain, word: runningTool })
+  // The thread has no elapsed time beside a tool name to tell a live call from a finished one.
+  const activity = doing?.since != null && !runningTool ? t('activity.toolRunning', { name: doing.label }) : doing?.label ?? null
   const concentration = useConcentration()
   const statusBar = useStatusBar()
   // Context on the status line takes the composer gauge's place, except in a phone's concentration
@@ -380,7 +381,6 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   useCaretOnOpening(conversationId, page, !phone && conversation !== undefined && config !== null)
   // While a turn runs, Escape is what stops it.
   useConcentrationEscape(concentration && !phone && !turnOpen)
-  const doing = useTurnStep(stream.state, { starting: stream.status === 'running' && !stream.state.turnRunning, plain, word: runningTool })
   const turnNow = useMemo(() => ({ signals, step: doing, again, goToRequest }), [signals, doing, again, goToRequest])
   /** Project sessions a discussion led to. */
   const linked = useMemo(
@@ -618,8 +618,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
               flashed={flashed}
               turnAnchors={turnAnchors}
               onRestoreCheckpoint={dialogs.setRestoreTarget}
-              // Elsewhere the line under the composer says it, without a step of its own in the thread.
-              activity={phone ? activity : null}
+              // Keep the current step where the reader is looking, even when the status line is far below.
+              activity={activity}
               concentration={concentration}
             />
             </ThreadScrollContext.Provider>
@@ -682,11 +682,6 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             />
           ) : null}
 
-          {/*
-           * Above the composer, not below: the last thing read before typing. Match composer
-           * width to form one block. `TurnActivity` reports the same activity within the thread
-           * but scrolls away; this row stays.
-           */}
           {/* Beside the thread, never in it: the answer must not read as part of the conversation. Over it on a larger screen, which it never resizes. */}
           {canAskAside && dialogs.sideQuestionOpen ? (
             <div className={phone ? 'mx-auto sg-conversation-width px-1.5' : 'aside-place'}>

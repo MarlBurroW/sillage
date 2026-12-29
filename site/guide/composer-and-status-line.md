@@ -54,6 +54,8 @@ A setting with two states (for example web search) becomes a switch you click. O
 
 ## Choose what the status line shows
 
+While the agent works, an animated indicator below its latest message shows the current step. On a computer the status line keeps that step in view when you scroll up. When the agent needs your answer, the request takes the place of the indicator.
+
 The status line is the strip under the composer. On a computer it starts with the MCP servers and the skills of the session, then says in one sentence what the session does: at rest, the step under way and for how long, or that it waits for your answer, in which case a click goes to the request. The items you choose are at the other end. It shows only what the CLI reports, and an item the CLI does not report hides itself. Hover a figure for its detail, or click it to open its source (usage, details, the panel's agents tab). When the line is too narrow, a +N badge lists the rest; on a touch screen, tapping the line opens the full list.
 
 1. Click the sliders icon at the end of the line (**Customize the status line**), or **Customize the line** on a phone.
@@ -88,7 +90,7 @@ By default the line shows the CLI, quota, tokens and running agents. For quotas 
 
 ## Dictate a prompt
 
-Click **Dictate a message** (the microphone) and speak. On small screens, the microphone moves next to the model when the send controls need more room. Your words are written at the cursor as you say them, underlined for as long as they may change. Click **Stop dictation**, or press <kbd>Esc</kbd>, when you are done.
+Click **Dictate a message** (the microphone) and speak. On a phone, the microphone stays beside the add button while you type. Your words appear at the cursor, underlined while they may change. Some providers, including Parakeet, return the text when you stop. Click **Stop dictation**, or press <kbd>Esc</kbd>, when you are done.
 
 - **Send without stopping first**: press <kbd>Enter</kbd>. The message waits for your last words, then leaves.
 - **Go on by hand**: type. The microphone closes, and what you said stays in place.

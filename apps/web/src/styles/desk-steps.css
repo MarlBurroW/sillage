@@ -434,6 +434,13 @@
       opacity: 1;
       pointer-events: auto;
     }
+    /* When the last answer gets its time and actions, use the space the indicator just left.
+       On a touchscreen the actions were in the flow all along. */
+    [data-by='agent']:has(+ [data-turn-activity][aria-hidden]) > .group > .thread-meta:not([data-floating]) {
+      position: absolute;
+      top: 100%;
+      margin-top: 8px;
+    }
   }
   @media (pointer: coarse) {
     .thread-act::before {

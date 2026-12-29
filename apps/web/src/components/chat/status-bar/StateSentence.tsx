@@ -14,9 +14,8 @@ import { OPENS_PANEL, SIGNAL_ICONS, SIGNAL_TEXT } from '../Signals'
 import { TypingIndicator } from '../TypingIndicator'
 
 /**
- * What the session is doing, in one sentence at one place: at the left of the line under the composer,
- * whatever happens. Nothing else in the page says it again. While a turn runs it carries the typing
- * indicator the account chose; a request that waits is a button that goes to it.
+ * The status line stays visible when the reader scrolls away from the latest step in the thread.
+ * It carries the chosen typing indicator during a turn and links to a request when one waits.
  */
 export function StateSentence({ agent, warm }: { agent: AgentKind; warm: boolean | null }) {
   const said = useSentence(agent, warm)

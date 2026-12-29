@@ -29,6 +29,8 @@ const until = async (what, holds) => {
 }
 const field = page.locator('[data-composer-input]')
 const said = page.locator('[data-state-word]')
+const activity = page.locator('[data-thread-scroller] [data-turn-activity]')
+const beat = activity.locator('.sg-typing-indicator')
 const request = page.locator('.sg-request[data-awaiting]')
 const again = t('shortcuts.stopAgain', { key: t('shortcuts.key.escape') })
 const inField = () => page.waitForFunction(() => document.activeElement?.matches('[data-composer-input]'))
@@ -43,6 +45,18 @@ try {
   await until('The turn runs', async () => (await statusOf(running)) === 'running')
   await open(running)
   await says('Bash')
+  await beat.waitFor()
+  assert.equal(await beat.evaluate((node) => node.parentElement.innerText), t('activity.toolRunning', { name: 'Bash' }))
+  assert.equal(await beat.evaluate((node) => node.parentElement.hasAttribute('aria-live')), false, 'Only the status line announces the step')
+  await said.locator('.sg-typing-indicator').waitFor()
+  const reserved = await activity.evaluate((node) => node.offsetHeight)
+  assert.ok(reserved > 0)
+  await shot('running')
+  const phone = await desk.newPage({ width: 390, height: 844, touch: true })
+  await phone.goto(`${at}/c/${running}`)
+  await phone.locator('[data-thread-scroller] [aria-live="polite"] .sg-typing-indicator').waitFor()
+  assert.equal(await phone.locator('.sg-typing-indicator').count(), 1, 'On a phone only the thread reports the step')
+  await phone.context().close()
   await page.locator('[data-model-key]').click()
   const list = page.getByRole('dialog')
   await list.waitFor()
@@ -61,6 +75,8 @@ try {
   assert.equal(await statusOf(running), 'running')
   await press('Escape')
   await until('Two Escapes stop the turn', async () => (await statusOf(running)) !== 'running')
+  await beat.waitFor({ state: 'detached' })
+  assert.equal(await activity.evaluate((node) => node.offsetHeight), reserved, 'The step ending does not pull the text down')
   assert.equal(await field.inputValue(), 'et', 'What was being written stays')
 
   // 2. The arrow leads to the question from an empty message, digits choose, Enter goes on, Escape comes back.
@@ -68,6 +84,7 @@ try {
   await until('The question waits', async () => (await statusOf(asked)) === 'awaiting_input')
   await open(asked)
   await request.waitFor()
+  assert.equal(await beat.count(), 0, 'Waiting for an answer is not working')
   // Half answered, it waits while another session is looked at.
   const own = request.getByRole('textbox').last()
   const goTo = async (id) => {
@@ -132,14 +149,23 @@ try {
 
   // 4. The thread is read without leaving the message.
   const read = await start('Contrôle : un long fil', 'raconte')
-  await until('The long turn ends', async () => { const now = await statusOf(read); return now !== 'running' && now !== 'awaiting_input' }).catch(() => {})
   await page.setViewportSize({ width: 1512, height: 560 })
   await open(read)
   await page.getByText('En résumé, la page s’ouvre tout de suite', { exact: false }).waitFor({ timeout: 60_000 })
+  // Its last words can already be visible while the rest of the answer and its actions still arrive.
+  await until('The long turn is over', async () => (await statusOf(read)) === 'idle')
+  await beat.waitFor({ state: 'detached' })
   const scroller = page.locator('[data-thread-scroller]').first()
   const place = () => scroller.evaluate((node) => ({ top: node.scrollTop, bottom: node.scrollHeight - node.clientHeight - node.scrollTop, page: node.clientHeight }))
   const settles = (what, holds) => until(what, async () => holds(await place()))
   await settles('It opens on the latest', ({ bottom }) => bottom < 2)
+  // The timestamp replaces the step on a desktop. It must not lift the last line by a row.
+  const finalFoot = page.locator("[data-thread-scroller] [data-by='agent'] .thread-meta:not([data-floating])").last()
+  await finalFoot.waitFor()
+  const line = await activity.boundingBox()
+  const footer = await finalFoot.boundingBox()
+  assert.ok(footer.y < line.y + line.height && footer.y + footer.height > line.y, 'The timestamp shares the reserved row')
+  await finalFoot.getByRole('button').first().click({ trial: true })
   await press('PageUp')
   await settles('A page up, less a line or two', ({ bottom, page: high }) => bottom > high / 2 && bottom < high)
   await press('PageDown')
@@ -152,8 +178,6 @@ try {
   await page.setViewportSize({ width: 1512, height: 982 })
 
   // 5. A question on the side is still there after an Escape; so is what had the focus, once concentration is left.
-  // Its turn is over, or Escape would still be a wish to stop it.
-  await until('The long turn is over', async () => (await statusOf(read)) === 'idle')
   await open(read)
   const side = page.locator('[data-key="side-question"]')
   const question = page.locator('[data-side-question] textarea')

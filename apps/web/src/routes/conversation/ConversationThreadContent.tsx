@@ -17,6 +17,7 @@ import { showCheckpoint } from '../../lib/panel'
 import { useReviewAction } from '../../lib/review-guides'
 import type { ThreadWindow } from '../../lib/thread-window'
 import type { ChatStream } from '../../lib/use-chat-stream'
+import { usePhoneLayout } from '../../lib/viewport'
 import { WorkflowTasksContext, type workflowTasksByToolCall } from '../../lib/workflows'
 
 /** The thread's column. The wall lays a card's rows out in it too, to know where each one is going. */
@@ -70,7 +71,9 @@ export function ConversationThreadContent({
   concentration: boolean
 }) {
   const t = useTranslate()
+  const phone = usePhoneLayout()
   const review = useReviewAction(conversation)
+  const step = stream.status === 'awaiting_input' || (phone && concentration) ? null : activity
 
   return (
     <div
@@ -136,7 +139,8 @@ export function ConversationThreadContent({
         </WorkflowTasksContext.Provider>
       </UnconfirmedThread.Provider>
 
-      {activity && !concentration ? <TurnActivity label={activity} /> : null}
+      {/* The desktop status line already announces each step to screen readers. */}
+      {!phone || step ? <TurnActivity label={step} announce={phone} /> : null}
       <BrowserActivity conversationId={conversationId} />
       <PreviewActivity conversationId={conversationId} />
       {stream.state.turnRunning && !concentration ? <NewsTicker key={conversationId} /> : null}

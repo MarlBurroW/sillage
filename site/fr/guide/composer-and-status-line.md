@@ -54,6 +54,8 @@ Un réglage à deux états (par exemple la recherche web) devient un interrupteu
 
 ## Choisir ce que montre la barre d'état
 
+Pendant que l’agent travaille, un indicateur animé sous son dernier message montre l’étape en cours. Sur ordinateur, la barre d’état garde cette étape visible quand tu remontes le fil. Quand l’agent attend ta réponse, sa demande remplace l’indicateur.
+
 La barre d'état est la bande sous le composeur. Sur ordinateur, elle commence par les serveurs MCP et les skills de la session, puis dit en une phrase ce que fait la session : au repos, l'étape en cours et depuis quand, ou qu'elle attend ta réponse, et un clic mène alors à la demande. Les éléments que tu choisis sont à l'autre bout. Elle ne montre que ce que le CLI rapporte : un élément que le CLI ne rapporte pas se masque seul. Survole un chiffre pour son détail, ou clique dessus pour ouvrir sa source (consommation, détails, onglet des agents du panneau). Quand la barre est trop étroite, un badge +N liste le reste ; sur écran tactile, toucher la barre ouvre la liste complète.
 
 1. Clique sur l'icône à curseurs au bout de la barre (**Personnaliser la barre d’état**), ou sur **Personnaliser la barre** sur téléphone.
@@ -88,7 +90,7 @@ Par défaut, la barre montre le CLI, le quota, les tokens et les agents en cours
 
 ## Dicter un prompt
 
-Clique sur **Dicter un message** (le micro) et parle. Sur petit écran, le micro passe à côté du modèle quand les boutons d’envoi ont besoin de place. Tes mots s'écrivent au curseur à mesure que tu les dis, soulignés tant qu'ils peuvent changer. Clique sur **Arrêter la dictée**, ou appuie sur <kbd>Échap</kbd>, quand tu as fini.
+Clique sur **Dicter un message** (le micro) et parle. Sur téléphone, le micro reste à côté du bouton d’ajout pendant que tu écris. Tes mots s’affichent au curseur, soulignés tant qu’ils peuvent changer. Certains fournisseurs, dont Parakeet, renvoient le texte quand tu arrêtes la dictée. Clique sur **Arrêter la dictée**, ou appuie sur <kbd>Échap</kbd>, quand tu as fini.
 
 - **Envoyer sans arrêter d'abord** : appuie sur <kbd>Entrée</kbd>. Le message attend tes derniers mots, puis part.
 - **Continuer à la main** : tape. Le micro se ferme, et ce que tu as dit reste à sa place.
