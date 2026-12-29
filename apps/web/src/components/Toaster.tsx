@@ -79,6 +79,7 @@ function Tray({ phone = false, passing = false, toasts, children }: { phone?: bo
   const hidden = phone ? 0 : toasts.length - shown.length
   useClosingUp(tray, phone)
   useUnderBar(tray, phone, newest?.id)
+  useUnderBars(tray, !phone && !passing)
 
   return createPortal(
     <section ref={tray} data-toaster data-passing={passing ? '' : undefined} className="sg-tray" aria-label={toasts.length > 0 ? t('toast.region') : undefined}
@@ -169,6 +170,49 @@ function useUnderBar(tray: RefObject<HTMLElement | null>, phone: boolean, newest
     const later = setTimeout(measure, 500)
     return () => clearTimeout(later)
   }, [tray, phone, newest, pathname])
+}
+
+/**
+ * On a larger screen: under all that stands at the top where the notifications go, whatever the page.
+ * Its bar, the line its tabs take on a narrow one, the line of filters or figures under it, the bar
+ * of a session opened over the wall. A height known in advance only holds for the first of these.
+ */
+const BARS = '[data-window-top], .desk-strip, .wall-band, .browser-bar, .git-head'
+/** The desktop app has a bar of its own over the page, and a window over the wall starts a little lower. */
+const APART = 48
+
+function useUnderBars(tray: RefObject<HTMLElement | null>, on: boolean) {
+  const { pathname, search } = useLocation()
+  useLayoutEffect(() => {
+    const node = tray.current
+    if (!node || !on) return
+    const followed = new Set<Element>()
+    const measure = () => {
+      if (node.childElementCount === 0) return
+      const { left, right } = node.getBoundingClientRect()
+      const bars = [...document.querySelectorAll(BARS)].filter((bar) => bar.checkVisibility({ visibilityProperty: true }))
+      let bottom = 0
+      for (const box of bars.map((bar) => bar.getBoundingClientRect()).sort((one, other) => one.top - other.top)) {
+        // One against the next from the top of the window: a line of filters further down is the page's own.
+        if (box.height > 0 && box.left < right && box.right > left && box.top <= bottom + APART) bottom = Math.max(bottom, box.bottom)
+      }
+      if (bottom > 0) node.style.setProperty('--tray-bar', `${bottom}px`)
+      else node.style.removeProperty('--tray-bar')
+      for (const bar of bars) {
+        if (followed.has(bar)) continue
+        followed.add(bar)
+        sizes.observe(bar)
+      }
+    }
+    // Its own size too: a notification that comes, or the panel that pushes it aside.
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(node)
+    sizes.observe(document.body)
+    measure()
+    // The page just opened may still be loading.
+    const later = setTimeout(measure, 500)
+    return () => { clearTimeout(later); sizes.disconnect() }
+  }, [tray, on, pathname, search])
 }
 
 /** When one leaves, the others slide to their new place instead of jumping there. */

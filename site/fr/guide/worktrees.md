@@ -20,7 +20,7 @@ Un worktree est une copie du dépôt sur sa propre branche, dans son propre doss
 
 Un nom de branche n’accepte que des lettres, des chiffres et `. _ - /`. Le panneau, les terminaux et les actions de la conversation travaillent ensuite dans ce dossier.
 
-Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, créé au premier message, et une carte qui en a déjà un le reprend ; sous **Dossier de travail**, le panneau de lancement propose plutôt **Dossier du projet**.
+Depuis le [board](board.md), une carte travaille par défaut dans son propre worktree, et une carte qui en a déjà un le reprend ; sous **Dossier de travail**, le panneau de lancement propose plutôt **Dossier du projet**.
 
 ## Lire l’état d’un worktree
 
@@ -39,7 +39,7 @@ Chaque état a une couleur et une icône, les mêmes partout :
 Tu les vois :
 
 - **Dans la liste des sessions** : une session qui travaille dans un worktree affiche l’icône d’état sur son bouton de détails, à la place de l’icône d’information ; survole-le ou clique dessus pour **État du worktree**, avec la branche et les fichiers. Les préréglages de ligne **Git** et **Complète** affichent aussi la branche avec la même icône, les commits en avance et en retard, et la pull request. Vois [retrouver son travail](find-your-work.md#choisir-ce-que-chaque-ligne-montre).
-- **Dans l’en-tête de la conversation** : la branche avec son état, qui ouvre la vue Worktrees, **Changements** avec leur nombre, qui ouvre l’onglet **Git**, et les boutons de nettoyage pour le propriétaire du projet.
+- **Dans l’en-tête de la conversation** : la branche avec son état, écrit en toutes lettres sur un écran large, qui ouvre la vue Worktrees, **Changements** avec leur nombre, qui ouvre l’onglet **Git**, et les boutons de nettoyage pour le propriétaire du projet.
 - **Sur les cartes du board**, et dans le mur de sessions.
 - **Dans la vue Worktrees**.
 

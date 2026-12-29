@@ -28,15 +28,14 @@ import { StepLine, StepTime, ThreadRule } from './StepLine'
  * turn ended on and what the user wrote have it in the page, in a line of 16 px; what the agent wrote on
  * its way there shows it under the pointer, over the gap below, and takes no room for it.
  */
-function MessageMeta({ held: { text, ts, summarized, onFork }, label, align = 'start', floating = false }: {
+function MessageMeta({ held: { text, ts, summarized, onFork }, label, align = 'start' }: {
   held: HeldMessage
   label: string
   align?: 'start' | 'end'
-  floating?: boolean
 }) {
   const t = useTranslate()
   return (
-    <div className="sg-message-footer thread-meta" data-align={align} data-floating={floating || undefined}>
+    <div className="sg-message-footer thread-meta" data-align={align}>
       <Tooltip label={formatDateTime(ts)}><time dateTime={new Date(ts).toISOString()}>{formatMoment(ts)}</time></Tooltip>
       {summarized ? (
         <Hint label={t('message.summarized')} content={t('message.summarized.hint')}>
@@ -192,7 +191,6 @@ export const MessageBubble = memo(function MessageBubble({
   }
 
   return (
-    // The foot that floats over the thread is placed against it, on a computer.
     <div className={cx('group flex flex-col gap-2 roomy:gap-3', !phone && 'relative')}>
       {reasoningShown ? (
         <ThinkingBlock
@@ -216,7 +214,7 @@ export const MessageBubble = memo(function MessageBubble({
             </AgentMessageContext.Provider>
           </div>
           {phone ? <PhoneMessageActions held={heldMessage} actions={actions} copyLabel={t('message.copy.agent')} />
-            : <MessageMeta held={heldMessage} label={t('message.copy.agent')} floating={actions !== 'full'} />}
+            : <MessageMeta held={heldMessage} label={t('message.copy.agent')} />}
         </>
       ) : null}
     </div>
@@ -393,7 +391,7 @@ function ThinkingBlock({ text, live, display, reveal, durationMs }: {
   if (!phone) return (
     <StepLine name={t('message.thinking.label')} detail={open ? null : preview} end={duration ? <StepTime>{duration}</StepTime> : null}
       open={open} onToggle={text ? () => setChosen(!open) : undefined}
-      className={cx('sg-thinking', live && 'sg-thinking-live')}>
+      className={cx('sg-thinking', live && 'sg-thinking-live', live && !open && 'sg-thinking-pending')}>
       <div ref={body} className={cx('sg-thinking-body', clipped && 'sg-thinking-clipped')}><Markdown text={text} /></div>
     </StepLine>
   )

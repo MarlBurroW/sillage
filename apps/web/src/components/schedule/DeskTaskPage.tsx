@@ -5,7 +5,7 @@ import { conversationPath, type ProjectDto, type ScheduledRunDto, type Scheduled
 import { catalogModel, useAgentModels } from '../../lib/agents'
 import { formatDayTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
-import { automationPath, movedModel, runFailed, useAutomationPaths, useTaskRuns, useUpdateSchedule } from '../../lib/schedules'
+import { automationPath, movedModel, runFailed, useAutomationBack, useTaskRuns, useUpdateSchedule } from '../../lib/schedules'
 import { AgentIcon } from '../AgentIcon'
 import { ProjectPanelRow } from '../panel/ProjectPanelRow'
 import { BarPiece, Button, ClampedBlock, ListCard, ListCards, ListRow, MoreLine, NothingHere, Page, PageBar, PageBody, PageNotice, RowBelow, RowCause, Switch, Tag, Tooltip, type BarKey } from '../ui'
@@ -26,7 +26,7 @@ export function DeskTaskPage({ task, project, onEdit, onRemoved }: {
   onRemoved: () => void
 }) {
   const t = useTranslate()
-  const paths = useAutomationPaths()
+  const back = useAutomationBack()
   const acts = useTaskActs()
   const mute = useTaskMute(task)
   const [over, setOver] = useState<TaskWindow>(null)
@@ -46,8 +46,8 @@ export function DeskTaskPage({ task, project, onEdit, onRemoved }: {
   ]
   const view = (
     <Page className={project ? 'flex-1' : undefined} data-schedule={task.name}>
-      <PageBar panel={Boolean(project)} mark={<AgentIcon agent={task.agent} size={20} />} title={task.name} belongs={project?.name ?? t('schedule.title')}
-        context={<><BarPiece to={paths.list}>{t('schedule.title')}</BarPiece>{project ? null : <BarPiece secondary>{t('automations.task.personal')}</BarPiece>}</>}
+      <PageBar back={{ to: back, label: t('automation.back') }} panel={Boolean(project)} mark={<AgentIcon agent={task.agent} size={20} />} title={task.name} belongs={project?.name ?? t('schedule.title')}
+        context={<><BarPiece to={back}>{t('schedule.title')}</BarPiece>{project ? null : <BarPiece secondary>{t('automations.task.personal')}</BarPiece>}</>}
         badge={on ? undefined : <Tag>{t(canSwitch(task) ? 'schedule.state.paused' : 'schedule.state.done')}</Tag>}
         keys={keys} more={<TaskMenu task={task} acts={acts} asks={asks} kind="menu" onPage />}
         primary={{ icon: <Play size={16} />, label: t(running ? 'automations.run.running' : 'schedule.action.runNow'), disabled: running, onSelect: () => acts.run(task), data: { 'data-run-task': '' } }} />

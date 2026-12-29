@@ -7,7 +7,8 @@ import { fingerOn } from './checks/touch.mjs'
  * What the rail and its column do on the way, which no picture at rest shows: the page closing up
  * behind a column put away, a list whose answers come one after the other, a page that alone knows
  * its project, a finger that rests on an icon, a drag told by its names, and what was being written
- * when one went to look elsewhere. `pnpm test:desk-navigation-ui`; `--base <url>` on an instance that
+ * when one went to look elsewhere. Also the way back from a page opened from a list, and what a
+ * notification leaves in reach. `pnpm test:desk-navigation-ui`; `--base <url>` on an instance that
  * runs already: a session is renamed, then given its name back.
  */
 const desk = await openDesk('navigation')
@@ -216,6 +217,56 @@ try {
   await page.getByRole('button', { name: t('sheet.discard.keep'), exact: true }).click()
   assert.equal(new URL(page.url()).pathname, '/automations')
   assert.equal(await what.inputValue(), 'Une tâche commencée')
+
+  // The arrow of a bar goes back to the list the page was opened from, or to the page's own when it was
+  // opened by its address.
+  const path = () => new URL(page.url()).pathname
+  const back = async (name, where) => {
+    await page.locator('[data-page-back]').and(page.getByRole('link', { name, exact: true })).click()
+    await page.waitForFunction((where) => location.pathname === where, where)
+  }
+  await page.goto('/benchmarks')
+  await page.locator('main a[href^="/benchmarks/"]:not([href$="/new"])').first().click()
+  await page.waitForURL(/\/benchmarks\/[0-9a-f-]{36}/)
+  const benchmark = path()
+  await back(t('benchmark.back'), '/benchmarks')
+  const run = (await api('GET', `/api${benchmark}`)).runs.find(({ conversationId }) => conversationId)
+  const { projectId } = await api('GET', `/api/conversations/${run.conversationId}`)
+  await page.goto(projectId ? `/p/${projectId}/c/${run.conversationId}` : `/discussions/${run.conversationId}`)
+  await back(t('benchmark.back.one'), benchmark)
+  for (const list of ['/automations', `${at}/schedules`]) {
+    await page.goto(list)
+    await page.locator('main a[href*="/schedules/"]').first().click()
+    await page.locator('[data-page-back]').waitFor()
+    await back(t('automation.back'), list)
+  }
+  const [task] = await api('GET', '/api/schedules')
+  await page.goto(`/p/${task.projectId}/schedules/${task.id}`)
+  await back(t('automation.back'), `/p/${task.projectId}/schedules`)
+
+  // A notification that stays covers nothing one works with: neither the bar, nor its tabs once they
+  // take a line of their own, nor the line of filters under it.
+  for (const width of [1440, 860]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const where of [`${at}/board`, '/automations', '/benchmarks', benchmark, '/wall', '/services', `${at}/c/${shown.id}`]) {
+      await page.goto(where)
+      const tray = page.locator('[data-toaster]:not([data-passing])')
+      await tray.waitFor({ state: 'attached' })
+      await page.locator('[data-window-top]').first().waitFor()
+      await tray.evaluate((node) => node.append(Object.assign(document.createElement('div'), { style: 'height: 80px', className: 'check-notice' })))
+      const covered = () => tray.evaluate((node) => {
+        const own = node.querySelector('.check-notice').getBoundingClientRect()
+        return [...document.querySelectorAll('[data-window-top], .desk-bar-tabs, .desk-strip, .wall-band')].filter((bar) => {
+          const box = bar.getBoundingClientRect()
+          return bar.checkVisibility({ visibilityProperty: true }) && Math.min(box.right, own.right) - Math.max(box.left, own.left) > 1 && Math.min(box.bottom, own.bottom) - Math.max(box.top, own.top) > 1
+        }).map((bar) => bar.className)
+      })
+      // A page still loading may give its bars later.
+      for (const end = Date.now() + 5000; (await covered()).length && Date.now() < end;) await page.waitForTimeout(100)
+      assert.deepEqual(await covered(), [], `a notification covers a bar of ${where}, ${width} wide`)
+    }
+  }
+  await page.setViewportSize(WIDE)
 
   // Under a finger: an icon says its name, and does nothing.
   const tablet = await desk.newPage({ width: 820, height: 1180, touch: true })

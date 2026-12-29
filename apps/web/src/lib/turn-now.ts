@@ -27,8 +27,18 @@ export interface TurnNow {
 
 export const TurnNowContext = createContext<TurnNow | null>(null)
 
-/** The first that applies is the one said: what is broken, what waits for someone, what works, what is planned. */
-const SAID_FIRST: SignalKind[] = ['error', 'offline', 'interrupted', 'awaiting', 'pending', 'queued', 'running', 'subagents', 'background', 'loop']
+/** The first that applies is the one said: what is broken, what waits for someone, what works. */
+const SAID_FIRST: SignalKind[] = ['error', 'offline', 'interrupted', 'awaiting', 'running']
+
+/**
+ * What can hold several at a time, and beside a turn: they stand together over the message field. In
+ * one sentence, each hid the others and the step under way.
+ */
+const TOGETHER = new Set<SignalKind>(['subagents', 'background', 'loop', 'queued', 'pending'])
+
+export function togetherSignals(signals: readonly Signal[]): Signal[] {
+  return signals.filter((signal) => TOGETHER.has(signal.kind))
+}
 
 /** The one sentence of a session's state, or null when it is at rest. */
 export function saidSignal(signals: readonly Signal[]): Signal | null {

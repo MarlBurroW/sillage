@@ -132,11 +132,14 @@ try {
   await written.waitFor()
   assert.equal(await written.inputValue(), 'Tapé à l’accueil')
   await page.setViewportSize(size)
+  // The phone's page leaves and the desktop's comes in a moment later: in between, there is no field to measure.
+  await page.waitForFunction((x) => document.querySelector('main .sg-composer-frame')?.getBoundingClientRect().x === x, place.x)
   await stands('back from a narrow window')
   assert.equal(await field.inputValue(), 'Tapé à l’accueil')
   await field.fill('')
 
-  // 4. From a card: it stands in the field, and can go as it is, in a worktree made with the first message.
+  // 4. From a card: it stands in the field with the sentence that hands it over, which one can change. It
+  // goes in the project's folder unless a worktree is asked for, which its name is proposed to.
   const { cards = [] } = await request('get', `/api/projects/${nimbus.id}/cards`).then((answer) => (Array.isArray(answer) ? { cards: answer } : answer))
   const card = cards.find((one) => one.columnType !== 'done' && !one.conversations?.some((session) => session.worktreeId))
   assert.ok(card, 'the seed has a card without a worktree')
@@ -144,15 +147,22 @@ try {
   const tray = page.locator('[data-start-card]')
   await tray.getByText(card.title, { exact: true }).waitFor()
   await stands('from a card')
-  assert.equal(await field.inputValue(), '')
+  const sentence = `${t('draft.card.prompt', { number: card.number }).replace('card:', '#')} `
+  assert.equal(await field.inputValue(), sentence, 'what leaves is read before it does')
   assert.equal(await send.isEnabled(), true, 'a card is something to send')
-  const branch = (await page.locator('[data-start-tree]').innerText()).trim()
-  assert.match(branch, new RegExp(`/${card.number}-`), 'a worktree in the name of the card')
-  assert.equal((await request('get', `/api/projects/${nimbus.id}/worktrees`)).some((one) => one.name === branch), false, 'nothing is made before the message')
+  const root = page.locator('[data-start-tree]').getByText(t('worktree.root.label'), { exact: true })
+  await root.waitFor()
   await tray.getByRole('button', { name: t('draft.card.detach') }).click()
   await tray.waitFor({ state: 'detached' })
-  await page.locator('[data-start-tree]').getByText(t('worktree.root.label'), { exact: true }).waitFor()
   await stands('without its card')
+  assert.equal(await field.inputValue(), '', 'its sentence goes with it')
+  await page.reload()
+  await tray.waitFor()
+  await field.fill(`${sentence}Commence par les tests.`)
+  await tray.getByRole('button', { name: t('draft.card.detach') }).click()
+  await tray.waitFor({ state: 'detached' })
+  assert.equal(await field.inputValue(), `${sentence}Commence par les tests.`, 'one somebody wrote in stays')
+  await field.fill('')
   await page.reload()
   await tray.waitFor()
 
@@ -172,7 +182,15 @@ try {
   await tray.waitFor()
   await page.unroute(`**/api/projects/${nimbus.id}/conversations`)
 
-  // 6. Sent: in the worktree of its card, which is never said to be missing on the way.
+  // 6. Sent, in a worktree asked for under the name its card proposes: it is never said to be missing on the way.
+  await page.locator('[data-start-tree]').click()
+  await page.getByText(t('worktree.new'), { exact: true }).click()
+  const branchField = page.getByLabel(t('worktree.branch.label'), { exact: true })
+  await branchField.waitFor()
+  const branch = await branchField.inputValue()
+  assert.match(branch, new RegExp(`/${card.number}-`), 'the name of the card is proposed')
+  await page.getByRole('button', { name: t('worktree.create.action'), exact: true }).click()
+  await page.locator('[data-start-tree]').getByText(branch, { exact: true }).waitFor()
   await page.evaluate((missing) => {
     window.__missing = 0
     new MutationObserver(() => { if (document.querySelector('main header')?.innerText.includes(missing)) window.__missing++ }).observe(document.body, { childList: true, subtree: true, characterData: true })

@@ -89,6 +89,8 @@ export const ConversationHeader = memo(function ConversationHeader({ project, pr
         within={windowed}
         data-conversation-toolbar=""
         data-focus={focused ? '' : undefined}
+        // No column lists the runs of a benchmark: its page does.
+        back={!focused && !windowed && conversation.benchmarkId ? { to: benchmarkPath(conversation.benchmarkId), label: t('benchmark.back.one') } : undefined}
         mark={<AgentIcon agent={conversation.agent} size={20} />}
         title={conversation.title}
         heading={<CutText text={conversation.title} />}

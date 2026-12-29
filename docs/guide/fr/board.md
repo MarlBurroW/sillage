@@ -1,5 +1,5 @@
 ---
-source: d2d0eb85a144
+source: 63f9d4208638
 title: Planifier le travail sur le board du projet
 nav: Board
 summary: Garde les tâches d’un projet sous forme de cartes en colonnes, relie-les à des issues GitHub, et lance ou rattache des sessions d’agent depuis une carte.
@@ -181,8 +181,8 @@ Pour lancer plusieurs cartes d’un coup, clique sur {{ui:board.select.toggle}},
 <kbd>Maj</kbd>-clic), puis {{ui:board.select.launch}}. Chaque carte a sa propre session ; un refus
 n’arrête pas les autres, et les échecs sont listés.
 
-Une carte indique quand une session y travaille, combien de sessions et de cartes liées elle a, et
-l’état des worktrees utilisés. Pendant que tu modifies son texte, {{ui:board.card.save}} prend la place
+Tant qu’une session travaille sur une carte, une lumière en fait le tour ; un point ambré dit qu’une
+session t’attend. La carte indique aussi combien de sessions et de cartes liées elle a, et l’état des worktrees utilisés. Pendant que tu modifies son texte, {{ui:board.card.save}} prend la place
 des boutons de lancement.
 
 ## Rattacher une session à une carte

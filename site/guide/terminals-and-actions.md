@@ -64,7 +64,7 @@ Actions belong to the project and show for everyone who sees it. A project holds
 
 Run from any of:
 
-- the **Actions** button in the header, whose badge counts running services;
+- the **Actions** button in the header, whose badge counts running services: a click on one that runs shows its output, and a line of its own stops it;
 - the panel's **Actions** tab;
 - the command palette (**The palette**).
 

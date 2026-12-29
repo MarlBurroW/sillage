@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { ScheduledTaskDto } from '@sillage/protocol'
 import { AutomationScreen } from '../components/phone/AutomationScreen'
 import { DeskSchedules } from '../components/schedule/DeskSchedules'
@@ -8,7 +8,7 @@ import { PhoneSchedules } from '../components/schedule/PhoneSchedules'
 import { ScheduleDialog } from '../components/schedule/ScheduleDialog'
 import { useSchedulePage } from '../components/schedule/use-schedule-page'
 import { useProjects } from '../lib/projects'
-import { PERSONAL_TASKS, automationPath, useAutomationPaths } from '../lib/schedules'
+import { PERSONAL_TASKS, automationPath, useAutomationBack } from '../lib/schedules'
 import { usePhoneLayout } from '../lib/viewport'
 
 /**
@@ -49,15 +49,16 @@ export function SchedulePage() {
  */
 export function ScheduleTaskPage({ task }: { task: ScheduledTaskDto }) {
   const navigate = useNavigate()
-  const paths = useAutomationPaths()
+  const back = useAutomationBack()
   const { projectId } = useParams()
   const { data: projects } = useProjects()
   const project = projects?.find((entry) => entry.id === task.projectId) ?? null
   const [editing, setEditing] = useState(false)
   const phone = usePhoneLayout()
+  const { state } = useLocation()
   // One place for each on larger screens: a project's task is in its project, wherever it was opened from.
-  if (!phone && !projectId && task.projectId) return <Navigate replace to={automationPath(task)} />
-  const leave = () => navigate(paths.list, { replace: true })
+  if (!phone && !projectId && task.projectId) return <Navigate replace to={automationPath(task)} state={state} />
+  const leave = () => navigate(back, { replace: true })
   const edit = () => setEditing(true)
   return (
     <>

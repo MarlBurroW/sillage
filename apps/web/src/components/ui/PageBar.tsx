@@ -1,4 +1,4 @@
-import { Ellipsis, PanelRight } from 'lucide-react'
+import { ArrowLeft, Ellipsis, PanelRight } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
 import { Link, useNavigate, type To } from 'react-router-dom'
 import type { CountValue } from '../../lib/awaited-count'
@@ -93,6 +93,11 @@ export interface PageBarProps<T extends string = string> extends Omit<ComponentP
   mark?: ReactNode
   /** Over the title: where this belongs. A string, or `BarPiece`s side by side. */
   context?: ReactNode
+  /**
+   * For one thing out of a list no column keeps beside it: the way back to that list, as a key before
+   * everything else. Its name in the context line leads there too, too small to be what one aims at.
+   */
+  back?: { to: To; label: string }
   /** Where it belongs, in the browser's tab: needed only when `context` is more than a string. */
   belongs?: string
   /** The page's name: its `h1`, and that of the browser's tab. */
@@ -141,7 +146,7 @@ export interface PageBarProps<T extends string = string> extends Omit<ComponentP
  * The way back to a folded column is its first element, by itself.
  */
 export function PageBar<T extends string = string>({
-  mark, context, belongs, title, heading, count, hint, badge, tabs, tab = null, onTab, tabsLabel, tabsPanel, tabsSlot, afterTabs,
+  mark, back, context, belongs, title, heading, count, hint, badge, tabs, tab = null, onTab, tabsLabel, tabsPanel, tabsSlot, afterTabs,
   keys = [], more, moreTone, moreState, primary, panel = false, within = false, children, className, ...props
 }: PageBarProps<T>) {
   const t = useTranslate()
@@ -184,6 +189,7 @@ export function PageBar<T extends string = string>({
     <header {...props} data-window-top="" data-in-panel={inPanel ? '' : undefined} className={cx('desk-bar', hasTabs && 'desk-bar-tabbed', className)}>
       <div ref={bar} className="desk-bar-in" data-bare={fit.tabIcons ? undefined : ''} data-lean={fit.secondary ? undefined : ''} data-slim={fit.words ? undefined : ''} data-tight={fit.tight ? '' : undefined}>
         {within ? null : <NavColumnUnfoldButton />}
+        {back ? <PageKey icon={<ArrowLeft size={18} />} label={back.label} to={back.to} className="desk-bar-back" data-page-back="" /> : null}
         {mark ? <span aria-hidden="true" className="desk-bar-mark">{mark}</span> : null}
         <div className="desk-bar-titles" data-fit="titles">
           {context ? <div className="desk-bar-context" data-fit="context">{typeof context === 'string' ? <BarPiece>{context}</BarPiece> : context}</div> : null}

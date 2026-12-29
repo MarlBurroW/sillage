@@ -36,7 +36,7 @@ export function BenchmarkSign({ state, waits, size = 16 }: { state: BenchmarkSta
   const t = useTranslate()
   const { icon: Icon, ink } = STATES[waits ? 'waiting' : state]
   const label = t(waits ? 'benchmark.waiting.label' : BENCHMARK_STATE_LABELS[state])
-  return <Tooltip label={label}><span role="img" aria-label={label} data-above="" className={cx('shrink-0', ink)}><Icon size={size} aria-hidden="true" /></span></Tooltip>
+  return <Tooltip label={label}><span role="img" aria-label={label} data-above="" className={cx('shrink-0', ink)}><Icon size={size} aria-hidden="true" className={state === 'running' && !waits ? 'motion-safe:animate-spin' : undefined} /></span></Tooltip>
 }
 
 /** The benchmarks of the account: those under way first, each with what it asked and who leads it. */

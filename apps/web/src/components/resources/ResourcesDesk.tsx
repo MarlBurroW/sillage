@@ -44,7 +44,7 @@ export function ResourcesDesk() {
       <StripSpace />
       <Tooltip label={live}>
         <span className="survey-say mr-1 shrink-0" data-live={query.isError ? 'stale' : 'on'}>
-          <span aria-hidden="true" className={cx('size-1.5 rounded-full', query.isError ? 'bg-caution' : data ? 'bg-positive' : 'bg-ink-faint')} />
+          <span aria-hidden="true" className={cx('size-1.5 rounded-full', query.isError ? 'bg-caution' : data ? 'bg-positive motion-safe:animate-pulse' : 'bg-ink-faint')} />
           {t(query.isError ? 'resources.staleShort' : 'resources.liveShort')}
         </span>
       </Tooltip>

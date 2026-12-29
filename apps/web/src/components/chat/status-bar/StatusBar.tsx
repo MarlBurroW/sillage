@@ -7,7 +7,7 @@ import { useLocale, useTranslate } from '../../../lib/i18n'
 import type { StatusData } from '../../../lib/status-data'
 import type { StatusItem } from '../../../lib/status-bar'
 import { useNow } from '../../../lib/now'
-import { saidSignal, TurnNowContext } from '../../../lib/turn-now'
+import { togetherSignals, TurnNowContext } from '../../../lib/turn-now'
 import { useMediaQuery, usePhoneLayout } from '../../../lib/viewport'
 import { statusPieces, type StatusPiece, type StatusPlace } from './pieces'
 
@@ -57,9 +57,9 @@ export function StatusBar({ items, data, onConfigure, onOpen, preview = false }:
   const touch = useMediaQuery('(pointer: coarse)')
   // Resets move with time even when no figure does, as on the wall's band.
   const now = useNow(60_000)
-  // At the left of the line, one sentence says the state (StateSentence): what it says is not said twice.
-  const said = saidSignal(useContext(TurnNowContext)?.signals ?? [])?.kind
-  const pieces = items.filter((item) => preview || (item.key !== 'cli' && !(item.key === 'agents' && (said === 'subagents' || said === 'background'))))
+  // Sub-agents and background work stand over the field (`togetherSignals`): not said twice.
+  const besides = togetherSignals(useContext(TurnNowContext)?.signals ?? []).some(({ kind }) => kind === 'subagents' || kind === 'background')
+  const pieces = items.filter((item) => preview || (item.key !== 'cli' && !(item.key === 'agents' && besides)))
     .flatMap((item) => statusPieces(item, data, { compact, phone, touch, t, locale, now }))
   return (
     <StatusLine pieces={pieces} onOpen={onOpen} preview={preview} side="top" ends={!preview}

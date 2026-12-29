@@ -161,16 +161,6 @@
   .sg-tool[data-keyed] > .sg-tool-heading {
     padding-right: 34px;
   }
-  /* Comes under the pointer, in the empty part of the line. */
-  @media (hover: hover) and (pointer: fine) {
-    .step-hidden {
-      opacity: 0;
-      transition: opacity var(--sg-t-touch) ease-out;
-    }
-    .step:is(:hover, :focus-within) .step-hidden {
-      opacity: 1;
-    }
-  }
   .step-key {
     display: inline-flex;
     flex-shrink: 0;
@@ -416,30 +406,6 @@
     }
     .group:is(:hover, :focus-within) > .thread-meta > .thread-act {
       opacity: 1;
-    }
-    /* What was written on the way to the answer: over the gap below it, only while it is pointed at. */
-    .thread-meta[data-floating] {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      z-index: 1;
-      margin-top: -2px;
-      padding-right: 8px;
-      background: var(--sg-canvas);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity var(--sg-t-touch) ease-out;
-    }
-    .group:is(:hover, :focus-within) > .thread-meta[data-floating] {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    /* When the last answer gets its time and actions, use the space the indicator just left.
-       On a touchscreen the actions were in the flow all along. */
-    [data-by='agent']:has(+ [data-turn-activity][aria-hidden]) > .group > .thread-meta:not([data-floating]) {
-      position: absolute;
-      top: 100%;
-      margin-top: 8px;
     }
   }
   @media (pointer: coarse) {

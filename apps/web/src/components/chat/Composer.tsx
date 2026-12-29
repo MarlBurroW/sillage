@@ -257,8 +257,6 @@ interface ComposerProps {
   plain?: boolean
   /** First in the frame: what the message is about besides its text, as the card a draft starts from. */
   tray?: ReactNode
-  /** The words that stand for `tray` in the message, before what is typed. Enough to send by themselves. */
-  opening?: string
   /** Said in the empty field, by a page that has better words than the usual ones. */
   placeholder?: string
   /** For a page with a line of its own under the field: given the tools that would stand there. */
@@ -300,7 +298,6 @@ export const Composer = memo(function Composer({
   history = [],
   plain = false,
   tray,
-  opening,
   placeholder: ownPlaceholder,
   under,
 }: ComposerProps) {
@@ -444,6 +441,17 @@ export const Composer = memo(function Composer({
     if (display.text !== text) fill(display.text, display.spans)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the targets load
   }, [projectCards, searchingSessions, knownEntities])
+
+  // A card taken off a draft takes its sentence with it, unless somebody wrote in it.
+  const given = useRef(initialText)
+  useLayoutEffect(() => {
+    const before = given.current
+    given.current = initialText
+    if (!before || before === initialText || (text !== before && text !== toDisplay(before, knownEntities).text)) return
+    const display = toDisplay(initialText, knownEntities)
+    fill(display.text, display.spans)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what the page gives, not each letter
+  }, [initialText])
 
   const { data: files, isFetching: searching, isError: searchFailed } = useFileSuggestions(
     projectId,
@@ -811,7 +819,7 @@ export const Composer = memo(function Composer({
 
   // Sending remains possible during turns: the server queues messages beneath activity instead of
   // rejecting input.
-  const canSend = (text.trim().length > 0 || attachments.length > 0 || citations.length > 0 || Boolean(opening)) && !sending && !disabled
+  const canSend = (text.trim().length > 0 || attachments.length > 0 || citations.length > 0) && !sending && !disabled
 
   // One capsule at rest, a block once there is something to write, or to read before it leaves.
   const block = writing || dictating || text.length > 0 || attachments.length > 0 || citations.length > 0 || uploading > 0
@@ -850,8 +858,6 @@ export const Composer = memo(function Composer({
     for (const ref of urls.reverse()) value = `${value.slice(0, ref.start)}${sessionReference(ref.id)}${value.slice(ref.end)}`
     const paths = mentionsIn(value, mentioned)
     const invocations = [...invoked].filter((name) => value.includes(`$${name}`))
-    // A command is read at the start of the message alone.
-    if (opening && !parseSlashCommand(value)) value = [opening, value].filter(Boolean).join('\n\n')
 
     const ids = sent.map(attachment => attachment.id)
     // Citations go last, after what the person wrote: the message reads as an instruction, then
@@ -1217,7 +1223,7 @@ export const Composer = memo(function Composer({
   return (
     // The page owns the safe-area inset (pb-safe): adding another here would reserve it twice.
     <div className={cx('shrink-0', variant === 'thread' && !phone && 'keyboard-glide pb-2')}>
-      {signalRow ? <div className="mx-auto sg-conversation-width px-1.5 pb-2 phone:px-4.5">{signalRow}</div> : null}
+      {signalRow ? <div className={phone ? 'mx-auto sg-conversation-width px-4.5 pb-2' : 'composer-dock px-4 pb-2'}>{signalRow}</div> : null}
       <form
         onSubmit={(event) => {
           event.preventDefault()

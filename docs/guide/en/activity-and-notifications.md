@@ -57,6 +57,9 @@ answer. The page lists them day by day. On a computer, its tabs sort them
 {{ui:notifications.sender.all}}, Sillage, then each task, session or browser profile. Choose one to keep
 its messages only.
 
+On a computer, a message that waits for you to close it stands at the top right, under the bars of the
+page; a short confirmation shows in the bottom corner and goes.
+
 Nothing opens by itself. Open a notification to read it, with its details, files the task attached and
 links to the session or the task ({{ui:notifications.notice.session}},
 {{ui:notifications.notice.task}}); it shows beside the list, and <kbd>Escape</kbd> closes it. Some carry an

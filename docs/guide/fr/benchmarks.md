@@ -1,5 +1,5 @@
 ---
-source: b51bd94c6750
+source: 8b8fb2d558fa
 title: Comparer des agents et des modèles sur le même prompt
 nav: Benchmarks
 summary: Lance un même prompt sur plusieurs agents, modèles et niveaux d’effort, compare mesures et productions côte à côte, relance et commente les exécutions, puis partage le résultat ou présente-le en diaporama.
@@ -73,6 +73,9 @@ leurs noms, les réglages d’exécution et les comparaisons, et si tu veux le p
 vérification.
 
 ## Lire les résultats
+
+Sur ordinateur, la flèche au début de la barre ramène en arrière : d’un benchmark à la liste, et de la
+session d’une exécution à son benchmark.
 
 Sur un ordinateur, la page du benchmark s’ouvre sur {{ui:benchmark.tab.compare}} dès qu’un run est
 terminé. Ses onglets :

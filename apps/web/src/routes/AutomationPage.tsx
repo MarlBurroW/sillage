@@ -1,5 +1,5 @@
 import { Webhook } from 'lucide-react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { ScheduledTaskDto, WebhookAutomationDto } from '@sillage/protocol'
 import { PhoneWebhook } from '../components/automation/PhoneWebhook'
 import { useWebhookEditor } from '../components/automation/use-webhook-editor'
@@ -8,7 +8,7 @@ import { PageLoading, PageLoadError, PageNotFound } from '../components/PageLoad
 import { PhoneScreen } from '../components/phone/PhoneScreen'
 import { EmptyState } from '../components/ui'
 import { useTranslate } from '../lib/i18n'
-import { automationPath, useAutomationPaths, useSchedules } from '../lib/schedules'
+import { automationPath, useAutomationBack, useAutomationPaths, useSchedules } from '../lib/schedules'
 import { useUnreadableNotice } from '../lib/unreadable'
 import { usePhoneLayout } from '../lib/viewport'
 import { ScheduleTaskPage } from './SchedulePage'
@@ -30,12 +30,13 @@ function WebhookAutomation({ task, webhook }: { task: ScheduledTaskDto; webhook:
   const editor = useWebhookEditor(task, webhook)
   const phone = usePhoneLayout()
   const navigate = useNavigate()
-  const paths = useAutomationPaths()
+  const back = useAutomationBack()
   const { projectId } = useParams()
+  const { state } = useLocation()
   if (phone) return <PhoneWebhook editor={editor} />
   // One place for each on larger screens: a project's automation is in its project, wherever it was opened from.
-  if (!projectId && task.projectId) return <Navigate replace to={{ pathname: automationPath(task), search: editor.sectionSearch(editor.view) }} />
-  return <WebhookPage editor={editor} onRemoved={() => void navigate(paths.list, { replace: true })} />
+  if (!projectId && task.projectId) return <Navigate replace to={{ pathname: automationPath(task), search: editor.sectionSearch(editor.view) }} state={state} />
+  return <WebhookPage editor={editor} onRemoved={() => void navigate(back, { replace: true })} />
 }
 
 /** While they load, when they could not, and for one that is gone: the way back to the others stays. */

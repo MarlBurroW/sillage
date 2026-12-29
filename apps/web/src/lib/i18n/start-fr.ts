@@ -15,7 +15,6 @@ export const startFr: Record<keyof typeof startEn, string> = {
   'start.agent.install': 'Installer {agent}',
   'start.agent.signedOut': '{agent} n’est pas connecté à son compte.',
   'start.tree.new': 'Nouveau worktree',
-  'start.tree.atSend': 'créé au premier message',
   'start.tree.dirty': 'modifications non commitées',
   'start.topic.new': 'Nouveau topic',
   'start.resume': 'Reprendre une session',

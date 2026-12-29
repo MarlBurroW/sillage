@@ -62,6 +62,9 @@ pas de réponse. La page les liste jour par jour. Sur un ordinateur, ses onglets
 **Tout ce qui arrive**, Sillage, puis chaque tâche, session ou profil de navigateur.
 Choisis-en un pour ne garder que ses messages.
 
+Sur ordinateur, un message qui attend que tu le fermes s’affiche en haut à droite, sous les barres de
+la page ; une courte confirmation apparaît dans le coin du bas et s’en va.
+
 Rien ne s’ouvre tout seul. Ouvre une notification pour la lire, avec ses détails, les fichiers que la
 tâche a joints et les liens vers la session ou la tâche (**Ouvrir la session**,
 **Ouvrir la tâche**) ; elle s’affiche à côté de la liste, et <kbd>Échap</kbd> la ferme. Certaines portent un bouton d’action, comme

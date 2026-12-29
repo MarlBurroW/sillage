@@ -16,10 +16,11 @@ import { AgentIcon } from '../AgentIcon'
 import { FormDialog } from '../settings/SettingsKit'
 import { IconButton, KeyTip, PageNotice, TextArea, Tooltip, cx } from '../ui'
 
-const STANDINGS: Record<RunStanding, { icon: LucideIcon; ink: string }> = {
+/** `moves`: what is under way is never still, or it reads as stuck. */
+const STANDINGS: Record<RunStanding, { icon: LucideIcon; ink: string; moves?: string }> = {
   pending: { icon: CircleDashed, ink: 'text-ink-faint' },
-  running: { icon: LoaderCircle, ink: 'text-accent' },
-  checking: { icon: ClipboardCheck, ink: 'text-accent' },
+  running: { icon: LoaderCircle, ink: 'text-accent', moves: 'motion-safe:animate-spin' },
+  checking: { icon: ClipboardCheck, ink: 'text-accent', moves: 'motion-safe:animate-pulse' },
   waiting: { icon: Hand, ink: 'text-caution' },
   succeeded: { icon: CircleCheck, ink: 'text-ink-faint' },
   check_failed: { icon: CircleX, ink: 'text-critical' },
@@ -39,9 +40,9 @@ export function useRunStanding(run: BenchmarkRunDto): RunStanding {
 export function RunMark({ run, size = 14 }: { run: BenchmarkRunDto; size?: number }) {
   const t = useTranslate()
   const standing = useRunStanding(run)
-  const { icon: Icon, ink } = STANDINGS[standing]
+  const { icon: Icon, ink, moves } = STANDINGS[standing]
   const label = t(RUN_STANDING_LABELS[standing])
-  return <Tooltip label={label}><span role="img" aria-label={label} data-above="" className={cx('shrink-0', ink)} data-run-standing={standing}><Icon size={size} aria-hidden="true" /></span></Tooltip>
+  return <Tooltip label={label}><span role="img" aria-label={label} data-above="" className={cx('shrink-0', ink)} data-run-standing={standing}><Icon size={size} aria-hidden="true" className={moves} /></span></Tooltip>
 }
 
 /**

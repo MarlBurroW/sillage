@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState, type ComponentProps } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   agentKindSchema,
-  cardBranchName,
   configAccount,
   conversationPath,
   type AgentConfig,
@@ -193,10 +192,9 @@ export function useDraft({ projectId, place, leave, handOver }: DraftOptions) {
   const { worktrees, reading, branches, treeNamed } = useNamedTree(treesOffered && (!phone || chosenTree) ? projectId : null)
   // One kept from an earlier visit may have been cleaned up since.
   const gone = chosenTree?.kind === 'tree' && worktrees !== undefined && !reading && !worktrees.some((one) => one.id === chosenTree.id)
-  // A card without a tree gets one of its own, named after it: agents on several cards would step on
-  // each other in the project's directory. On a phone its sheet proposes the name.
-  const cardPlan: DraftTree = card && treesOffered && !phone && !simple ? { kind: 'new', name: cardBranchName(card.number, card.title), baseRef: '' } : ROOT
-  const tree: DraftTree = projectId ? (gone ? undefined : chosenTree) ?? (cardTree ? { kind: 'tree', id: cardTree } : cardPlan) : ROOT
+  // A card without a tree starts in the project's folder, as any session does: a tree is made when it
+  // is asked for, and its field proposes the card's name.
+  const tree: DraftTree = projectId ? (gone ? undefined : chosenTree) ?? (cardTree ? { kind: 'tree', id: cardTree } : ROOT) : ROOT
   const worktreeId = tree.kind === 'tree' ? tree.id : null
 
   // The topic the session will sit under: the one whose "+" opened this draft, else the card's.
@@ -307,9 +305,7 @@ export function useDraft({ projectId, place, leave, handOver }: DraftOptions) {
     const create = async () => createConversation.mutateAsync({
       agent,
       config,
-      // A new worktree is made only now that there is work for it. One made by a try that failed
-      // further on is found again under its name.
-      worktreeId: tree.kind === 'new' ? await treeNamed(tree.name, tree.baseRef) : worktreeId,
+      worktreeId,
       cardId: card?.id ?? null,
       topicId,
       // Use the card title rather than a message excerpt: the conversation handles named

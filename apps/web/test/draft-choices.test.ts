@@ -7,7 +7,7 @@ test('choices kept for a draft are read back whole', () => {
   const stored = {
     agent: 'codex',
     configs: { codex: { ...DEFAULT_CONFIGS.codex, model: 'kept' } },
-    tree: { kind: 'new', name: 'feat/7-arrows', baseRef: '' },
+    tree: { kind: 'tree', id: 'abc' },
     topic: null,
     project: null,
   }
@@ -40,6 +40,5 @@ test('each kind of folder asks for its own words', () => {
   const tree = (value: unknown) => readChoices({ tree: value })!.tree
   assert.deepEqual(tree({ kind: 'root', id: 'x' }), { kind: 'root' })
   assert.deepEqual(tree({ kind: 'tree', id: 'abc' }), { kind: 'tree', id: 'abc' })
-  assert.equal(tree({ kind: 'new', name: 'feat/x' }), undefined)
   assert.equal(tree({ kind: 'elsewhere' }), undefined)
 })

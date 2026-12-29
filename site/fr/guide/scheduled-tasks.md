@@ -175,6 +175,7 @@ soit le script.
 Dans la liste, les barres montrent les dernières exécutions d’une tâche, la plus récente à droite.
 Survole une barre pour voir son résultat et sa date ; un échec est aussi écrit en toutes lettres, avec
 sa date. Clique sur la tâche pour ouvrir sa page : ses réglages, son prompt et toutes ses exécutions.
+Sur ordinateur, la flèche au début de la barre ramène à la liste d’où tu viens.
 
 Le bouton de lecture (**Lancer maintenant**) lance la tâche à la main si aucune exécution
 n’est en cours. L’interrupteur permet de la mettre en pause ou de la reprendre. Le menu

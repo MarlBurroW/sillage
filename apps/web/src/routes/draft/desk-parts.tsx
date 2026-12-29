@@ -146,19 +146,16 @@ function Trouble({ words, busy = false, children }: { words: string; busy?: bool
 }
 
 const ROOT = '__root__'
-const PLANNED = '__planned__'
 const NONE = '__none__'
 
-/** Where the agent will work: the project's directory, a worktree, or one made with the first message. */
+/** Where the agent will work: the project's directory, or a worktree. */
 export function TreeChoice({ draft }: { draft: Draft }) {
   const t = useTranslate()
   const { tree, worktrees, currentBranch, setTree } = draft
   if (!draft.treesOffered) return null
-  const planned = tree.kind === 'new' ? tree : null
   const chosen = tree.kind === 'tree' ? worktrees?.find((one) => one.id === tree.id) : undefined
   const options = [
     { value: ROOT, label: t('worktree.root.label'), icon: <FolderTree size={16} />, hint: currentBranch ?? undefined },
-    ...(planned ? [{ value: PLANNED, label: planned.name, icon: <FolderGit2 size={16} />, hint: t('start.tree.atSend') }] : []),
     ...(worktrees ?? []).map((one) => ({ value: one.id, label: one.name, icon: <FolderGit2 size={16} />, hint: one.git?.isDirty ? t('start.tree.dirty') : undefined })),
   ]
   return (
@@ -166,23 +163,20 @@ export function TreeChoice({ draft }: { draft: Draft }) {
       data-start-tree=""
       label={t('worktree.select.label')}
       icon={tree.kind === 'root' ? <FolderTree size={14} /> : <FolderGit2 size={14} />}
-      text={planned?.name ?? chosen?.name ?? t(tree.kind === 'tree' ? 'worktree.label' : 'worktree.root.label')}
-      detail={planned ? t('start.tree.atSend') : tree.kind === 'root' ? currentBranch : undefined}
-      value={planned ? PLANNED : tree.kind === 'tree' ? tree.id : ROOT}
+      text={chosen?.name ?? t(tree.kind === 'tree' ? 'worktree.label' : 'worktree.root.label')}
+      detail={tree.kind === 'root' ? currentBranch : undefined}
+      value={tree.kind === 'tree' ? tree.id : ROOT}
       options={options}
-      onPick={(next) => {
-        if (next === ROOT) setTree({ kind: 'root' })
-        else if (next !== PLANNED) setTree({ kind: 'tree', id: next })
-      }}
+      onPick={(next) => setTree(next === ROOT ? { kind: 'root' } : { kind: 'tree', id: next })}
       create={{ label: t('worktree.new'), title: t('start.tree.new'), form: (done) => <NewTreeForm draft={draft} done={done} /> }}
     />
   )
 }
 
-/** Made at once, unlike the one a card proposes: a name or a branch Git refuses is said here. */
-function NewTreeForm({ draft: { key, tree, card, currentBranch, createTree }, done }: { draft: Draft; done: () => void }) {
+/** Made at once: a name or a branch Git refuses is said here. A card proposes its own. */
+function NewTreeForm({ draft: { key, card, currentBranch, createTree }, done }: { draft: Draft; done: () => void }) {
   const t = useTranslate()
-  const [name, setName, forgetName] = useKeptText(`tree:${key}`, tree.kind === 'new' ? tree.name : card ? cardBranchName(card.number, card.title) : '')
+  const [name, setName, forgetName] = useKeptText(`tree:${key}`, card ? cardBranchName(card.number, card.title) : '')
   const [baseRef, setBaseRef, forgetBase] = useKeptText(`tree-base:${key}`)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

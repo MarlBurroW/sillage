@@ -30,12 +30,13 @@ export function PullDesk({ projectId, repo, number }: { projectId: string | null
   const t = useTranslate()
   // A project's address carries the number alone: the repository is the project's.
   const list = useOpenPullRequests(projectId, projectId !== null)
+  const back = usePullBack(projectId)
   const ref = pullRefOf(projectId ? list.data?.repo : repo, number)
   // Keyed: tab, open files and drafts belong to one pull request.
   if (ref) return <Pull key={remarksKeyOf(ref)} refOf={ref} projectId={projectId} />
   return (
     <Page>
-      <PageBar mark={<PullIcon draft={false} size={20} />} context={<BackPiece projectId={projectId} />} belongs={t('pulls.title')} title={`#${number ?? ''}`} />
+      <PageBar back={back} mark={<PullIcon draft={false} size={20} />} context={back ? <BarPiece to={back.to} data-pull-back="">{back.name}</BarPiece> : null} belongs={t('pulls.title')} title={`#${number ?? ''}`} />
       <PageBody>
         {projectId && !list.data ? <PageState query={list} failed={t('pulls.loadError')} bones={<TalkBones />}>{null}</PageState> : <NotFound projectId={projectId} />}
       </PageBody>
@@ -44,13 +45,13 @@ export function PullDesk({ projectId, repo, number }: { projectId: string | null
 }
 
 /** The way back to the list, where no column holds it. */
-function BackPiece({ projectId }: { projectId: string | null }) {
+function usePullBack(projectId: string | null): { to: string; name: string; label: string } | undefined {
   const t = useTranslate()
   const [tab] = usePullTab(null)
   const place = usePullPlace()
   const folded = useNavColumnFolded()
-  if (projectId) return <BarPiece to={`/p/${projectId}/pulls`} data-pull-back="">{t('pulls.title')}</BarPiece>
-  return folded ? <BarPiece to={placePath(place)} data-pull-back="">{t(`pulls.tab.${tab}`)}</BarPiece> : null
+  if (projectId) return { to: `/p/${projectId}/pulls`, name: t('pulls.title'), label: t('pulls.back') }
+  return folded ? { to: placePath(place), name: t(`pulls.tab.${tab}`), label: t('pulls.back') } : undefined
 }
 
 function NotFound({ projectId }: { projectId: string | null }) {
@@ -74,6 +75,7 @@ function TalkBones() {
 
 function Pull({ refOf, projectId }: { refOf: PullRequestRef; projectId: string | null }) {
   const t = useTranslate()
+  const back = usePullBack(projectId)
   const page = usePullPage(refOf)
   const { detail, pull, files, session, guides, guide, part, setPart, open, toggleFile, openFile, foldAll, remarks, count, saveRemark, drafts, finishing, setFinishing, sent, active, reviews, merges } = page
   const { data: projects = [] } = useProjects()
@@ -125,9 +127,10 @@ function Pull({ refOf, projectId }: { refOf: PullRequestRef; projectId: string |
   return (
     <Page>
       <PageBar<PullPart>
+        back={back}
         mark={pull ? <StateIcon pull={pull} /> : <PullIcon draft={false} size={20} />}
         context={<>
-          <BackPiece projectId={projectId} />
+          {back ? <BarPiece to={back.to} data-pull-back="">{back.name}</BarPiece> : null}
           {projectId ? null : <BarPiece>{name}</BarPiece>}
           <BarPiece><span className="tabular-nums">#{refOf.number}</span></BarPiece>
           {pull ? <>

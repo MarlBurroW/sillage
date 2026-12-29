@@ -48,8 +48,8 @@ export const SIGNAL_DOT: Record<SignalFamily, string> = {
 
 /**
  * Animate only actual activity. Armed loops wait, errors are stationary, and awaiting answers needs
- * no movement. On a phone alone: on larger screens what works says so where one reads it, and a list
- * always in sight that beats keeps the whole page drawing.
+ * no movement. On every screen: a still dot does not tell a session at work from one that stopped.
+ * Only its opacity moves, which the graphics card does on its own, and it rests out of sight.
  */
 function pulses(signal: Signal): boolean {
   return signal.family === 'working'
@@ -59,7 +59,7 @@ export function SignalChip({ signal, onClick }: { signal: Signal; onClick?: () =
   const Icon = SIGNAL_ICONS[signal.kind]
   const content = (
     <>
-      <Icon size={11} className={cx('roomy:size-3', 'shrink-0', pulses(signal) && 'phone:animate-pulse')} />
+      <Icon size={11} className={cx('roomy:size-3', 'shrink-0', pulses(signal) && 'animate-pulse')} />
       <span className="truncate">{signal.label}</span>
     </>
   )
@@ -120,9 +120,10 @@ export function SignalRow({
 export function SignalDot({ signal }: { signal: Signal }) {
   return (
     <span
+      data-signal={signal.family}
       aria-label={signal.label}
       title={signal.detail || signal.label}
-      className={cx('size-1.5 rounded-full', SIGNAL_DOT[signal.family], pulses(signal) && 'phone:animate-pulse')}
+      className={cx('size-1.5 rounded-full', SIGNAL_DOT[signal.family], pulses(signal) && 'animate-pulse')}
     />
   )
 }

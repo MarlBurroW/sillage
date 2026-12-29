@@ -1,5 +1,5 @@
 ---
-source: 255c19b17909
+source: 87291f2452b4
 title: Lancer des tâches d’agent à heure fixe
 nav: Tâches planifiées
 summary: Démarre un agent à intervalle régulier, dans des plages horaires à des heures variables, selon un motif cron ou à une date, laisse un script de vérification décider s’il vaut la peine de le réveiller, et suis chaque exécution.
@@ -179,6 +179,7 @@ soit le script.
 Dans la liste, les barres montrent les dernières exécutions d’une tâche, la plus récente à droite.
 Survole une barre pour voir son résultat et sa date ; un échec est aussi écrit en toutes lettres, avec
 sa date. Clique sur la tâche pour ouvrir sa page : ses réglages, son prompt et toutes ses exécutions.
+Sur ordinateur, la flèche au début de la barre ramène à la liste d’où tu viens.
 
 Le bouton de lecture ({{ui:schedule.action.runNow}}) lance la tâche à la main si aucune exécution
 n’est en cours. L’interrupteur permet de la mettre en pause ou de la reprendre. Le menu

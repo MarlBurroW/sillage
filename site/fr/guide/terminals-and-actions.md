@@ -64,7 +64,7 @@ Les actions appartiennent au projet et sont visibles par tous ceux qui le voient
 
 Lance-la depuis l’un de ces endroits :
 
-- le bouton **Actions** de l’en-tête, dont le badge compte les services en cours ;
+- le bouton **Actions** de l’en-tête, dont le badge compte les services en cours : un clic sur l’un d’eux montre sa sortie, et une ligne à part l’arrête ;
 - l’onglet **Actions** du panneau ;
 - la palette de commandes (**La palette**).
 

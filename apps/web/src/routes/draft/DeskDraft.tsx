@@ -172,9 +172,10 @@ export function DraftStage({ draft, slide, question, choices, lead, tail, doors 
           draftKey={slide.draftKey ?? composer.draftKey}
           variant={leaving ? 'thread' : 'draft'}
           tray={card && projectId && !leaving ? <CardTray card={card} projectId={projectId} onDetach={() => draft.setCard(null)} /> : undefined}
-          // A sentence rather than just the number: a CLI unaware of the card has already
-          // interpreted bare “#5” as the fifth item in a list.
-          opening={card && !leaving ? t('draft.card.prompt', { number: card.number }) : undefined}
+          // Written in the field, where one reads what leaves and can change it. A sentence rather than
+          // just the number: a CLI unaware of the card has already interpreted bare “#5” as the fifth
+          // item in a list.
+          initialText={card ? `${t('draft.card.prompt', { number: card.number })} ` : ''}
           placeholder={leaving ? undefined : simple ? t('draft.subtitle.simple') : card ? t('start.placeholder.card') : t(projectId ? 'composer.placeholder.write' : 'start.placeholder.discussion')}
           // The row of a conversation, at its height: the field stops where the conversation will have it.
           footer={leaving ? <div className="status-row" /> : undefined}

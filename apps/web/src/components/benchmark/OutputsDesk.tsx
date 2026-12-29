@@ -290,7 +290,7 @@ export function Shot({ output, viewport, name, onOpen }: { output: RunOutput; vi
   return (
     <button type="button" className="bench-shot" onClick={onOpen} aria-label={t('benchmark.compare.seeOf', { name })} data-output-shot={output.variant.id}>
       <span className="bench-view" inert>
-        {open ? <span className="grid size-full place-items-center text-ink-faint"><LoaderCircle size={20} aria-hidden="true" /></span>
+        {open ? <span className="grid size-full place-items-center text-ink-faint"><LoaderCircle size={20} aria-hidden="true" className="motion-safe:animate-spin" /></span>
           : file && url ? <FileView still file={file} url={url} viewport={viewport} />
           : run?.response ? <span className="block bg-surface p-3 text-xs text-ink-soft [mask-image:linear-gradient(#000_70%,transparent)] h-full overflow-hidden whitespace-pre-wrap">{run.response.slice(0, 900)}</span>
           : <span className="grid size-full place-items-center px-4 text-center text-xs text-ink-faint">{t('benchmark.outputs.noResponse')}</span>}
