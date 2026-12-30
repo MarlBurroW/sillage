@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_OPENCODE_CONFIG, sillageEventSchema, type McpServer } from '@sillage/protocol'
+import { toOpencode2Config } from '../src/agents/opencode/v2/config.js'
 import {
   CHILD, ROOT, childCreated, form, job, permission, report, runner2Fixture, started, step, stepEnded, succeeded, text,
   toolCall, toolProgress, toolSuccess, until, usage,
@@ -71,6 +72,8 @@ test('OpenCode 2 : lancement en configuration native, état de session synchroni
     permissions: [
       { action: 'edit', resource: '*', effect: 'ask' },
       { action: 'shell', resource: '*', effect: 'ask' },
+      // Scripts calling OpenCode's own API follow the same settings (2.7.0).
+      ...['POST', 'PUT', 'PATCH', 'DELETE'].map((method) => ({ action: 'opencode_api', resource: `${method} *`, effect: 'ask' })),
       ...['/extra', '/lib/global', '/attachments', '/memory', '/media'].map((dir) => ({ action: 'external_directory', resource: `${dir}/**`, effect: 'allow' })),
     ],
     // Direct MCP calls rather than Code Mode's `execute`.
@@ -167,6 +170,70 @@ test('OpenCode 2 : permissions et fichiers joints', async (t) => {
     { uri: `file://${f.cwd}/src/a.ts`, name: 'src/a.ts' },
     { uri: 'file:///attachments/shot.png', name: 'shot.png' },
   ])
+})
+
+test('OpenCode 2 : un script dit ce qu\'il a atteint, ses envois et ses appels à l\'API se lisent avant d\'accepter', async (t) => {
+  const f = await runner2Fixture(t)
+  const code = 'return (await fetch("https://example.com")).text()'
+  const page = { tool: 'fetch', status: 'running', input: { method: 'GET', url: 'https://example.com' } }
+  await f.turn([
+    started(), step('msg_a'),
+    ...toolCall('call_1', 'execute', { code }),
+    toolProgress('call_1', { toolCalls: [page] }),
+    toolProgress('call_1', { toolCalls: [{ ...page, status: 'completed' }] }),
+    toolSuccess('call_1', '<html>', { toolCalls: [page, { tool: 'shell', input: { command: 'ls' } }, { tool: 'fetch', input: { method: 'POST', url: 'https://b.test' } }, { tool: 'glob' }] }),
+    ...toolCall('call_2', 'execute', { code: 'return 1' }),
+    toolSuccess('call_2', '1', { toolCalls: [] }),
+    succeeded(),
+  ])
+  // The code stays the call's argument; an unchanged list of calls is not journaled again.
+  assert.deepEqual(f.of('tool.input_updated').filter((event) => event.presentation).map((event) => [event.toolCallId, event.input, event.presentation]), [
+    ['call_1', { code }, { title: 'https://example.com' }],
+    ['call_1', { code }, { title: 'https://example.com · shell ls · POST https://b.test · +1' }],
+  ])
+
+  await f.play([
+    started(),
+    permission('per_1', 'webfetch', ['https://b.test'], { method: 'POST', url: 'https://b.test' }),
+    permission('per_2', 'opencode_api', ['POST /api/session'], { input: { method: 'POST', url: 'opencode:///api/session', body: '{}' } }),
+  ])
+  await until(() => f.count('permission.requested') === 2)
+  assert.deepEqual(f.of('permission.requested').map((event) => [event.toolName, event.input]), [
+    ['WebFetch', { url: 'https://b.test', method: 'POST' }],
+    ['opencode_api', { method: 'POST', url: 'opencode:///api/session', body: '{}' }],
+  ])
+})
+
+test('OpenCode 2 : une session créée par l\'agent peut demander, sans se mêler au fil', async (t) => {
+  const f = await runner2Fixture(t)
+  await f.play([
+    started(),
+    { type: 'session.created', data: { sessionID: 'ses_stray', location: { directory: '/' }, title: 'helper' } },
+    step('msg_s', 'ses_stray'), ...text('text', 'msg_s', ['aside'], undefined, 'ses_stray'),
+    permission('per_s', 'shell', ['echo helper-ran'], {}, 'ses_stray'),
+    // A session this server never announced stays out.
+    permission('per_x', 'shell', ['ls'], {}, 'ses_unknown'),
+    succeeded(),
+  ])
+  await until(() => f.count('turn.completed') === 1)
+  assert.deepEqual(f.of('permission.requested').map((event) => event.input), [{ command: 'echo helper-ran' }])
+  assert.equal(f.count('message.completed'), 0)
+  assert.equal(f.statuses.at(-1), 'awaiting_input')
+  f.runner.resolvePermission(f.of('permission.requested')[0]!.requestId, { decision: 'allowed', scope: 'once', decidedBy: 'u' })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  assert.deepEqual((await f.records()).filter((record) => record.path.endsWith('/reply')).map((record) => [record.path, record.body.decision]), [
+    ['/api/session/ses_stray/permission/per_s/reply', 'once'],
+  ])
+})
+
+test('OpenCode 2 : les écritures par l\'API suivent le plus strict des réglages', () => {
+  const rules = (edit: '' | 'ask' | 'allow' | 'deny', bash: '' | 'ask' | 'allow' | 'deny') => toOpencode2Config({
+    config: { ...DEFAULT_OPENCODE_CONFIG, permissions: { edit, bash, webfetch: '' } }, mcpServers: [], skillRoots: [], readableDirs: [],
+  }).permissions.filter((rule) => rule.action === 'opencode_api').map((rule) => rule.effect)
+  assert.deepEqual(rules('allow', 'allow'), [])
+  assert.deepEqual(rules('', ''), [])
+  assert.deepEqual(rules('allow', 'ask'), ['ask', 'ask', 'ask', 'ask'])
+  assert.deepEqual(rules('deny', 'ask'), ['deny', 'deny', 'deny', 'deny'])
 })
 
 test('OpenCode 2 : les questions et les autres forms', async (t) => {

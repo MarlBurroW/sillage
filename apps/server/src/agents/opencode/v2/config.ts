@@ -33,6 +33,20 @@ function toMcpEntry(server: McpServer): Record<string, unknown> {
   return { type: 'remote', url: transport.url, headers: transport.headers, oauth: false, ...base }
 }
 
+/** The OpenCode API methods that change something; the API declares no other. */
+const API_WRITES = ['POST', 'PUT', 'PATCH', 'DELETE']
+
+/**
+ * Since 2.7.0 an agent's script can call OpenCode's own API (`fetch("opencode:///api/…")`), which
+ * OpenCode allows by default: with edits and commands on "ask", it set a project's setup command
+ * and created a worktree, which ran it, without a single request (probed). Changing calls
+ * therefore follow the stricter of the two settings. Earlier versions ignore the action.
+ */
+function apiWrites({ edit, bash }: LaunchInputs['config']['permissions']): PermissionRule[] {
+  const effect = [edit, bash].includes('deny') ? 'deny' as const : [edit, bash].includes('ask') ? 'ask' as const : null
+  return effect ? API_WRITES.map((method) => ({ action: 'opencode_api', resource: `${method} *`, effect })) : []
+}
+
 function toPermissions({ config, skillRoots, readableDirs }: LaunchInputs): PermissionRule[] {
   const { edit, bash, webfetch } = config.permissions
   const external = [...config.additionalDirectories, ...skillRoots, ...readableDirs]
@@ -40,6 +54,7 @@ function toPermissions({ config, skillRoots, readableDirs }: LaunchInputs): Perm
     ...(edit ? [{ action: 'edit', resource: '*', effect: edit }] : []),
     ...(bash ? [{ action: 'shell', resource: '*', effect: bash }] : []),
     ...(webfetch ? [{ action: 'webfetch', resource: '*', effect: webfetch }] : []),
+    ...apiWrites(config.permissions),
     ...external.map((dir) => ({ action: 'external_directory', resource: join(dir, '**'), effect: 'allow' as const })),
   ]
 }

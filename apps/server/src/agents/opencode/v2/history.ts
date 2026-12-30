@@ -1,7 +1,7 @@
 import type { MessageInfo } from '@sillage/opencode-bindings/v2'
 import type { SillageEvent, TurnOutcome } from '@sillage/protocol'
 import { opencodeErrorCode } from '../errors.js'
-import { contentText, describeTool, fileEdits, QUESTION_TOOL, type CompletedCall } from './tools.js'
+import { contentText, describeTool, fileEdits, QUESTION_TOOL, scriptPresentation, type CompletedCall } from './tools.js'
 
 /**
  * A stored OpenCode 2 session as journal events, for adopting a session begun outside Sillage.
@@ -99,7 +99,8 @@ export function historyEvents(sessionId: string, messages: MessageInfo[], cwd: s
           }
           if (block.name === QUESTION_TOOL) return
           const described = describeTool(block.name, block.state.input, mcpServers)
-          out.push({ event: { type: 'tool.started', toolCallId: block.id, ...described, presentation: {}, parentToolCallId: null } })
+          const presentation = scriptPresentation(block.name, 'metadata' in block.state ? block.state.metadata : undefined)
+          out.push({ event: { type: 'tool.started', toolCallId: block.id, ...described, presentation, parentToolCallId: null } })
           if (block.state.status !== 'completed' && block.state.status !== 'error') {
             out.push({ event: { type: 'tool.completed', toolCallId: block.id, output: 'Tool execution aborted', isError: true, durationMs: 0 } })
             return

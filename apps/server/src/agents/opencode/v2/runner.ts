@@ -56,6 +56,7 @@ import {
   contentText,
   describePermission,
   describeTool,
+  scriptPresentation,
   fileEdits,
   QUESTION_TOOL,
   SUBAGENT_TOOL,
@@ -137,6 +138,8 @@ interface ToolTrack {
   tool: string
   input: unknown
   inputJson: string
+  /** Last title given to a script, from the calls it reports as it runs. */
+  title?: string
   startedAt: number
 }
 
@@ -212,6 +215,12 @@ export class Opencode2Runner implements AgentRunner {
   private readonly hiddenTools = new Set<string>()
   /** Subagent session mapped to its launching call, null until the call names it. */
   private readonly children = new Map<string, string | null>()
+  /**
+   * Sessions the agent created itself, through OpenCode's own API, with no parent. The stream only
+   * carries sessions of this conversation's server (two servers on the same data probed on 2.7.0).
+   * What they ask would otherwise wait forever unseen; their text and usage are not followed.
+   */
+  private readonly strays = new Set<string>()
   /** Background jobs still running, in launch order. */
   private readonly jobs = new Map<string, BackgroundTask>()
   /** Last progress line reported per running job, so repeated job updates stay silent. */
@@ -462,6 +471,11 @@ export class Opencode2Runner implements AgentRunner {
     return sessionId !== undefined && (sessionId === this.sessionId || this.children.has(sessionId))
   }
 
+  /** Whether this conversation answers what a session asks: its own tree, and sessions its agent created. */
+  private answersFor(sessionId: string): boolean {
+    return this.inTree(sessionId) || this.strays.has(sessionId)
+  }
+
   /** Launching subagent call of a session, null for the main one. */
   private parentOf(sessionId: string): string | null {
     return sessionId === this.sessionId ? null : (this.children.get(sessionId) ?? null)
@@ -475,7 +489,8 @@ export class Opencode2Runner implements AgentRunner {
     switch (event.type) {
       case 'session.created': {
         const { sessionID, parentID } = event.data
-        if (parentID && this.inTree(parentID) && !this.children.has(sessionID)) this.children.set(sessionID, null)
+        if (!parentID || !this.inTree(parentID)) boundedAdd(this.strays, sessionID)
+        else if (!this.children.has(sessionID)) this.children.set(sessionID, null)
         return
       }
       case 'session.renamed':
@@ -569,6 +584,7 @@ export class Opencode2Runner implements AgentRunner {
         if (!this.inTree(event.data.sessionID)) return
         this.linkChild(event.data.id, event.data.metadata)
         this.followShell(event.data.id, event.data.metadata)
+        this.titleScript(event.data.id, event.data.metadata, event)
         return
       case 'session.tool.success':
         if (!this.inTree(event.data.sessionID)) return
@@ -859,6 +875,16 @@ export class Opencode2Runner implements AgentRunner {
     this.ctx.emit({ type: 'tool.input_updated', toolCallId: id, input: described.input }, raw)
   }
 
+  /** A script names its calls in metadata as it makes them: its row says what it reached. */
+  private titleScript(id: string, metadata: unknown, raw: unknown): void {
+    const track = this.tools.get(id)
+    if (!track) return
+    const presentation = scriptPresentation(track.tool, metadata)
+    if (!presentation.title || presentation.title === track.title) return
+    track.title = presentation.title
+    this.ctx.emit({ type: 'tool.input_updated', toolCallId: id, input: track.input, presentation }, raw)
+  }
+
   /** Subagent calls name their child session in metadata (`session.tool.progress`, then success). */
   private linkChild(callId: string, metadata: unknown): void {
     const sessionId = (metadata as { sessionID?: unknown } | undefined)?.sessionID
@@ -872,6 +898,7 @@ export class Opencode2Runner implements AgentRunner {
     const track = this.tools.get(id)
     if (!track) return
     this.stopShellReader(id)
+    this.titleScript(id, metadata, raw)
     this.tools.delete(id)
     this.toolSession.delete(id)
     boundedAdd(this.closedTools, id)
@@ -881,7 +908,7 @@ export class Opencode2Runner implements AgentRunner {
   }
 
   private onPermissionAsked(request: EventData<'permission.asked'>): void {
-    if (!this.inTree(request.sessionID) || this.nativeRequests.has(request.id)) return
+    if (!this.answersFor(request.sessionID) || this.nativeRequests.has(request.id)) return
     const path = `/api/session/${request.sessionID}/permission/${request.id}/reply`
     const required = mustAsk(request.metadata)
     if (!required && this.sessionGrants.covers(request.action, request.resources)) {
@@ -906,7 +933,7 @@ export class Opencode2Runner implements AgentRunner {
   }
 
   private onFormCreated(form: FormInfo): void {
-    if (!this.inTree(form.sessionID) || this.nativeRequests.has(form.id)) return
+    if (!this.answersFor(form.sessionID) || this.nativeRequests.has(form.id)) return
     const path = `/api/session/${form.sessionID}/form/${form.id}`
     const answer = (body: FormAnswer | null) => {
       this.nativeRequests.delete(form.id)

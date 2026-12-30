@@ -1,4 +1,4 @@
-import type { CanonicalToolName, EditDiffDto, SillageEvent } from '@sillage/protocol'
+import { toolPresentation, type CanonicalToolName, type EditDiffDto, type SillageEvent, type ToolPresentation } from '@sillage/protocol'
 import { additionDiff } from '../../../diff-lines.js'
 import { toWorkspacePath } from '../../paths.js'
 import { fields, mcpToolName, rename, text, toGitPatch, type Fields } from '../tools.js'
@@ -26,6 +26,33 @@ export const BUILTIN: Record<string, { name: CanonicalToolName; input: (input: F
   subagent: { name: 'Agent', input: (input) => rename(input, { agent: 'subagent_type' }) },
   skill: { name: 'Skill', input: (input) => rename(input, { name: 'skill' }) },
   apply_patch: { name: 'ApplyPatch', input: (input) => rename(input, { patchText: 'patch' }) },
+}
+
+/** Runs a script the model wrote ("Code Mode"). Since 2.7.0 it is also how OpenCode reads web pages. */
+export const SCRIPT_TOOL = 'execute'
+
+/** Targets named in a script's title; the rest is counted. */
+const SCRIPT_TARGETS = 3
+
+/**
+ * What a script reached, from the calls OpenCode reports in its metadata: the pages it fetched,
+ * the tools it ran. Its only argument is code, which says nothing on the collapsed row.
+ */
+export function scriptPresentation(tool: string, metadata: unknown): ToolPresentation {
+  const calls = fields(metadata).toolCalls
+  if (tool !== SCRIPT_TOOL || !Array.isArray(calls)) return {}
+  const targets = [...new Set(calls.flatMap((entry) => {
+    const call = fields(entry)
+    const name = text(call.tool)
+    if (!name) return []
+    const input = fields(call.input)
+    const target = (text(input.url) ?? text(input.path) ?? text(input.command) ?? text(input.query) ?? text(input.pattern) ?? '').slice(0, 160)
+    if (name !== 'fetch') return [target ? `${name} ${target}` : name]
+    const method = text(input.method)
+    return [method && method !== 'GET' ? `${method} ${target}` : target || name]
+  }))]
+  const more = targets.length - SCRIPT_TARGETS
+  return toolPresentation(targets.slice(0, SCRIPT_TARGETS).join(' · ') + (more > 0 ? ` · +${more}` : ''), [tool])
 }
 
 /** The question tool has no card: the form it opens replaces it. */
@@ -59,8 +86,14 @@ export function describePermission(
       const path = text(file.file) ?? resources[0] ?? ''
       return { toolName: 'Edit', input: { file_path: toWorkspacePath(cwd, path), diff: text(file.patch) ?? undefined } }
     }
-    case 'webfetch':
-      return { toolName: 'WebFetch', input: { url: text(meta.url) ?? resources[0] ?? '' } }
+    case 'webfetch': {
+      // A script's fetch (2.7.0) can send as well as read: say so when it does.
+      const method = text(meta.method)
+      return { toolName: 'WebFetch', input: { url: text(meta.url) ?? resources[0] ?? '', ...(method && method !== 'GET' ? { method } : {}) } }
+    }
+    // A script calling OpenCode's own API (2.7.0): `resources` only repeats the method and path.
+    case 'opencode_api':
+      return { toolName: 'opencode_api', input: Object.keys(fields(meta.input)).length ? meta.input : { resources } }
     case 'external_directory':
       return { toolName: 'ExternalDirectory', input: { path: resources[0] ?? '', ...meta } }
     default:
