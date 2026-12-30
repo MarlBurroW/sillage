@@ -376,6 +376,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experimental/session/{sessionID}/side": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List side threads
+         * @description List the session's /btw side threads, newest first. Experimental: may change without compatibility guarantees.
+         */
+        get: operations["experimental.session.side.list"];
+        put?: never;
+        /**
+         * Ask a side question
+         * @description Fork the session's current context into a /btw side thread, titled and prompted with the question. The thread blocks edit tools (shell follows the session's rules), can hand work to the session, and is listed only with its session's side threads. Returns once the question is queued. Experimental: may change without compatibility guarantees.
+         */
+        post: operations["experimental.session.side.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experimental/session/{sessionID}/side/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get side thread metadata
+         * @description Return the main session and current selection of a /btw thread, or null for an ordinary session or fork. Experimental: may change without compatibility guarantees.
+         */
+        get: operations["experimental.session.side.metadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session/{sessionID}/agent": {
         parameters: {
             query?: never;
@@ -3124,26 +3168,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/experimental/location/scratch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create a scratch location
-         * @description Experimental: may change without compatibility guarantees. Create a persistent working directory for a session without a project.
-         */
-        post: operations["experimental.location.scratch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/shell": {
         parameters: {
             query?: never;
@@ -3762,25 +3786,21 @@ export interface components {
                 console_watches?: boolean;
                 model_promotions?: boolean;
                 model_speeds?: boolean;
+                tool_updates?: boolean;
                 full_codemode?: boolean;
-                subagent_join?: boolean;
                 codemode_repl?: boolean;
-                codemode_shell_timeout?: boolean;
                 codemode_agents?: boolean;
                 machines?: boolean;
                 home_memory?: boolean;
                 project_overlay?: boolean;
-                opencode_api?: boolean;
-                compaction_jobs?: boolean;
                 sqlite_fts?: boolean;
-                litellm_gateways?: boolean;
                 portkey?: boolean;
                 bifrost?: boolean;
                 browser_stream_tunnel?: boolean;
                 rich_media?: boolean;
                 mcp_apps?: boolean;
-                no_project?: boolean;
                 sidebar_multi_select?: boolean;
+                side_threads?: boolean;
                 video_generate?: boolean | {
                     model?: components["schemas"]["Config.ModelShort"] | {
                         providerID: string;
@@ -3978,10 +3998,13 @@ export interface components {
             supportsThinkingBlockBinding?: boolean;
             supportsEffortUpdates?: boolean;
             supportsSystemUpdates?: boolean;
+            supportsToolUpdates?: components["schemas"]["Model.ToolUpdate"][];
             mediaInput?: components["schemas"]["Model.MediaInput"];
         };
         /** @enum {string} */
         "Model.MediaInput": "assets" | "state" | "root";
+        /** @enum {string} */
+        "Model.ToolUpdate": "add" | "remove" | "replace";
         /** @enum {string} */
         "Model.CacheFormat": "anthropic" | "alibaba";
         /** @enum {string} */
@@ -4367,11 +4390,6 @@ export interface components {
                 completed?: number;
             };
         };
-        ForbiddenErrorEncoded: {
-            /** @enum {string} */
-            _tag: "ForbiddenError";
-            message: string;
-        };
         /** @description Client-chosen namespace: 1-128 letters, digits, '.', '_' or '-'. */
         "Space.Name": string;
         "Space.Cursor_1": string;
@@ -4491,6 +4509,11 @@ export interface components {
             /** @enum {string} */
             _tag: "MachineNotFoundError";
             machine: string;
+            message: string;
+        };
+        ForbiddenErrorEncoded: {
+            /** @enum {string} */
+            _tag: "ForbiddenError";
             message: string;
         };
         "Machine.FileEntry": {
@@ -4872,7 +4895,7 @@ export interface components {
             prompt: string;
             to?: components["schemas"]["Automation.Target"] & unknown;
         };
-        /** @description When it runs: { type: "at", at: "in 20 minutes" | "2026-10-27T09:00" }, { type: "every", every: "1 hour" } or { type: "cron", cron: "0 9 * * 1-5" }, each with an optional tz. Or { type: "event", server, event, args? } for a connected MCP server advertising push delivery. */
+        /** @description When it runs: { type: "at", at: "in 20 minutes" | "2026-10-27T09:00" }, { type: "every", every: "1 hour" } or { type: "cron", cron: "0 9 * * 1-5" }, each with an optional tz. Or { type: "event", server, event, args? } for an event from a connected MCP server. */
         "Automation.Trigger": components["schemas"]["Automation.Trigger.At"] | components["schemas"]["Automation.Trigger.Every"] | components["schemas"]["Automation.Trigger.Cron"] | components["schemas"]["Automation.Trigger.Event"];
         "Automation.CreatePayload": {
             sessionID?: components["schemas"]["Session.ID"];
@@ -7606,7 +7629,8 @@ export interface components {
             type: "websocket";
             url: string;
             token: string;
-            expiresAt: number | ("Infinity" | "-Infinity" | "NaN");
+            /** @description When the token expires, in Unix seconds. */
+            expiresAt: number;
         };
         VoiceWebRTCTransport: {
             /** @enum {string} */
@@ -10064,6 +10088,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["MessageNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.session.side.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: components["schemas"]["Session.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Session.Info"][];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.session.side.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: components["schemas"]["Session.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Session.Info"];
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError | LocationNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"] | components["schemas"]["LocationNotFoundErrorEncoded"];
+                };
+            };
+        };
+    };
+    "experimental.session.side.metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: components["schemas"]["Session.ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            mainSessionID: components["schemas"]["Session.ID"];
+                            agent?: components["schemas"]["Agent.ID"] | null;
+                            model?: components["schemas"]["Model.Ref"] | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description InvalidRequestError */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
+                };
+            };
+            /** @description UnauthorizedError */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
+                };
+            };
+            /** @description SessionNotFoundError */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionNotFoundErrorEncoded"];
                 };
             };
         };
@@ -19807,71 +19994,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
-                };
-            };
-        };
-    };
-    "experimental.location.scratch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Location.PublicRef */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Location.PublicRef"];
-                };
-            };
-            /** @description InvalidRequestError */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvalidRequestErrorEncoded"];
-                };
-            };
-            /** @description UnauthorizedError */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UnauthorizedErrorEncoded"];
-                };
-            };
-            /** @description ForbiddenError */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ForbiddenErrorEncoded"];
-                };
-            };
-            /** @description LocationNotFoundError */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LocationNotFoundErrorEncoded"];
-                };
-            };
-            /** @description ServiceUnavailableError */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServiceUnavailableErrorEncoded"];
                 };
             };
         };

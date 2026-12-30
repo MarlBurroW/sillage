@@ -7,7 +7,7 @@ with an SSE stream. It speaks both OpenCode majors, which ship different servers
 |---|---|---|
 | Distribution | npm `opencode-ai` | npm `@opencode/cli` |
 | API | `/session/...`, stream `GET /event` | `/api/...`, stream `GET /api/event` |
-| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.6.7**) |
+| Bindings | `@sillage/opencode-bindings` (`GET /doc`, **1.19.5**) | `@sillage/opencode-bindings/v2` (`GET /openapi.json`, **2.7.0**) |
 | Runner | `agents/opencode/runner.ts` | `agents/opencode/v2/runner.ts` |
 | Journal `rawFormat` | `opencode-server@v1` | `opencode-server@v2` |
 
@@ -20,7 +20,7 @@ session without restarting Sillage. Majors above 2 are rejected with
 Catalog, command and fork probes follow the same detection.
 
 Sillage installs and recommends OpenCode 2 (`PREFERRED_CLI_RELEASES`:
-`@opencode/cli` 2.6.7). 1.x stays supported (`alsoSupported`: no version
+`@opencode/cli` 2.7.0). 1.x stays supported (`alsoSupported`: no version
 warning), and Settings › OpenCode › General offers the update, with a note on the
 history migration below. Both packages claim the `opencode` command, so npm
 refuses to install one over the other (EEXIST): the installer first removes the
@@ -120,7 +120,7 @@ translate the 1.x document, but Sillage writes the native one (`v2/config.ts`).
 
 | Sillage setting | OpenCode 1 | OpenCode 2 |
 |---|---|---|
-| Edits, commands, web access | `permission.edit`, `.bash`, `.webfetch` | `permissions` rules `{action, resource: '*', effect}`, actions `edit`, `shell`, `webfetch` |
+| Edits, commands, web access | `permission.edit`, `.bash`, `.webfetch` | `permissions` rules `{action, resource: '*', effect}`, actions `edit`, `shell`, `webfetch`; `opencode_api` for calls that change something, at the stricter of edits and commands |
 | Additional directories, attachments, memory, skills | `permission.external_directory`, `directory/**` → `allow` | `external_directory` rules, `directory/**` → `allow` |
 | Registry MCP servers, Sillage server | `mcp.<name>`, `local` or `remote` | `mcp.servers.<name>`, with `codemode: false` |
 | Skill library | `skills.paths` | `skills` |
@@ -193,12 +193,23 @@ Probed on 2.4.1, data directories isolated.
   `<background-result kind="shell" id="sh_…">`. The Agents pane can stop them
   (`POST /api/experimental/job/{id}/cancel`) and read their last 8 KiB.
 - **Tools**: renamed: `shell` (was `bash`), `subagent` (was `task`), file tools take
-  `path`. Direct tools: `read`, `write`, `edit`, `glob`, `grep`, `webfetch`,
-  `websearch`, `skill`, `question`, `generate_image`, `generate_video`, plus
+  `path`. Direct tools: `read`, `write`, `edit`, `glob`, `grep`, `webfetch`
+  (until 2.6.7), `websearch`, `skill`, `question`, `generate_image`, `generate_video`, plus
   `execute` (Code Mode). No todo tool.
 - **Code Mode**: by default MCP tools are reachable only through `execute`, which runs
   model-written JavaScript. Sillage sets `codemode: false` on its MCP servers so
-  their tools are called directly (`<server>_<tool>`).
+  their tools are called directly (`<server>_<tool>`). Since 2.7.0 web pages are read by
+  `fetch()` inside `execute`, still under the `webfetch` permission. OpenCode lists a
+  script's calls in its metadata (`toolCalls`): Sillage titles the row with the pages and
+  tools it reached (`scriptPresentation`), the code staying in the details.
+- **OpenCode's API from a script** (2.7.0): `fetch("opencode:///api/…")` reaches a list of
+  OpenCode's own routes under the `opencode_api` permission, allowed by default. With edits
+  and commands on "ask", a script set a project's setup command then created a worktree,
+  which ran it, without one request (probed). Sillage therefore applies the stricter of the
+  two settings to every `POST`, `PUT`, `PATCH` and `DELETE`; reads stay free.
+- **Sessions the agent creates** (that API, or `opencode.session.create` since 2.6.0) have no
+  parent. Sillage shows what they ask in the conversation, as they would otherwise wait
+  unseen; their text, tokens and end are not followed.
 - **Permissions**: `permission.asked {action, resources, metadata}`, edits carrying
   `metadata.files[]` with a unified patch; answered by
   `POST /api/session/{id}/permission/{req}/reply {decision: once|always|reject}`.
@@ -366,10 +377,19 @@ Cumulative cost, on both majors. On 1.x: MCP elicitations, background tasks,
 importing native sessions and side questions. The adapter describes a 1.x install
 without them (`OpencodeAdapter.capabilities`), so the interface does not offer them.
 On 2.x: tool titles (the stream carries none), the plan
-panel (2.x has no todo tool), and calls made inside Code Mode's `execute`, shown as
-one call.
+panel (2.x has no todo tool), calls made inside Code Mode's `execute`, shown as one call
+that names them, and the work of sessions an agent creates itself.
 
 ## Verification
+
+On December 30, 2026, OpenCode **2.7.0** (Linux x64, data directories isolated) removed the
+`webfetch` tool in favor of `fetch()` in scripts and opened its API to them; both are handled
+as described above. A subagent now waits for its own background work before reporting, and a
+shell started with `persistent: true` outlives that report: jobs keep the same shape. No new
+event or error kind. New experimental routes, `/api/experimental/session/{id}/side`, open
+side threads a person can follow up in, behind the `side_threads` flag Sillage leaves off.
+Real turns on the free `opencode/big-pickle` covered an edit, a web page, a session created
+by the agent and the API rules.
 
 On December 23, 2026, OpenCode **2.6.7** (Linux x64, data directories isolated)
 removed experiments Sillage never turned on: environment secrets (`/api/experimental/secret`,
