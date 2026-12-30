@@ -274,26 +274,31 @@
   .composer-mic {
     order: 2;
   }
-  /* The model, and beside it the mode of an agent that decides alone what it may do. */
+  /* A long model name must yield to Send before the bar decides where to wrap. */
   .composer-settings {
     display: flex;
     order: 3;
+    flex: 100 1 0;
     min-width: 0;
+    max-width: max-content;
   }
-  /* The two share what the ends leave, and are cut rather than sent to a row of their own: the longer one first. */
+  /* With a separate mode, shorten the longer of the two first. */
   .composer-settings:has(> .composer-chip + .composer-chip) {
     display: grid;
     grid-auto-columns: minmax(0, auto);
     grid-auto-flow: column;
-    flex: 100 1 0;
     min-width: 9rem;
-    max-width: max-content;
   }
   .composer-gap {
     display: none;
     flex: 1 1 0;
     order: 4;
     min-width: 0;
+  }
+  /* Take only what is left once the label fits, without moving Stop or the dictation meter. */
+  .composer-settings:not([hidden]) + .composer-gap {
+    flex-grow: 0;
+    margin-left: auto;
   }
   [data-form='block'] .composer-gap {
     display: flex;

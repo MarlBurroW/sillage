@@ -29,7 +29,8 @@ const efforts = [
 ]
 const models = [
   // Codex speed tiers as model/list names them; Beta has none.
-  { value: 'alpha', displayName: 'Modèle Alpha', description: 'Premier modèle', hint: 'alpha-v1', isDefault: true, efforts, defaultEffort: 'medium',
+  // Long enough to compete with Send on a narrow phone even with a compact system font.
+  { value: 'alpha', displayName: 'Modèle Alpha Turbo', description: 'Premier modèle', hint: 'alpha-v1', isDefault: true, efforts, defaultEffort: 'medium',
     serviceTiers: [{ id: 'priority', name: 'Fast', description: '2x speed, increased usage' }] },
   { value: 'beta', displayName: 'Modèle Beta', description: 'Second modèle', hint: null, isDefault: false, efforts: efforts.slice(0, 2), defaultEffort: 'medium' },
   { value: 'none', displayName: 'Sans réflexion', description: 'Sans niveau configurable', hint: null, isDefault: false, efforts: [], defaultEffort: null },
@@ -111,7 +112,7 @@ async function mount(page, phone) {
   })
   // On a phone the settings come with the text: at rest, the field is a line between its buttons.
   if (phone) await page.locator('textarea[data-composer-input]').waitFor()
-  else await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha · Élevé', exact: true }).waitFor()
+  else await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha Turbo · Élevé', exact: true }).waitFor()
 }
 
 async function checkQueueRecovery(page) {
@@ -317,7 +318,7 @@ try {
       assert.equal(await chip().isVisible(), false, 'At rest, the settings leave the line to the message')
       await field.fill('Brouillon')
       await chip().waitFor()
-      assert.match(await chip().getAttribute('aria-label'), /Modèle Alpha · Élevé/)
+      assert.match(await chip().getAttribute('aria-label'), /Modèle Alpha Turbo · Élevé/)
     }
     // 32 px for mouse, 44 for touch; phone looks 32 but targets 44 through invisible
     // margin, checked by tapping just above button.
@@ -441,6 +442,11 @@ try {
       await page.mouse.move(0, 0)
     }
     assert.equal((await page.locator('form').boundingBox()).height, compactHeight, 'Permission indicators do not add a row')
+    if (narrow) {
+      const mic = await page.getByRole('button', { name: /^Dicter/ }).boundingBox()
+      const submit = await page.getByRole('button', { name: 'Envoyer le message', exact: true }).boundingBox()
+      assert.ok(Math.abs(submit.y - mic.y) < 1 && submit.x > mic.x, 'A long model keeps Send on the right, level with the microphone')
+    }
 
     failNext = true
     if (narrow) {
@@ -643,7 +649,7 @@ try {
       await pick('Approbations', /^Sur demande/)
       await close()
       await page.evaluate(() => window.setConversation('claude'))
-      await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha · Élevé', exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Modèle et effort : Modèle Alpha Turbo · Élevé', exact: true }).waitFor()
       release()
       await page.waitForFunction(() => window.client.getQueryData(['conversation', 'codex'])?.config.askForApproval === 'on-request')
       assert.equal(await page.evaluate(() => window.settings.config.agent), 'claude', 'A late write belongs to its conversation')
