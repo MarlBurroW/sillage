@@ -21,6 +21,7 @@
   <a href="https://github.com/MarlBurroW/sillage/releases/latest"><img src="https://img.shields.io/github/v/release/MarlBurroW/sillage" alt="Latest release"></a>
   <a href="https://github.com/MarlBurroW/sillage/actions/workflows/ci.yml"><img src="https://github.com/MarlBurroW/sillage/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="https://nipunaranasinghe.github.io/awesome-ai-agents/#emerging?q=Sillage"><img src="https://img.shields.io/badge/Emerging_in-Awesome_AI_Agents-0969da" alt="Emerging in Awesome AI Agents" /></a>
 </p>
 
 <picture>
