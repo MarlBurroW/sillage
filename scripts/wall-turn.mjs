@@ -366,8 +366,8 @@ export async function exactLanding(page, gesture, tile) {
   const held = page.evaluate(() => window.wallTurn.landing())
   await gesture()
   await held
-  // Its buttons come back with the focus.
-  const shot = () => tile.screenshot({ style: '.wall-tile-actions { visibility: hidden !important }' })
+  // The buttons return with focus. Their visibility transition would override the screenshot mask.
+  const shot = () => tile.screenshot({ style: '.wall-tile-actions { transition: none !important; visibility: hidden !important }' })
   const shots = [await shot()]
   await page.evaluate(() => window.wallTurn.landed())
   await page.locator('.wall-session-frame').waitFor({ state: 'detached' })

@@ -79,6 +79,7 @@ export async function measureLists(page, screen) {
   const say = (at, expected, found) => misses.push({ at, expected, found })
   let mode = 'fail'
   let asked = 0
+  let delivered = false
   const answer = async (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     asked += 1
@@ -86,7 +87,7 @@ export async function measureLists(page, screen) {
     const real = await route.fetch()
     const body = emptied(await real.json())
     if (mode === 'wait') await delay(3000)
-    return route.fulfill({ response: real, json: body }).catch(() => {})
+    return route.fulfill({ response: real, json: body }).then(() => { delivered = true }).catch(() => {})
   }
   const at = (url) => wanted.test(url.pathname)
   await page.route(at, answer)
@@ -116,7 +117,14 @@ export async function measureLists(page, screen) {
       if (!now.coming) { say(`waiting for ${moment} ms`, 'bones, in place of what comes', 'nothing'); break }
     }
     if (NEVER_EMPTY.has(screen.name)) return misses
-    await delay(Math.max(0, 3300 - (Date.now() - start)))
+    // The delay starts after the real request. A slow page can still be waiting
+    // for the answer when the time measured from navigation has already elapsed.
+    until = start + 12_000
+    while (!delivered && Date.now() < until) await delay(50)
+    if (!delivered) {
+      say('empty', 'the list receives the empty answer', 'no answer delivered')
+      return misses
+    }
     await settle(page, { most: 4000 })
     const end = await page.evaluate(reading)
     if (end.alert.length) say('empty', 'no failure', `« ${end.alert[0].said} »`)

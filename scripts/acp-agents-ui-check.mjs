@@ -443,6 +443,8 @@ try {
     await field('mcp.value.placeholder').fill('')
     await dialog.getByRole('combobox', { name: t('acp.env.kind') }).click()
     await page.getByRole('option', { name: t('acp.env.secret'), exact: true }).click()
+    // A synthetic paste can run while the menu still has to return focus to its trigger.
+    await field('mcp.value.placeholder').click()
     await paste(field('mcp.value.placeholder'), 'first-line\r\nsecond-line\r\n')
     await page.waitForFunction(() => document.activeElement.tagName === 'TEXTAREA')
     await button('acp.check.action', dialog).click()
