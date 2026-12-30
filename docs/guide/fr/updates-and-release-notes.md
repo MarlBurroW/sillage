@@ -1,5 +1,5 @@
 ---
-source: 0d232e15d2ab
+source: 5b2536ef4a12
 title: Garder Sillage à jour et lire ce qui change
 nav: Mises à jour et notes de version
 summary: Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.
@@ -57,6 +57,8 @@ Server demande de la même façon, au lieu de reprendre, quand :
 - tu as éteint {{ui:features.restartResume}} dans {{ui:settings.title > features.title}} ;
 - Sillage a planté au moins deux fois en une demi-heure ;
 - Sillage avait déjà repris la session après un crash, a replanté, et personne n’y a écrit entre-temps.
+
+Dès que Sillage reçoit ta demande d’arrêt avec {{ui:composer.stop}}, il ne reprend plus ce tour et ne te propose pas de le reprendre, même s’il redémarre avant que l’agent confirme l’arrêt. Tu peux toujours envoyer un nouveau message dans la même conversation.
 
 Les exécutions planifiées, celles des benchmarks et les tâches lancées par l’API ne sont pas reprises : elles sont signalées en échec. Un message que l’agent n’avait pas encore reçu reste dans la file jusqu’à ce que tu l’envoies.
 

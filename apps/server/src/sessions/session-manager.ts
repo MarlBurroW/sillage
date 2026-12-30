@@ -4,6 +4,7 @@ import { detach } from '../detach.js'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { statusPatch } from '../conversations/status-change.js'
+import { clearTurnStop, recordTurnStop } from '../restart-resume/cuts.js'
 import { conversations, type ConversationRow, type Db } from '@sillage/db'
 import {
   AUTO_REVIEW_ALLOWED_NOTICE,
@@ -236,6 +237,7 @@ export class SessionManager {
     if (managed) managed.status = status
 
     this.db.update(conversations).set(statusPatch(status)).where(eq(conversations.id, conversationId)).run()
+    if (status !== 'running' && status !== 'awaiting_input') clearTurnStop(this.db, conversationId)
     this.broadcastStatus(conversationId, status, this.isWarm(conversationId))
 
     // Turn just finished: the only point when queued messages can leave without
@@ -892,7 +894,16 @@ export class SessionManager {
     return managed.runner.readBackgroundTaskOutput(taskId)
   }
 
+  /** Match crash recovery. A cold start or a steer can keep the phase at 'delivering'
+   * even after Stop has ended the turn, and can hide a pending question as well. */
+  private activeTurn(conversationId: string): 'running' | 'awaiting_input' | null {
+    const status = this.db.select({ status: conversations.status }).from(conversations)
+      .where(eq(conversations.id, conversationId)).get()?.status
+    return status === 'running' || status === 'awaiting_input' ? status : null
+  }
+
   async interrupt(conversationId: string): Promise<void> {
+    if (this.activeTurn(conversationId)) recordTurnStop(this.db, conversationId)
     if (this.delivery.cancel(conversationId, 'interrupt')) {
       // Idle now, though the queue waits for `deliver` to let go of the conversation.
       this.setStatus(conversationId, 'idle')
@@ -926,6 +937,7 @@ export class SessionManager {
 
   /** Permanently stops unwatched conversations: turn, process, background work and loops. `interrupt` alone leaves CLI-hosted work alive indefinitely, unsuitable for overlong scheduled runs. */
   async terminate(conversationId: string): Promise<void> {
+    if (this.activeTurn(conversationId)) recordTurnStop(this.db, conversationId)
     // A CLI still starting has no turn to interrupt: stopping it is enough, and `deliver` will not hand it the message.
     const starting = this.delivery.cancel(conversationId, 'terminate')
     const managed = this.runners.get(conversationId)
@@ -1062,13 +1074,13 @@ export class SessionManager {
     this.closing = true
     // A delivery waiting for its CLI has no runner in the map yet, but its turn is open all the same.
     for (const conversationId of new Set([...this.runners.keys(), ...this.pendingDeliveries.keys()])) {
-      const phase = this.phase(conversationId)
-      if (phase !== 'running' && phase !== 'awaiting' && phase !== 'delivering') continue
       try {
-        closeInterruptedTurn(this.db, this.log, conversationId, 'The daemon stopped during this conversation. The agent was interrupted.', phase === 'awaiting')
         const delivery = this.pendingDeliveries.get(conversationId)
         // A CLI that comes up after this snapshot is stopped by `deliver` instead of receiving the message.
         if (delivery && !delivery.handing) delivery.cancel = 'shutdown'
+        const status = this.activeTurn(conversationId)
+        if (!status) continue
+        closeInterruptedTurn(this.db, this.log, conversationId, 'The daemon stopped during this conversation. The agent was interrupted.', status === 'awaiting_input')
         const managed = this.runners.get(conversationId)
         if (managed) managed.status = 'interrupted'
       } catch (err) {

@@ -3,7 +3,7 @@ import { statusPatch } from '../conversations/status-change.js'
 import { conversations, messageDeliveries, type Db } from '@sillage/db'
 import type { ConversationMetrics, TurnOutcome } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
-import { recordRestartCut } from '../restart-resume/cuts.js'
+import { clearRecoveredStops, recordRestartCut } from '../restart-resume/cuts.js'
 import { conversationMetrics } from '../conversations/metrics.js'
 import type { PriceCatalog } from '../pricing/catalog.js'
 import { usageSummary } from '../pricing/conversation-usage.js'
@@ -197,6 +197,7 @@ export function recoverInterrupted(db: Db, log: EventLog): string[] {
     closeOpenTurn(log, id, 'interrupted')
   }
 
+  clearRecoveredStops(db)
   return [...stale, ...awaiting].map((row) => row.id)
 }
 

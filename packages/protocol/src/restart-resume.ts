@@ -24,13 +24,14 @@ export const restartResumeReasonSchema = z.enum([
 export type RestartResumeReason = z.infer<typeof restartResumeReasonSchema>
 
 /**
+ * - `stopping`: the user stopped the current turn, even if the CLI has yet to confirm it;
  * - `cut`: noted while stopping or at recovery, not yet decided;
  * - `scheduled`: resumes with one of the next passes;
  * - `offered`: waits for its owner;
  * - `resumed`, `cancelled` (someone wrote, dismissed, replaced by a later cut) and `skipped` (not a
  *   session to resume) are final.
  */
-export type RestartResumeStatus = 'cut' | 'scheduled' | 'offered' | 'resumed' | 'cancelled' | 'skipped'
+export type RestartResumeStatus = 'stopping' | 'cut' | 'scheduled' | 'offered' | 'resumed' | 'cancelled' | 'skipped'
 
 export interface RestartResumeDto {
   conversationId: string

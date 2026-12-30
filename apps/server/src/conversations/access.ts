@@ -43,13 +43,13 @@ export function readConversationState(
   db: Db,
   conversationId: string,
   prices: PriceCatalog | null = null,
-): { status: ConversationStatus; lastNotableSeq: number; metrics: ConversationMetrics } | null {
+): { status: ConversationStatus; lastSeq: number; lastNotableSeq: number; metrics: ConversationMetrics } | null {
   const row = db
-    .select({ status: conversations.status })
+    .select({ status: conversations.status, lastSeq: conversations.lastSeq })
     .from(conversations)
     .where(eq(conversations.id, conversationId))
     .get()
 
   if (!row) return null
-  return { status: row.status, ...statusSnapshot(db, conversationId, prices) }
+  return { ...row, ...statusSnapshot(db, conversationId, prices) }
 }

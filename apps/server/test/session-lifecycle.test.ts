@@ -13,6 +13,8 @@ import { RunnerExitTimeout } from '../src/agents/session-close.js'
 import { loadConfig } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
 import { EventLog } from '../src/events/event-log.js'
+import { instanceCapabilities } from '../src/instance/profile.js'
+import { RestartResumeService } from '../src/restart-resume/service.js'
 import type { DeliveryDeadlines } from '../src/sessions/deadline.js'
 import { MessageQueue } from '../src/sessions/message-queue.js'
 import { fakeAdapter, fakeRunner, makeSessionManager } from './session-support.js'
@@ -56,6 +58,7 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
   const starts = new Map<string, () => Promise<void>>()
   /** Set per conversation to hold the acknowledgement of a message the CLI already has. */
   const sendGates = new Map<string, () => Promise<void>>()
+  const interruptGates = new Map<string, () => Promise<void>>()
   /** Conversations whose CLI is gone: interrupting it rejects, like the Claude SDK after its process died. */
   const dead = new Set<string>()
   const adapter = fakeAdapter('codex', config.paths.agents, (ctx) => {
@@ -73,6 +76,7 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
       async steer() { return await steerReplies.get(ctx.conversationId)?.() ?? false },
       async interrupt() {
         fake.interrupts++
+        await interruptGates.get(ctx.conversationId)?.()
         if (dead.has(ctx.conversationId)) throw new Error('Query closed before response received')
       },
       async stop() { fake.stops++ },
@@ -113,7 +117,54 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
   }
   const delivery = (id: string, clientMessageId: string) =>
     db.select().from(messageDeliveries).where(eq(messageDeliveries.clientMessageId, clientMessageId)).all().find((entry) => entry.conversationId === id)?.state
-  return { db, log, sessions, runners, starts, sendGates, dead, deliveries, row, events, types, run, workspace, restart, received, steerReplies, recoveryToken, delivery }
+  return { db, log, sessions, runners, starts, sendGates, interruptGates, dead, deliveries, row, events, types, run, workspace, restart, received, steerReplies, recoveryToken, delivery }
+}
+
+for (const orderly of [false, true]) for (const profile of ['server', 'desktop'] as const) {
+  test(`Stop survives a ${orderly ? 'shutdown' : 'crash'} on ${profile} until new work starts`, async (t) => {
+    const cases = ['running', 'pending', 'terminating', 'answered', 'next', 'implicit', 'waiting']
+    const h = await harness(t, Object.fromEntries(cases.map(id => [id, 'idle' as const])))
+    h.db.update(conversations).set({ agentSessionId: 'native' }).run()
+    for (const id of cases) await h.run(id, `initial-${id}`)
+
+    // The CLI has the Stop but has not replied when the server goes away.
+    const gate = deferred()
+    h.interruptGates.set('pending', () => gate.promise)
+    h.interruptGates.set('terminating', () => gate.promise)
+    const pending = h.sessions.interrupt('pending')
+    const terminating = h.sessions.terminate('terminating')
+    assert.equal(h.runners.get('pending')!.interrupts, 1)
+    assert.equal(h.runners.get('terminating')!.interrupts, 1)
+    // A reply is not a turn end. A late start marker for the announced turn, or
+    // a prompt expiring, must not make it look like the user started new work.
+    await h.sessions.interrupt('answered')
+    h.runners.get('answered')!.ctx.emit({ type: 'turn.started' })
+    h.runners.get('answered')!.ctx.setStatus('running')
+    h.runners.get('waiting')!.ctx.setStatus('awaiting_input')
+    await h.sessions.interrupt('waiting')
+    h.runners.get('waiting')!.ctx.setStatus('running')
+    await h.sessions.interrupt('waiting')
+
+    // A queued message and a CLI waking up on its own both start fresh turns.
+    await h.sessions.sendMessage('next', 'second', 'again')
+    await h.sessions.interrupt('next')
+    h.runners.get('next')!.ctx.setStatus('idle')
+    await until(() => h.runners.get('next')!.sends.length === 2 && !h.deliveries.has('next'))
+    await h.sessions.interrupt('implicit')
+    h.runners.get('implicit')!.ctx.setStatus('idle')
+    h.runners.get('implicit')!.ctx.setStatus('running')
+
+    if (orderly) await h.sessions.stopAll()
+    const restarted = h.restart()
+    const service = new RestartResumeService(h.db, h.log, restarted, { listsChanged() {} }, instanceCapabilities(profile), { crashed: !orderly, crashLoop: false })
+    t.after(() => service.stop())
+    service.start()
+    gate.resolve()
+    await Promise.all([pending, terminating])
+    const entries = service.list('user')
+    assert.deepEqual(entries.map(row => row.conversationId).sort(), ['implicit', 'next', 'running'])
+    assert.ok(entries.every(row => row.status === (profile === 'server' ? 'scheduled' : 'offered')))
+  })
 }
 
 test('restart recovery interrupts open turns, closes what they left open, and spares idle conversations', async (t) => {
@@ -369,6 +420,32 @@ test('Stop during a cold start closes the turn at once and the message never rea
   assert.deepEqual(h.runners.get('c')!.sends, ['after stop'])
   assert.equal(h.runners.get('c')!.interrupts, 0, 'no turn existed to interrupt')
   assert.equal(h.sessions.activeCount(), 1, 'the CLI stays warm for the next message')
+})
+
+test('shutdown never reopens a stopped turn while a start or a steer is still pending', async (t) => {
+  const h = await harness(t, { cold: 'idle', warm: 'idle' })
+  h.db.update(conversations).set({ agentSessionId: 'native' }).run()
+  const gate = deferred()
+  h.starts.set('cold', () => gate.promise)
+  await h.sessions.sendMessage('cold', 'c1', 'never sent')
+  await until(() => h.runners.has('cold'))
+  await h.sessions.interrupt('cold')
+
+  await h.run('warm', 'w1')
+  h.steerReplies.set('warm', async () => { await gate.promise; return false })
+  const steer = h.sessions.steer('warm', 'w2', 'still waiting')
+  await h.sessions.interrupt('warm')
+  h.runners.get('warm')!.ctx.setStatus('idle')
+
+  const stopping = h.sessions.stopAll()
+  gate.resolve()
+  await Promise.all([steer, stopping])
+  await until(() => !h.deliveries.has('cold'))
+  for (const id of ['cold', 'warm']) {
+    assert.equal(h.row(id).status, 'idle', id)
+    assert.ok(!h.events(id).some((event) => event.type === 'error' && event.code === 'daemon_restarted'), id)
+  }
+  assert.equal(h.sessions.activeCount(), 0)
 })
 
 test('shutdown during a cold start closes the turn and stops the CLI instead of handing it the message', async (t) => {

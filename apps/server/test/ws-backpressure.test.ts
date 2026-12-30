@@ -5,20 +5,20 @@ import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
 import type { WebSocket } from 'ws'
 import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { HEARTBEAT_INTERVAL_MS, type ServerMessage, type SillageEvent } from '@sillage/protocol'
+import { CATCHUP_THRESHOLD, HEARTBEAT_INTERVAL_MS, type ServerMessage, type SillageEvent } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
 import { registerWebSocketHub } from '../src/ws/hub.js'
 import { PresencePort } from '../src/notifications/presence.js'
-import { LAG_HIGH_WATER } from '../src/ws/backpressure.js'
+import { LAG_HIGH_WATER, REPLAY_BYTES } from '../src/ws/backpressure.js'
 import type { AppContext } from '../src/http/context.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import { AppEvents } from '../src/events/app-events.js'
 
 /** A quarter-mebibyte message: a few of them fill the high water mark. */
 const FRAME_TEXT_BYTES = 256 * 1024
-const bigMessage = (id: string): SillageEvent => ({
+const bigMessage = (id: string, bytes = FRAME_TEXT_BYTES): SillageEvent => ({
   type: 'message.completed', messageId: id, role: 'assistant', parentToolCallId: null,
-  blocks: [{ type: 'text', text: 'x'.repeat(FRAME_TEXT_BYTES) }],
+  blocks: [{ type: 'text', text: 'x'.repeat(bytes) }],
 })
 /** Projected for `bodies: 1` subscribers: its output becomes a reference. */
 const toolResult: SillageEvent = { type: 'tool.completed', toolCallId: 'tool', output: { text: 'é'.repeat(100_000) }, isError: false, durationMs: 1 }
@@ -104,14 +104,80 @@ test('a reader that stops reading gets a catchup instead of a growing send queue
   await waitFor(() => events(received).includes(next))
 })
 
-test('a replay that reaches the high water mark ends in a catchup too', async (t) => {
+test('a long replay reads no bodies and reports the full gap, right up to the exact row limit', async (t) => {
+  const { log, follow } = await server(t)
+  const count = CATCHUP_THRESHOLD + 7
+  log.appendBatch('c', Array.from({ length: count }, () => ({ ts: 1, event: { type: 'turn.started' } as const })))
+  const project = t.mock.method(log, 'readWithBodies')
+  const stored = t.mock.method(log, 'read')
+  for (const light of [true, false]) {
+    const { received } = await follow(1, light)
+    assert.deepEqual(catchups(received), [{ t: 'catchup', conversationId: 'c', fromSeq: 1, toSeq: count }])
+    assert.deepEqual(events(received), [])
+  }
+  assert.equal(project.mock.callCount(), 0)
+  assert.equal(stored.mock.callCount(), 0)
+  const { received } = await follow(count - CATCHUP_THRESHOLD)
+  assert.equal(events(received).length, CATCHUP_THRESHOLD)
+  assert.deepEqual(catchups(received), [])
+})
+
+test('a short but heavy replay skips decoding, even for one oversized message, and still follows live events', async (t) => {
+  const { log, follow } = await server(t)
+  for (let i = 0; i < 6; i++) log.append('c', bigMessage(String(i)))
+  const read = t.mock.method(log, 'readWithBodies')
+  const { received } = await follow(1)
+  assert.equal(read.mock.callCount(), 0)
+  assert.deepEqual(events(received), [])
+  assert.deepEqual(catchups(received), [{ t: 'catchup', conversationId: 'c', fromSeq: 1, toSeq: 6 }])
+  const next = log.append('c', { type: 'turn.started' }).seq
+  await waitFor(() => events(received).includes(next))
+  assert.deepEqual(events((await follow(4)).received), [5, 6, next])
+
+  const huge = log.append('c', bigMessage('huge', 5 * FRAME_TEXT_BYTES)).seq
+  const { received: single } = await follow(next)
+  assert.deepEqual(catchups(single), [{ t: 'catchup', conversationId: 'c', fromSeq: next, toSeq: huge }])
+  assert.deepEqual(events(single), [])
+})
+
+test('the replay estimate charges a tool reference on current tabs and the complete output on legacy tabs', async (t) => {
+  const { log, follow } = await server(t)
+  for (let i = 0; i < 8; i++) log.append('c', toolResult)
+  const { received } = await follow(0)
+  assert.equal(events(received).length, 8)
+  assert.deepEqual(catchups(received), [])
+  const { received: legacy } = await follow(0, false)
+  assert.deepEqual(catchups(legacy), [{ t: 'catchup', conversationId: 'c', fromSeq: 0, toSeq: 8 }])
+  assert.deepEqual(events(legacy), [])
+})
+
+test('the byte limit is inclusive and a later slowdown never repeats a gap handed to REST', async (t) => {
+  const { log, follow } = await server(t)
+  const overhead = Buffer.byteLength(JSON.stringify(bigMessage('a', 0)))
+  log.append('c', bigMessage('a', REPLAY_BYTES - overhead))
+  const { client, received: exact } = await follow(0)
+  assert.deepEqual(events(exact), [1])
+  client.terminate()
+  log.append('c', bigMessage('b', REPLAY_BYTES - overhead + 1))
+  const { peer, received } = await follow(1)
+  assert.deepEqual(catchups(received), [{ t: 'catchup', conversationId: 'c', fromSeq: 1, toSeq: 2 }])
+  const queue = fakeQueue(peer, LAG_HIGH_WATER + 1)
+  log.append('c', toolResult)
+  queue.bytes = 0
+  await waitFor(() => catchups(received).length === 2)
+  assert.deepEqual(catchups(received)[1], { t: 'catchup', conversationId: 'c', fromSeq: 2, toSeq: 3 })
+})
+
+test('a socket already above the high water mark skips replay and catches up when it drains', async (t) => {
   const { log, follow } = await server(t)
   for (let index = 0; index < 3; index++) log.append('c', toolResult)
   const { client, peer, received } = await follow(3)
 
+  const read = t.mock.method(log, 'readWithBodies')
   const queue = fakeQueue(peer, LAG_HIGH_WATER + 1)
   client.send(JSON.stringify({ t: 'subscribe', conversationId: 'c', afterSeq: 0, bodies: 1 }))
-  await settle()
+  await waitFor(() => received.filter((message) => message.t === 'status').length === 2)
+  assert.equal(read.mock.callCount(), 0)
   assert.deepEqual(events(received), [])
 
   queue.bytes = 0

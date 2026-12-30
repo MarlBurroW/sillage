@@ -193,12 +193,14 @@ test('body/image routes enforce authentication and current shared-conversation v
 test('socket opt-in applies to catch-up and live events; legacy sockets keep complete bodies', async (t) => {
   const { app, log } = await http(t)
   for (const bodies of [undefined, 1]) {
+    // The full fixture exceeds the socket budget on legacy clients. Replay just its image message.
+    const afterSeq = log.append('c', journal[0]!).seq - 1
     const received: ServerMessage[] = []
     const socket = await app.injectWS('/api/ws', { headers: { 'x-user': 'owner' } }, {
       onInit: (ws) => ws.on('message', (raw) => received.push(JSON.parse(raw.toString()))),
     })
     t.after(() => socket.terminate())
-    socket.send(JSON.stringify({ t: 'subscribe', conversationId: 'c', afterSeq: 0, bodies }))
+    socket.send(JSON.stringify({ t: 'subscribe', conversationId: 'c', afterSeq, bodies }))
     await new Promise((resolve) => setTimeout(resolve, 20))
     assert.ok(received.some((entry) => entry.t === 'event'))
     assert.equal(JSON.stringify(received).includes('base64'), bodies === undefined)

@@ -80,6 +80,25 @@ test('images leave the journal and every reader gets them back unchanged', (t) =
   assert.ok(stored('one', 4).payload.includes('iVBORw0KGgo='))
 })
 
+test('socket replay never reads an external image just to send its reference or measure the gap', (t) => {
+  const { db, media, conversation } = setup(t)
+  conversation('one')
+  const log = new EventLog(db, media)
+  const url = `data:image/png;base64,${png()}`
+  const { seq } = log.append('one', {
+    type: 'message.completed', messageId: 'm', role: 'assistant', parentToolCallId: null,
+    blocks: [{ type: 'image', mimeType: 'image/png', url }],
+  })
+  const read = t.mock.method(media, 'read')
+  const limits = { rows: 10, bytes: 4096 }
+  const projected = log.readForSocket('one', 0, seq, { ...limits, bodies: true })
+  assert.equal(projected?.length, 1)
+  assert.equal(read.mock.callCount(), 0)
+  assert.equal(log.readForSocket('one', 0, seq, { ...limits, bodies: false }), null)
+  assert.equal(read.mock.callCount(), 0)
+  assert.equal(log.eventImage('one', seq, 0), url)
+})
+
 test('forks share the files; the collector removes them once no conversation needs them', async (t) => {
   const { db, media, conversation, files } = setup(t)
   conversation('source')

@@ -120,6 +120,7 @@
 <li>Sillage crashed at least twice within half an hour;</li>
 <li>Sillage had already resumed the session after a crash, crashed again, and nobody wrote in it in between.</li>
 </ul>
+<p>Once Sillage receives <span class="ui-path"><span class="ui">Stop</span></span>, it won't resume that turn or offer to resume it, even if it restarts before the agent confirms. You can still send a new message in the same conversation.</p>
 <p>Scheduled runs, benchmark runs and tasks started through the API are not resumed: they are reported as failed. A message the agent had not received yet stays in the queue until you send it.</p>
 <h2 id="reload-an-open-page" data-alternate="recharger-une-page-ouverte">Reload an open page<a class="anchor" href="#reload-an-open-page" aria-label="Link to this section">#</a></h2>
 <p>On Server, after an update, a page you left open still runs the previous version. A card says <span class="ui-path"><span class="ui">Sillage has been updated</span></span> with <span class="ui-path"><span class="ui">Reload</span></span>; <span class="ui-path"><span class="ui">Later</span></span> folds it to one line. An unsent message survives the reload. On a phone or a tablet, the page switches to the new version by itself while Sillage is in the background and nothing is in progress; the card only shows if no such moment comes.</p>

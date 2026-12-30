@@ -54,6 +54,8 @@ Server asks in the same way, instead of resuming, when:
 - Sillage crashed at least twice within half an hour;
 - Sillage had already resumed the session after a crash, crashed again, and nobody wrote in it in between.
 
+Once Sillage receives **Stop**, it won't resume that turn or offer to resume it, even if it restarts before the agent confirms. You can still send a new message in the same conversation.
+
 Scheduled runs, benchmark runs and tasks started through the API are not resumed: they are reported as failed. A message the agent had not received yet stays in the queue until you send it.
 
 ## Reload an open page

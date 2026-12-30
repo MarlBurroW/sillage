@@ -46,6 +46,29 @@ export function markOrderlyStop(db: Db): void {
   writeJson(db, RUN_KEY, { clean: true, crashes: readRun(db)?.crashes ?? [] } satisfies ServerRun)
 }
 
+const stopId = (conversationId: string) => `stop:${conversationId}`
+
+/**
+ * Persist Stop before asking the CLI. Its reply and the end of the turn are separate, and a
+ * restart between them must neither resume the work nor offer it on Desktop. One outstanding
+ * Stop per conversation: a second click before the turn ends changes nothing.
+ */
+export function recordTurnStop(db: Db, conversationId: string): void {
+  db.insert(restartResumes).values({
+    id: stopId(conversationId), conversationId, status: 'stopping', awaiting: false, createdAt: Date.now(),
+  }).onConflictDoNothing().run()
+}
+
+/** Once idle, the next turn is independent, including a CLI wake with no user message. */
+export function clearTurnStop(db: Db, conversationId: string): void {
+  db.delete(restartResumes).where(eq(restartResumes.id, stopId(conversationId))).run()
+}
+
+/** Only after recovery has closed every stale turn. A crash during recovery must keep its Stops. */
+export function clearRecoveredStops(db: Db): void {
+  db.delete(restartResumes).where(eq(restartResumes.status, 'stopping')).run()
+}
+
 /** Notes a session cut mid-turn. Before its deliveries are held: their state tells whether the CLI got the message. */
 export function recordRestartCut(db: Db, conversationId: string, awaiting: boolean, now = Date.now()): void {
   const undelivered = db.select({ position: messageDeliveries.position }).from(messageDeliveries)
@@ -55,6 +78,7 @@ export function recordRestartCut(db: Db, conversationId: string, awaiting: boole
     // The new cut replaces what an earlier one left undecided.
     tx.update(restartResumes).set({ status: 'cancelled', reason: null, resolvedAt: now })
       .where(and(eq(restartResumes.conversationId, conversationId), inArray(restartResumes.status, ['cut', 'scheduled', 'offered']))).run()
+    if (tx.select({ id: restartResumes.id }).from(restartResumes).where(eq(restartResumes.id, stopId(conversationId))).get()) return
     tx.insert(restartResumes).values({ id: randomUUID(), conversationId, status: 'cut', awaiting, undelivered, createdAt: now }).run()
   })
 }

@@ -12,7 +12,7 @@ import {
   type TreeScope,
 } from '@sillage/protocol'
 import type { EventLog } from '../events/event-log.js'
-import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER } from './backpressure.js'
+import { LAG_CHECK_MS, LAG_HIGH_WATER, LAG_LOW_WATER, REPLAY_BYTES } from './backpressure.js'
 import type { DoingBroadcast, StatusBroadcast } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import type { Services } from '../composition.js'
@@ -48,7 +48,7 @@ function liveFrame(log: EventLog, entry: JournalEntry, bodies: boolean): string 
 /** A followed conversation and where its reader stands. */
 interface Subscription {
   stop: () => void
-  /** Last `seq` handed to the socket, or the cursor the client subscribed from. */
+  /** Last `seq` covered by an event or catchup, or the cursor the client subscribed from. */
   sentSeq: number
   /** Latest `seq` withheld while the socket lagged; null when nothing was. */
   withheldSeq: number | null
@@ -60,7 +60,7 @@ class Connection {
   /** Per-conversation disk watches for this client's expanded directories. */
   private readonly treeWatches = new Map<string, Map<string, () => void>>()
   private alive = true
-  /** Journal events are withheld from this socket until its queue drains (see `deliver`). */
+  /** Journal events are withheld from this socket until its queue drains (see `withhold`). */
   private lagging = false
   private lagTimer: NodeJS.Timeout | null = null
 
@@ -88,17 +88,25 @@ class Connection {
    * drains the reader gets the range it missed as a `catchup`. Statuses and the other signals still
    * go out: they are few, small, and have no log to reload them from.
    */
-  private deliver(subscription: Subscription, seq: number, frame: () => string): void {
+  private withhold(subscription: Subscription, seq: number): boolean {
     if (!this.lagging && this.socket.bufferedAmount > LAG_HIGH_WATER) {
       this.lagging = true
       this.lagTimer = setTimeout(() => this.checkDrained(), LAG_CHECK_MS)
     }
-    if (this.lagging) {
-      subscription.withheldSeq = seq
-      return
-    }
+    if (this.lagging) subscription.withheldSeq = seq
+    return this.lagging
+  }
+
+  private deliver(subscription: Subscription, seq: number, frame: () => string): void {
+    if (this.withhold(subscription, seq)) return
     this.sendFrame(frame())
     subscription.sentSeq = seq
+  }
+
+  private sendCatchup(conversationId: string, subscription: Subscription, toSeq: number): void {
+    this.send({ t: 'catchup', conversationId, fromSeq: subscription.sentSeq, toSeq })
+    subscription.sentSeq = toSeq
+    subscription.withheldSeq = null
   }
 
   private checkDrained(): void {
@@ -110,10 +118,7 @@ class Connection {
     }
     this.lagging = false
     for (const [conversationId, subscription] of this.subscriptions) {
-      if (subscription.withheldSeq === null) continue
-      this.send({ t: 'catchup', conversationId, fromSeq: subscription.sentSeq, toSeq: subscription.withheldSeq })
-      subscription.sentSeq = subscription.withheldSeq
-      subscription.withheldSeq = null
+      if (subscription.withheldSeq !== null) this.sendCatchup(conversationId, subscription, subscription.withheldSeq)
     }
   }
 
@@ -127,30 +132,24 @@ class Connection {
     this.unsubscribe(conversationId)
     const subscription: Subscription = { stop: () => {}, sentSeq: afterSeq, withheldSeq: null }
 
-    // Catch up before subscribing: reread missed events from the database,
-    // then switch to live streaming.
-    const missed = bodies
-      ? this.log.readWithBodies(conversationId, afterSeq, CATCHUP_THRESHOLD + 1)
-      : this.log.read(conversationId, afterSeq, CATCHUP_THRESHOLD + 1)
-    if (missed.length > CATCHUP_THRESHOLD) {
-      // Too far behind for socket replay: clients reload through paginated REST routes.
-      const last = missed[missed.length - 1]
-      this.send({
-        t: 'catchup',
-        conversationId,
-        fromSeq: afterSeq,
-        toSeq: last ? last.seq : afterSeq,
+    // Read the head with the status snapshot, then switch to the live journal synchronously.
+    const state = readConversationState(this.ctx.db, conversationId, this.sessions.prices)
+    if (!state) return
+    if (state.lastSeq > afterSeq && !this.withhold(subscription, state.lastSeq)) {
+      const missed = this.log.readForSocket(conversationId, afterSeq, state.lastSeq, {
+        rows: CATCHUP_THRESHOLD, bytes: REPLAY_BYTES, bodies,
       })
-    } else {
-      // Capped in rows, not bytes: past the high water mark the rest is withheld like live
-      // events and reaches the client as a `catchup` once the socket drains.
-      for (const entry of missed) this.deliver(subscription, entry.seq, () => JSON.stringify(eventMessage(entry)))
+      if (missed === null) {
+        this.sendCatchup(conversationId, subscription, state.lastSeq)
+      } else {
+        for (const entry of missed) this.deliver(subscription, entry.seq, () => JSON.stringify(eventMessage(entry)))
+      }
     }
 
     // Status snapshots prevent clients subscribing after the last change from keeping
     // their initial stale state. Sidebars have no journal
     // from which to derive it themselves.
-    this.sendStatus(conversationId)
+    this.sendStatus(conversationId, state)
 
     subscription.stop = this.log.subscribe(conversationId, (entry) => {
       this.deliver(subscription, entry.seq, () => liveFrame(this.log, entry, bodies))
@@ -158,8 +157,7 @@ class Connection {
     this.subscriptions.set(conversationId, subscription)
   }
 
-  sendStatus(conversationId: string): void {
-    const state = readConversationState(this.ctx.db, conversationId, this.sessions.prices)
+  sendStatus(conversationId: string, state = readConversationState(this.ctx.db, conversationId, this.sessions.prices)): void {
     if (!state) return
     this.send({
       t: 'status',

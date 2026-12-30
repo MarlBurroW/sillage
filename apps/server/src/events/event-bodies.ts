@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm'
 import { events } from '@sillage/db'
 import type { SillageEvent } from '@sillage/protocol'
 import { imageSize } from './image-size.js'
+import { MEDIA_MARKER } from './journal-media.js'
 import { MAX_OUTPUT_BYTES, replayWeight } from './tool-output.js'
 
 /** Opt-in transport projection. Stored events and CLI/native readers remain lossless.
@@ -36,10 +37,13 @@ const outputPreview = sql`case when json_type(${output}, '$.query') = 'text'
   and json_type(${output}, '$.action') in ('object', 'null') and json_type(${output}, '$.results') in ('array', 'null') then
   json_object('query', substr(${output} ->> '$.query', 1, 512), 'action', json(${preview(sql`${output} -> '$.action'`)}), 'results', null)
   else json_quote(${textOutputPreview}) end`
+// External images already carry their dimensions. Returning their marker as a header
+// would restore the whole file in JS just before prepareBodyPayload discards it.
 const blocks = sql`(select json_group_array(json(case
   when b.value ->> '$.type' = 'image' and substr(b.value ->> '$.url', 1, instr(b.value ->> '$.url', ',') - 1) in ('data:image/png;base64', 'data:image/jpeg;base64', 'data:image/gif;base64', 'data:image/webp;base64', 'data:image/avif;base64') then
     json_set(b.value, '$.url', '/api/conversations/' || ${events.conversationId} || '/events/' || ${events.seq} || '/images/' || b.key,
-      '$.imageHeader', substr(b.value ->> '$.url', 1, 2048))
+      '$.imageHeader', case when instr(substr(b.value ->> '$.url', 1, 128), ${MEDIA_MARKER}) = 0
+        then substr(b.value ->> '$.url', 1, 2048) end)
   when b.value ->> '$.type' = 'tool_use' and octet_length(b.value -> '$.input') > ${MAX_OUTPUT_BYTES} then
     json_set(b.value, '$.input', json(${preview(sql`b.value -> '$.input'`)}), '$.inputRef', json(${ref('input', sql`b.key`)}))
   when b.value ->> '$.type' = 'tool_result' and (octet_length(b.value -> '$.output') > ${MAX_OUTPUT_BYTES} or instr(b.value -> '$.output', '"image"') > 0) then

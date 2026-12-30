@@ -988,9 +988,11 @@ servers never send it. Timed runs and calls received by webhooks send nothing:
 their sessions announce themselves.
 
 **Reconnection sequence.** Client keeps latest `seq` per conversation in memory
-(and IndexedDB), then sends `subscribe` with that cursor on reconnect. Beyond
-500 missed events, server returns `catchup`, switching client to paginated REST
-rather than flooding the socket.
+(and IndexedDB), then sends `subscribe` with that cursor on reconnect. The server
+checks the gap against the journal head, then estimates its payload size in SQLite
+before decoding events. Above 500 events or 1 MiB of estimated payload it returns
+`catchup` and the client reloads over paginated REST. For clients that load tool
+bodies on demand, the estimate counts the references sent on the socket.
 
 **Slow readers.** Once more than 2 MiB waits in a socket's send queue (a phone on
 a bad network following a busy conversation), the server withholds journal events

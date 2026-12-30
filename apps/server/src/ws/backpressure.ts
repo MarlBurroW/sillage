@@ -8,5 +8,8 @@
 export const LAG_HIGH_WATER = 2 * 1024 * 1024
 export const LAG_LOW_WATER = 256 * 1024
 
+/** Per subscription, before decoding missed entries. Leave room for live frames on the same socket. */
+export const REPLAY_BYTES = 1024 * 1024
+
 /** `ws` emits no `drain` on server sockets: a lagging socket's queue is polled at this pace. */
 export const LAG_CHECK_MS = 200

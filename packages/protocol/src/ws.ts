@@ -203,9 +203,9 @@ export type ServerMessage =
   | { t: 'tree-changed'; scope: TreeScope; id: string; path: string }
   /**
    * The client must reload through paginated REST from its cursor instead of receiving socket
-   * deltas: on subscribing it missed more than CATCHUP_THRESHOLD events, or its socket fell so far
+   * deltas: on subscribing it exceeded the replay budget in rows or bytes, or its socket fell so far
    * behind on sending that the server withheld events until the queue drained. `fromSeq` is the
-   * cursor it subscribed from or the last `seq` sent before the server held back, `toSeq` the
+   * cursor it subscribed from or the last `seq` covered by an event or catchup, `toSeq` the
    * latest it knows was missed.
    */
   | { t: 'catchup'; conversationId: string; fromSeq: number; toSeq: number }

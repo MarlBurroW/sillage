@@ -26,7 +26,7 @@ import {
 import { bodyPayload, bodyWeight, prepareBodyPayload } from './event-bodies.js'
 import { replayPayload, replayWeight } from './tool-output.js'
 import { touchedPaths } from './touched-paths.js'
-import { restoreMedia, type JournalMedia } from './journal-media.js'
+import { MEDIA_MARKER, restoreMedia, type JournalMedia } from './journal-media.js'
 import { messageExcerpt, plainExcerpt } from '../conversations/excerpt.js'
 
 /** Journal (spec invariant I2). Persist all agent output before broadcasting so clients never receive unpersisted events; reconnect replay from cursors prevents network loss. Stored `seq` runs from 1 without gaps: every write below takes `lastSeq + 1` onward in the transaction that inserts the rows (a fork's copy numbers its slices from 1 before its row exists, which appears with their count), and nothing deletes a single event. Replay pages may skip numbers (superseded events left out, deltas merged), so readers ask for `seq > cursor` and never assume increments. */
@@ -439,6 +439,33 @@ export class EventLog {
       nextAfter,
       cut,
     }
+  }
+
+  /**
+   * A socket needs every sequence in the gap or a paginated REST reload (null). Journals are
+   * contiguous, so the head alone rules out long replays. For shorter ones, measure before
+   * fetching payloads. Current tabs pay for tool references, older tabs for inline outputs.
+   */
+  readForSocket(
+    conversationId: string,
+    afterSeq: number,
+    throughSeq: number,
+    limits: { rows: number; bytes: number; bodies: boolean },
+  ): JournalEntry[] | null {
+    const count = throughSeq - afterSeq
+    if (count <= 0) return []
+    if (count > limits.rows) return null
+    const gap = and(eq(events.conversationId, conversationId), gt(events.seq, afterSeq), lte(events.seq, throughSeq))
+    const weight = limits.bodies ? bodyWeight : sql<number>`octet_length(${events.payload})`
+    const size = this.db.select({ bytes: sql<number>`sum(${weight})` }).from(events).where(gap).get()
+    if (!size || size.bytes > limits.bytes) return null
+    // Old clients expect base64 inline. Its size is unknown until restored, so leave those
+    // gaps to REST. Only scan the payloads once their stored size is known to fit.
+    if (!limits.bodies && this.media && this.db.select({ seq: events.seq }).from(events)
+      .where(and(gap, sql`instr(${events.payload}, ${MEDIA_MARKER}) > 0`)).limit(1).get()) return null
+    return limits.bodies
+      ? this.readWithBodies(conversationId, afterSeq, count)
+      : this.read(conversationId, afterSeq, count)
   }
 
   /** Socket catch-up keeps all sequence numbers but shares REST's lightweight representation. */

@@ -50,6 +50,11 @@ const restart = async (signal) => {
 try {
   page.setDefaultTimeout(20_000)
   await api('PATCH', '/api/me/settings', { whatsNew: { lastSeenVersion: null, showAfterUpdate: false }, onboarding: { completedAt: Date.now() } })
+  // The demo also seeds active sessions. A slow automatic resume of one of them can be
+  // caught by the next crash and turn the phone's single-session action into "Resume all".
+  for (const { id, status } of await api('GET', '/api/conversations')) {
+    if (status === 'running' || status === 'awaiting_input') await api('POST', `/api/conversations/${id}/interrupt`)
+  }
   const [project] = await api('GET', '/api/projects')
   const start = (title) => api('POST', `/api/projects/${project.id}/conversations`, {
     agent: 'claude', config: { agent: 'claude', model: 'claude-opus-5-5', effort: 'high', permissionMode: 'manual' }, title,
@@ -66,18 +71,21 @@ try {
     await delay(1500)
   }
 
-  const [first, second] = await Promise.all([start('Refonte du menu'), start('Tests du paiement')])
-  await Promise.all([first, second].map(({ id }) => until('the first answer', () => answered(id, 1))))
+  const [first, second, stopped] = await Promise.all([start('Refonte du menu'), start('Tests du paiement'), start('Session arrêtée')])
+  await Promise.all([first, second, stopped].map(({ id }) => until('the first answer', () => answered(id, 1))))
 
-  // An orderly restart: the session goes on by itself, and its thread says so.
-  await work(first.id)
+  // The fake CLI acknowledges Stop but never ends this turn. Only the other session should resume.
+  await Promise.all([work(first.id), work(stopped.id)])
+  await api('POST', `/api/conversations/${stopped.id}/interrupt`)
+  assert.equal(await status(stopped.id), 'running')
   await restart('SIGTERM')
-  assert.deepEqual((await resumes()).filter((entry) => entry.conversationId === first.id).map((entry) => entry.status), ['scheduled'])
+  assert.deepEqual((await resumes()).map((entry) => [entry.conversationId, entry.status]), [[first.id, 'scheduled']])
   await page.goto(`/p/${project.id}/c/${first.id}`)
   await page.getByText(t('restartResume.scheduled')).waitFor()
   await shot('scheduled')
   await page.getByText(t('restartResume.notice')).waitFor({ timeout: 45_000 })
   await until('the resumed answer', () => answered(first.id, 2))
+  assert.equal(await answered(stopped.id, 2), false)
   await until('the scheduled line to leave', async () => (await page.locator('[data-restart-resume]').count()) === 0)
   await shot('resumed')
 
@@ -85,8 +93,8 @@ try {
   await Promise.all([work(first.id), work(second.id)])
   await restart('SIGKILL')
   await restart('SIGKILL')
-  const mine = [first.id, second.id]
-  const offered = (await resumes()).filter((entry) => mine.includes(entry.conversationId))
+  const offered = await resumes()
+  assert.deepEqual(offered.map((entry) => entry.conversationId).sort(), [first.id, second.id].sort())
   assert.deepEqual(offered.map((entry) => [entry.status, entry.reason]), [['offered', 'crash_loop'], ['offered', 'crash_loop']])
 
   // The page stayed open through both crashes: it finds out by itself.
@@ -95,9 +103,10 @@ try {
   await page.locator('[data-restart-resume="offered"]').getByRole('button', { name: t('restartResume.resume') }).click()
   await until('the session resumed from its thread', () => answered(first.id, 3))
   await until('the offer to leave the thread', async () => (await page.locator('[data-restart-resume="offered"]').count()) === 0)
+  assert.deepEqual((await resumes()).map((entry) => entry.conversationId), [second.id])
 
   // The other one from Activity, whose wall shows it too.
-  await page.goto('/wall')
+  await page.goto('/wall', { waitUntil: 'domcontentloaded' })
   const row = page.locator('[data-activity-cut-sessions] button')
   await row.waitFor()
   await shot('activity')
@@ -109,9 +118,9 @@ try {
   // On a phone, a card of its own opens the same choices: everything that describes a session leads to it.
   const hand = await (await stack.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage()
   hand.on('pageerror', (error) => stack.errors.push(error.message))
-  await hand.goto('/wall')
+  await hand.goto('/wall', { waitUntil: 'domcontentloaded' })
   const card = hand.locator('[data-activity-cut-sessions]')
-  await card.getByRole('button', { name: t('restartResume.resumeAll'), exact: true }).waitFor()
+  await card.getByRole('button', { name: t('restartResume.resume'), exact: true }).waitFor()
   await shot('activity-phone', hand)
   const sheet = hand.locator('[data-restart-resume-dialog]')
   const reason = sheet.locator('li', { hasText: 'Tests du paiement' }).getByText(t('restartResume.reason.crash_loop'))
@@ -125,7 +134,7 @@ try {
   await reason.tap({ force: true })
   await hand.waitForURL((url) => url.pathname.endsWith(second.id))
   await sheet.waitFor({ state: 'detached' })
-  await hand.goto('/wall')
+  await hand.goto('/wall', { waitUntil: 'domcontentloaded' })
   await card.getByText(t('restartResume.activity.cause')).tap()
   await sheet.getByRole('button', { name: t('restartResume.resumeAll') }).tap()
   await sheet.waitFor({ state: 'detached' })
