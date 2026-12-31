@@ -1,12 +1,12 @@
 ---
-source: 316e06d88b0f
+source: a4e74e9ecf16
 title: Piloter Sillage depuis tes propres outils
 nav: API et MCP externe
 summary: Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.
 who: Chaque compte crée et révoque ses propres jetons. Un jeton agit comme son propriétaire, dans les projets que celui-ci voit et selon les restrictions de projet choisies pour le jeton.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.api}} | /settings/api"]
-keywords: [API publique, rest, bearer, jeton, clé, portées, automatisation, script, intégration, ci, endpoint, stdio, ssh, streamable http, webhook, client mcp]
+keywords: [ChatGPT, OAuth, API publique, rest, bearer, jeton, clé, portées, automatisation, script, intégration, ci, endpoint, stdio, ssh, streamable http, webhook, client mcp]
 features: [task-api, external-mcp]
 related: [mcp-servers, agent-tools, webhooks-and-issues, scheduled-tasks, remote-access, users-and-permissions]
 ---
@@ -14,8 +14,7 @@ related: [mcp-servers, agent-tools, webhooks-and-issues, scheduled-tasks, remote
 Sillage a une porte d’entrée pour tes propres outils. Un script ou un service peut créer du travail,
 suivre ses événements, répondre à une question d’un agent, infléchir ou interrompre une session. Un
 agent externe, dans Claude Code ou Codex sur une autre machine, peut lire l’historique, le board,
-les consignes et la mémoire d’un projet par le serveur MCP de Sillage. Les deux utilisent les mêmes
-clés, les mêmes permissions et le même catalogue d’actions.
+les consignes et la mémoire d’un projet par le serveur MCP de Sillage. Les deux partagent les mêmes permissions et le même catalogue d’actions. Sur Server, un client MCP peut aussi utiliser OAuth.
 
 | Porte | Pour | Adresse |
 | --- | --- | --- |
@@ -107,6 +106,29 @@ valeurs autorisées s’appliquent après la résolution des valeurs par défaut
 puis le jeton, le projet et le compte. Une session ne peut pas tourner sans surveillance sans la
 portée {{ui:apiTokens.scopeLabel.autonomous}}.
 
+## Connecter ChatGPT avec OAuth
+
+Sur **Server**, un administrateur doit [régler l’adresse publique HTTPS](remote-access.md).
+ChatGPT doit pouvoir la joindre. Sur Desktop, tu gardes les clés d’API locales et le mode stdio.
+
+1. Ouvre {{ui:settings.title > settings.section.api}}. Sur ordinateur, choisis {{ui:apiKeys.tab.client}}.
+   Copie l’adresse de la ligne {{ui:mcpConsent.chat}}.
+2. Ajoute un serveur MCP personnalisé dans ChatGPT. Colle l’adresse, choisis OAuth et
+   l’inscription dynamique. Laisse les champs identifiant et secret du client vides.
+3. Connecte-toi à Sillage si nécessaire. Vérifie le domaine destinataire et ton compte. Choisis au
+   moins un projet. Avec {{ui:mcpConsent.read}}, le choix par défaut, le client peut lister ces projets et y lire tes sessions. Pour
+   retrouver tes sessions existantes, demande-lui d’utiliser `list_tasks` avec `scope` réglé sur `user`.
+4. Choisis {{ui:mcpConsent.tasks}} pour permettre au client de lancer des agents et de répondre
+   aux demandes de permission en ton nom. Avec {{ui:mcpConsent.tools}}, il peut aussi modifier le board,
+   la mémoire, les consignes du projet et les tâches planifiées. Dans les deux cas, choisis le CLI autorisé pour les lancements.
+   Clique sur {{ui:mcpConsent.allow}}.
+
+Dans {{ui:settings.title > settings.section.api}}, utilise {{ui:apiTokens.action.revoke}} sur
+la ligne **OAuth · domaine** pour couper l’accès. Il dure jusqu’à 90 jours avec renouvellement
+automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès et
+reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
+L’accès OAuth fonctionne uniquement en MCP.
+
 ## Connecter un CLI externe au serveur MCP de Sillage
 
 C’est l’inverse de [brancher des serveurs MCP](mcp-servers.md) : un agent ailleurs utilise Sillage
@@ -114,7 +136,7 @@ comme serveur. Les outils sont filtrés par les portées du jeton et limités à
 
 **En HTTP**, pour un client sur une autre machine. Sous
 {{ui:settings.title > settings.section.api}}, {{ui:apiKeys.tab.client}} ({{ui:apiTokens.mcpGuide.toggle}} sur un téléphone) montre les trois
-réglages dont tout client a besoin : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
+réglages pour une clé d’API : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 `https://<ton-adresse>/api/v1/mcp`, et l’authentification, un en-tête
 `Authorization: Bearer <jeton>`. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :
 

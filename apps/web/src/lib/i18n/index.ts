@@ -97,7 +97,8 @@ async function loadInitial(): Promise<void> {
   requested = wanted
   try {
     await loadCatalog(wanted)
-    if (requested === wanted && current !== wanted) {
+    // The static document is French even when the initial catalog is already English.
+    if (requested === wanted) {
       apply(wanted)
       notify()
     }
@@ -226,5 +227,5 @@ export function usePendingLocale(): Locale | null {
   return useSyncExternalStore(subscribe, pendingLocale, () => null)
 }
 
-// Skip under Node: server tests import the translating thread fold.
-if (typeof document !== 'undefined') void initLocale()
+// Server rendering can supply tab events without an HTML document to localize.
+if (typeof document !== 'undefined' && document.documentElement) void initLocale()

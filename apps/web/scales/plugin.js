@@ -228,7 +228,7 @@ const FRAMELESS = [
   'src/components/ui/**',
   'src/components/onboarding/**',
   'src/components/{EntryPage,ErrorBoundary,ServerUnreachable}.tsx',
-  'src/routes/{LoginPage,LinkBrowserPage,OnboardingPage,DesignPage}.tsx',
+  'src/routes/{LoginPage,LinkBrowserPage,McpConsentPage,OnboardingPage,DesignPage}.tsx',
   'src/components/{chat/ImageViewer,voice/PocketLock,welcome/InterfaceHighlight,wall/WallSession}.tsx',
 ]
 

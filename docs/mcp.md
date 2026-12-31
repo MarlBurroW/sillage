@@ -1,4 +1,4 @@
-# Using Sillage's MCP server from a local CLI
+# Using Sillage's MCP server from another client
 
 Sillage mounts a `sillage` MCP server in every conversation, giving the CLI access
 to what the platform knows: history, board, active sessions, memory, and actions
@@ -8,8 +8,7 @@ from a CLI outside Sillage: Codex or Claude Code in a terminal on the machine or
 from a workstation connecting over SSH.
 
 It speaks stdio and reads the SQLite database directly. Started manually, it has
-neither port nor token: it trusts whoever can launch it. Over HTTP, the API token
-authenticates (see below). Its environment determines the scope it serves.
+neither port nor token: it trusts whoever can launch it. Over HTTP, authenticate with a personal key or an OAuth access token. Its environment determines the scope it serves.
 
 ## Project and external global scopes
 
@@ -325,6 +324,47 @@ journal keeps the original user text. Agents can read the relevant history with
 `read_conversation`; mentioning a session does not contact or wake its agent.
 When Sillage MCP is disabled, the metadata explicitly says that history tools
 are unavailable. Deleted or inaccessible references expose no session details.
+
+## OAuth for the HTTP MCP server
+
+On Server, set the instance's public HTTPS origin (the welcome conversation or
+`[server].public_url`). Loopback HTTP is supported for local testing. Desktop
+keeps its existing API keys and local access model. The MCP client in ChatGPT
+needs to reach the configured address. Add `https://<host>/api/v1/mcp`, choose
+OAuth with dynamic client registration and leave the client credentials blank.
+See the [OpenAI client setup](https://developers.openai.com/api/docs/guides/custom-mcp-server).
+
+- A missing or expired credential returns HTTP 401 with a Bearer challenge pointing
+  to `/.well-known/oauth-protected-resource/api/v1/mcp`. The root version of this
+  document also works. Follow `authorization_servers` to the issuer's
+  `/.well-known/oauth-authorization-server`.
+- Register at `POST /oauth/register` with HTTPS or loopback redirect URIs.
+  Supported token authentication methods are `none`, `client_secret_basic` and
+  `client_secret_post`. Ask for both `authorization_code` and `refresh_token`
+  to keep the connection. Unused registrations can expire after seven days.
+- Use `/oauth/authorize` with PKCE S256 and the exact MCP URL as `resource`.
+  Send the same resource, redirect URI and verifier to `POST /oauth/token`
+  as form data. The browser has ten minutes to approve. The single-use code
+  expires after one minute. Both steps must complete on the same daemon.
+- The OAuth scope `sillage:mcp` grants only the MCP transport. The owner picks
+  projects and actions in Sillage. Access starts with `projects:read` and
+  `tasks:read`. For existing sessions use `list_tasks` with `scope: "user"`.
+  Writes and the broader project tools require explicit consent. No OAuth
+  grant includes `projects:write` or `tasks:autonomous`.
+- Session control adds `tasks:write`, including permission replies. The owner
+  chooses a CLI. The project level adds history, board, memory, project
+  instructions, schedules, guides and session tools. It excludes direct shell
+  actions, task webhooks and global and personal instructions. It also checks
+  these limits on calls made without first listing tools.
+- Access tokens last up to one hour. Serialize refreshes and save the new pair
+  on every refresh. The previous access token stops working, and reuse of any
+  spent refresh token revokes the grant. After 90 days reconnect. The grant
+  survives a restart and keeps the same project list, API identity and MCP sessions
+  across token rotation. A daemon restart requires MCP initialization again.
+- Revoke in Settings → API and MCP or post either credential as `token` to
+  `/oauth/revoke` using the registered client authentication method. Existing
+  agent sessions and schedules continue. The separate [OAuth relay](#installing-mcp-servers-from-a-session)
+  handles the opposite direction, where Sillage signs in to another provider.
 
 ## Over HTTP, with an API token
 

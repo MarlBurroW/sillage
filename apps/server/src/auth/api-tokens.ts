@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { and, asc, eq, lt } from 'drizzle-orm'
-import { apiIdempotency, apiTokens, users, type ApiTokenRow, type Db, type UserRow } from '@sillage/db'
+import { apiIdempotency, apiTokens, users, type ApiTokenRow, type Db, type Tx, type UserRow } from '@sillage/db'
 import {
   API_TOKEN_PREFIX,
   type AgentKind,
@@ -29,6 +29,10 @@ function hashSecret(secret: string): string {
 export interface ApiTokenIdentity {
   token: ApiTokenRow
   user: UserRow
+}
+
+export function isMcpGrant(token: ApiTokenRow): boolean {
+  return token.tokenHash === `oauth:${token.id}`
 }
 
 /**
@@ -99,10 +103,16 @@ export function createApiToken(db: Db, input: NewApiToken): { row: ApiTokenRow; 
   const secret = `${API_TOKEN_PREFIX}${random}`
   const webhookSecret = `whsec_${randomBytes(SECRET_BYTES).toString('base64url')}`
 
+  const row = insertApiIdentity(db, input, { tokenHash: hashSecret(secret), hint: random.slice(0, HINT_LENGTH), webhookSecret })
+  return { row, secret }
+}
+
+/** OAuth permissions have no personal access secret. A non-digest can never match a PAT lookup. */
+export function insertApiIdentity(db: Db | Tx, input: NewApiToken, credentials?: Pick<ApiTokenRow, 'tokenHash' | 'hint' | 'webhookSecret'>): ApiTokenRow {
+  const id = randomUUID()
   const row: ApiTokenRow = {
-    id: randomUUID(),
-    tokenHash: hashSecret(secret),
-    hint: random.slice(0, HINT_LENGTH),
+    id,
+    ...(credentials ?? { tokenHash: `oauth:${id}`, hint: '', webhookSecret: null }),
     label: input.label,
     userId: input.userId,
     scopes: JSON.stringify(input.scopes),
@@ -111,7 +121,6 @@ export function createApiToken(db: Db, input: NewApiToken): { row: ApiTokenRow; 
     config: JSON.stringify(input.config),
     executionPolicy: input.executionPolicy ? JSON.stringify(input.executionPolicy) : null,
     webhookUrl: input.webhookUrl,
-    webhookSecret,
     createdAt: Date.now(),
     lastUsedAt: null,
     expiresAt: input.expiresAt,
@@ -119,7 +128,7 @@ export function createApiToken(db: Db, input: NewApiToken): { row: ApiTokenRow; 
   }
   db.insert(apiTokens).values(row).run()
 
-  return { row, secret }
+  return row
 }
 
 /** Resolves `Authorization: Bearer` into tokens and users. Revoked, expired and unknown tokens receive identical responses, revealing nothing to probing callers. */
@@ -133,6 +142,10 @@ export function resolveApiToken(db: Db, secret: string): ApiTokenIdentity | null
     .where(eq(apiTokens.tokenHash, hashSecret(secret)))
     .get()
 
+  return activeIdentity(db, row)
+}
+
+export function activeIdentity(db: Db, row: ApiTokenIdentity | undefined): ApiTokenIdentity | null {
   if (!row) return null
   if (row.token.revokedAt !== null) return null
 

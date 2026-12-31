@@ -23,7 +23,7 @@ import * as Sheet from '../ui/Sheet'
 import { Ago } from './Ago'
 import {
   API_PERMISSION_MODES, DOCS, GROK_API_PERMISSION_MODES, GROK_PERMISSION_MODE_KEYS, PERMISSION_MODE_KEYS, SCOPES, SCOPE_HINT_KEYS, SCOPE_LABEL_KEYS,
-  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useKeyForm, useKeyLimits, useKeyWindow, useKeyWindows,
+  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useChatGptMcp, useKeyForm, useKeyLimits, useKeyWindow, useKeyWindows,
 } from './api-key-form'
 import { KeyRules } from './KeyRules'
 import { FormDialog, SettingsHeader } from './SettingsKit'
@@ -135,7 +135,7 @@ function KeyRow({ token }: { token: ApiTokenDto }) {
             {token.lastUsedAt === null ? t('apiKeys.neverUsed') : <Ago at={token.lastUsedAt}>{(when) => t('apiKeys.used', { when })}</Ago>}
             {soon ? null : <>{', '}{token.expiresAt === null ? t('apiKeys.endless') : <Tooltip label={formatDateTime(token.expiresAt)}><span>{t('apiKeys.expires', { date: formatDate(token.expiresAt) })}</span></Tooltip>}</>}
           </>}
-          {', '}<span className="font-mono">{t('apiTokens.hint', { hint: token.hint })}</span>
+          {token.hint && <>{', '}<span className="font-mono">{t('apiTokens.hint', { hint: token.hint })}</span></>}
         </span>}
         menu={actions?.(ContextMenuItem, ContextMenuSeparator)}
         trailing={actions
@@ -184,11 +184,15 @@ function ConnectHelp() {
 function Connect() {
   const t = useTranslate()
   const [client, setClient] = useState<Client>('claude')
+  const chat = useChatGptMcp()
   return (
     <ListCards>
       <ListCard title={t('apiKeys.mcp')} hint={<ConnectHelp />} action={<ClientChoice value={client} onChange={setClient} />}>
         <Entry icon={<Plug size={16} />} title={t('apiTokens.surface.mcp.title')} endpoint={mcpEndpoint()} docs={DOCS.mcp}
           hint={<><p>{t('apiTokens.surface.mcp.description')}</p><p className="mt-2">{t('apiTokens.surface.mcp.scopes')}</p></>} />
+        {chat && (chat.endpoint
+          ? <Entry icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} endpoint={chat.endpoint} hint={t('mcpConsent.help')} />
+          : <ListRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} detail={t('mcpConsent.setup')} hint={t('mcpConsent.configure')} />)}
         <li className="desk-long"><CodeBlock wrap code={EXAMPLE[client](t('apiTokens.mcpGuide.placeholder'))} label={t(WHERE[client])} /></li>
       </ListCard>
       <ListCard title={t('apiKeys.scripts')}>

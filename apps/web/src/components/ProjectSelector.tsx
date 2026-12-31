@@ -87,11 +87,11 @@ export function ProjectSelector(props: Props) {
           {matches.length === 0 && <p role="status" className="px-3 py-6 text-center text-sm text-ink-faint">{t('shell.switcher.empty')}</p>}
         </div>
         {props.multiple && <Sheet.Footer className="justify-between">
-          <span role="status" className="text-xs text-ink-soft">{t('projectSelector.count', { count: selected.length })}</span>
+          <span role="status" className="text-xs text-ink-soft">{selected.length === 1 ? t('projectSelector.one') : t('projectSelector.count', { count: selected.length })}</span>
           <Sheet.Close asChild><Button size={phone ? undefined : 'sm'} variant={phone ? undefined : 'secondary'}>{t('common.close')}</Button></Sheet.Close>
         </Sheet.Footer>}
       </Sheet.Content>
     </Sheet.Root>
-    {props.multiple && !bare && names.length > 0 && <p className="break-words text-xs text-ink-soft pointer-fine:max-h-20 pointer-fine:overflow-y-auto">{names.join(', ')}</p>}
+    {props.multiple && !bare && names.length > 1 && <p className="break-words text-xs text-ink-soft pointer-fine:max-h-20 pointer-fine:overflow-y-auto">{names.join(', ')}</p>}
   </div>
 }

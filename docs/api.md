@@ -4,7 +4,9 @@ The `/api/v1` API authenticates with `Authorization: Bearer <key>`.
 Keys are created in Sillage's API settings.
 
 REST and [MCP](mcp.md) share keys, permissions and an action catalog. Any valid key
-can connect to either transport; scopes decide which actions it can perform.
+can connect to either transport. Scopes decide which actions it can perform.
+[OAuth access tokens](mcp.md#oauth-for-the-http-mcp-server) are specific to
+`/api/v1/mcp`. They cannot call REST endpoints directly or administer keys.
 
 ## Discover and call actions
 

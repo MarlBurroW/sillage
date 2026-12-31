@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isAcpAgent, type AgentConfig, type ApiExecutionPolicy, type AgentKind, type ApiScope, type ApiTokenDto, type BuiltinAgent, type CreatedApiTokenDto } from '@sillage/protocol'
+import { isAcpAgent, type McpConsentDto, type McpDecision, type AgentConfig, type ApiExecutionPolicy, type AgentKind, type ApiScope, type ApiTokenDto, type BuiltinAgent, type CreatedApiTokenDto } from '@sillage/protocol'
 import { agentLabel, agentList } from './agent-identities'
 import { api } from './api'
 import type { translate } from './i18n'
@@ -73,4 +73,19 @@ export function useUpdateApiTokenPermissions() {
       api.patch<ApiTokenDto>(`/api/tokens/${id}`, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TOKENS_KEY }),
   })
+}
+
+export function useMcpConsent(handle: string) {
+  const review = useQuery({
+    queryKey: ['mcp-consent', handle],
+    queryFn: () => api.post<McpConsentDto>('/api/mcp-access/review', { handle }),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+  const decide = useMutation({
+    mutationFn: (decision: McpDecision) => api.post<{ redirect: string }>('/api/mcp-access/decide', { handle, decision }),
+    onSuccess: ({ redirect }) => window.location.replace(redirect),
+  })
+  return { review, decide }
 }

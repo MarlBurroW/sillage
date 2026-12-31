@@ -123,6 +123,9 @@ async function exercise(context, base, profile) {
     const surfaces = phone ? page.getByRole('region', { name: 'Brancher un client externe', exact: true }) : page.locator('[data-api-settings]')
     await surfaces.getByText('API REST', { exact: true }).waitFor()
     assert.ok(await surfaces.getByText('Serveur MCP', { exact: true }).isVisible())
+    const oauth = surfaces.getByText('ChatGPT · OAuth', { exact: true })
+    if (profile === 'server') await oauth.waitFor()
+    else assert.equal(await oauth.count(), 0)
     if (!phone) for (const [client, sample] of [['Codex', '[mcp_servers.sillage]'], ['Fichier JSON', '"mcpServers"'], ['Claude Code', 'claude mcp add --transport http sillage']]) {
       await surfaces.getByRole('tab', { name: client, exact: true }).or(surfaces.getByRole('radio', { name: client, exact: true })).click()
       await surfaces.locator('pre').filter({ hasText: sample }).waitFor()
@@ -277,6 +280,7 @@ process.stdin.pipe(child.stdin); child.on('exit', code => process.exit(code ?? 1
   await desktopContext.addInitScript(() => localStorage.setItem('sillage.locale', 'fr'))
   await desktopContext.addCookies([{ name: 'sillage_session', value: handshake.session, url: desktopBase }])
   assert.equal((await (await desktopContext.request.get(`${desktopBase}/api/system/instance`)).json()).profile, 'desktop')
+  assert.equal((await desktopContext.request.get(`${desktopBase}/.well-known/oauth-authorization-server`)).status(), 404)
   await exercise(desktopContext, desktopBase, 'desktop')
   console.log(`api-mcp-ui-check: ok — captures in ${shots}`)
 } catch (error) {

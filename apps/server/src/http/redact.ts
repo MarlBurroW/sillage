@@ -20,10 +20,10 @@ export const REDACTED = '[redacted]'
  * nothing tells from an ordinary argument. `data` is what someone types in the terminal of a sign-in.
  */
 const SENSITIVE_KEY =
-  /pass(word|wd|phrase)|secret|token|api_?key|private_?key|credential|authori[sz]ation|cookie|^auth$|^(key|keys|value|values|env|headers|code|command|args|signInArgs|data)$/i
+  /pass(word|wd|phrase)|secret|token|api_?key|private_?key|credential|authori[sz]ation|cookie|^auth$|^(key|keys|value|values|env|headers|code|code_verifier|handle|command|args|signInArgs|data)$/i
 
 /** Credentials recognisable by their prefix, wherever they sit (a free-text field). */
-const SECRET_VALUE = /^(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{20,}|xox[abprs]-[\w-]{10,}|AKIA[A-Z0-9]{16}|Bearer\s+\S+)/
+const SECRET_VALUE = /^(sillage_(?:pat|mcp|refresh)_[\w-]{20,}|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{20,}|xox[abprs]-[\w-]{10,}|AKIA[A-Z0-9]{16}|Bearer\s+\S+)/
 
 export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY.test(key)
@@ -85,7 +85,7 @@ export function redactUrl(url: string): string {
   const params = new URLSearchParams(url.slice(mark + 1))
   let changed = false
   for (const key of new Set(params.keys())) {
-    if (!isSensitiveKey(key)) continue
+    if (!isSensitiveKey(key) && key !== 'state') continue
     params.set(key, REDACTED)
     changed = true
   }

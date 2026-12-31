@@ -1,10 +1,13 @@
 import {
+  MCP_HTTP_PATH, mcpPublicOrigin,
   DEFAULT_ANTIGRAVITY_CONFIG, DEFAULT_CLAUDE_CONFIG, DEFAULT_GROK_CONFIG, agentConfigSchema, apiScopeSchema, configAccount, defaultConfigFor, effortOf, impliedExecutionPolicy, isPermissiveConfig, withEffort,
   type AgentConfig, type AgentKind, type AntigravityConfig, type ApiAgentPermission, type ApiExecutionPolicy, type ApiScope, type ApiTokenDto, type CreatedApiTokenDto,
 } from '@sillage/protocol'
 import { useCatalogAccount } from '../../lib/agent-accounts'
 import { effortsFor, useAgentModels, useConversationAgent } from '../../lib/agents'
 import { useUpdateApiTokenPermissions, type CreateApiTokenInput } from '../../lib/api-tokens'
+import { useAppSettings } from '../../lib/app-settings'
+import { useCapability } from '../../lib/instance'
 import { useCarriedState } from '../../lib/carried-state'
 import type { MessageKey } from '../../lib/i18n'
 
@@ -72,7 +75,7 @@ export const DOCS = {
  * Addresses users copy elsewhere: those used to view the UI, which their tools will also reach.
  */
 export const apiEndpoint = () => `${window.location.origin}/api/v1`
-export const mcpEndpoint = () => `${window.location.origin}/api/v1/mcp`
+export const mcpEndpoint = () => window.location.origin + MCP_HTTP_PATH
 
 /**
  * MCP client configuration examples. Special cases of the guide's three inputs (transport,
@@ -237,4 +240,13 @@ export function useKeyLimits(token: ApiTokenDto, onDone: () => void) {
     valid: policy.agents.length > 0 && policy.agents.every((entry) => entry.models?.length !== 0 && entry.efforts?.length !== 0),
     submit: () => update.mutate({ id: token.id, executionPolicy: policy, agent: config.agent, config }, { onSuccess: onDone }),
   }
+}
+
+/** ChatGPT needs the instance's configured address even when Settings is open over a local link. */
+export function useChatGptMcp() {
+  const server = useCapability('passwordAuth')
+  const { data } = useAppSettings()
+  if (!server || !data) return null
+  const origin = URL.canParse(data.publicUrl) ? mcpPublicOrigin(new URL(data.publicUrl)) : null
+  return { endpoint: origin?.startsWith('https://') ? origin + MCP_HTTP_PATH : null }
 }

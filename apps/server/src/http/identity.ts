@@ -1,5 +1,9 @@
 import type { FastifyInstance } from 'fastify'
+import { MCP_HTTP_PATH } from '@sillage/protocol'
 import { bearerSecret, resolveApiToken } from '../auth/api-tokens.js'
+import { ACCESS_PREFIX, resolveMcpToken } from '../mcp-provider/grants.js'
+import { mcpIssuer } from '../mcp-provider/routes.js'
+import { ToolOperationRequest } from './v1/tool-operations.js'
 import { SESSION_COOKIE, SESSION_TTL_MS, resolveSession } from '../auth/sessions.js'
 import { openTailnetSession } from '../instance/desktop.js'
 import type { AppContext } from './context.js'
@@ -11,7 +15,9 @@ import type { AppContext } from './context.js'
 export function registerIdentityHook(app: FastifyInstance, ctx: AppContext): void {
   app.addHook('onRequest', async (request, reply) => {
     const secret = bearerSecret(request.headers.authorization)
-    const identity = secret ? resolveApiToken(ctx.db, secret) : null
+    const mcp = request.routeOptions.url === MCP_HTTP_PATH || request.raw instanceof ToolOperationRequest
+    const issuer = mcp && secret?.startsWith(ACCESS_PREFIX) ? mcpIssuer(ctx) : null
+    const identity = !secret ? null : issuer ? resolveMcpToken(ctx.db, secret, issuer) : resolveApiToken(ctx.db, secret)
     if (identity) {
       request.apiToken = identity.token
       request.user = identity.user

@@ -1,3 +1,4 @@
+import { IncomingMessage } from 'node:http'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { builtinAgentSchema, instructionsModeSchema, memoryModeSchema, type AcpAgentKey, type ApiScope } from '@sillage/protocol'
 import { badRequest } from '../errors.js'
@@ -38,9 +39,13 @@ export function operationTools(scopes: string[], added: AcpAgentKey[]) {
   const agent = { ...string, enum: [...builtinAgentSchema.options, ...added] }
   return TOOL_OPERATIONS.filter((op) => !op.scope || scopes.includes(op.scope)).map((op) => ({
     name: op.name, description: op.description,
+    annotations: { readOnlyHint: op.method === 'GET' },
     inputSchema: { type: 'object', properties: { ...op.properties, ...(op.properties?.agent && { agent }) }, required: op.required ?? [], additionalProperties: false },
   }))
 }
+
+/** Only in-process tool dispatch may carry an MCP access token to the underlying REST handler. */
+export class ToolOperationRequest extends IncomingMessage {}
 
 export async function callOperation(app: FastifyInstance, request: FastifyRequest, operation: Operation, args: Record<string, unknown>) {
   const body = { ...args }
@@ -60,6 +65,7 @@ export async function callOperation(app: FastifyInstance, request: FastifyReques
   delete body.idempotencyKey
   // Forward only credentials and public host information; caller-controlled paths never enter here.
   const response = await app.inject({
+    Request: ToolOperationRequest,
     method: operation.method, url,
     headers: {
       authorization: request.headers.authorization!, host: request.host,

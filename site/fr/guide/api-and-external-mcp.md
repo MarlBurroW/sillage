@@ -9,8 +9,7 @@
 Sillage a une porte d’entrée pour tes propres outils. Un script ou un service peut créer du travail,
 suivre ses événements, répondre à une question d’un agent, infléchir ou interrompre une session. Un
 agent externe, dans Claude Code ou Codex sur une autre machine, peut lire l’historique, le board,
-les consignes et la mémoire d’un projet par le serveur MCP de Sillage. Les deux utilisent les mêmes
-clés, les mêmes permissions et le même catalogue d’actions.
+les consignes et la mémoire d’un projet par le serveur MCP de Sillage. Les deux partagent les mêmes permissions et le même catalogue d’actions. Sur Server, un client MCP peut aussi utiliser OAuth.
 
 | Porte | Pour | Adresse |
 | --- | --- | --- |
@@ -102,6 +101,29 @@ valeurs autorisées s’appliquent après la résolution des valeurs par défaut
 puis le jeton, le projet et le compte. Une session ne peut pas tourner sans surveillance sans la
 portée **Exécuter sans validation**.
 
+## Connecter ChatGPT avec OAuth
+
+Sur **Server**, un administrateur doit [régler l’adresse publique HTTPS](remote-access.md).
+ChatGPT doit pouvoir la joindre. Sur Desktop, tu gardes les clés d’API locales et le mode stdio.
+
+1. Ouvre **Réglages › API et MCP**. Sur ordinateur, choisis **Brancher un client**.
+   Copie l’adresse de la ligne **ChatGPT · OAuth**.
+2. Ajoute un serveur MCP personnalisé dans ChatGPT. Colle l’adresse, choisis OAuth et
+   l’inscription dynamique. Laisse les champs identifiant et secret du client vides.
+3. Connecte-toi à Sillage si nécessaire. Vérifie le domaine destinataire et ton compte. Choisis au
+   moins un projet. Avec **Lecture seule**, le choix par défaut, le client peut lister ces projets et y lire tes sessions. Pour
+   retrouver tes sessions existantes, demande-lui d’utiliser `list_tasks` avec `scope` réglé sur `user`.
+4. Choisis **Lecture et pilotage des sessions** pour permettre au client de lancer des agents et de répondre
+   aux demandes de permission en ton nom. Avec **Pilotage des sessions et outils de projet**, il peut aussi modifier le board,
+   la mémoire, les consignes du projet et les tâches planifiées. Dans les deux cas, choisis le CLI autorisé pour les lancements.
+   Clique sur **Autoriser**.
+
+Dans **Réglages › API et MCP**, utilise **Révoquer** sur
+la ligne **OAuth · domaine** pour couper l’accès. Il dure jusqu’à 90 jours avec renouvellement
+automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès et
+reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
+L’accès OAuth fonctionne uniquement en MCP.
+
 ## Connecter un CLI externe au serveur MCP de Sillage
 
 C’est l’inverse de [brancher des serveurs MCP](mcp-servers.md) : un agent ailleurs utilise Sillage
@@ -109,7 +131,7 @@ comme serveur. Les outils sont filtrés par les portées du jeton et limités à
 
 **En HTTP**, pour un client sur une autre machine. Sous
 **Réglages › API et MCP**, **Brancher un client** (**Brancher un client MCP** sur un téléphone) montre les trois
-réglages dont tout client a besoin : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
+réglages pour une clé d’API : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 `https://<ton-adresse>/api/v1/mcp`, et l’authentification, un en-tête
 `Authorization: Bearer <jeton>`. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :
 

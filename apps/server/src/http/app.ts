@@ -14,11 +14,12 @@ import { CliInstaller } from '../agents/cli-install.js'
 import { registerListenHub } from '../ws/listen-hub.js'
 import { registerTerminalHub } from '../ws/terminal-hub.js'
 import { registerWebSocketHub } from '../ws/hub.js'
-import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES } from '@sillage/protocol'
+import { BENCHMARK_PREVIEW_PREFIX, MAX_ATTACHMENT_BYTES, MCP_HTTP_PATH } from '@sillage/protocol'
 import type { Services } from '../composition.js'
 import { LifecycleRegistry } from '../lifecycle/registry.js'
 import type { AppContext } from './context.js'
 import { DomainError, errorBody, registerErrorHandler, unauthorized, forbidden, conflict } from './errors.js'
+import { challengeMcp, registerMcpProvider } from '../mcp-provider/routes.js'
 import { registerIdentityHook } from './identity.js'
 import { registerLocalOriginGuard } from './local-origin.js'
 import { registerServerOriginGuard } from './server-origin.js'
@@ -183,7 +184,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerIdentityHook(app, ctx)
   if (!remoteAccess) registerServerOriginGuard(app, () => publicUrlOf(ctx.db, ctx.config))
 
-  app.addHook('onRequest', async (request) => {
+  app.addHook('onRequest', async (request, reply) => {
     // The route that will answer, not the address as it was written: the router also matches
     // `/%61pi/users` and an absolute address, which would then go unchecked.
     const path = request.routeOptions.url ?? request.url.split('?')[0]!
@@ -207,6 +208,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
 
     if (path.startsWith(API_V1_PREFIX)) {
       if (!request.apiToken) {
+        if (path === MCP_HTTP_PATH) challengeMcp(ctx, request, reply)
         throw new DomainError('api_token_required', 'This API requires a bearer token.', { status: 401 })
       }
       return
@@ -221,6 +223,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
     if (!request.user) throw unauthorized()
   })
 
+  await registerMcpProvider(app, ctx)
   registerHealthRoutes(app, lifecycle)
   registerAuthRoutes(app, ctx)
   registerProjectRoutes(app, ctx, { attachments, cloneJobs: new CloneJobs(), terminals, sessions, events: services.events })

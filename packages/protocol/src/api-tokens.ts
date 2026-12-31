@@ -124,3 +124,36 @@ export const updateApiTokenBodySchema = z.union([
     config: agentConfigSchema,
   }).strict(),
 ])
+
+/** One OAuth scope delegates access to MCP. The owner chooses the underlying actions at consent. */
+export const MCP_HTTP_PATH = '/api/v1/mcp'
+export const MCP_CONSENT_PATH = '/connect/mcp'
+export const MCP_GRANT_DAYS = 90
+
+/** Settings and OAuth discovery must agree, even when opened through a different origin. */
+export function mcpPublicOrigin(url: { href: string; origin: string; protocol: string; hostname: string }): string | null {
+  const local = url.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
+  if (url.protocol !== 'https:' && !local) return null
+  // Reject credentials, paths, query strings and fragments.
+  return url.href === url.origin + '/' ? url.origin : null
+}
+
+export interface McpConsentDto {
+  origin: string
+  refresh: boolean
+  account: string
+}
+
+export const mcpAccessSchema = z.enum(['read', 'tasks', 'tools'])
+export type McpAccess = z.infer<typeof mcpAccessSchema>
+
+export const mcpDecisionSchema = z.discriminatedUnion('allow', [
+  z.object({ allow: z.literal(false) }).strict(),
+  z.object({
+    allow: z.literal(true),
+    projectIds: z.array(z.string().min(1)).min(1).max(500),
+    access: mcpAccessSchema,
+    agent: builtinAgentSchema,
+  }).strict(),
+])
+export type McpDecision = z.infer<typeof mcpDecisionSchema>

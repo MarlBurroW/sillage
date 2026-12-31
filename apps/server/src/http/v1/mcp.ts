@@ -3,13 +3,15 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ApiTokenRow, UserRow } from '@sillage/db'
+import { MCP_HTTP_PATH } from '@sillage/protocol'
 import { offeredAgents } from '../../acp-agents/known.js'
 import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { resolveEntry } from '../../agents/mcp-builtin.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, notFound, unauthorized, forbidden } from '../errors.js'
-import { apiTokenToDto, assertTokenReadable, readExecutionPolicy } from '../../auth/api-tokens.js'
+import { apiTokenToDto, assertTokenReadable, isMcpGrant, readExecutionPolicy } from '../../auth/api-tokens.js'
 import { TOOL_OPERATIONS, callOperation, operationTools } from './tool-operations.js'
+import { assertGrantTool, grantTools, type McpTool } from '../../mcp-provider/tools.js'
 import { allowedProjectIds } from './access.js'
 
 /**
@@ -17,7 +19,7 @@ import { allowedProjectIds } from './access.js'
  *
  * The server itself (`mcp/sillage-mcp.mjs`) uses stdio and reads the database; it
  * knows nothing about networking. This bridge exposes MCP's streamable HTTP
- * transport under `/api/v1/mcp`, protected by API tokens. Scopes select actions, independently of transport.
+ * transport under `/api/v1/mcp`, protected by API keys or MCP OAuth grants.
  * Project tools run in a global-mode process as the token owner, limited to their
  * projects. Task tools call the existing REST handlers. Both the REST tool route
  * and MCP use the same catalog and dispatcher.
@@ -217,7 +219,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
   const listTools = async (request: FastifyRequest, session: McpSession) => {
     const scopes = scopesFor(request)
     const legacy = scopes.includes('mcp') ? await session.send({ jsonrpc: '2.0', id: randomUUID(), method: 'tools/list' }) : null
-    const tools = ((legacy?.result as { tools?: { name: string; description: string; inputSchema: { properties?: Record<string, object> } }[] } | undefined)?.tools ?? []).map((tool) => {
+    const tools = ((legacy?.result as { tools?: McpTool[] } | undefined)?.tools ?? []).map((tool) => {
       // An edit keeps what it omits, so only the key's limits apply, not its defaults.
       if (tool.name === 'update_schedule') return { ...tool, description: `${tool.description} For this access key, CLI, model and effort must satisfy inspect_access.` }
       if (!['start_session', 'schedule_task', 'create_automation'].includes(tool.name)) return tool
@@ -230,10 +232,14 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
           effort: { type: 'string', description: 'Authorized reasoning effort. Omit for defaults. max selects the model’s highest supported level, subject to key permissions.' },
         } } }
     })
-    return { tools: [...tools, ...taskTools(request)] }
+    const operations = taskTools(request)
+    const { token } = requireToken(request)
+    if (!isMcpGrant(token)) return { tools: [...tools, ...operations] }
+    return { tools: grantTools(tools, operations, readExecutionPolicy(token).agents.map((rule) => rule.agent)) }
   }
   const callTool = async (request: FastifyRequest, session: McpSession | null, name: string, args: Record<string, unknown>) => {
     const operation = TOOL_OPERATIONS.find((entry) => entry.name === name)
+    if (isMcpGrant(requireToken(request).token)) assertGrantTool(name, args, !!operation)
     if (operation) return callOperation(app, request, operation, args)
     if (!scopesFor(request).includes('mcp')) throw forbidden('scope_missing', 'This token is missing the mcp scope.')
     if (!session) throw badRequest('tool_unavailable', 'Tool unavailable.')
@@ -262,7 +268,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
     return callTool(request, bridge.open(token, user, 'rest'), name, args as Record<string, unknown>)
   })
 
-  app.post('/api/v1/mcp', async (request, reply) => {
+  app.post(MCP_HTTP_PATH, async (request, reply) => {
     const { token, user } = requireToken(request)
     const body = request.body as JsonRpcMessage | JsonRpcMessage[] | undefined
     if (!body || typeof body !== 'object') throw badRequest('mcp_invalid_body', 'A JSON-RPC message is required.')
@@ -302,7 +308,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
     return reply.header('Mcp-Session-Id', session.id).send(response)
   })
 
-  app.delete('/api/v1/mcp', async (request, reply) => {
+  app.delete(MCP_HTTP_PATH, async (request, reply) => {
     const { token } = requireToken(request)
     const session = bridge.lookup(sessionHeader(request), token)
     if (!session) throw notFound('mcp_session_not_found', 'MCP session not found.')
@@ -311,7 +317,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
   })
 
   // The transport supports a downstream GET stream; this server pushes nothing.
-  app.get('/api/v1/mcp', async (request: FastifyRequest) => {
+  app.get(MCP_HTTP_PATH, async (request: FastifyRequest) => {
     requireToken(request)
     throw new DomainError('mcp_no_stream', 'This server does not open server-to-client streams.', { status: 405 })
   })

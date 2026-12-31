@@ -33,6 +33,7 @@ import {
   type WebhookVerification,
 } from '@sillage/protocol'
 import { createWebhook, readSettings, revealSecret, webhookUrl } from '../automations/webhooks.js'
+import { isMcpGrant } from '../auth/api-tokens.js'
 import type { AppContext } from '../context.js'
 import { listReadable, readStoredConfig } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
@@ -294,9 +295,9 @@ export class ScheduleRequests {
       }
       changed.push(agent === task.agent ? 'model or effort' : 'CLI')
     }
-    // A prompt or a cadence gives work too: a key gives none to an added agent it does not name.
+    // Changing only the prompt or cadence can still give work to a CLI outside the OAuth consent.
     const runs = patch.config ?? currentConfig
-    if (requester.apiToken && isAcpAgent(runs.agent)) assertTokenExecution(requester.apiToken, runs)
+    if (requester.apiToken && (isAcpAgent(runs.agent) || isMcpGrant(requester.apiToken))) assertTokenExecution(requester.apiToken, runs)
 
     if (given('max_duration_minutes')) {
       patch.maxDurationMinutes = readDuration(payload.max_duration_minutes)

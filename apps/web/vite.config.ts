@@ -167,7 +167,7 @@ export default defineConfig({
         // default limit requires further bundle reduction.
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/s\//],
+        navigateFallbackDenylist: [/^\/oauth\//, /^\/\.well-known\//, /^\/api\//, /^\/s\//],
         runtimeCaching: [
           { urlPattern: /^\/api\//, handler: 'NetworkOnly' },
           // Hashed file names: a cached copy is never stale, and the chosen font keeps working offline.
@@ -185,6 +185,7 @@ export default defineConfig({
         target: `http://127.0.0.1:${SERVER_PORT}`,
         changeOrigin: false,
       },
+      '^/(oauth/|\\.well-known/)': { target: `http://127.0.0.1:${SERVER_PORT}`, changeOrigin: false },
       '/api': {
         target: `http://127.0.0.1:${SERVER_PORT}`,
         // The server compares browser Origin with Host, including Vite's port.

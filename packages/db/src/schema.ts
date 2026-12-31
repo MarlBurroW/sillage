@@ -2324,6 +2324,33 @@ export const apiTokens = sqliteTable(
   (t) => [index('idx_api_tokens_user').on(t.userId)],
 )
 
+/** Incoming MCP OAuth clients. The outgoing relay's credentials live in mcp_oauth_connections. */
+export const mcpClients = sqliteTable('mcp_clients', {
+  id: text('id').primaryKey(),
+  issuer: text('issuer').notNull(),
+  redirectUris: text('redirect_uris', { mode: 'json' }).$type<string[]>().notNull(),
+  authMethod: text('auth_method').$type<'none' | 'client_secret_basic' | 'client_secret_post'>().notNull(),
+  secretHash: text('secret_hash'),
+  refresh: integer('refresh', { mode: 'boolean' }).notNull(),
+  createdAt: timestamp('created_at').notNull(),
+  authorizedAt: timestamp('authorized_at'),
+})
+
+/** One consent, one API identity across refreshes. The API row owns permissions and revocation. */
+export const mcpGrants = sqliteTable('mcp_grants', {
+  tokenId: text('token_id').primaryKey().references(() => apiTokens.id, { onDelete: 'cascade' }),
+  clientId: text('client_id').notNull().references(() => mcpClients.id),
+  accessHash: text('access_hash').notNull().unique(),
+  accessExpiresAt: timestamp('access_expires_at').notNull(),
+}, (t) => [index('idx_mcp_grants_client').on(t.clientId)])
+
+/** Keep spent fingerprints until the grant expires to detect refresh-token reuse. */
+export const mcpRefreshTokens = sqliteTable('mcp_refresh_tokens', {
+  hash: text('hash').primaryKey(),
+  tokenId: text('token_id').notNull().references(() => mcpGrants.tokenId, { onDelete: 'cascade' }),
+  spent: integer('spent', { mode: 'boolean' }).notNull().default(false),
+}, (t) => [index('idx_mcp_refresh_grant').on(t.tokenId)])
+
 /**
  * Settings specific to API-launched tasks: webhook override and response deadline. Separate
  * from `conversations`, which belongs to the core and should not carry machine-caller concerns.

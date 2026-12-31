@@ -1,5 +1,5 @@
 import { ProjectSelector } from '../components/ProjectSelector'
-import { BookOpen, Check, Copy, KeyRound, List, Pencil, Plug, Plus, Terminal, Trash2, Unplug } from 'lucide-react'
+import { BookOpen, Check, Copy, KeyRound, List, Pencil, Plug, Plus, ShieldCheck, Terminal, Trash2, Unplug } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AgentKind, ApiTokenDto, CreatedApiTokenDto } from '@sillage/protocol'
 import {
@@ -18,7 +18,7 @@ import * as Sheet from '../components/ui/Sheet'
 import { Tooltip } from '../components/ui/Tooltip'
 import {
   API_PERMISSION_MODES, DOCS, GROK_API_PERMISSION_MODES, GROK_PERMISSION_MODE_KEYS, PERMISSION_MODE_KEYS, SCOPES, SCOPE_HINT_KEYS, SCOPE_LABEL_KEYS,
-  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useKeyForm, useKeyWindow, useKeyWindows,
+  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useChatGptMcp, useKeyForm, useKeyWindow, useKeyWindows,
 } from '../components/settings/api-key-form'
 import { DeskApiKeys } from '../components/settings/DeskApiKeys'
 import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
@@ -53,6 +53,7 @@ function PhoneApiKeys() {
   const t = useTranslate()
   const { data: tokens } = useApiTokens()
   const { adding, setAdding, created, setCreated } = useKeyWindows()
+  const chat = useChatGptMcp()
   const [guide, setGuide] = useState(false)
 
   const active = tokens?.filter((token) => token.revokedAt === null) ?? []
@@ -90,6 +91,9 @@ function PhoneApiKeys() {
           endpoint={mcpEndpoint()} docs={DOCS.mcp}>
           <Button size="sm" variant="secondary" onClick={() => setGuide(true)}>{t('apiTokens.mcpGuide.toggle')}</Button>
         </SurfaceRow>
+        {chat && (chat.endpoint
+          ? <SurfaceRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} endpoint={chat.endpoint} hint={t('mcpConsent.help')} />
+          : <SettingsRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} detail={t('mcpConsent.setup')} hint={t('mcpConsent.configure')} />)}
       </SettingsGroup>
 
       {adding ? <CreateTokenDialog onCreated={(token) => { setCreated(token); setAdding(false) }} onClose={() => setAdding(false)} /> : null}
@@ -506,7 +510,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
       icon={<KeyRound size={16} />}
       title={<>
         <span className="truncate">{token.label}</span>
-        <code className="font-mono text-xs font-normal text-ink-faint">{t('apiTokens.hint', { hint: token.hint })}</code>
+        {token.hint && <code className="font-mono text-xs font-normal text-ink-faint">{t('apiTokens.hint', { hint: token.hint })}</code>}
         {revoked ? <Badge tone="critical">{t('apiTokens.revoked')}</Badge> : null}
         {token.unreadable ? <Badge tone="caution">{t('apiTokens.unreadable')}</Badge> : null}
       </>}

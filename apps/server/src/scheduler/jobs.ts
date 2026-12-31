@@ -2,6 +2,7 @@ import type { Db } from '@sillage/db'
 import type { FastifyBaseLogger } from 'fastify'
 import type { AttachmentStore } from '../attachments/store.js'
 import type { Notifications } from '../notifications/dispatcher.js'
+import { purgeGrants } from '../mcp-provider/grants.js'
 import { purgeIdempotencyKeys } from '../auth/api-tokens.js'
 import { purgeExpiredSessions } from '../auth/sessions.js'
 import type { Config } from '../config.js'
@@ -28,7 +29,10 @@ export function registerMaintenanceJobs(
   scheduler.register({
     name: 'purge-idempotency-keys',
     schedule: '15 4 * * *',
-    run: () => purgeIdempotencyKeys(deps.db),
+    run: () => {
+      purgeIdempotencyKeys(deps.db)
+      purgeGrants(deps.db)
+    },
   })
 
   scheduler.register({

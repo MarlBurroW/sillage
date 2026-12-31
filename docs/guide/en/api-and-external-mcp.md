@@ -5,7 +5,7 @@ summary: Create API tokens, call the task API or the shared tool catalog from sc
 who: Each account creates and revokes its own tokens. A token acts as its owner, inside the projects the owner can see and the project restrictions chosen for the token.
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.api}} | /settings/api"]
-keywords: [public API, rest, bearer, token, key, scopes, automation, script, integration, ci, endpoint, stdio, ssh, streamable http, webhook, mcp client]
+keywords: [ChatGPT, OAuth, public API, rest, bearer, token, key, scopes, automation, script, integration, ci, endpoint, stdio, ssh, streamable http, webhook, mcp client]
 features: [task-api, external-mcp]
 related: [mcp-servers, agent-tools, webhooks-and-issues, scheduled-tasks, remote-access, users-and-permissions]
 ---
@@ -13,8 +13,7 @@ related: [mcp-servers, agent-tools, webhooks-and-issues, scheduled-tasks, remote
 Sillage has a front door for your own tools. A script or a service can create work, follow its
 events, answer an agent's question, steer or interrupt a session. An external agent, in Claude Code
 or Codex on another machine, can read a project's history, board, instructions and memory through
-Sillage's MCP server. Both use the same keys, the same permissions and the same catalog of
-actions.
+Sillage's MCP server. Both share permissions and an action catalog. An MCP client can also sign in with OAuth on Server.
 
 | Door | For | Address |
 | --- | --- | --- |
@@ -104,13 +103,35 @@ A request that asks for a CLI, model or effort the token does not allow is refus
 values apply after defaults resolve, request first, then the token, the project and the account. A
 session cannot run unattended without the {{ui:apiTokens.scopeLabel.autonomous}} scope.
 
+## Connect ChatGPT with OAuth
+
+On **Server**, an administrator must [set the public HTTPS address](remote-access.md).
+ChatGPT must be able to reach it. Desktop keeps local API keys and stdio.
+
+1. Open {{ui:settings.title > settings.section.api}}. On a computer choose {{ui:apiKeys.tab.client}}.
+   Copy the address next to {{ui:mcpConsent.chat}}.
+2. Add a custom MCP server in ChatGPT. Paste the address, choose OAuth and dynamic client
+   registration, and leave the client ID and secret blank.
+3. Sign in to Sillage if asked. Check the recipient domain and your account. Choose at least
+   one project. The default, {{ui:mcpConsent.read}}, lets the client list those projects and read your sessions in them.
+   To find existing sessions, ask it to use `list_tasks` with `scope` set to `user`.
+4. Choose {{ui:mcpConsent.tasks}} to let the client start agents and answer permission requests
+   on your behalf. {{ui:mcpConsent.tools}} also allows changes to the board, memory, project
+   instructions and scheduled work. For either level, choose the allowed CLI for launches.
+   Click {{ui:mcpConsent.allow}}.
+
+You can revoke **OAuth · domain** in {{ui:settings.title > settings.section.api}} with
+{{ui:apiTokens.action.revoke}}. Access lasts up to 90 days with automatic renewal, or one
+hour without it. To change the projects, revoke and reconnect. Revocation leaves running
+sessions and scheduled tasks in place. OAuth credentials work only with the MCP server.
+
 ## Connect an external CLI to Sillage's MCP server
 
 This is the reverse of [connecting MCP servers](mcp-servers.md): an agent elsewhere uses Sillage as
 its server. Tools are filtered by the token's scopes and restricted to its projects.
 
 **Over HTTP**, for a client on another machine. Under {{ui:settings.title > settings.section.api}},
-{{ui:apiKeys.tab.client}} ({{ui:apiTokens.mcpGuide.toggle}} on a phone) shows the three settings any client needs: the transport
+{{ui:apiKeys.tab.client}} ({{ui:apiTokens.mcpGuide.toggle}} on a phone) shows the three settings for an API key: the transport
 (streamable HTTP, not stdio or SSE), the URL, `https://<your-address>/api/v1/mcp`, and the
 authentication, an `Authorization: Bearer <token>` header. On a computer, choose your client to get its lines ready to copy. For Claude Code:
 

@@ -47,6 +47,7 @@ export const CHECKS = {
   'test:local-images-ui': { tier: 'local' },
   'test:message-images-ui': { tier: 'local' },
   'test:api-mcp-ui': { tier: 'local' },
+  'test:mcp-provider-ui': { tier: 'local' },
   'test:api-projects-ui': { tier: 'local' },
   'test:agent-tools-ui': { tier: 'local' },
   'test:agent-browser': { tier: 'local' },

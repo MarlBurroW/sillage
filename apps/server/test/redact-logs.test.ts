@@ -188,11 +188,13 @@ test('redaction keeps the shape and cuts what only weighs', () => {
   assert.equal(long.excluded.length, 21)
   assert.equal(long.excluded.at(-1), '… [+30 items]')
   assert.ok(long.title.endsWith('… [+300 chars]'))
-  assert.equal(redactUrl('/api/mcp-oauth/callback?state=s1&code=abc'), '/api/mcp-oauth/callback?state=s1&code=%5Bredacted%5D')
+  assert.equal(redactUrl('/api/mcp-oauth/callback?state=s1&code=abc'), '/api/mcp-oauth/callback?state=%5Bredacted%5D&code=%5Bredacted%5D')
+  assert.deepEqual(redactSensitive({ code_verifier: 'proof', handle: 'consent' }), { code_verifier: REDACTED, handle: REDACTED })
+  for (const prefix of ['sillage_mcp_', 'sillage_refresh_', 'sillage_pat_']) assert.equal(redactSensitive(prefix + 'x'.repeat(43)), REDACTED)
   assert.equal(redactUrl('/api/search?q=hello'), '/api/search?q=hello')
   // What someone types to sign in, and the address their browser ended on.
   assert.deepEqual(redactSensitive({ data: 'word\r', url: 'http://127.0.0.1:4567/callback?state=s1&code=abc', columns: 80 }), {
-    data: REDACTED, url: 'http://127.0.0.1:4567/callback?state=s1&code=%5Bredacted%5D', columns: 80,
+    data: REDACTED, url: 'http://127.0.0.1:4567/callback?state=%5Bredacted%5D&code=%5Bredacted%5D', columns: 80,
   })
   // Anybody can send two megabytes of them, and nothing else runs meanwhile.
   const parameters = Array.from({ length: 100_000 }, (_, index) => `token${index}=a`).join('&')

@@ -24,7 +24,7 @@ import { DraftConversationPage } from './routes/DraftConversationPage'
 import { HomePage } from './routes/HomePage'
 import { StartPage } from './routes/StartPage'
 import { LoginPage } from './routes/LoginPage'
-import { builtinAgentSchema, isAcpAgent, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
+import { MCP_CONSENT_PATH, builtinAgentSchema, isAcpAgent, newConversationPath, USER_BROWSER_LINK_BROWSER_PATH, type AgentKind } from '@sillage/protocol'
 import { LegacyCliSettingsRedirect, SettingsLayout, SettingsSectionLoading } from './routes/SettingsPage'
 
 /** Settings sections: only the layout and its section list stay in the main bundle. */
@@ -37,6 +37,7 @@ const ProjectPage = lazyPage(() => import('./routes/ProjectPage').then((module) 
 const ProjectFilesScreen = lazyPage(() => import('./components/phone/ProjectFilesScreen').then((module) => ({ default: module.ProjectFilesScreen })))
 /** As the starting pages it belongs with: the ground alone, no bar to outline. */
 const NewProjectPage = lazyPage(() => import('./routes/NewProjectPage').then((module) => ({ default: module.NewProjectPage })), { frame: Nothing, ready: true })
+const McpConsentPage = lazyPage(() => import('./routes/McpConsentPage').then((module) => ({ default: module.McpConsentPage })))
 const LinkBrowserPage = lazyPage(() => import('./routes/LinkBrowserPage').then((module) => ({ default: module.LinkBrowserPage })))
 // Load on demand: explorer and script editor are used only here and the main bundle has no precache headroom.
 const AutomationPage = lazyPage(() => import('./routes/AutomationPage').then((module) => ({ default: module.AutomationPage })))
@@ -241,6 +242,7 @@ export function App() {
       <BrowserRouter key={FIRST_RUN_ROUTER}>
         <Routes>
           <Route path="/bienvenue" element={onboarding} />
+          <Route path={MCP_CONSENT_PATH} element={<McpConsentPage />} />
           <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
           <Route path="*" element={<Navigate to="/bienvenue" replace />} />
         </Routes>
@@ -255,6 +257,7 @@ export function App() {
       <PagesAtRest />
       <PageRoutes>
         <Route path="/login" element={<SignedIn />} />
+        <Route path={MCP_CONSENT_PATH} element={<McpConsentPage />} />
         <Route path="/bienvenue" element={<OnboardingExit />} />
         {/* Outside the shell: the Desktop app opens it in the user's own browser, signed in or not. */}
         <Route path={USER_BROWSER_LINK_BROWSER_PATH} element={<LinkBrowserPage />} />
