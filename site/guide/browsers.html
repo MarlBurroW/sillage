@@ -303,6 +303,14 @@ store, it updates itself.</li>
 valid for 30 minutes, and the extension's page links once you confirm. <span class="ui-path"><span class="ui">Copy the link</span></span>
 gives the same page for a Chrome you open yourself. For a browser on another computer, open
 Sillage in it through <a href="remote-access.html">remote access</a> and link it from there.</p>
+<p><strong>Several Sillage instances in the same Chrome profile.</strong> From extension version 0.8.0,
+click “Add a Sillage” or repeat the link steps from the other instance, including Desktop.
+Each address has its own switch, initially off. Confirming the same address again replaces
+only that link and turns its switch off.</p>
+<p>You can enable several instances at once. They share the accounts signed in to Chrome.
+A tab held by one instance disappears from the others’ lists until released. “Turn all off”
+hands every tab back. Click an address to see its requests and tabs or forget it on this
+browser. To revoke its key in Sillage, use <span class="ui-path"><span class="ui">Unlink</span></span> in that instance’s settings.</p>
 <p>Each linked browser shows its state: <span class="ui-path"><span class="ui">Available</span></span>,
 <span class="ui-path"><span class="ui">Switched off</span></span>, <span class="ui-path"><span class="ui">Offline</span></span> or tabs in use. The switch in the
 extension decides when agents may act. On a tab an agent opened, &quot;Take back&quot; returns it to you.
@@ -312,8 +320,7 @@ and <span class="ui-path"><span class="ui">Unlink</span></span> cuts the link. A
 <p>When an agent runs JavaScript of its own in a page, Chrome shows its banner &quot;“Sillage” started
 debugging this browser&quot; at the top of every window, until a minute after the agent's last such
 call. Your pages are a little shorter while it shows, so a video feed such as YouTube Shorts can
-move to another video when it comes and when it goes. Its Cancel button turns the extension's
-switch off.</p>
+move to another video when it comes and when it goes. Its Cancel button turns off access for all instances.</p>
 <p>An agent that needs your browser can offer the extension in the conversation
 (<span class="ui-path"><span class="ui ui-long">The agent offers to use your browser</span></span>): <span class="ui-path"><span class="ui">Install the extension</span></span> or <span class="ui-path"><span class="ui">Decline</span></span>.
 Only the conversation's owner can link a browser from that card.</p>

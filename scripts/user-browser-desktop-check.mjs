@@ -3,6 +3,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -23,7 +24,7 @@ const webDir = join(root, 'apps/web')
 const { chromium } = createRequire(join(root, 'package.json'))('playwright')
 const CHROME = checkChrome()
 const EXTENSION_ID = 'jlbaifpkndkgaefdmfojadbonjdlmpjd'
-const data = await mkdtemp('/var/tmp/sillage-user-browser-desktop-')
+const data = await mkdtemp(join(tmpdir(), 'sillage-user-browser-desktop-'))
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-user-browser-desktop-check'
 const processes = []
 const log = (...args) => console.log(new Date().toISOString().slice(11, 23), ...args)
@@ -84,7 +85,7 @@ async function launchChrome(display, folder, profile) {
   const browser = await cdp(JSON.parse(await (await fetch(`http://127.0.0.1:${port}/json/version`)).text()).webSocketDebuggerUrl)
   const inWorker = async (expression) => {
     const worker = await until('extension worker', async () => (await browser.send('Target.getTargets')).targetInfos
-      .find((target) => target.type === 'service_worker' && target.url === `chrome-extension://${EXTENSION_ID}/background.js`))
+      .find((target) => target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${EXTENSION_ID}/`)))
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId: worker.targetId, flatten: true })
     const { result } = await browser.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)
     await browser.send('Target.detachFromTarget', { sessionId }).catch(() => {})
@@ -193,7 +194,7 @@ try {
   xvfb.stdio[3].on('data', (chunk) => { announced += chunk })
   const display = `:${await until('Xvfb display', async () => /\n/.test(announced) && announced.trim(), 10_000)}`
   const chrome = await launchChrome(display, join(root, 'apps/browser-extension/dist'), join(data, 'profile'))
-  await until('store install unlinked', async () => (await chrome.inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'unlinked', 30_000)
+  await until('store install unlinked', async () => (await chrome.inWorker('chrome.storage.session.get(null).then(s => Object.values(s).find(v => v.status)?.status ?? "unlinked")')) === 'unlinked', 30_000)
   await chrome.browser.send('Target.createTarget', { url: linkUrl })
   const extensionPage = await chrome.pageAt(`chrome-extension://${EXTENSION_ID}/link.html`)
   const host = await until('the extension page asks', async () => extensionPage.evaluate('!document.getElementById("confirm-view").hidden && document.getElementById("host").textContent'))
@@ -208,7 +209,7 @@ try {
   await page.screenshot({ path: join(shots, 'desktop-linked.png') })
   await page.locator('[data-user-browser-install-done]').click()
   await page.getByText('Poste de bureau', { exact: true }).waitFor()
-  await until('name in the extension', async () => (await chrome.inWorker('chrome.storage.local.get("label").then((s) => s.label)')) === 'Poste de bureau')
+  await until('name in the extension', async () => (await chrome.inWorker('chrome.storage.local.get("profiles").then(s => s.profiles?.[0]?.label)')) === 'Poste de bureau')
   log('named; the extension knows its name')
   console.log(`ok — captures in ${shots}`)
 } catch (err) {

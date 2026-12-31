@@ -1,12 +1,7 @@
-import type { Owner, Theme } from './protocol.js'
+import type { Owner } from './protocol.js'
+import { profilesOf, sameLink, withLink, type Link, type Profile, type SavedProfiles } from './profiles.js'
 
-/** Credentials of this browser on one Sillage instance, written once the link succeeds. */
-export interface Link {
-  instance: string
-  deviceId: string
-  /** Hex HMAC key shared with the daemon; it never travels after enrollment. */
-  secret: string
-}
+export type { Link, Profile } from './profiles.js'
 
 /**
  * An optional `config.json` beside the manifest, which links the extension on its own: development
@@ -23,6 +18,10 @@ export interface PackagedConfig {
 
 /** `outdated`: Sillage needs a newer extension. `sillageOutdated`: this extension needs a newer Sillage. */
 export type Status = 'unlinked' | 'connecting' | 'connected' | 'offline' | 'refused' | 'outdated' | 'sillageOutdated'
+
+export function usable(status: Status): boolean {
+  return status !== 'refused' && status !== 'outdated' && status !== 'sillageOutdated'
+}
 
 /** A tab under an agent's control. Kept in session storage: the worker may restart meanwhile. */
 export interface HeldTab {
@@ -42,40 +41,66 @@ export interface HeldTab {
 }
 
 interface LocalArea {
-  link?: Link
-  /** The user's switch. Off by default: availability is something people turn on. */
-  enabled?: boolean
-  /** Ticket from `config.json` already spent, so a reload does not retry it forever. */
+  profiles: Profile[]
   spentTicket?: string
-  /** This browser's name in Sillage, for the popup: sent on each connection and on rename. */
-  label?: string
-  /** The account's look in Sillage, which the popup, icon and page frame follow. */
-  theme?: Theme
-  /** The Sillage address last typed in the popup to link this browser, offered again next time. */
   lastInstance?: string
 }
 
-interface SessionArea {
-  status?: Status
-  held?: HeldTab[]
-  /** Sessions that asked for the browser while it was off. */
-  rings?: Owner[]
+export interface LiveState {
+  deviceId: string
+  status: Status
+  held: HeldTab[]
+  rings: Owner[]
 }
 
 export async function readLocal(): Promise<LocalArea> {
-  return (await chrome.storage.local.get(['link', 'enabled', 'spentTicket', 'label', 'theme', 'lastInstance'])) as LocalArea
+  const saved = await chrome.storage.local.get(['profiles', 'link', 'enabled', 'label', 'theme', 'spentTicket', 'lastInstance']) as SavedProfiles & Partial<LocalArea>
+  return { profiles: profilesOf(saved), spentTicket: saved.spentTicket, lastInstance: saved.lastInstance }
 }
 
-export async function writeLocal(values: LocalArea): Promise<void> {
-  await chrome.storage.local.set(values)
+/** Popup, link pages and worker can all write concurrently, including two ticket confirmations. */
+async function updateProfiles(change: (profiles: Profile[]) => Profile[], spentTicket?: string): Promise<void> {
+  await navigator.locks.request('profiles', async () => {
+    const { profiles, lastInstance } = await readLocal()
+    const next = change(profiles)
+    const forgotLast = lastInstance && profiles.some((p) => p.link.instance === lastInstance)
+      && !next.some((p) => p.link.instance === lastInstance)
+    await chrome.storage.local.set({
+      profiles: next,
+      ...(spentTicket ? { spentTicket } : {}),
+      ...(forgotLast ? { lastInstance: '' } : {}),
+    })
+    await chrome.storage.local.remove(['link', 'enabled', 'label', 'theme'])
+  })
 }
 
-export async function readSession(): Promise<SessionArea> {
-  return (await chrome.storage.session.get(['status', 'held', 'rings'])) as SessionArea
+export function disableAll(): Promise<void> {
+  return updateProfiles((list) => list.map((p) => ({ ...p, enabled: false })))
 }
 
-export async function writeSession(values: SessionArea): Promise<void> {
-  await chrome.storage.session.set(values)
+export function saveLink(link: Link, ticket?: string): Promise<void> {
+  return updateProfiles((profiles) => withLink(profiles, link), ticket)
+}
+
+/** A late welcome or a stale popup must never modify the replacement device. */
+export function changeProfile(link: Link, patch: Partial<Omit<Profile, 'link'>> | null): Promise<void> {
+  return updateProfiles((profiles) => {
+    if (!patch) return profiles.filter((p) => !sameLink(p.link, link))
+    return profiles.map((p) => sameLink(p.link, link) ? { ...p, ...patch } : p)
+  })
+}
+
+export function liveKey(instance: string): string {
+  return 'live:' + instance
+}
+
+export async function readStates(profiles: Profile[]): Promise<LiveState[]> {
+  const keys = profiles.map(({ link }) => liveKey(link.instance))
+  const states = await chrome.storage.session.get(keys) as Record<string, LiveState>
+  return profiles.map(({ link }) => {
+    const state = states[liveKey(link.instance)]
+    return state?.deviceId === link.deviceId ? state : { deviceId: link.deviceId, status: 'connecting', held: [], rings: [] }
+  })
 }
 
 export async function readPackagedConfig(): Promise<PackagedConfig> {

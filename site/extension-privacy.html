@@ -56,8 +56,8 @@
   <main id="main" class="policy">
     <section class="page-intro wrap" aria-labelledby="privacy-title">
       <h1 id="privacy-title">Privacy policy of the Sillage extension</h1>
-      <p class="lede">The Sillage extension lets the coding agents of your own Sillage use this browser while you allow it. Everything it reads goes to your Sillage, and to no one else.</p>
-      <p class="security-checked">Applies to the Sillage extension from version 0.7.0. Last updated on <time datetime="2026-12-05">5 December 2026</time>.</p>
+      <p class="lede">The Sillage extension lets agents from your own Sillage instances use this browser while you allow it. You decide which instances have access.</p>
+      <p class="security-checked">Applies to the Sillage extension from version 0.8.0. Last updated on <time datetime="2026-12-31">31 December 2026</time>.</p>
     </section>
     <nav class="chapter-nav" aria-label="On this page">
       <div class="wrap">
@@ -76,10 +76,10 @@
       <div class="split wrap">
         <div class="split-text">
           <h2 id="does-title">What it does</h2>
-          <p>The extension links this browser to one Sillage: the self-hosted instance whose address you confirm when you link it, on your own server or computer.</p>
+          <p>You can link this browser to several self-hosted Sillage instances. You confirm each address separately. They share the accounts signed in to this Chrome profile.</p>
         </div>
         <div class="facts">
-            <div><h3>Off until you allow it</h3><p>Agents can use the browser only while the switch in the extension is on, and only in your own conversations of that Sillage.</p></div>
+            <div><h3>Off until you allow it</h3><p>Each address has its own switch, initially off. Only your conversations on an enabled instance can use this browser.</p></div>
             <div><h3>In tabs you can see</h3><p>An agent works in tabs it opens, in a tab group named after its session, or in a tab you hand over. A frame marks each of them, with a button to take it back.</p></div>
         </div>
       </div>
@@ -89,10 +89,10 @@
       <div class="split wrap">
         <div class="split-text">
           <h2 id="reads-title">What it reads, and where it goes</h2>
-          <p>When an agent asks, the extension reads the page of a tab the agent holds: its text and structure, its address and its title. It can also list the titles and addresses of your open tabs, for the agent to pick one you point to.</p>
+          <p>An enabled instance can list open tab titles and addresses, except tabs held by another instance. An agent can read the text and structure of a tab it holds. When you release that tab, other enabled instances can see it again.</p>
         </div>
         <div class="facts">
-            <div><h3>Sent to your Sillage only</h3><p>This goes to the Sillage the extension is linked to, and nowhere else. The authors of Sillage receive nothing: no analytics, no tracking, no advertising, and nothing is sold.</p></div>
+            <div><h3>Sent to your Sillage only</h3><p>The extension returns each result only to the requesting instance. The authors of Sillage receive nothing. There is no analytics, tracking, advertising or sale of data.</p></div>
             <div><h3>Then to your agent</h3><p>Your Sillage hands what it receives to the agent of the conversation, such as Claude Code or Codex, which sends it to its provider under your own account, like anything else the agent reads.</p></div>
             <div><h3>Actions</h3><p>The actions an agent asks for (open a page, click, type, choose an option, upload a file) are carried out in that tab. When an agent runs JavaScript of its own, Chrome shows its debugging banner in every window, until a minute after the agent’s last such call.</p></div>
         </div>
@@ -103,7 +103,7 @@
       <div class="split wrap">
         <div class="split-text">
           <h2 id="keeps-title">What it keeps in your browser</h2>
-          <p>In the extension’s own storage, in this browser only: the address of your Sillage, a device identifier and the secret key that proves the link, this browser’s name and colors in Sillage, the state of the switch, and the tabs agents hold.</p>
+          <p>For each instance the extension stores its address, device identifier, secret key, browser name, colors, switch state and held tabs in this browser. It also remembers the last address you entered.</p>
         </div>
         <div class="facts">
             <div><h3>Removed with it</h3><p>Uninstalling the extension deletes all of this. Unlinking the browser in Sillage revokes its key, so the link stops working at once.</p></div>
@@ -122,7 +122,7 @@
             <div><h3>Scripting</h3><p>Runs the page engine packaged in the extension inside those tabs, to read them and act, and draws the frame that marks them.</p></div>
             <div><h3>Debugger</h3><p>Runs the JavaScript an agent asks to evaluate in a tab it holds, with Chrome’s banner shown. It stays attached until a minute after the agent’s last such call, and comes off at once when the tab goes back to you.</p></div>
             <div><h3>Tabs and tab groups</h3><p>Lists your tabs for your agent, opens tabs for it, and groups each session’s tabs under its name.</p></div>
-            <div><h3>Storage and alarms</h3><p>Keep the link and the switch in this browser, and reconnect to your Sillage after it restarts.</p></div>
+            <div><h3>Storage and alarms</h3><p>Keep each link and switch in this browser and reconnect to each instance when it restarts.</p></div>
         </div>
       </div>
     </section>
@@ -133,9 +133,9 @@
           <h2 id="control-title">Your control</h2>
         </div>
         <div class="facts">
-            <div><h3>The switch</h3><p>Turning it off in the extension hands every tab back at once and refuses agents until you turn it on again.</p></div>
+            <div><h3>The switch</h3><p>Turning off one instance hands back its tabs and blocks its agents. “Turn all off” stops every instance.</p></div>
             <div><h3>One tab at a time</h3><p>The button on a framed tab, or in the extension, takes that tab back from its agent.</p></div>
-            <div><h3>For good</h3><p>Unlink the browser in Sillage, under Settings › Your browser, or uninstall the extension.</p></div>
+            <div><h3>For good</h3><p>Forget an address in the extension to remove its local key. To revoke the device, remove it in Settings › Your browser on that instance.</p></div>
         </div>
       </div>
     </section>

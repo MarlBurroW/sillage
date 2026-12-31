@@ -98,10 +98,10 @@
     "message": "Link this browser to Sillage"
   },
   "linkHint": {
-    "message": "Agents of this Sillage will be able to use tabs of this browser whenever you allow it in the extension. Link it only to your own Sillage."
+    "message": "Only link instances you trust. When you enable this address, its agents can use your signed-in accounts in this Chrome profile. Other links keep their own switches."
   },
   "linkReplaces": {
-    "message": "It is linked to $HOST$ today: this link replaces it.",
+    "message": "This replaces the current link to $HOST$ and turns its switch off. Other addresses stay linked.",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -206,5 +206,41 @@
         "example": "sillage.example.com"
       }
     }
+  },
+  "addInstance": {
+    "message": "Add a Sillage"
+  },
+  "allInstances": {
+    "message": "All instances"
+  },
+  "back": {
+    "message": "Back"
+  },
+  "stopAll": {
+    "message": "Turn all off"
+  },
+  "forget": {
+    "message": "Forget"
+  },
+  "forgetTitle": {
+    "message": "Forget this Sillage?"
+  },
+  "forgetHint": {
+    "message": "This releases its tabs and removes the link from Chrome. To revoke the device, remove it in Sillage settings."
+  },
+  "instanceOff": {
+    "message": "Agents from this Sillage cannot use your browser."
+  },
+  "instanceOn": {
+    "message": "Agents from this Sillage can use your browser."
+  },
+  "addressOnly": {
+    "message": "Sillage address"
+  },
+  "accessOn": {
+    "message": "Available"
+  },
+  "accessOff": {
+    "message": "Off"
   }
 }

@@ -102,6 +102,7 @@ export class Connection {
     let ownNonce = ''
 
     socket.onmessage = async (event) => {
+      if (this.socket !== socket) return
       let message: { event?: string; params?: Record<string, unknown>; id?: number; method?: string }
       try {
         message = JSON.parse(String(event.data))
@@ -137,6 +138,7 @@ export class Connection {
         }
         if (message.event === 'welcome' && credentials.kind === 'link') {
           const expected = await hmac(credentials.link.secret, PROOF_LABELS.daemon + ownNonce)
+          if (this.socket !== socket) return
           if (!sameHex(expected, String(message.params?.proof ?? ''))) {
             socket.close(4403, 'daemon_proof')
             return
@@ -154,10 +156,10 @@ export class Connection {
       const id = message.id
       try {
         const result = await this.callbacks.handle(message as Request)
-        this.reply({ id, result: result ?? {} })
+        this.reply(socket, { id, result: result ?? {} })
       } catch (err) {
         const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : 'failed'
-        this.reply({ id, error: { code, message: err instanceof Error ? err.message : String(err) } })
+        this.reply(socket, { id, error: { code, message: err instanceof Error ? err.message : String(err) } })
       }
     }
 
@@ -200,8 +202,8 @@ export class Connection {
     this.scheduleRetry()
   }
 
-  private reply(message: object): void {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message))
+  private reply(socket: WebSocket, message: object): void {
+    if (this.socket === socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
   }
 
   private scheduleRetry(): void {

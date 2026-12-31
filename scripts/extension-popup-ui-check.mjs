@@ -30,7 +30,17 @@ const held = [
   { tabId: 11, windowId: 1, owner: { conversationId: 'c1', title: 'Relevé des factures du trimestre', agent: 'claude' }, openedByAgent: true, mode: 'page', groupId: 3, previousGroupId: null },
   { tabId: 12, windowId: 1, owner: { conversationId: 'c2', title: 'Revue de la PR du tour', agent: 'codex' }, openedByAgent: false, mode: 'page', groupId: 4, previousGroupId: null },
 ]
+const home = { ...link, instance: 'https://maison.example.fr', deviceId: 'home' }
 const STATES = {
+  multiple: {
+    openTabs: [link.instance, home.instance, 'https://work.example.fr'].map((url, id) => ({ id, url, title: 'Sillage' })),
+    instances: Object.fromEntries([link.instance, home.instance, 'https://work.example.fr'].map((url) => [url, { profile: 'server', capabilities: {} }])),
+    local: { profiles: [{ link, label: 'MacBook Pro', enabled: true }, { link: home, label: 'Portable', enabled: false }] },
+    session: {
+      ['live:' + link.instance]: { deviceId: link.deviceId, status: 'connected', held: held.slice(0, 1), rings: [] },
+      ['live:' + home.instance]: { deviceId: home.deviceId, status: 'connected', held: [], rings: [held[1].owner] },
+    },
+  },
   working: { local: { link, enabled: true, label: 'MacBook Pro' }, session: { status: 'connected', held } },
   off: { local: { link, enabled: false, label: 'PC fixe' }, session: { status: 'connected', rings: [{ conversationId: 'c3', title: 'Comparer les offres de mutuelle', agent: 'claude' }] } },
   unlinked: { local: {}, session: {} },
@@ -97,6 +107,43 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 320), `${name}: overflows sideways`)
       const height = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height))
       await page.screenshot({ path: join(shots, `${scheme}-${name}.png`), clip: { x: 0, y: 0, width: 320, height } })
+      if (name === 'multiple') {
+        const switches = page.locator('#instances .toggle')
+        const checked = () => switches.evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-checked')))
+        assert.deepEqual(await checked(), ['true', 'false'])
+        assert.deepEqual(await page.locator('#instances .status').allTextContents(), [messages.accessOn.message, messages.accessOff.message])
+        assert.match(await page.locator('#rings').innerText(), /maison.example.fr/)
+        assert.match(await page.locator('#tab-list').innerText(), /sillage.marlburrow.dev/)
+        await switches.last().click()
+        await page.locator('#instances .toggle[aria-checked=true]').nth(1).waitFor()
+        assert.deepEqual(await checked(), ['true', 'true'])
+        await page.locator('#stop').click()
+        await page.waitForFunction(() => document.getElementById('stop').disabled)
+        assert.deepEqual(await checked(), ['false', 'false'])
+        await page.locator('#add').click()
+        await page.locator('#found').waitFor()
+        assert.deepEqual(await page.locator('#found-list button').allTextContents(), [messages.foundLink.message.replace('$HOST$', 'work.example.fr')])
+        await page.locator('#address').fill('new.example.fr')
+        await page.evaluate(() => chrome.storage.local.set({ lastInstance: 'https://unrelated.example' }))
+        assert.equal(await page.locator('#address').inputValue(), 'new.example.fr')
+        await page.locator('#back').click()
+        await page.locator('.details').last().click()
+        await page.locator('#forget').click()
+        assert.equal(await page.locator('#forget-address').innerText(), home.instance)
+        await page.keyboard.press('Escape')
+        await page.locator('#forget').click()
+        await page.locator('[value=forget]').click()
+        await page.waitForFunction(() => document.getElementById('name').textContent === 'MacBook Pro')
+        assert.equal(await page.locator('#instance').innerText(), new URL(link.instance).host)
+        await page.evaluate((lastInstance) => chrome.storage.local.set({ lastInstance }), link.instance)
+        await page.locator('#forget').click()
+        await page.locator('[value=forget]').click()
+        await page.locator('#find').waitFor()
+        assert.equal(await page.locator('#address').inputValue(), '', 'forgetting the last address clears the suggestion')
+        assert.deepEqual(errors, [])
+        await page.close()
+        continue
+      }
       const linked = Boolean(state.local.link) && !['refused', 'outdated', 'sillageOutdated'].includes(state.session.status)
       assert.equal(await page.locator('#linked').isVisible(), linked, `${name}: switch shown only when linked`)
       if (name === 'sillageOutdated') assert.equal(await page.locator('#away-title').textContent(), messages.sillageOutdatedTitle.message)

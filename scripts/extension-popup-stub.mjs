@@ -7,15 +7,21 @@
  * among them (by origin), as the popup looks them up when not linked.
  */
 export function popupChromeStub({ state, messages, tabs, openTabs = [], instances = {} }) {
+  if (state.local.link) {
+    const { instance, deviceId } = state.local.link
+    state.session = { ['live:' + instance]: { deviceId, held: [], rings: [], ...state.session } }
+  }
   const listeners = []
   const pick = (area, keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter((key) => key in area).map((key) => [key, area[key]]))
   const area = (name) => ({
     get: async (keys) => pick(state[name], keys),
+    remove: async (keys) => { for (const key of keys) delete state[name][key] },
     set: async (values) => { Object.assign(state[name], values); for (const listener of listeners) listener({}, name) },
   })
   window.__sent = []
   window.chrome = {
     i18n: {
+      getUILanguage: () => 'en',
       getMessage(key, subs = []) {
         const entry = messages[key]
         if (!entry) return ''

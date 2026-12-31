@@ -28,6 +28,7 @@ import type { Config } from '../src/config.js'
 import { DbDeviceStore, EnrollmentTickets, MemoryDeviceStore, TICKET_TTL_MS } from '../src/user-browser/devices.js'
 import { createUserBrowserHub, userBrowserMcpServer, userBrowserNote } from '../src/user-browser/service.js'
 import { composeEngine } from '../../browser-extension/scripts/engine.mjs'
+import { profilesOf, sameLink, withLink } from '../../browser-extension/src/profiles.js'
 import {
   EXTENSION_PATH,
   PROOF_LABELS,
@@ -476,4 +477,19 @@ test('switching "Your browser" off in Sillage cuts agents off at once and gives 
 
   writeFeatures(db, 'alex', { userBrowser: true })
   assert.equal((await hub.listTabs('conv')).length, 1, 'on again: the next call goes through')
+})
+
+test('extension upgrades the original switch and replaces only the confirmed origin, always off', () => {
+  const first = { instance: 'https://work.example', deviceId: 'same', secret: 'first' }
+  const second = { instance: 'https://home.example', deviceId: 'same', secret: 'second' }
+  const old = { link: first, enabled: true, label: 'Desk', theme: DEFAULT_USER_BROWSER_THEME }
+  const migrated = profilesOf(old)
+  assert.deepEqual(migrated, [old])
+  const both = withLink(migrated, second)
+  assert.deepEqual(both, [old, { link: second, enabled: false }])
+  const next = { ...first, secret: 'replacement' }
+  assert.equal(sameLink(first, next), false)
+  assert.equal(sameLink(first, { ...first, instance: second.instance }), false)
+  assert.deepEqual(withLink(both, next), [{ link: second, enabled: false }, { link: next, enabled: false }])
+  assert.deepEqual(profilesOf({ ...old, profiles: [] }), [])
 })

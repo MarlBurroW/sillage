@@ -5,6 +5,7 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
+  <button type="button" class="open" id="back" data-i18n="back" hidden></button>
   <header>
     <!-- The Sillage mark: three waves, lit while agents may use this browser. -->
     <svg id="mark" class="mark" viewBox="0 0 100 100" aria-hidden="true">
@@ -22,15 +23,17 @@
       <strong id="name"></strong>
       <span id="where" class="where"><span id="instance"></span><span id="status" class="status"></span></span>
     </div>
+    <button id="stop" type="button" class="quiet" data-i18n="stopAll" hidden></button>
   </header>
 
   <main id="linked" hidden>
+    <section id="instances" hidden></section>
     <section id="panel" class="panel">
       <div class="panel-text">
         <label id="switch-label" for="switch" data-i18n="available"></label>
         <p id="switch-hint" class="hint"></p>
       </div>
-      <button id="switch" type="button" role="switch" aria-checked="false" aria-labelledby="switch-label" aria-describedby="switch-hint"><span></span></button>
+      <button id="switch" class="toggle" type="button" role="switch" aria-checked="false" aria-labelledby="switch-label" aria-describedby="switch-hint"><span></span></button>
     </section>
     <section id="rings" class="notice caution" hidden></section>
     <section class="tabs">
@@ -52,7 +55,7 @@
     <form id="find" class="find" novalidate hidden>
       <label for="address" data-i18n="addressLabel"></label>
       <div class="find-row">
-        <input id="address" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://">
+        <input id="address" aria-describedby="address-error" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://">
         <button type="submit" class="quiet" data-i18n="addressOpen"></button>
       </div>
       <p id="address-error" class="find-error" data-i18n="addressInvalid" hidden></p>
@@ -64,7 +67,18 @@
       <span data-i18n="openSillage"></span>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v8A1.5 1.5 0 0 0 3.5 14h8a1.5 1.5 0 0 0 1.5-1.5V10M9 2h5v5M14 2 7.5 8.5"/></svg>
     </button>
+    <button type="button" id="add" class="open" data-i18n="addInstance"></button>
+    <button type="button" id="forget" class="open" data-i18n="forget"></button>
   </footer>
+  <dialog id="confirmation" aria-labelledby="forget-title">
+    <strong id="forget-title" data-i18n="forgetTitle"></strong>
+    <p id="forget-address"></p>
+    <p data-i18n="forgetHint"></p>
+    <form method="dialog">
+      <button class="quiet" value="cancel" data-i18n="linkCancel" autofocus></button>
+      <button class="quiet" value="forget" data-i18n="forget"></button>
+    </form>
+  </dialog>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

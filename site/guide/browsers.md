@@ -239,6 +239,16 @@ valid for 30 minutes, and the extension's page links once you confirm. **Copy th
 gives the same page for a Chrome you open yourself. For a browser on another computer, open
 Sillage in it through [remote access](remote-access.md) and link it from there.
 
+**Several Sillage instances in the same Chrome profile.** From extension version 0.8.0,
+click “Add a Sillage” or repeat the link steps from the other instance, including Desktop.
+Each address has its own switch, initially off. Confirming the same address again replaces
+only that link and turns its switch off.
+
+You can enable several instances at once. They share the accounts signed in to Chrome.
+A tab held by one instance disappears from the others’ lists until released. “Turn all off”
+hands every tab back. Click an address to see its requests and tabs or forget it on this
+browser. To revoke its key in Sillage, use **Unlink** in that instance’s settings.
+
 Each linked browser shows its state: **Available**,
 **Switched off**, **Offline** or tabs in use. The switch in the
 extension decides when agents may act. On a tab an agent opened, "Take back" returns it to you.
@@ -249,8 +259,7 @@ and **Unlink** cuts the link. An outdated extension shows
 When an agent runs JavaScript of its own in a page, Chrome shows its banner "“Sillage” started
 debugging this browser" at the top of every window, until a minute after the agent's last such
 call. Your pages are a little shorter while it shows, so a video feed such as YouTube Shorts can
-move to another video when it comes and when it goes. Its Cancel button turns the extension's
-switch off.
+move to another video when it comes and when it goes. Its Cancel button turns off access for all instances.
 
 An agent that needs your browser can offer the extension in the conversation
 (**The agent offers to use your browser**): **Install the extension** or **Decline**.

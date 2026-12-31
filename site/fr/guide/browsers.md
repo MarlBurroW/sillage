@@ -258,6 +258,17 @@ que tu confirmes. **Copier le lien** donne la même page pour un Chrome que tu
 ouvres toi-même. Pour un navigateur sur un autre ordinateur, ouvre Sillage dedans par
 l’[accès à distance](remote-access.md) et lie-le depuis là.
 
+**Plusieurs Sillage dans le même Chrome.** Depuis la version 0.8.0 de l’extension, clique sur
+« Ajouter un Sillage » ou recommence la liaison depuis l’autre instance, y compris Desktop.
+Chaque adresse a son interrupteur, désactivé à la première liaison. Confirmer à nouveau la même
+adresse remplace seulement son lien et remet son interrupteur sur arrêt.
+
+Tu peux en activer plusieurs à la fois. Elles utilisent les mêmes comptes connectés dans Chrome.
+Un onglet tenu par une instance disparaît de la liste des autres jusqu’à sa libération.
+« Tout désactiver » rend tous les onglets. Clique sur une adresse pour voir ses demandes et ses
+onglets ou pour l’oublier sur ce navigateur. Pour révoquer sa clé côté Sillage, utilise
+**Délier** dans les réglages de cette instance.
+
 Chaque navigateur lié affiche son état : **Disponible**,
 **Éteint**, **Hors ligne** ou des onglets en cours d’usage.
 L’interrupteur de l’extension décide quand les agents peuvent agir. Sur un onglet ouvert par un
@@ -269,7 +280,7 @@ Quand un agent exécute son propre JavaScript dans une page, Chrome affiche son 
 qui nomme Sillage, en haut de chaque fenêtre, jusqu’à une minute après le dernier appel de ce
 genre. Tes pages perdent un peu de hauteur tant qu’il est là : un fil de vidéos comme YouTube
 Shorts peut passer à une autre vidéo quand il apparaît et quand il disparaît. Son bouton
-« Annuler » coupe l’interrupteur de l’extension.
+« Annuler » coupe l’accès de toutes les instances.
 
 Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
 (**L’agent propose d’utiliser ton navigateur**) : **Installer l’extension** ou

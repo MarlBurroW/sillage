@@ -1,5 +1,5 @@
 ---
-source: 4fc198c87c52
+source: 0e6a35335717
 title: Donner un navigateur aux agents
 nav: Navigateurs
 summary: Laisse les agents naviguer sur le web dans un navigateur sans interface que tu suis en direct, connecté à tes sites par des profils de navigateur, ou dans ton propre Chrome grâce à l’extension Sillage.
@@ -258,6 +258,17 @@ que tu confirmes. {{ui:userBrowser.install.copyLink}} donne la même page pour u
 ouvres toi-même. Pour un navigateur sur un autre ordinateur, ouvre Sillage dedans par
 l’[accès à distance](remote-access.md) et lie-le depuis là.
 
+**Plusieurs Sillage dans le même Chrome.** Depuis la version 0.8.0 de l’extension, clique sur
+« Ajouter un Sillage » ou recommence la liaison depuis l’autre instance, y compris Desktop.
+Chaque adresse a son interrupteur, désactivé à la première liaison. Confirmer à nouveau la même
+adresse remplace seulement son lien et remet son interrupteur sur arrêt.
+
+Tu peux en activer plusieurs à la fois. Elles utilisent les mêmes comptes connectés dans Chrome.
+Un onglet tenu par une instance disparaît de la liste des autres jusqu’à sa libération.
+« Tout désactiver » rend tous les onglets. Clique sur une adresse pour voir ses demandes et ses
+onglets ou pour l’oublier sur ce navigateur. Pour révoquer sa clé côté Sillage, utilise
+{{ui:userBrowser.settings.remove}} dans les réglages de cette instance.
+
 Chaque navigateur lié affiche son état : {{ui:userBrowser.state.available}},
 {{ui:userBrowser.state.off}}, {{ui:userBrowser.state.offline}} ou des onglets en cours d’usage.
 L’interrupteur de l’extension décide quand les agents peuvent agir. Sur un onglet ouvert par un
@@ -269,7 +280,7 @@ Quand un agent exécute son propre JavaScript dans une page, Chrome affiche son 
 qui nomme Sillage, en haut de chaque fenêtre, jusqu’à une minute après le dernier appel de ce
 genre. Tes pages perdent un peu de hauteur tant qu’il est là : un fil de vidéos comme YouTube
 Shorts peut passer à une autre vidéo quand il apparaît et quand il disparaît. Son bouton
-« Annuler » coupe l’interrupteur de l’extension.
+« Annuler » coupe l’accès de toutes les instances.
 
 Un agent qui a besoin de ton navigateur peut proposer l’extension dans la conversation
 ({{ui:userBrowser.offer.title}}) : {{ui:userBrowser.offer.install}} ou

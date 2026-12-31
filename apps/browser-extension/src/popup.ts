@@ -1,5 +1,5 @@
 import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
-import { readLocal, readSession, type HeldTab, type Status } from './storage.js'
+import { changeProfile, readLocal, readStates, disableAll, usable, type HeldTab, type Profile, type Status } from './storage.js'
 import { DEFAULT_THEME, readTheme } from './theme.js'
 import type { Owner } from './protocol.js'
 
@@ -18,18 +18,50 @@ const STATUS_TEXT: Record<Status, string> = {
   sillageOutdated: 'statusSillageOutdated',
 }
 
+document.documentElement.lang = chrome.i18n.getUILanguage()
 for (const element of document.querySelectorAll<HTMLElement>('[data-i18n]')) element.textContent = t(element.dataset.i18n!)
 
-let enabled = false
-let instance: string | null = null
-/** The switch as last drawn: turning it on while the popup is open plays the wake once. */
+let current: Profile | undefined
+let selection: string | null = null
+let adding = false
+let revision = 0
 let drawnOn: boolean | null = null
 
 $('switch').addEventListener('click', () => {
-  void chrome.storage.local.set({ enabled: !enabled })
+  if (current) void changeProfile(current.link, { enabled: !current.enabled })
+})
+$('stop').addEventListener('click', () => {
+  void disableAll()
 })
 $('open').addEventListener('click', () => {
-  if (instance) void chrome.tabs.create({ url: instance })
+  if (current) void chrome.tabs.create({ url: current.link.instance })
+})
+$('back').addEventListener('click', () => {
+  selection = null
+  adding = false
+  void render().then(() => ($('instances').querySelector('button') ?? $('add')).focus())
+})
+$('add').addEventListener('click', () => {
+  adding = true
+  $<HTMLInputElement>('address').value = ''
+  $('address-error').hidden = true
+  $('address').removeAttribute('aria-invalid')
+  delete $('address').dataset.filled
+  void render().then(() => $('address').focus())
+})
+const confirmation = $<HTMLDialogElement>('confirmation')
+$('forget').addEventListener('click', () => {
+  const profile = current
+  if (!profile) return
+  $('forget-address').textContent = profile.link.instance
+  confirmation.returnValue = ''
+  confirmation.onclose = () => {
+    if (confirmation.returnValue === 'forget') {
+      selection = null
+      void changeProfile(profile.link, null)
+    }
+  }
+  confirmation.showModal()
 })
 /** Settings › Your browser of a Sillage with its “Link a browser” window open: it finds this extension. */
 const openLinkDialog = (origin: string) => {
@@ -37,7 +69,7 @@ const openLinkDialog = (origin: string) => {
   void chrome.tabs.create({ url: new URL('/settings/navigateur?link=1', origin).href })
   window.close()
 }
-/** Looked up once per opening, and only while nothing is linked: the tabs barely change meanwhile. */
+/** Looked up once per opening, when looking for a new address: the tabs barely change meanwhile. */
 let sillagesOpen: Promise<string[]> | null = null
 $('mark').addEventListener('animationend', () => $('mark').classList.remove('echo'))
 $('find').addEventListener('submit', (event) => {
@@ -45,71 +77,134 @@ $('find').addEventListener('submit', (event) => {
   const typed = $<HTMLInputElement>('address').value.trim()
   const origin = sillageOrigin(typed)
   $('address-error').hidden = origin !== null
+  $('address').setAttribute('aria-invalid', String(!origin))
   if (origin) openLinkDialog(origin)
 })
 chrome.storage.onChanged.addListener(() => void render())
 void render()
 
-async function render(): Promise<void> {
-  const local = await readLocal()
-  const session = await readSession()
-  enabled = local.enabled ?? false
-  instance = local.link?.instance ?? null
-  const status = local.link ? session.status ?? 'connecting' : 'unlinked'
-  // A refused link is as good as none: the switch and the tabs mean nothing until it is redone, or
-  // until one side updates to the protocol the other speaks.
-  const linked = Boolean(local.link) && status !== 'refused' && status !== 'outdated' && status !== 'sillageOutdated'
+function host(instance: string): string {
+  const url = new URL(instance)
+  return url.protocol === 'https:' ? url.host : url.origin
+}
 
-  // The look of the Sillage this browser is linked to; Sillage's own until then.
-  const theme = linked ? readTheme(local.theme) : DEFAULT_THEME
+async function render(): Promise<void> {
+  const version = ++revision
+  const { profiles, lastInstance } = await readLocal()
+  const states = await readStates(profiles)
+  if (version !== revision) return
+  if (!profiles.length) adding = false
+  if (profiles.length < 2 || !profiles.some((p) => p.link.instance === selection)) selection = null
+  const overview = !adding && profiles.length > 1 && !selection
+  current = adding || overview ? undefined : profiles.find((p) => !selection || p.link.instance === selection)
+  const state = current && states[profiles.indexOf(current)]
+  const status = state?.status ?? 'unlinked'
+  const instance = current?.link.instance
+  const enabled = current?.enabled ?? false
+  const linked = Boolean(current) && usable(status)
+  const theme = current ? readTheme(current.theme) : DEFAULT_THEME
   const root = document.documentElement
   root.dataset.mode = theme.mode
   root.style.setProperty('--hue', String(theme.hue))
   root.style.setProperty('--tint', String(theme.tint))
 
-  const name = linked ? local.label : undefined
-  const heading = $('name')
-  heading.textContent = name ?? t('extName')
-  heading.title = name ? t('browserNameHint') : ''
-  $('instance').textContent = instance && linked ? new URL(instance).host : ''
-  $('where').hidden = !linked
-  const badge = $('status')
-  badge.dataset.state = status
-  badge.textContent = t(STATUS_TEXT[status])
-
-  const on = linked && enabled
-  const mark = $('mark')
-  mark.toggleAttribute('data-on', on)
-  if (drawnOn === false && on) mark.classList.add('echo')
+  const name = current?.label
+  $('name').textContent = name ?? t('extName')
+  $('name').title = name ? t('browserNameHint') : ''
+  $('instance').textContent = instance ? host(instance) : ''
+  $('instance').title = instance ?? ''
+  $('where').hidden = !current
+  $('status').dataset.state = status
+  $('status').textContent = t(STATUS_TEXT[status])
+  const on = overview ? profiles.some((p, i) => p.enabled && usable(states[i]!.status)) : linked && enabled
+  $('mark').toggleAttribute('data-on', on)
+  if (drawnOn === false && on) $('mark').classList.add('echo')
   drawnOn = on
-
-  $('linked').hidden = !linked
-  $('away').hidden = linked
-  $('footer').hidden = !instance || !linked
+  $('stop').hidden = !overview
+  $<HTMLButtonElement>('stop').disabled = !profiles.some((p) => p.enabled)
+  $('back').hidden = !selection && !adding
+  $('back').textContent = t(adding ? 'back' : 'allInstances')
+  $('linked').hidden = !linked && !overview
+  $('panel').hidden = !linked
+  $('instances').hidden = !overview
+  $('away').hidden = linked || overview
+  $('footer').hidden = adding || !profiles.length
+  $('open').hidden = !current
+  $('forget').hidden = !current
+  $('add').hidden = Boolean(selection)
+  if (!overview) $('instances').replaceChildren()
+  if (overview) {
+    renderInstances(profiles, states.map((s) => s.status))
+    renderRings(states.flatMap((s, i) => s.rings.map((owner) => ({ ...owner, origin: profiles[i]!.link.instance }))))
+    await renderTabs(states.flatMap((s, i) => s.held.map((tab) => ({ ...tab, origin: profiles[i]!.link.instance }))), version)
+    return
+  }
   if (!linked) {
     const away = status === 'outdated' || status === 'sillageOutdated' || status === 'refused' ? status : 'unlinked'
-    $('away-title').textContent = t(`${away}Title`)
-    $('away-hint').textContent = t(`${away}Hint`)
+    $('away-title').textContent = t(adding ? 'addInstance' : away + 'Title')
+    $('away-hint').hidden = adding
+    $('away-hint').textContent = t(away + 'Hint')
     const find = away === 'unlinked' || away === 'refused'
     $('find').hidden = !find
-    void renderFound(find)
+    void renderFound(find, profiles.filter((_, i) => usable(states[i]!.status)).map((p) => p.link.instance), version)
     const address = $<HTMLInputElement>('address')
-    // Filled once per opening, so a storage change does not erase what the user is typing.
-    if (find && !address.value && !address.dataset.filled) {
-      address.value = local.lastInstance ?? instance ?? ''
-      address.dataset.filled = 'true'
+    if (find && !adding && address.dataset.filled !== (instance ?? '')) {
+      address.value = instance ?? lastInstance ?? ''
+      address.dataset.filled = instance ?? ''
     }
     return
   }
-
   $('switch').setAttribute('aria-checked', String(enabled))
   $('panel').toggleAttribute('data-on', enabled)
-  $('switch-hint').textContent = t(enabled ? 'availableOn' : 'availableOff')
-  renderRings(enabled ? [] : session.rings ?? [])
-  await renderTabs(session.held ?? [])
+  const hint = profiles.length > 1 ? 'instance' : 'available'
+  $('switch-hint').textContent = t(hint + (enabled ? 'On' : 'Off'))
+  renderRings(enabled ? [] : state!.rings)
+  await renderTabs(state!.held, version)
 }
 
-function renderRings(rings: Owner[]): void {
+/** Reuse the controls so a status update does not steal keyboard focus. */
+function renderInstances(profiles: Profile[], statuses: Status[]): void {
+  const list = $('instances')
+  profiles.forEach(({ link, enabled, label }, i) => {
+    const status = statuses[i]!
+    const row = list.children[i] ?? document.createElement('div')
+    if (!row.parentNode) {
+      row.className = 'instance-row'
+      const details = document.createElement('button')
+      details.className = 'details'
+      const where = document.createElement('span')
+      where.className = 'where'
+      where.append(document.createElement('span'), document.createElement('span'))
+      where.lastElementChild!.className = 'status'
+      details.append(document.createElement('strong'), where)
+      const toggle = document.createElement('button')
+      toggle.className = 'toggle'
+      toggle.setAttribute('role', 'switch')
+      toggle.append(document.createElement('span'))
+      row.append(details, toggle)
+      list.append(row)
+    }
+    const details = row.querySelector<HTMLButtonElement>('.details')!
+    details.title = link.instance
+    details.querySelector('strong')!.textContent = host(link.instance)
+    details.querySelector('.where span')!.textContent = label ?? ''
+    const badge = details.querySelector<HTMLElement>('.status')!
+    badge.dataset.state = status === 'connected' && !enabled ? 'off' : status
+    badge.textContent = status === 'connected' ? t(enabled ? 'accessOn' : 'accessOff') : t(STATUS_TEXT[status])
+    details.onclick = () => {
+      selection = link.instance
+      void render().then(() => $('back').focus())
+    }
+    const toggle = row.querySelector<HTMLButtonElement>('.toggle')!
+    toggle.disabled = !usable(status)
+    toggle.setAttribute('aria-label', t('available') + ' · ' + host(link.instance))
+    toggle.setAttribute('aria-checked', String(usable(status) && enabled))
+    toggle.onclick = () => void changeProfile(link, { enabled: !enabled })
+  })
+  while (list.children.length > profiles.length) list.lastElementChild!.remove()
+}
+
+function renderRings(rings: (Owner & { origin?: string })[]): void {
   const box = $('rings')
   box.hidden = rings.length === 0
   box.replaceChildren(...rings.map((owner) => {
@@ -117,13 +212,13 @@ function renderRings(rings: Owner[]): void {
     const title = document.createElement('strong')
     title.textContent = t('ringTitle', `« ${owner.title || t('untitledSession')} »`)
     const hint = document.createElement('span')
-    hint.textContent = t('ringHint')
+    hint.textContent = owner.origin ? host(owner.origin) : t('ringHint')
     line.append(title, hint)
     return line
   }))
 }
 
-async function renderTabs(held: HeldTab[]): Promise<void> {
+async function renderTabs(held: (HeldTab & { origin?: string })[], version: number): Promise<void> {
   const items = await Promise.all(held.map(async (entry) => {
     const tab = await chrome.tabs.get(entry.tabId).catch(() => null)
     const item = document.createElement('li')
@@ -137,7 +232,15 @@ async function renderTabs(held: HeldTab[]): Promise<void> {
     const owner = document.createElement('span')
     owner.className = 'owner'
     owner.textContent = entry.owner.title || t('untitledSession')
+    owner.title = owner.textContent
     what.append(title, owner)
+    if (entry.origin) {
+      const address = document.createElement('span')
+      address.className = 'owner'
+      address.textContent = host(entry.origin)
+      address.title = entry.origin
+      what.append(address)
+    }
     const back = document.createElement('button')
     back.type = 'button'
     back.className = 'quiet'
@@ -146,13 +249,16 @@ async function renderTabs(held: HeldTab[]): Promise<void> {
     item.append(icon(tab), what, back)
     return item
   }))
+  if (version !== revision) return
   $('tab-list').replaceChildren(...items)
   $('no-tabs').hidden = items.length > 0
 }
 
 /** One button per Sillage open in this browser, each opening its “Link a browser” window. */
-async function renderFound(show: boolean): Promise<void> {
-  const origins = show ? await (sillagesOpen ??= openSillages()) : []
+async function renderFound(show: boolean, linked: string[], version: number): Promise<void> {
+  const origins = show ? (await (sillagesOpen ??= openSillages())).filter((origin) => !linked.includes(origin)) : []
+  if (version !== revision) return
+  $('find').querySelector('label')!.textContent = t(origins.length ? 'addressLabel' : 'addressOnly')
   const list = $('found-list')
   list.replaceChildren(...origins.map((origin) => {
     const button = document.createElement('button')

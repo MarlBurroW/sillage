@@ -1,6 +1,6 @@
 import { browserIdentity } from './identity.js'
 import { EXTENSION_PATH, PROTOCOL_VERSION, protocolMismatch } from './protocol.js'
-import { readLocal, writeLocal, type Link } from './storage.js'
+import { readLocal, saveLink, type Link } from './storage.js'
 import { DEFAULT_THEME, readTheme } from './theme.js'
 
 /**
@@ -26,27 +26,28 @@ void start()
 async function start(): Promise<void> {
   if (window.top !== window) return
   for (const element of document.querySelectorAll<HTMLElement>('[data-i18n]')) element.textContent = t(element.dataset.i18n!)
+  document.documentElement.lang = chrome.i18n.getUILanguage()
   document.title = t('linkTitle')
   const params = new URLSearchParams(location.hash.slice(1))
   // The ticket leaves the address bar and the history at once.
   history.replaceState(null, '', location.pathname)
   const local = await readLocal()
-  const theme = local.link ? readTheme(local.theme) : DEFAULT_THEME
+  const instance = origin(params.get('instance'))
+  const current = local.profiles.find((p) => p.link.instance === instance)
+  const theme = current ? readTheme(current.theme) : DEFAULT_THEME
   document.documentElement.dataset.mode = theme.mode
   document.documentElement.style.setProperty('--hue', String(theme.hue))
   document.documentElement.style.setProperty('--tint', String(theme.tint))
   document.body.hidden = false
 
-  const instance = origin(params.get('instance'))
   const ticket = params.get('ticket') ?? ''
   if (!instance || !/^[\w-]{16,200}$/.test(ticket)) {
     show('failed', t('linkInvalidTitle'), t('linkInvalidHint'))
     return
   }
   $('host').textContent = new URL(instance).host
-  const current = local.link?.instance
-  if (current && current !== instance) {
-    $('replaces').textContent = t('linkReplaces', new URL(current).host)
+  if (current) {
+    $('replaces').textContent = t('linkReplaces', new URL(instance).host)
     $('replaces').hidden = false
   }
   show('confirm')
@@ -56,10 +57,8 @@ async function start(): Promise<void> {
     button.disabled = true
     button.textContent = t('linkWorking')
     try {
-      const link = await enroll(instance, ticket, browserIdentity(local.enabled ?? false))
-      // Name and look belonged to the previous Sillage: the new one sends its own on connection.
-      await chrome.storage.local.remove(['label', 'theme'])
-      await writeLocal({ link })
+      const link = await enroll(instance, ticket, browserIdentity(false))
+      await saveLink(link)
       show('done')
       // Back to the Sillage tab that opened this one, where the new browser gets its name. A tab
       // the user opened by hand cannot close itself and simply stays on this message.

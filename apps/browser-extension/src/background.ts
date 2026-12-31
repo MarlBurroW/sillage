@@ -1,128 +1,198 @@
 import { renderBadge } from './badge.js'
-import { Connection, type Credentials, type Identity } from './connection.js'
+import { Connection } from './connection.js'
 import { ENGINE } from './engine-info.js'
 import { browserIdentity } from './identity.js'
+import { sameLink } from './profiles.js'
 import { RequestError, type Owner, type Request } from './protocol.js'
-import { readLocal, readPackagedConfig, readSession, writeLocal, writeSession, type Link, type Status } from './storage.js'
+import {
+  changeProfile, liveKey, readLocal, readPackagedConfig, readStates, saveLink, disableAll, usable,
+  type LiveState, type Profile, type Status,
+} from './storage.js'
 import { TabController } from './tabs.js'
 import { DEFAULT_THEME, readTheme } from './theme.js'
 
-/**
- * Service worker: keeps the connection to the instance, serves the daemon's requests within what
- * the user's switch allows, and reflects the state on the toolbar icon.
- */
+const peers = new Map<string, Peer>()
 
-let enabled = false
-let rings: Owner[] = []
-/** The account's look, for the icon and the frame drawn in held tabs. */
-let theme = DEFAULT_THEME
-/** Held tabs are reloaded once per worker life; later wake-ups only reconnect. */
-let restored: Promise<void> | null = null
+/** The socket, tab events and requests always travel together, even across a reconnect. */
+class Peer {
+  status: Status = 'connecting'
+  rings: Owner[] = []
+  readonly tabs = new TabController(() => this.available(), {
+    released: (tabId, reason) => this.connection.emit('tab.released', { tabId, reason }),
+    cdpEvent: (tabId, sessionId, method, params) => this.connection.emit('cdp.event', { tabId, sessionId, method, params }),
+    changed: () => this.publish(),
+  }, () => readTheme(this.profile.theme), () => peers.size > 1 ? new URL(this.profile.link.instance).host : '')
 
-const tabs = new TabController(() => enabled, {
-  released: (tabId, reason) => connection.emit('tab.released', { tabId, reason }),
-  cdpEvent: (tabId, sessionId, method, params) => connection.emit('cdp.event', { tabId, sessionId, method, params }),
-  changed: () => void refreshBadge(),
-}, () => theme)
+  readonly connection = new Connection({
+    handle: (request) => handle(this, request),
+    identity: async () => identity(this.profile.enabled),
+    status: (status) => {
+      if (this.status === status) return
+      this.status = status
+      if (status === 'connected') this.report()
+      if (!usable(status)) {
+        this.rings = []
+        void this.tabs.releaseAll('switch_off')
+        if (status === 'refused') void tryPackagedLink()
+      }
+      void this.publish()
+    },
+    named: (label) => void changeProfile(this.profile.link, { label }),
+    themed: (theme) => void changeProfile(this.profile.link, { theme: readTheme(theme) }),
+    enrolled: async () => {},
+  })
 
-const connection = new Connection({
-  handle,
-  status: (status: Status) => {
-    void writeSession({ status })
-    if (status === 'refused') void relinkFromTicket()
-  },
-  identity,
-  enrolled: async (link: Link) => {
-    const { spentTicket } = await readLocal()
-    const config = await readPackagedConfig()
-    await writeLocal({ link, spentTicket: config.ticket ?? spentTicket })
-    connection.ensure({ kind: 'link', link })
-  },
-  named: (label: string) => void writeLocal({ label }),
-  themed: (next) => void writeLocal({ theme: readTheme(next) }),
-})
+  constructor(public profile: Profile) {}
 
-// Listeners registered synchronously at top level, so each of these events wakes the worker.
-chrome.runtime.onStartup.addListener(() => void boot())
-chrome.runtime.onInstalled.addListener(() => void boot())
-chrome.alarms.onAlarm.addListener(() => void boot())
-chrome.debugger.onEvent.addListener((source, method, params) => tabs.onDebuggerEvent(source, method, params))
-chrome.debugger.onDetach.addListener((source, reason) => {
-  // “Cancel” on Chrome's debugging banner is the emergency stop: it turns the switch off.
-  if (reason === 'canceled_by_user') void setEnabled(false)
-  else tabs.onDebuggerDetach(source)
-})
-chrome.tabs.onRemoved.addListener((tabId) => tabs.onTabRemoved(tabId))
-chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.groupId !== undefined) tabs.onTabGroupChanged(tabId, change.groupId)
-  if (change.status === 'complete') tabs.onTabComplete(tabId)
-})
-chrome.windows.onBoundsChanged.addListener((window) => tabs.onWindowBounds(window))
-chrome.storage.onChanged.addListener((changes, area) => {
-  // The popup writes the switch; this worker applies it.
-  if (area === 'local' && changes.enabled && Boolean(changes.enabled.newValue) !== enabled) void applySwitch(Boolean(changes.enabled.newValue))
-  if (area === 'local' && changes.link) void boot()
-  if (area === 'local' && changes.theme) {
-    theme = readTheme(changes.theme.newValue)
-    void refreshBadge()
+  available(): boolean {
+    return peers.get(this.profile.link.instance) === this && this.profile.enabled && usable(this.status)
   }
+
+  report(): void {
+    this.connection.emit('state', { enabled: this.profile.enabled })
+  }
+
+  async publish(): Promise<void> {
+    const { instance, deviceId } = this.profile.link
+    if (peers.get(instance) !== this) return
+    const state: LiveState = { deviceId, status: this.status, rings: this.rings, held: this.tabs.list() }
+    await chrome.storage.session.set({ [liveKey(instance)]: state })
+    await refreshBadge()
+  }
+}
+
+function identity(enabled: boolean) {
+  return { ...browserIdentity(enabled), actions: [...ENGINE.actions, 'evaluate'] }
+}
+
+// Register synchronously so Chrome wakes the worker for these events.
+chrome.runtime.onStartup.addListener(boot)
+chrome.runtime.onInstalled.addListener(boot)
+chrome.alarms.onAlarm.addListener(boot)
+chrome.debugger.onEvent.addListener((source, method, params) => {
+  for (const peer of peers.values()) peer.tabs.onDebuggerEvent(source, method, params)
+})
+chrome.debugger.onDetach.addListener((source, reason) => {
+  // Chrome's banner is shared across windows. Cancel remains an emergency stop for all links.
+  if (reason === 'canceled_by_user') void disableAll()
+  else for (const peer of peers.values()) peer.tabs.onDebuggerDetach(source)
+})
+chrome.tabs.onRemoved.addListener((tabId) => {
+  for (const peer of peers.values()) peer.tabs.onTabRemoved(tabId)
+})
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  for (const { tabs } of peers.values()) {
+    if (change.groupId !== undefined) tabs.onTabGroupChanged(tabId, change.groupId)
+    if (change.status === 'complete') tabs.onTabComplete(tabId)
+  }
+})
+chrome.windows.onBoundsChanged.addListener((window) => {
+  for (const peer of peers.values()) peer.tabs.onWindowBounds(window)
+})
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.profiles) boot()
 })
 chrome.runtime.onMessage.addListener((message: { type?: string; tabId?: number }, sender, reply) => {
-  // From the popup (names the tab) or from the frame drawn in the page (its own tab).
   const tabId = message.tabId ?? sender.tab?.id
-  if (message.type === 'takeBack' && typeof tabId === 'number') {
-    void tabs.release(tabId, 'user').then(() => reply({ ok: true }))
-    return true
-  }
-  return false
+  if (message.type !== 'takeBack' || typeof tabId !== 'number') return false
+  void pending.then(async () => {
+    for (const { tabs } of peers.values()) if (tabs.isHeld(tabId)) await tabs.release(tabId, 'user')
+    reply({ ok: true })
+  })
+  return true
 })
 
-void boot()
+// Serialize wake-ups: an old device must finish releasing its tabs before its replacement starts.
+let pending = Promise.resolve()
+function boot(): void {
+  pending = pending.then(sync).catch((error) => console.error('Browser link sync failed', error))
+}
+boot()
 
-async function boot(): Promise<void> {
-  const local = await readLocal()
-  enabled = local.enabled ?? false
-  theme = readTheme(local.theme)
-  rings = (await readSession()).rings ?? []
-  restored ??= tabs.restore()
-  await restored
-  // Wakes the worker to reconnect after Chrome stopped it, for example while Sillage was down.
+async function sync(): Promise<void> {
+  const { profiles } = await readLocal()
+  // Apply every switch before awaiting Chrome cleanup, including a global emergency stop.
+  const retired: Peer[] = []
+  for (const [instance, peer] of peers) {
+    const next = profiles.find((p) => sameLink(p.link, peer.profile.link))
+    if (next) {
+      peer.profile = next
+      continue
+    }
+    peers.delete(instance)
+    peer.connection.close()
+    retired.push(peer)
+  }
+  for (const peer of retired) {
+    await peer.tabs.releaseAll('switch_off')
+    await chrome.storage.session.remove(liveKey(peer.profile.link.instance))
+  }
+  // Restore every reservation before the first daemon can ask for a list of tabs.
+  const added = profiles.filter(({ link }) => !peers.has(link.instance))
+  if (added.length) {
+    const states = await readStates(added)
+    for (const [i, profile] of added.entries()) {
+      const peer = new Peer(profile)
+      peers.set(profile.link.instance, peer)
+      peer.rings = states[i]!.rings
+      await peer.tabs.restore(states[i]!.held)
+    }
+  }
+  for (const peer of peers.values()) {
+    const { link, enabled } = peer.profile
+    if (!enabled) await peer.tabs.releaseAll('switch_off')
+    else peer.rings = []
+    peer.connection.ensure({ kind: 'link', link })
+    peer.report()
+    await peer.publish()
+  }
+  if (!profiles.length) await refreshBadge()
   if (!(await chrome.alarms.get('reconnect'))) await chrome.alarms.create('reconnect', { periodInMinutes: 0.5 })
-  connection.ensure(await credentials(local.link, local.spentTicket))
-  reportState()
-  await refreshBadge()
+  await tryPackagedLink()
 }
 
-/** The switch, sent whenever it may have changed (switch, wake-up). */
-function reportState(): void {
-  connection.emit('state', { enabled })
+const config = readPackagedConfig()
+let enrollment: Connection | undefined
+
+/** Only development builds carry credentials. Never displace a working link with a packaged ticket. */
+async function tryPackagedLink(): Promise<void> {
+  const { instance, deviceId, secret, ticket } = await config
+  if (!instance) return
+  const { profiles, spentTicket } = await readLocal()
+  const existing = profiles.find((p) => p.link.instance === instance)
+  if (existing && peers.get(instance)?.status !== 'refused') return
+  if (deviceId && secret) {
+    if (!existing) await saveLink({ instance, deviceId, secret })
+    return
+  }
+  if (!ticket || spentTicket === ticket) return
+  enrollment ??= new Connection({
+    identity: async () => identity(false),
+    enrolled: async (link) => {
+      enrollment?.close()
+      await saveLink(link, ticket)
+    },
+    handle: async () => ({}),
+    status: () => {},
+    named: () => {},
+    themed: () => {},
+  })
+  enrollment.ensure({ kind: 'ticket', instance, ticket })
 }
 
-/** The stored link, else what the download carried: credentials, or a ticket not yet spent. */
-async function credentials(link: Link | undefined, spentTicket: string | undefined): Promise<Credentials | null> {
-  if (link) return { kind: 'link', link }
-  const config = await readPackagedConfig()
-  if (!config.instance) return null
-  if (config.deviceId && config.secret) return { kind: 'link', link: { instance: config.instance, deviceId: config.deviceId, secret: config.secret } }
-  if (config.ticket && config.ticket !== spentTicket) return { kind: 'ticket', instance: config.instance, ticket: config.ticket }
-  return null
+async function refreshBadge(): Promise<void> {
+  const all = [...peers.values()]
+  const active = all.find((peer) => peer.available())
+  await renderBadge({
+    enabled: Boolean(active),
+    held: all.reduce((sum, peer) => sum + peer.tabs.list().length, 0),
+    ringing: all.some((peer) => peer.rings.length > 0),
+    hue: active?.profile.theme?.hue ?? DEFAULT_THEME.hue,
+  })
 }
 
-/**
- * A refused link (device revoked, instance reset) with a fresh download in the folder: drop the
- * link so the next boot enrolls with the new ticket. Re-downloading always links again.
- */
-async function relinkFromTicket(): Promise<void> {
-  const local = await readLocal()
-  if (!local.link) return
-  const config = await readPackagedConfig()
-  if (!config.instance || !config.ticket || config.ticket === local.spentTicket) return
-  // The storage listener reboots the worker's connection with the ticket; the new link brings its
-  // name and its account's look.
-  await chrome.storage.local.remove(['link', 'label', 'theme'])
-}
-
-async function handle(request: Request): Promise<unknown> {
+async function handle(peer: Peer, request: Request): Promise<unknown> {
+  const { tabs, profile } = peer
   switch (request.method) {
     case 'tabs.list':
       return { tabs: await tabs.allTabs() }
@@ -151,49 +221,20 @@ async function handle(request: Request): Promise<unknown> {
       return {}
     case 'cdp.send':
       return tabs.send(request.params.tabId, request.params.sessionId, request.params.method, request.params.params)
-    case 'ring':
-      await ring(request.params.owner)
+    case 'ring': {
+      if (profile.enabled) return {}
+      const { owner } = request.params
+      peer.rings = [...peer.rings.filter((other) => other.conversationId !== owner.conversationId), owner].slice(-5)
+      await peer.publish()
       return {}
+    }
     case 'device.label':
-      await writeLocal({ label: request.params.label })
+      await changeProfile(profile.link, { label: request.params.label })
       return {}
     case 'device.theme':
-      await writeLocal({ theme: readTheme(request.params) })
+      await changeProfile(profile.link, { theme: readTheme(request.params) })
       return {}
     default:
       throw new RequestError('unknown_method', `Unknown method ${(request as { method: string }).method}.`)
   }
-}
-
-/** A session needs the browser while it is off: the icon shows “!”, the popup names the session. */
-async function ring(owner: Owner): Promise<void> {
-  if (enabled) return
-  rings = [...rings.filter((other) => other.conversationId !== owner.conversationId), owner].slice(-5)
-  await writeSession({ rings })
-  await refreshBadge()
-}
-
-async function setEnabled(next: boolean): Promise<void> {
-  await writeLocal({ enabled: next })
-  if (next !== enabled) await applySwitch(next)
-}
-
-async function applySwitch(next: boolean): Promise<void> {
-  enabled = next
-  if (!next) await tabs.releaseAll('switch_off')
-  else {
-    rings = []
-    await writeSession({ rings })
-  }
-  reportState()
-  await refreshBadge()
-}
-
-async function refreshBadge(): Promise<void> {
-  await renderBadge({ enabled, held: tabs.list().length, ringing: rings.length > 0, hue: theme.hue })
-}
-
-async function identity(): Promise<Identity> {
-  // The engine's own actions, and `evaluate`, which this worker runs through the debugger.
-  return { ...browserIdentity(enabled), actions: [...ENGINE.actions, 'evaluate'] }
 }

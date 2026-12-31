@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -25,7 +26,7 @@ const Database = require('better-sqlite3')
 const { chromium } = createRequire(join(root, 'package.json'))('playwright')
 const CHROME = checkChrome()
 const EXTENSION_ID = 'jlbaifpkndkgaefdmfojadbonjdlmpjd'
-const data = await mkdtemp('/var/tmp/sillage-user-browser-ui-')
+const data = await mkdtemp(join(tmpdir(), 'sillage-user-browser-ui-'))
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-user-browser-ui-check'
 const processes = []
 const log = (...args) => console.log(new Date().toISOString().slice(11, 23), ...args)
@@ -86,7 +87,7 @@ async function launchChrome(display, folder, profile) {
   const browser = await cdp(JSON.parse(await (await fetch(`http://127.0.0.1:${port}/json/version`)).text()).webSocketDebuggerUrl)
   const inWorker = async (expression) => {
     const worker = await until('extension worker', async () => (await browser.send('Target.getTargets')).targetInfos
-      .find((target) => target.type === 'service_worker' && target.url === `chrome-extension://${EXTENSION_ID}/background.js`))
+      .find((target) => target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${EXTENSION_ID}/`)))
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId: worker.targetId, flatten: true })
     const { result } = await browser.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)
     await browser.send('Target.detachFromTarget', { sessionId }).catch(() => {})
@@ -94,7 +95,7 @@ async function launchChrome(display, folder, profile) {
   }
   /** The user's one gesture: the popup switch. */
   const allow = async () => {
-    await inWorker('chrome.storage.local.set({ enabled: true })')
+    await inWorker('chrome.storage.local.get("profiles").then(({ profiles }) => chrome.storage.local.set({ profiles: profiles.map(p => ({ ...p, enabled: true })) }))')
   }
   /** The popup, opened as a page: the name its header shows, and a capture of it. */
   const popup = async (file) => {
@@ -217,7 +218,7 @@ try {
   // can draw the toolbar icon in that hue.
   const themed = await fetch(`${api}/api/me/settings`, { method: 'PATCH', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ appearance: { theme: 'dark', syntax: null, values: { hue: 200, tint: 0.5 } } }) })
   assert.equal(themed.status, 200)
-  await until('theme in the extension', async () => (await first.inWorker('chrome.storage.local.get("theme").then((s) => s.theme && s.theme.mode + " " + s.theme.hue)')) === 'dark 200')
+  await until('theme in the extension', async () => (await first.inWorker('chrome.storage.local.get("profiles").then(({ profiles: [s] }) => s.theme && s.theme.mode + " " + s.theme.hue)')) === 'dark 200')
   assert.equal(await first.inWorker('(() => { const c = new OffscreenCanvas(16, 16).getContext("2d"); c.fill(new Path2D("M4 79C28 79 20 21 46 21H59Z")); return c.getImageData(0, 0, 16, 16).data.length })()'), 1024)
   log('theme followed: dark, hue 200')
 
@@ -341,7 +342,7 @@ try {
   await settings.locator('[data-user-browser-install-done]').click()
   await settings.locator('[data-user-browser-install]').waitFor({ state: 'detached' })
   await settings.getByText('PC de test', { exact: true }).waitFor()
-  await until('the extension learns its name', async () => (await second.inWorker('chrome.storage.local.get("label").then((s) => s.label)')) === 'PC de test')
+  await until('the extension learns its name', async () => (await second.inWorker('chrome.storage.local.get("profiles").then(s => s.profiles?.[0]?.label)')) === 'PC de test')
   assert.equal(await second.popup(join(shots, 'popup-named.png')), 'PC de test')
   log('second browser named in the link dialog; its popup shows the name')
 
@@ -367,7 +368,7 @@ try {
   assert.match(listed.text, /- "PC de test": its switch is off/, listed.text)
   const refused = await tools.call('browser_tabs', { action: 'take', tabId: 1, browser: 'pc de test' })
   assert.ok(refused.isError && /"PC de test" is switched off/.test(refused.text), refused.text)
-  await until('the named browser rings', async () => (await second.inWorker('chrome.storage.session.get("rings").then((s) => (s.rings ?? []).length)')) > 0)
+  await until('the named browser rings', async () => (await second.inWorker('chrome.storage.session.get(null).then(s => Object.values(s).flatMap(v => v.rings ?? []).length)')) > 0)
   log('agent: browsers listed by name; the one it named rang')
   const resolved = await until('offer resolved by the link', async () => {
     const context = await ui.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', serviceWorkers: 'block' })
@@ -424,14 +425,14 @@ try {
   const secondDevice = devices.find((device) => device.id !== linked.id)
   assert.ok(secondDevice, JSON.stringify(devices))
   assert.equal((await call('DELETE', `/api/user-browser/devices/${secondDevice.id}`)).status, 204)
-  await until('unlinked browser refused', async () => (await second.inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'refused')
+  await until('unlinked browser refused', async () => (await second.inWorker('chrome.storage.session.get(null).then(s => Object.values(s).find(v => v.status)?.status ?? "unlinked")')) === 'refused')
   assert.equal((await call('GET', '/api/user-browser/devices')).body.devices.length, 1)
   log('unlinked: the extension now reports its link refused')
 
   // An extension with nothing stamped in it, as the Chrome Web Store installs it: its popup takes
   // the Sillage address (B), whose link dialog finds the extension and opens its link page (A).
   const store = await launchChrome(display, join(root, 'apps/browser-extension/dist'), join(data, 'profile-store'))
-  const storeStatus = () => store.inWorker('chrome.storage.session.get("status").then((s) => s.status)')
+  const storeStatus = () => store.inWorker('chrome.storage.session.get(null).then(s => Object.values(s).find(v => v.status)?.status ?? "unlinked")')
   await until('store install unlinked', async () => (await storeStatus()) === 'unlinked')
   // Signed in to Sillage in that browser, as its user would be.
   await store.browser.send('Storage.setCookies', { cookies: cookie.split('; ').map((pair) => ({ name: pair.slice(0, pair.indexOf('=')), value: pair.slice(pair.indexOf('=') + 1), domain: '127.0.0.1', path: '/' })) })

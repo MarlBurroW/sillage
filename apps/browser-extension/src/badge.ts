@@ -38,7 +38,7 @@ export async function renderBadge(state: { enabled: boolean; held: number; ringi
       await chrome.action.setIcon({ path: { 16: 'icons/on-16.png', 32: 'icons/on-32.png' } })
     }
   }
-  if (!state.enabled && state.ringing) {
+  if (state.ringing) {
     await chrome.action.setBadgeBackgroundColor({ color: '#cf7b00' })
     await chrome.action.setBadgeTextColor({ color: '#1a131c' })
     await chrome.action.setBadgeText({ text: '!' })

@@ -3,7 +3,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -26,7 +26,7 @@ const { registerUserBrowserRoutes } = await import(pathToFileURL(join(serverDir,
 const CHROME = checkChrome()
 const MCP = process.env.SILLAGE_CHECK_MCP ?? join(homedir(), '.local/share/sillage/browser/mcp/node_modules/@playwright/mcp/cli.js')
 const shots = process.env.SILLAGE_CHECK_SHOTS ?? '/var/tmp/sillage-user-browser-check'
-const scratch = await mkdtemp('/var/tmp/sillage-user-browser-')
+const scratch = await mkdtemp(join(tmpdir(), 'sillage-user-browser-'))
 const processes = []
 const closers = []
 const timings = []
@@ -247,7 +247,7 @@ try {
   const EXTENSION_ID = 'jlbaifpkndkgaefdmfojadbonjdlmpjd'
   const worker = await until('extension worker', async () => {
     const targets = (await browser.send('Target.getTargets')).targetInfos
-    const found = targets.find((target) => target.type === 'service_worker' && target.url === `chrome-extension://${EXTENSION_ID}/background.js`)
+    const found = targets.find((target) => target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${EXTENSION_ID}/`))
     if (!found) log('workers so far:', targets.filter((target) => target.type === 'service_worker').map((target) => target.url).join(' '))
     return found
   }, 10_000)
@@ -256,7 +256,7 @@ try {
   // The worker restarts when Chrome reloads the extension (switching user scripts on): reattach.
   const attachWorker = async () => {
     const found = await until('extension worker', async () => (await browser.send('Target.getTargets')).targetInfos
-      .find((target) => target.type === 'service_worker' && target.url === `chrome-extension://${EXTENSION_ID}/background.js`), 15_000)
+      .find((target) => target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${EXTENSION_ID}/`)), 15_000)
     workerSession = (await browser.send('Target.attachToTarget', { targetId: found.targetId, flatten: true })).sessionId
     worker.targetId = found.targetId
   }
@@ -277,7 +277,7 @@ try {
   // The device row exists from enrollment on; the handshake that brings it online comes after.
   const device = await timed('enrollment and handshake', () => until('linked browser', () => hub.devicesOf?.('alex')?.find((entry) => entry.online) ?? linked(hub, 'alex')))
   log('linked', device)
-  await until('extension connected', async () => (await inWorker('chrome.storage.session.get("status").then((s) => s.status)')) === 'connected')
+  await until('extension connected', async () => (await inWorker('chrome.storage.session.get(null).then(s => Object.values(s).find(v => v.status)?.status ?? "unlinked")')) === 'connected')
   const foreign = await new Promise((resolve) => {
     const socket = new WebSocket(`${base.replace('http', 'ws')}/api/user-browser/extension`)
     socket.addEventListener('close', (event) => resolve(event.code))
@@ -302,7 +302,7 @@ try {
   log('refusal seen by the agent:', refused.text.split('\n').find((line) => /switched off/i.test(line)))
 
   // The user turns the switch on, as the popup does.
-  await inWorker('chrome.storage.local.set({ enabled: true })')
+  await inWorker('chrome.storage.local.get("profiles").then(({ profiles }) => chrome.storage.local.set({ profiles: profiles.map(p => ({ ...p, enabled: true })) }))')
   await until('switch on', async () => (await inWorker('chrome.action.getBadgeText({})')) === '')
 
   // A tab of the agent's own, in a window of its own, in a group titled after the session.
@@ -541,6 +541,89 @@ image.save('${join(shots, 'overlay.png')}')`])
   assert.equal(await debuggerOn(keptTabId), false, 'a tab handed back loses the debugger at once')
   await inWorker(`chrome.tabs.remove(${keptTabId})`)
 
+  // Two independent daemons, deliberately using the same account and conversation ids.
+  const otherTickets = new EnrollmentTickets()
+  const other = new UserBrowserHub(new MemoryDeviceStore(), otherTickets, (id) => conversations[id] ?? null, randomBytes(32))
+  const second = Fastify()
+  closers.push(() => second.close())
+  await second.register(websocket)
+  registerUserBrowserRoutes(second, other)
+  const origin = await second.listen({ host: '127.0.0.1', port: 0 })
+  const extensionPage = async (path) => {
+    const { targetId } = await browser.send('Target.createTarget', { url: `chrome-extension://${extensionId}/${path}` })
+    const { sessionId } = await browser.send('Target.attachToTarget', { targetId, flatten: true })
+    const evaluate = async (expression) => (await browser.send('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result.value
+    return { targetId, evaluate }
+  }
+  const linkSecond = async (ticket, replaces) => {
+    const page = await extensionPage(`link.html#instance=${encodeURIComponent(origin)}&ticket=${ticket}`)
+    await until('second address confirmation', () => page.evaluate('document.querySelector("#confirm-view")?.hidden === false'))
+    assert.equal(await page.evaluate('!document.querySelector("#replaces").hidden'), replaces)
+    await page.evaluate('document.querySelector("#confirm").click()')
+    return page
+  }
+  const conversation = 'conv-fix-login'
+  const firstDevice = linked(hub, 'alex').deviceId
+  await linkSecond(otherTickets.issue('alex'), false)
+  const otherDevice = await until('second instance connects', () => linked(other, 'alex'))
+  assert.equal(otherDevice.enabled, false)
+  assert.equal(linked(hub, 'alex').enabled, true)
+  assert.equal(linked(hub, 'alex').deviceId, firstDevice)
+  await assert.rejects(other.listTabs(conversation), /switched off/)
+  const multiPopup = await extensionPage('popup.html')
+  const toggleSecond = async () => {
+    await until('both switches', () => multiPopup.evaluate('document.querySelectorAll("#instances .toggle").length === 2'))
+    await multiPopup.evaluate('document.querySelectorAll("#instances .toggle")[1].click()')
+  }
+  await toggleSecond()
+  await until('second switch on', () => linked(other, 'alex')?.enabled)
+  const a = await hub.open(conversation, base + '/page/form', true)
+  const b = await other.open(conversation, base + '/page/user', true)
+  assert.ok(!(await other.listTabs(conversation)).some((tab) => tab.tabId === a.tabId))
+  assert.ok(!(await hub.listTabs(conversation)).some((tab) => tab.tabId === b.tabId))
+  await assert.rejects(other.take(conversation, a.tabId), /already held/)
+  await assert.rejects(other.browserFor(conversation).send('tabs.close', { tabId: a.tabId }), /not held/)
+  await assert.rejects(other.browserFor(conversation).send('engine.call', { tabId: a.tabId, name: 'snapshot' }), /not held/)
+  const staleTicket = await linkSecond('expired_ticket_for_test', true)
+  await until('invalid ticket rejected', () => staleTicket.evaluate('document.querySelector("#failed-view")?.hidden === false'))
+  assert.equal(linked(other, 'alex').deviceId, otherDevice.deviceId)
+  assert.ok(linked(other, 'alex').enabled)
+  await browser.send('Target.closeTarget', { targetId: staleTicket.targetId })
+  await toggleSecond()
+  await until('second alone releases', () => !linked(other, 'alex')?.enabled && other.held(conversation).length === 0)
+  assert.ok(hub.held(conversation).some((lease) => lease.tabId === a.tabId))
+  await toggleSecond()
+  await until('second back on', () => linked(other, 'alex')?.enabled)
+  const race = await Promise.allSettled([hub.take(conversation, b.tabId), other.take(conversation, b.tabId)])
+  assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1, 'simultaneous claims have one winner')
+  if (race[0].status === 'fulfilled') {
+    await hub.release(conversation, b.tabId)
+    await other.take(conversation, b.tabId)
+  }
+  other.revoke('alex', otherDevice.deviceId)
+  await until('second revoked', () => multiPopup.evaluate('document.querySelectorAll("#instances .status")[1]?.dataset.state === "refused"'))
+  await until('revoked tab returned', async () => (await hub.listTabs(conversation)).some((tab) => tab.tabId === b.tabId))
+  assert.ok(linked(hub, 'alex').enabled)
+  await linkSecond(otherTickets.issue('alex'), true)
+  const replacement = await until('replacement connects', () => linked(other, 'alex'))
+  assert.notEqual(replacement.deviceId, otherDevice.deviceId)
+  assert.equal(replacement.enabled, false)
+  assert.equal(linked(hub, 'alex').deviceId, firstDevice)
+  await until('replacement ready', () => multiPopup.evaluate('document.querySelectorAll("#instances .status")[1]?.dataset.state === "off"'))
+  await toggleSecond()
+  await until('new link enabled', () => linked(other, 'alex')?.enabled)
+  await other.take(conversation, b.tabId)
+  await multiPopup.evaluate('document.querySelectorAll(".details")[1].click()')
+  await until('second details', () => multiPopup.evaluate('document.querySelector("#instance").textContent === ' + JSON.stringify(origin)))
+  await multiPopup.evaluate('document.querySelector("#forget").click(); document.querySelector("[value=forget]").click()')
+  await until('forget disconnects the second link', () => !linked(other, 'alex'))
+  await until('forgotten tab returned', async () => (await hub.listTabs(conversation)).some((tab) => tab.tabId === b.tabId))
+  assert.ok(linked(hub, 'alex').enabled)
+  await hub.release(conversation, a.tabId)
+  await inWorker(`chrome.tabs.remove([${a.tabId},${b.tabId}])`)
+  await browser.send('Target.closeTarget', { targetId: multiPopup.targetId })
+  log('multi-instance: independent enrollment, claims, switches, failed relink and revocation')
+
   // Keepalive: no traffic for 40 s (Chrome's idle limit is 30 s) and the worker keeps its socket.
   await inWorker('globalThis.__probe = "same-worker"')
   await browser.send('Target.detachFromTarget', { sessionId: workerSession })
@@ -552,7 +635,7 @@ image.save('${join(shots, 'overlay.png')}')`])
   log('worker after idle:', probe)
 
   // The switch off releases everything; the agent's next call says why.
-  await inWorker('chrome.storage.local.set({ enabled: false })')
+  await inWorker('chrome.storage.local.get("profiles").then(({ profiles }) => chrome.storage.local.set({ profiles: profiles.map(p => ({ ...p, enabled: false })) }))')
   await until('leases dropped', () => hub.held('conv-fix-login').length === 0)
   const offAgain = await agent.call('browser_navigate', { url: `${base}/page/form?again` })
   assert.ok(offAgain.isError, offAgain.text)

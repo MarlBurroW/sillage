@@ -29,9 +29,9 @@ Store listing tab.
 Sillage is a self-hosted workspace for coding agents such as Claude Code, Codex and GitHub Copilot. This extension lets the agents of your own Sillage use this browser: open a page, read it, click, type, fill in a form, with the accounts you are signed in to.
 
 You stay in control:
-• Nothing happens until you turn the switch on in the extension. Turning it off hands every tab back at once.
+• Link several Sillage instances at once. Each has its own switch, off by default. Turn one off to take back its tabs, or turn them all off at once.
 • Agents work in tab groups named after their session, and a frame marks each tab they use, with a button to take it back.
-• The extension talks only to the Sillage address you link it to. It sends nothing anywhere else: no analytics, no third party.
+• The extension talks only to the Sillage addresses you link it to. It sends nothing anywhere else: no analytics, no third party.
 • Agents read pages through their accessibility tree and act with ordinary page events, in the background. Only when an agent runs JavaScript of its own does Chrome show its debugging banner, until a minute after the agent’s last such call.
 
 You need a Sillage instance: https://usesillage.dev/
@@ -44,9 +44,9 @@ In Sillage, open Settings › Your browser and choose “Link a browser”: Sill
 Sillage est un espace de travail auto-hébergé pour les agents de code comme Claude Code, Codex ou GitHub Copilot. Cette extension permet aux agents de ton propre Sillage d’utiliser ce navigateur : ouvrir une page, la lire, cliquer, taper, remplir un formulaire, avec les comptes auxquels tu es connecté.
 
 Tu gardes la main :
-• Rien ne se passe tant que tu n’as pas activé l’interrupteur dans l’extension. L’éteindre te rend tous les onglets d’un coup.
+• Lie plusieurs instances Sillage en même temps. Chacune a son interrupteur, désactivé par défaut. Coupe une instance pour récupérer ses onglets, ou toutes à la fois.
 • Les agents travaillent dans des groupes d’onglets au nom de leur session, et un cadre marque chaque onglet qu’ils utilisent, avec un bouton pour le reprendre.
-• L’extension ne parle qu’à l’adresse Sillage à laquelle tu la lies. Elle n’envoie rien ailleurs : ni statistiques, ni tiers.
+• L’extension ne parle qu’aux adresses Sillage auxquelles tu la lies. Elle n’envoie rien ailleurs : ni statistiques, ni tiers.
 • Les agents lisent les pages par leur arbre d’accessibilité et agissent par des événements de page ordinaires, en arrière-plan. Le bandeau de débogage de Chrome n’apparaît que lorsqu’un agent exécute son propre JavaScript, jusqu’à une minute après son dernier appel de ce genre.
 
 Il te faut une instance Sillage : https://usesillage.dev/fr/
@@ -80,7 +80,7 @@ Let the coding agents of the user's own self-hosted Sillage use tabs of this bro
 | `scripting` | Injects the page engine packaged in the extension into the tabs an agent holds, to read the page's accessibility tree and act with page events, and draws the frame that marks those tabs. |
 | `tabs` | Lists the user's tabs for their agent (title and address), opens tabs for it in the background, and follows their loading. |
 | `tabGroups` | Groups the tabs each agent session holds under its name and colour, so the user sees at a glance which tabs an agent uses. |
-| `storage` | Keeps, in this browser only, the link to the user's Sillage, the switch, the browser's name and colours, and the tabs agents hold. |
+| `storage` | Keeps, in this browser only, each Sillage link with its own switch, browser name, colours and held tabs. |
 | `alarms` | Wakes the extension periodically to reconnect to the user's Sillage after it restarts or the network drops. |
 | Host permission `<all_urls>` | Agents act on whatever site the user asks them to, with the user's accounts. The extension only touches the tabs an agent opened or the user handed over, and only while the switch is on. |
 

@@ -3,7 +3,10 @@ import { ENGINE } from './engine-info.js'
 import { DEFAULT_GROUP_COLOR, GROUP_COLORS } from './groups.js'
 import { actInPage, overlayInPage, type PageAction, type PageResult } from './page.js'
 import { RequestError, type Owner, type ReleaseReason, type TabInfo, type Theme } from './protocol.js'
-import { readSession, writeSession, type HeldTab } from './storage.js'
+import type { HeldTab } from './storage.js'
+
+// One controller per link, but only one owner per Chrome tab, including during attach and detach.
+const claims = new Set<number>()
 
 const DEBUGGER_VERSION = '1.3'
 
@@ -29,7 +32,7 @@ interface Events {
   /** A held tab went back to the user without the daemon asking. */
   released: (tabId: number, reason: ReleaseReason) => void
   cdpEvent: (tabId: number, sessionId: string | undefined, method: string, params: Record<string, unknown> | undefined) => void
-  changed: () => void
+  changed: () => Promise<void>
 }
 
 /** The debugger an evaluation put on a tab driven from the page, kept for the next one. */
@@ -55,26 +58,33 @@ export class TabController {
   private readonly detaching = new Map<number, Promise<void>>()
   private lastForward = 0
 
-  constructor(private readonly isEnabled: () => boolean, private readonly events: Events, private readonly look: () => Theme) {}
+  constructor(
+    private readonly isEnabled: () => boolean,
+    private readonly events: Events,
+    private readonly look: () => Theme,
+    private readonly instanceName: () => string,
+  ) {}
 
   /**
    * After a worker restart: keep page tabs still open and debugger tabs still attached. A page tab
    * still attached kept the debugger of an evaluation, whose countdown died with the old worker:
    * it comes off now rather than leave Chrome's banner up.
    */
-  async restore(): Promise<void> {
-    const { held = [] } = await readSession()
+  async restore(held: HeldTab[]): Promise<void> {
+    if (!held.length) return
     const targets = await chrome.debugger.getTargets()
     const attached = new Set(targets.filter((target) => target.attached && target.tabId !== undefined).map((target) => target.tabId))
     const open = new Set((await chrome.tabs.query({})).map((tab) => tab.id))
-    this.held.clear()
     for (const tab of held) {
       const mode = tab.mode ?? 'debugger'
-      if (mode === 'page' ? open.has(tab.tabId) : attached.has(tab.tabId)) this.held.set(tab.tabId, { ...tab, mode })
+      if (claims.has(tab.tabId)) continue
+      if (mode === 'page' ? open.has(tab.tabId) : attached.has(tab.tabId)) {
+        claims.add(tab.tabId)
+        this.held.set(tab.tabId, { ...tab, mode })
+      }
       // Fails harmlessly when the debugger on it is someone else's (DevTools).
       if (mode === 'page' && attached.has(tab.tabId)) await chrome.debugger.detach({ tabId: tab.tabId }).catch(() => {})
     }
-    if (this.held.size !== held.length) await this.persist()
   }
 
   list(): HeldTab[] {
@@ -89,7 +99,7 @@ export class TabController {
     this.assertEnabled()
     const tabs = await chrome.tabs.query({})
     return tabs
-      .filter((tab) => tab.id !== undefined && !(tab.url ?? '').startsWith(`chrome-extension://${chrome.runtime.id}/`))
+      .filter((tab) => tab.id !== undefined && (!claims.has(tab.id) || this.held.has(tab.id)) && !(tab.url ?? '').startsWith(`chrome-extension://${chrome.runtime.id}/`))
       .map((tab) => {
         const held = this.held.get(tab.id!)
         return {
@@ -110,7 +120,8 @@ export class TabController {
     if (existing && existing.owner.conversationId !== owner.conversationId) {
       throw new RequestError('held_by_other', `Tab ${tabId} is already held by another session (“${existing.owner.title}”).`)
     }
-    if (existing) return { tabId, targetInfo: await this.targetInfo(tabId) }
+    if (existing) return { tabId, targetInfo: existing.mode === 'debugger' ? await this.targetInfo(tabId) : null }
+    this.assertFree(tabId)
     const tab = await chrome.tabs.get(tabId).catch(() => null)
     if (!tab) throw new RequestError('no_tab', `No tab ${tabId} in this browser.`)
     if (RESTRICTED.test(tab.url ?? '')) throw new RequestError('restricted', 'Chrome does not let extensions control this page (browser settings, extensions, the Web Store).')
@@ -206,9 +217,9 @@ export class TabController {
       await this.overlay(held, false)
       await this.ungroup(held)
     }
-    await this.persist()
+    claims.delete(tabId)
     if (reason) this.events.released(tabId, reason)
-    this.events.changed()
+    await this.events.changed()
   }
 
   async releaseAll(reason: ReleaseReason): Promise<void> {
@@ -223,17 +234,17 @@ export class TabController {
     this.held.delete(tabId)
     // Off before closing: a tab Chrome refuses to close (a drag under way) would keep it otherwise.
     await this.dropKeptDebugger(tabId)
-    await this.persist()
     await chrome.tabs.remove(tabId).catch(() => {})
-    this.events.changed()
+    claims.delete(tabId)
+    await this.events.changed()
   }
 
   async send(tabId: number, sessionId: string | undefined, method: string, params: Record<string, unknown> | undefined): Promise<unknown> {
     this.assertEnabled()
-    const held = this.held.get(tabId)
-    if (!held) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const held = this.requireHeld(tabId)
     if (held.mode !== 'debugger') throw new RequestError('page_mode', `Tab ${tabId} is driven from inside the page, not through the debugger.`)
     await this.bringForward(held)
+    this.assertCurrent(tabId, held)
     const target: chrome.debugger.DebuggerSession = sessionId ? { tabId, sessionId } : { tabId }
     return chrome.debugger.sendCommand(target, method, params)
   }
@@ -245,15 +256,18 @@ export class TabController {
    */
   async engineCall(tabId: number, name: string, args: Record<string, unknown> | undefined): Promise<unknown> {
     this.assertEnabled()
-    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
-    return name === 'evaluate' ? this.evaluate(tabId, args ?? {}) : this.inPage(tabId, name, args ?? {})
+    const held = this.requireHeld(tabId)
+    return name === 'evaluate' ? this.evaluate(held, args ?? {}) : this.inPage(held, name, args ?? {})
   }
 
-  private async inPage(tabId: number, name: string, args: Record<string, unknown>): Promise<unknown> {
+  private async inPage(held: HeldTab, name: string, args: Record<string, unknown>): Promise<unknown> {
+    const { tabId } = held
     const call = async (): Promise<unknown> => (await chrome.scripting.executeScript({ target: { tabId }, func: callEngine, args: [ENGINE.version, name, args], injectImmediately: true }))[0]?.result
     let result = await call()
     if (result && typeof result === 'object' && 'needsEngine' in result) {
+      this.assertCurrent(tabId, held)
       await chrome.scripting.executeScript({ target: { tabId }, files: ['engine.js'], injectImmediately: true })
+      this.assertCurrent(tabId, held)
       result = await call()
     }
     return result ?? { error: 'The page did not answer: it may still be loading, or Chrome protects it.' }
@@ -266,26 +280,28 @@ export class TabController {
    * call (`DEBUGGER_KEPT_MS`). A snapshot reference reaches the function as its argument through
    * an attribute the engine sets and the evaluation removes.
    */
-  private async evaluate(tabId: number, args: Record<string, unknown>): Promise<unknown> {
+  private async evaluate(held: HeldTab, args: Record<string, unknown>): Promise<unknown> {
+    const { tabId } = held
     const source = typeof args.function === 'string' ? args.function.trim() : ''
     if (!source) return { error: 'A `function` to evaluate is required.' }
     let mark: string | null = null
     if (typeof args.target === 'string' && args.target) {
       mark = crypto.randomUUID()
-      const marked = (await this.inPage(tabId, 'mark', { target: args.target, name: EVALUATE_MARK, value: mark })) as { error?: string } | null
+      const marked = (await this.inPage(held, 'mark', { target: args.target, name: EVALUATE_MARK, value: mark })) as { error?: string } | null
       if (marked?.error) return marked
     }
     // A tab held through the debugger already has it; any other borrows it.
     let kept: KeptDebugger | null = null
-    if (this.held.get(tabId)?.mode !== 'debugger') {
+    if (held.mode !== 'debugger') {
       try {
-        kept = await this.keepDebugger(tabId)
+        kept = await this.keepDebugger(held)
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
         return { error: /already attached/i.test(message) ? 'Another debugger (DevTools or another extension) controls this tab, so the function cannot run there now.' : message }
       }
     }
     try {
+      this.assertCurrent(tabId, held)
       const reply = (await chrome.debugger.sendCommand({ tabId }, 'Runtime.evaluate', { expression: evaluation(source, mark), awaitPromise: true, returnByValue: true })) as
         { result?: { value?: unknown }; exceptionDetails?: { text?: string; exception?: { description?: string } } } | undefined
       if (reply?.exceptionDetails) return { error: reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text ?? 'The function threw.' }
@@ -296,9 +312,11 @@ export class TabController {
   }
 
   /** The debugger for an evaluation in a tab driven from the page: the one kept there, or a new one. */
-  private async keepDebugger(tabId: number): Promise<KeptDebugger> {
+  private async keepDebugger(held: HeldTab): Promise<KeptDebugger> {
     // A countdown that just ran out may still be taking the previous one off.
+    const { tabId } = held
     await this.detaching.get(tabId)
+    this.assertCurrent(tabId, held)
     let kept = this.kept.get(tabId)
     if (!kept) {
       kept = { attached: chrome.debugger.attach({ tabId }, DEBUGGER_VERSION), calls: 0, timer: null }
@@ -342,41 +360,45 @@ export class TabController {
   /** Loads a URL in a held tab and returns once it finished loading (or after 30 s). */
   async navigate(tabId: number, url: string): Promise<{ url: string; title: string }> {
     this.assertEnabled()
-    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const held = this.requireHeld(tabId)
     const loaded = waitForLoad(tabId)
     await chrome.tabs.update(tabId, { url })
     await loaded
     const tab = await chrome.tabs.get(tabId)
+    this.assertCurrent(tabId, held)
     return { url: tab.url ?? url, title: tab.title ?? '' }
   }
 
   async back(tabId: number): Promise<{ url: string; title: string }> {
     this.assertEnabled()
-    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const held = this.requireHeld(tabId)
     const loaded = waitForLoad(tabId)
     await chrome.tabs.goBack(tabId)
     await loaded
     const tab = await chrome.tabs.get(tabId)
+    this.assertCurrent(tabId, held)
     return { url: tab.url ?? '', title: tab.title ?? '' }
   }
 
   /** Chrome only captures what a window shows: a hidden tab gets a clear refusal instead. */
   async capture(tabId: number): Promise<{ data: string }> {
     this.assertEnabled()
-    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    const held = this.requireHeld(tabId)
     const tab = await chrome.tabs.get(tabId)
     const window = await chrome.windows.get(tab.windowId)
     if (!tab.active || window.state === 'minimized') {
       throw new RequestError('hidden', 'The tab is not on screen and Chrome only captures what it shows: read the page with browser_snapshot instead.')
     }
+    this.assertCurrent(tabId, held)
     const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' })
+    this.assertCurrent(tabId, held)
     return { data: url.replace(/^data:image\/png;base64,/, '') }
   }
 
   /** One action inside a held tab, hidden or not. */
   async run(tabId: number, action: PageAction, selector: string | null, text: string | null): Promise<PageResult> {
     this.assertEnabled()
-    if (!this.held.has(tabId)) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    this.requireHeld(tabId)
     const [frame] = await chrome.scripting.executeScript({ target: { tabId }, func: actInPage, args: [action, selector, text] })
     return (frame?.result as PageResult | undefined) ?? { ok: false, error: 'The page did not answer.' }
   }
@@ -388,7 +410,7 @@ export class TabController {
   }
 
   private async overlay(held: HeldTab, show: boolean): Promise<void> {
-    const session = held.owner.title || chrome.i18n.getMessage('untitledSession')
+    const session = [this.instanceName(), held.owner.title || chrome.i18n.getMessage('untitledSession')].filter(Boolean).join(' · ')
     const { hue } = this.look()
     // The account's wake, as hex: the page's CSS may not know the colour spaces Sillage uses.
     const colors = { from: oklchHex(0.66, 0.18, hue), to: oklchHex(0.66, 0.18, hue + 40), ground: oklchHex(0.2, 0.02, hue) }
@@ -428,16 +450,25 @@ export class TabController {
 
   private async adopt(owner: Owner, tab: chrome.tabs.Tab, openedByAgent: boolean, mode: HeldTab['mode'] = 'debugger'): Promise<{ tabId: number; targetInfo: unknown }> {
     const tabId = tab.id!
+    this.assertEnabled()
+    this.assertFree(tabId)
+    claims.add(tabId)
     if (mode === 'debugger') {
       try {
         await chrome.debugger.attach({ tabId }, DEBUGGER_VERSION)
       } catch (err) {
+        claims.delete(tabId)
         if (openedByAgent) await chrome.tabs.remove(tabId).catch(() => {})
         const message = err instanceof Error ? err.message : String(err)
         throw new RequestError('attach_failed', /already attached/i.test(message)
           ? 'Another debugger (DevTools or another extension) already controls this tab.'
           : message)
       }
+    }
+    if (!this.isEnabled()) {
+      if (mode === 'debugger') await chrome.debugger.detach({ tabId }).catch(() => {})
+      claims.delete(tabId)
+      throw new RequestError('switched_off', 'Access ended while taking the tab.')
     }
     const held: HeldTab = {
       tabId,
@@ -450,9 +481,11 @@ export class TabController {
     }
     this.held.set(tabId, held)
     await this.group(held)
+    this.assertCurrent(tabId, held)
     await this.overlay(held, true)
-    await this.persist()
-    this.events.changed()
+    this.assertCurrent(tabId, held)
+    await this.events.changed()
+    this.assertCurrent(tabId, held)
     return { tabId, targetInfo: mode === 'debugger' ? await this.targetInfo(tabId) : null }
   }
 
@@ -505,8 +538,19 @@ export class TabController {
     if (!this.isEnabled()) throw new RequestError('switched_off', 'The user has turned off Sillage access in this browser.')
   }
 
-  private async persist(): Promise<void> {
-    await writeSession({ held: this.list() })
+  private requireHeld(tabId: number): HeldTab {
+    const held = this.held.get(tabId)
+    if (!held) throw new RequestError('not_held', `Tab ${tabId} is not held by an agent.`)
+    return held
+  }
+
+  private assertFree(tabId: number): void {
+    if (claims.has(tabId)) throw new RequestError('held_by_other', 'This tab is already held by another session.')
+  }
+
+  private assertCurrent(tabId: number, held: HeldTab): void {
+    this.assertEnabled()
+    if (this.held.get(tabId) !== held) throw new RequestError('not_held', 'This tab has been released.')
   }
 }
 

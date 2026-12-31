@@ -95,10 +95,10 @@
     "message": "Lier ce navigateur à Sillage"
   },
   "linkHint": {
-    "message": "Les agents de ce Sillage pourront utiliser les onglets de ce navigateur quand tu l’autorises dans l’extension. Ne le lie qu’à ton propre Sillage."
+    "message": "Ne lie que des instances de confiance. Quand tu actives cette adresse, ses agents peuvent utiliser tes comptes connectés dans ce profil Chrome. Les autres liens gardent leur propre interrupteur."
   },
   "linkReplaces": {
-    "message": "Il est lié aujourd’hui à $HOST$ : ce lien le remplace.",
+    "message": "Le lien actuel avec $HOST$ sera remplacé et son interrupteur désactivé. Les autres adresses restent liées.",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -201,5 +201,41 @@
         "example": "sillage.exemple.fr"
       }
     }
+  },
+  "addInstance": {
+    "message": "Ajouter un Sillage"
+  },
+  "allInstances": {
+    "message": "Toutes les instances"
+  },
+  "back": {
+    "message": "Retour"
+  },
+  "stopAll": {
+    "message": "Tout désactiver"
+  },
+  "forget": {
+    "message": "Oublier"
+  },
+  "forgetTitle": {
+    "message": "Oublier ce Sillage ?"
+  },
+  "forgetHint": {
+    "message": "Ses onglets te seront rendus et le lien sera effacé de Chrome. Pour révoquer cet appareil, retire-le dans les réglages de ce Sillage."
+  },
+  "instanceOff": {
+    "message": "Les agents de ce Sillage n’ont pas accès au navigateur."
+  },
+  "instanceOn": {
+    "message": "Les agents de ce Sillage ont accès au navigateur."
+  },
+  "addressOnly": {
+    "message": "Adresse de Sillage"
+  },
+  "accessOn": {
+    "message": "Disponible"
+  },
+  "accessOff": {
+    "message": "Éteint"
   }
 }
