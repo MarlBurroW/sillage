@@ -79,7 +79,24 @@ supported (`effort` for Claude, `reasoningEffort` for Codex/Grok/Antigravity/Cop
 and unambiguous display names are accepted. `effort: "max"` selects the model's
 highest supported level, then checks that level against the key's permissions.
 
-Defaults resolve in order: request, key (for its default CLI), project, account.
+An explicit request wins within the key's limits. Without a CLI, Sillage uses
+the key's default CLI. Without a model, the following rules apply.
+
+- For the default CLI, use the model saved on the key. An OAuth connection starts
+  with the CLI's own default, which skips the project and account presets.
+- Set `executionPolicy.inheritProjectModel` to `true` with an empty `config.model`
+  when creating or editing a key to follow the target project's model instead.
+  At each new launch Sillage reads the preset for that CLI, falling back to the
+  key owner's account settings when no preset exists. An empty model in the
+  chosen preset leaves the choice to the CLI. Only the model is inherited.
+  The key keeps its own effort, credentials, permissions and budget.
+- For another allowed CLI, use its project preset or, when absent, its account
+  settings. The default CLI's configuration does not apply to another CLI.
+
+`GET /access` reports the saved policy. `GET /projects` reports the starting
+model for each project, before resolving any remaining CLI defaults. An omitted
+`inheritProjectModel` keeps existing keys and OAuth connections unchanged.
+
 Restrictions apply **after** resolution, including to inherited defaults. A client
 may need to select an allowed value explicitly if a project's default is denied.
 `GET /agents` and `list_models` filter their catalogs to the key's permissions.

@@ -8,7 +8,7 @@ import cookie from '@fastify/cookie'
 import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { apiTokens, mcpClients, scheduledTasks, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { DEFAULT_CONFIGS, MCP_PRESETS, apiExecutionPolicySchema, type AgentConfig, type AgentModelsDto, type ApiExecutionPolicy, type ApiScope } from '@sillage/protocol'
+import { DEFAULT_CLAUDE_CONFIG, DEFAULT_CONFIGS, MCP_PRESETS, apiExecutionPolicySchema, type AgentConfig, type AgentModelsDto, type ApiExecutionPolicy, type ApiScope } from '@sillage/protocol'
 import { createApiToken, insertApiIdentity } from '../src/auth/api-tokens.js'
 import { createSession, SESSION_COOKIE } from '../src/auth/sessions.js'
 import { registerIdentityHook } from '../src/http/identity.js'
@@ -20,6 +20,7 @@ import { registerApiTokenRoutes } from '../src/http/routes/api-tokens.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { EventLog } from '../src/events/event-log.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
+import { writeUserAgentDefault } from '../src/settings/user-settings.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
 import type { WebhookService } from '../src/webhooks/service.js'
@@ -45,7 +46,7 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   runMigrations(db, fileURLToPath(new URL('../../../packages/db/migrations', import.meta.url)))
   db.insert(users).values({ id: 'owner', username: 'owner', displayName: 'Owner', passwordHash: '', createdAt: 1 }).run()
   db.insert(projects).values({ id: 'project', name: 'Project', workspacePath: dir, ownerId: 'owner', visibility: 'private', createdAt: 1 }).run()
-  const initial = { ...DEFAULT_CONFIGS.claude, model: 'alpha', effort: 'medium' as const }
+  const initial = { ...DEFAULT_CLAUDE_CONFIG, model: 'alpha', effort: 'medium' as const }
   const { row: token, secret } = createApiToken(db, { userId: 'owner', label: 'External client', scopes: options.scopes ?? scopes,
     projectIds: ['project'], agent: 'claude', config: initial, executionPolicy: options.policy === undefined ? policy : options.policy, expiresAt: null, webhookUrl: null })
   let offline = false
@@ -145,6 +146,80 @@ test('REST and MCP publish the same complete tool catalog and execute both famil
   const listing = await h.call(session, 'list_models', { project: 'project' })
   assert.doesNotMatch(listing.content[0].text, /expensive|## opencode/)
   assert.equal(h.sent.length, 3)
+})
+
+test('an OAuth connection can follow the project model without importing its permissions, effort or budget', async (t) => {
+  const h = await harness(t)
+  const client = h.db.insert(mcpClients).values({ id: 'external', issuer: 'https://example.test', redirectUris: ['https://client.test/'],
+    authMethod: 'none', refresh: true, createdAt: Date.now() }).returning().get()
+  const grant = startGrant(h.db, client, {
+    userId: 'owner', label: 'OAuth', scopes: ['projects:read'], mcpPermissions: MCP_PRESETS.manager,
+    projectIds: ['project'], agent: 'claude', config: h.initial, executionPolicy: policy, webhookUrl: null,
+  })
+  h.headers.authorization = `Bearer ${grant.access_token}`
+  const session = await h.initialize()
+  const call = (name: string, args: object = {}) => h.call(session, name, args)
+  const setModel = (model: string) => h.db.update(projects).set({ defaultConfig: JSON.stringify({
+    claude: { ...h.initial, model, effort: 'high', permissionMode: 'bypassPermissions', maxBudgetUsd: 99, additionalDirectories: ['/not-inherited'] },
+  }) }).run()
+  setModel('beta')
+  const list = async () => (await call('list_task_projects')).structuredContent.data[0].defaults.config
+  assert.equal((await list()).model, 'alpha')
+  const grantId = h.db.select().from(apiTokens).where(eq(apiTokens.label, 'OAuth')).get()!.id
+  const edit = (inheritProjectModel: boolean, model: string) => h.app.inject({
+    method: 'PATCH', url: `/api/tokens/${grantId}`, headers: h.owner, payload: {
+      mcpPermissions: MCP_PRESETS.manager, agent: 'claude', config: { ...h.initial, model }, executionPolicy: { ...policy, inheritProjectModel },
+    },
+  })
+  assert.equal((await edit(true, 'alpha')).json().error.code, 'config_model_conflict')
+  const saved = await edit(true, '')
+  assert.equal(saved.statusCode, 200, saved.body)
+  assert.equal(saved.json().config.model, '')
+  assert.equal((await call('inspect_access')).structuredContent.data.executionPolicy.inheritProjectModel, true)
+  assert.deepEqual(await list(), { ...h.initial, model: 'beta' })
+  const config = (id: string) => JSON.parse(h.db.select().from(conversations).where(eq(conversations.id, id)).get()!.config)
+  const first = await call('start_session', { project: 'project', prompt: 'Follow the project' })
+  assert.equal(first.isError, undefined, JSON.stringify(first))
+  assert.deepEqual(config(h.sent[0]!), { ...h.initial, model: 'beta', maxBudgetUsd: 2 })
+  setModel('expensive')
+  assert.equal((await call('create_task', { projectId: 'project', prompt: 'No' })).isError, true)
+  assert.equal((await call('start_session', { project: 'project', prompt: 'No' })).isError, true)
+  assert.equal(h.sent.length, 1)
+  const explicit = await call('create_task', { projectId: 'project', prompt: 'Allowed override', model: 'alpha' })
+  assert.equal(explicit.isError, undefined, JSON.stringify(explicit))
+  assert.equal(config(h.sent[1]!).model, 'alpha')
+  assert.equal((await edit(false, 'alpha')).statusCode, 200)
+  assert.equal((await list()).model, 'alpha')
+  assert.equal(config(h.sent[0]!).model, 'beta')
+  const cli = await h.app.inject({ method: 'PATCH', url: `/api/tokens/${grantId}`, headers: h.owner, payload: {
+    mcpPermissions: MCP_PRESETS.manager, agent: 'claude', config: DEFAULT_CLAUDE_CONFIG, executionPolicy: { agents: [{ agent: 'claude' }] },
+  } })
+  assert.equal(cli.statusCode, 200, cli.body)
+  assert.equal((await list()).model, '')
+  assert.equal((await call('start_session', { project: 'project', prompt: 'Use CLI' })).isError, undefined)
+  assert.equal(config(h.sent[2]!).model, 'alpha')
+})
+
+test('a project model is resolved per launch, falling back to the key owner when the CLI has no project preset', async (t) => {
+  const h = await harness(t)
+  const created = await h.app.inject({ method: 'POST', url: '/api/tokens', headers: h.owner, payload: {
+    label: 'Follow projects', scopes, agent: 'claude', config: DEFAULT_CONFIGS.claude, executionPolicy: { ...policy, inheritProjectModel: true },
+  } })
+  assert.equal(created.statusCode, 201, created.body)
+  h.headers.authorization = `Bearer ${created.json().secret}`
+  const run = async () => {
+    const task = await h.post('/api/v1/projects/project/tasks', { prompt: 'Use defaults' })
+    assert.equal(task.statusCode, 201, task.body)
+    return JSON.parse(h.db.select().from(conversations).where(eq(conversations.id, task.json().id)).get()!.config)
+  }
+  assert.equal((await run()).model, 'alpha')
+  writeUserAgentDefault(h.db, 'owner', { ...h.initial, model: 'beta', effort: 'high' })
+  assert.deepEqual(await run(), { ...h.initial, model: 'beta', maxBudgetUsd: 2 })
+  // An explicit CLI default in a project preset differs from the absence of a preset.
+  h.db.update(projects).set({ defaultConfig: JSON.stringify({ claude: DEFAULT_CONFIGS.claude }) }).run()
+  assert.equal((await run()).model, 'alpha')
+  h.db.update(projects).set({ defaultConfig: JSON.stringify({ codex: DEFAULT_CONFIGS.codex }) }).run()
+  assert.equal((await run()).model, 'beta')
 })
 
 test('one OAuth connection delegates with either authorized CLI and loses both on a live downgrade', async (t) => {

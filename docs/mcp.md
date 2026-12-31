@@ -329,10 +329,10 @@ are unavailable. Deleted or inaccessible references expose no session details.
 
 On Server, set the instance's public HTTPS origin (the welcome conversation or
 `[server].public_url`). Loopback HTTP is supported for local testing. Desktop
-keeps its existing API keys and local access model. The MCP client in ChatGPT
-needs to reach the configured address. Add `https://<host>/api/v1/mcp`, choose
-OAuth with dynamic client registration and leave the client credentials blank.
-See the [OpenAI client setup](https://developers.openai.com/api/docs/guides/custom-mcp-server).
+keeps its existing API keys and local access model. The MCP client must be able to
+reach the configured address. Add `https://<host>/api/v1/mcp` to the client and
+choose OAuth with dynamic client registration (DCR). In [ChatGPT](https://developers.openai.com/api/docs/guides/custom-mcp-server),
+for example, leave the client ID and secret blank.
 
 - A missing or expired credential returns HTTP 401 with a Bearer challenge pointing
   to `/.well-known/oauth-protected-resource/api/v1/mcp`. The root version of this
@@ -400,8 +400,16 @@ process under the token owner, restricted to the token's projects. Task tools re
 the native REST handlers. The same dispatcher serves the REST tool endpoint.
 Allowed CLIs, models, reasoning efforts and Claude spending caps apply to both
 paths, including `start_session`, schedules, automations and session resumption.
-Omitted launch choices use the key defaults for its default CLI, then project and
-account defaults for other CLIs; defaults never grant additional permissions.
+An explicit model wins within those limits. For the connection's default CLI,
+an omitted model uses the saved model or the CLI's own choice. With **Inherit
+from project**, it follows the target project's model for that CLI at each launch.
+Without a project preset, the owner's account settings apply. Only the model
+is inherited. Other allowed CLIs start from their own project or account presets.
+
+`inspect_access` exposes `executionPolicy.inheritProjectModel`. When true, use
+`list_task_projects` for the starting model in each project and `list_models` for
+the available choices. A forbidden default fails the launch. The client can
+request an allowed model explicitly. See the [API defaults](api.md) for details.
 
 Editing a key's execution permissions affects the next call of connected clients.
 Local stdio clients inside Sillage retain their existing session/project defaults;

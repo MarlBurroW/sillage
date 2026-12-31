@@ -16,6 +16,7 @@ import { readGitStatus } from '../../git.js'
 import type { AppContext } from '../context.js'
 import { readExecutionPolicy, savedExecutionPolicy } from '../../auth/api-tokens.js'
 import { allowedModels } from './execution-policy.js'
+import { taskDefaultsForProjects } from './config.js'
 import { requireScope } from '../require-user.js'
 import { readableProjectsFilter } from '../../projects/access.js'
 
@@ -47,7 +48,7 @@ export function registerDiscoveryRoutes(
       .orderBy(asc(projects.position))
       .all()
 
-    const tokenConfig = parseAgentConfig(token.config)
+    const defaultsFor = taskDefaultsForProjects(ctx.db, token)
 
     return Promise.all(
       rows.map(async (project): Promise<TaskProjectDto> => {
@@ -69,9 +70,7 @@ export function registerDiscoveryRoutes(
             // A worktree's name is its branch; `baseRef` only identifies its starting point.
             branch: tree.name,
           })),
-          // Defaults a task gets when it specifies nothing: the token overrides the
-          // project, whose preset only applies to a different CLI.
-          defaults: { agent: token.agent, config: tokenConfig },
+          defaults: defaultsFor(project),
         }
       }),
     )

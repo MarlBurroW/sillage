@@ -7,6 +7,7 @@ import {
   isPermissiveConfig,
   updateApiTokenBodySchema,
   updateMcpGrantBodySchema,
+  type AgentConfig,
   type ApiExecutionPolicy,
   type CreatedApiTokenDto,
 } from '@sillage/protocol'
@@ -40,6 +41,18 @@ export function registerApiTokenRoutes(
   ctx: AppContext,
   registry: AgentRegistry,
 ): void {
+  const keyConfig = async (config: AgentConfig, policy: ApiExecutionPolicy | null, oauth = false) => {
+    // Resolving an inherited model now would pin the local CLI's model and effort before we know the project.
+    if (policy?.inheritProjectModel) {
+      if (config.model) throw badRequest('config_model_conflict', 'Choose either a fixed model or the project model.')
+      return config
+    }
+    // OAuth consent leaves the CLI choice open. Editing permissions or returning from project
+    // inheritance must not freeze today's catalog entry. Personal keys still resolve it once.
+    if (oauth && !config.model && !policy?.agents.find((rule) => rule.agent === config.agent)?.models) return config
+    return registry.adapter(config.agent).resolveDefaults(config)
+  }
+
   /** A token can only target projects its owner can already see. */
   const assertProjectsVisible = (userId: string, projectIds: string[]): void => {
     if (projectIds.length === 0) return
@@ -78,14 +91,12 @@ export function registerApiTokenRoutes(
     assertProjectsVisible(user.id, body.projectIds)
     assertKnownAgents(ctx.db, agentsAllowed(body.executionPolicy))
 
-    // Resolve `CLI_DEFAULT` once here, as when creating conversations:
-    // the token then carries an explicit, stable configuration.
-    const config = await registry.adapter(body.agent).resolveDefaults(body.config)
+    const config = await keyConfig(body.config, body.executionPolicy)
 
     if (isPermissiveConfig(config) && !body.scopes.includes('tasks:autonomous')) {
       throw badRequest('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.')
     }
-    assertExecutionAllowed(body.executionPolicy, config, false)
+    assertExecutionAllowed(body.executionPolicy, config, 'save')
 
     const { row, secret } = createApiToken(ctx.db, {
       userId: user.id,
@@ -140,11 +151,11 @@ export function registerApiTokenRoutes(
         }
         if (body.config.agent !== body.agent) throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
         assertKnownAgents(ctx.db, agentsAllowed(body.executionPolicy), agentsAllowed(readExecutionPolicy(row)))
-        const config = await registry.adapter(body.agent).resolveDefaults(body.config)
+        const config = await keyConfig(body.config, body.executionPolicy, !!current)
         if (isPermissiveConfig(config) && !(JSON.parse(row.scopes) as string[]).includes('tasks:autonomous')) {
           throw badRequest('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.')
         }
-        assertExecutionAllowed(body.executionPolicy, config, false)
+        assertExecutionAllowed(body.executionPolicy, config, 'save')
         changed.agent = body.agent
         changed.config = JSON.stringify(config)
         changed.executionPolicy = JSON.stringify(body.executionPolicy)

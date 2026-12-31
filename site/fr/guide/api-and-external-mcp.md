@@ -96,20 +96,21 @@ Les mêmes actions, et les outils de projet, existent aussi sous forme de catalo
 résultat, même sur un HTTP 200.
 
 Une requête qui demande un CLI, un modèle ou un effort que le jeton n’autorise pas est refusée
-(`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`). Les
-valeurs autorisées s’appliquent après la résolution des valeurs par défaut : la requête d’abord,
-puis le jeton, le projet et le compte. Une session ne peut pas tourner sans surveillance sans la
-portée **Exécuter sans validation**.
+(`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`).
+Ces limites s’appliquent aussi aux valeurs héritées. Une session ne peut pas tourner sans
+surveillance sans la portée **Exécuter sans validation**.
 
-## Connecter ChatGPT avec OAuth
+## Connecter un client MCP avec OAuth
 
 Sur **Server**, un administrateur doit [régler l’adresse publique HTTPS](remote-access.md).
-ChatGPT doit pouvoir la joindre. Sur Desktop, tu gardes les clés d’API locales et le mode stdio.
+Ton client MCP doit pouvoir la joindre et prendre en charge l’inscription dynamique (DCR)
+et PKCE avec S256. Sur Desktop, utilise une clé d’API locale ou le mode stdio.
 
 1. Ouvre **Réglages › API et MCP**. Sur ordinateur, choisis **Brancher un client**.
-   Copie l’adresse de la ligne **ChatGPT · OAuth**.
-2. Ajoute un serveur MCP personnalisé dans ChatGPT. Colle l’adresse, choisis OAuth et
-   l’inscription dynamique. Laisse les champs identifiant et secret du client vides.
+   Copie l’adresse de la ligne **MCP · OAuth**.
+2. Ajoute un serveur MCP dans ton client. Colle l’adresse et choisis OAuth avec inscription
+   dynamique. Dans ChatGPT, par exemple, ajoute un serveur personnalisé et laisse les champs
+   identifiant et secret du client vides.
 3. Connecte-toi à Sillage si nécessaire. Vérifie le domaine destinataire et ton compte. Choisis au
    moins un projet. Cette connexion agit au nom du compte affiché.
 4. Dans **Préréglage des permissions**, choisis ce que cette connexion peut faire.
@@ -136,12 +137,41 @@ La session lancée agit en ton nom et peut modifier des fichiers selon les permi
 La connexion elle-même ne donne aucun outil d’accès direct au terminal ou aux fichiers.
 
 Dans **Réglages › API et MCP**, ouvre le menu de la ligne **OAuth · domaine**.
-Choisis **Modifier les permissions** pour changer les permissions, les limites des CLI ou les valeurs
-par défaut dès l’appel suivant, ou **Révoquer** pour couper l’accès. Les connexions
+Choisis **Modifier les permissions** pour changer les permissions, les limites ou les valeurs par
+défaut sans te reconnecter. Les changements s’appliquent dès l’appel suivant.
+
+Choisis **Révoquer** pour couper l’accès. Les connexions
 existantes gardent leurs permissions tant que tu ne les modifies pas. L’accès dure jusqu’à 90 jours avec
 renouvellement automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès
 et reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
 L’accès OAuth fonctionne uniquement en MCP.
+
+## Comment Sillage choisit le modèle
+
+Sur une connexion OAuth ou une clé d’API, ouvre **Modifier les permissions** et descends jusqu’à
+**Modèle par défaut**. Le client peut demander explicitement un CLI et un modèle autorisés.
+S’il ne précise pas le CLI, Sillage prend le **CLI par défaut**.
+S’il ne précise pas le modèle, voici comment Sillage le choisit.
+
+| Choix pour le CLI par défaut | Modèle utilisé pour une nouvelle session |
+| --- | --- |
+| Un modèle précis | Ce modèle pour tous les projets. |
+| **Hériter du projet** | Le modèle du projet ciblé pour ce CLI. Sans préréglage pour ce CLI, Sillage consulte le compte qui a autorisé la connexion, puis laisse le CLI choisir. |
+| **Défini par le CLI** | Le CLI choisit directement, sans consulter les réglages du projet ni du compte. C’est le choix initial des connexions OAuth. |
+
+Si le projet laisse explicitement le CLI choisir le modèle, Sillage respecte ce choix.
+Avec **Hériter du projet**, les changements de modèle s’appliquent aux prochains
+lancements. L’effort, les permissions et le budget restent ceux de la connexion.
+Pour un autre CLI autorisé, Sillage reprend ses réglages dans le projet ou, à défaut, ceux du compte.
+
+Par exemple, choisis Codex comme CLI par défaut et sélectionne **Hériter du projet**.
+Si le client envoie seulement une consigne pour ta boutique, Codex utilise le modèle de la boutique.
+Si ce modèle est interdit, le lancement échoue. Pour imposer un seul modèle, autorise un seul CLI
+et coche uniquement ce modèle dans **Modèles autorisés**.
+
+Tu peux vérifier ce réglage sans lancer de session. Demande à ton client MCP d’appeler
+`inspect_access` pour voir si l’héritage est activé, puis `list_task_projects` pour lire
+le modèle de départ de chaque projet accessible. Un modèle vide laisse le CLI choisir.
 
 ## Connecter un CLI externe au serveur MCP de Sillage
 

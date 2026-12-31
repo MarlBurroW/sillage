@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isAcpAgent, type McpConsentDto, type McpDecision, type ApiTokenPermissionUpdate, type ApiExecutionPolicy, type AgentKind, type ApiScope, type ApiTokenDto, type BuiltinAgent, type CreatedApiTokenDto } from '@sillage/protocol'
+import { isAcpAgent, type McpConsentDto, type McpDecision, type ApiTokenPermissionUpdate, type ApiExecutionPolicy, type AgentKind, type AgentModelDto, type ApiScope, type ApiTokenDto, type BuiltinAgent, type CreatedApiTokenDto } from '@sillage/protocol'
 import { agentLabel, agentList } from './agent-identities'
 import { api } from './api'
 import type { translate } from './i18n'
@@ -16,6 +16,47 @@ const TOKENS_KEY = ['api-tokens']
  * its author agreed to these programs, not to whatever an administrator adds later.
  */
 export const TOKEN_AGENTS: readonly BuiltinAgent[] = ['claude', 'codex', 'opencode', 'antigravity', 'copilot', 'grok']
+
+/** For models and effort, the empty API value is a real choice. Select reserves it for its placeholder. */
+export function keyDefaultField(value: string, onChange: (value: string) => void, options: { value: string; label: string }[]) {
+  const own = ' own'
+  return {
+    value: value || own,
+    options: options.map((option) => option.value ? option : { ...option, value: own }),
+    onChange: (choice: string) => onChange(choice === own ? '' : choice),
+  }
+}
+
+/** The target project isn't known yet. Offer the same effort choices as the list of allowed models. */
+export function keyModelEfforts(models: Pick<AgentModelDto, 'value' | 'efforts'>[], allowed?: string[] | null) {
+  const entries = models.filter((model) => !allowed || allowed.includes(model.value)).flatMap((model) => model.efforts)
+  return [...new Map(entries.map((effort) => [effort.value, effort])).values()]
+}
+
+/** Only the picker uses synthetic values. Both automatic choices send an empty model to the server. */
+export function keyModelField(
+  t: typeof translate,
+  policy: ApiExecutionPolicy,
+  config: { agent: AgentKind; model: string },
+  models: Pick<AgentModelDto, 'value' | 'displayName'>[],
+  onChange: (model: string, policy: ApiExecutionPolicy) => void,
+) {
+  const project = ' project'
+  const allowed = policy.agents.find((entry) => entry.agent === config.agent)?.models
+  const labels = new Map(models.map((entry) => [entry.value, entry.displayName]))
+  const values = new Set(allowed ?? labels.keys())
+  if (config.model && !allowed) values.add(config.model)
+  return keyDefaultField(policy.inheritProjectModel ? project : config.model, (choice) => {
+    const next = { ...policy }
+    if (choice === project) next.inheritProjectModel = true
+    else delete next.inheritProjectModel
+    onChange(choice === project ? '' : choice, next)
+  }, [
+    ...(!allowed ? [{ value: '', label: t('apiTokens.model.default') }] : []),
+    { value: project, label: t('apiTokens.model.project') },
+    ...[...values].map((value) => ({ value, label: labels.get(value) ?? value })),
+  ])
+}
 
 /** What a token without rules may start, in words. "All CLIs" is exact only where nobody added one. */
 export function impliedPolicyText(defaultAgent: AgentKind, t: typeof translate): string {

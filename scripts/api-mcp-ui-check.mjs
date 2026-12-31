@@ -53,7 +53,11 @@ async function ready(url, child) {
   }
   throw new Error(`Server did not start: ${child.diagnostics}`)
 }
-const catalog = { models: ['alpha', 'beta'].map((value, index) => ({ value, displayName: value === 'alpha' ? 'Alpha' : 'Beta', description: '', hint: null, isDefault: index === 0, supportsFastMode: false, defaultEffort: 'medium', efforts: ['low', 'medium', 'high'].map(value => ({ value, label: value, hint: null })) })), outputStyles: [] }
+// Exercise the searchable model list before limiting the key to two choices.
+const catalog = { models: ['Alpha', 'Beta', ...Array.from({ length: 8 }, (_, i) => `Extra ${i}`)].map((displayName, index) => ({
+  value: displayName.toLowerCase(), displayName, description: '', hint: null, isDefault: index === 0, supportsFastMode: false,
+  defaultEffort: 'medium', efforts: ['low', 'medium', 'high'].map(value => ({ value, label: value, hint: null })),
+})), outputStyles: [] }
 
 async function exercise(context, base, profile) {
   page = await context.newPage()
@@ -89,6 +93,7 @@ async function exercise(context, base, profile) {
     assert.equal(response.status(), 201, await response.text())
     const { token, secret } = await response.json()
     assert.deepEqual(token.executionPolicy.agents, [{ agent: 'claude', models: ['alpha', 'beta'], efforts: ['low'], maxBudgetUsd: 2 }])
+    assert.equal(token.executionPolicy.inheritProjectModel, true)
     await page.getByRole('heading', { name: 'Ton jeton', exact: true }).waitFor()
     assert.ok(await page.locator('pre').filter({ hasText: `Authorization: Bearer ${secret}` }).isVisible())
     // Shown once: a click outside or Escape must not take it away.
@@ -123,9 +128,11 @@ async function exercise(context, base, profile) {
     const surfaces = phone ? page.getByRole('region', { name: 'Brancher un client externe', exact: true }) : page.locator('[data-api-settings]')
     await surfaces.getByText('API REST', { exact: true }).waitFor()
     assert.ok(await surfaces.getByText('Serveur MCP', { exact: true }).isVisible())
-    const oauth = surfaces.getByText('ChatGPT · OAuth', { exact: true })
-    if (profile === 'server') await oauth.waitFor()
-    else assert.equal(await oauth.count(), 0)
+    const oauth = surfaces.getByText('MCP · OAuth', { exact: true })
+    if (profile === 'server') {
+      await surfaces.getByText('Adresse publique HTTPS requise', { exact: true }).waitFor()
+      assert.ok(await oauth.isVisible(), 'The OAuth entry must be labelled for all MCP clients')
+    } else assert.equal(await oauth.count(), 0)
     if (!phone) for (const [client, sample] of [['Codex', '[mcp_servers.sillage]'], ['Fichier JSON', '"mcpServers"'], ['Claude Code', 'claude mcp add --transport http sillage']]) {
       await surfaces.getByRole('tab', { name: client, exact: true }).or(surfaces.getByRole('radio', { name: client, exact: true })).click()
       await surfaces.locator('pre').filter({ hasText: sample }).waitFor()
@@ -172,6 +179,13 @@ async function exercise(context, base, profile) {
     await page.keyboard.press('Escape')
     assert.ok(await page.getByRole('checkbox', { name: /^Outils de projet/ }).isChecked())
     if (phone) {
+      const model = page.getByRole('combobox', { name: 'Modèle par défaut', exact: true })
+      await model.click()
+      await page.getByRole('option', { name: 'Beta', exact: true }).click()
+      assert.equal(await model.innerText(), 'Beta')
+      await model.click()
+      await page.getByRole('option', { name: 'Défini par le CLI', exact: true }).click()
+      assert.equal(await model.innerText(), 'Défini par le CLI')
       await page.getByRole('combobox', { name: 'Modèles autorisés', exact: true }).click()
       await page.getByRole('option', { name: 'Seulement la sélection' }).click()
       await page.getByRole('checkbox', { name: 'Alpha', exact: true }).check()
@@ -179,7 +193,12 @@ async function exercise(context, base, profile) {
       await page.getByRole('combobox', { name: 'Efforts autorisés', exact: true }).click()
       await page.getByRole('option', { name: 'Seulement la sélection' }).click()
       await page.getByRole('checkbox', { name: /^(low|Faible|Bas)$/i }).check()
+      await model.click()
+      await page.getByRole('option', { name: 'Hériter du projet', exact: true }).click()
     } else {
+      await page.getByRole('button', { name: 'Permissions, valeurs par défaut, budget, webhook', exact: true }).click()
+      await page.getByRole('button', { name: 'Modèle par défaut · Défini par le CLI', exact: true }).click()
+      await page.getByRole('radio', { name: 'Hériter du projet', exact: true }).click()
       // One line per CLI, which says what it allows and opens the list to tick.
       await allow('Modèles autorisés', async (list) => {
         await list.getByRole('checkbox', { name: 'Alpha', exact: true }).check()
@@ -188,8 +207,8 @@ async function exercise(context, base, profile) {
       })
       await page.getByRole('button', { name: 'Modèles autorisés, Claude Code : 2 modèles', exact: true }).waitFor()
       await allow('Efforts autorisés', (list) => list.getByRole('checkbox', { name: /^(low|Faible|Bas)$/i }).check())
-      await page.getByRole('button', { name: 'Permissions, valeurs par défaut, budget, webhook', exact: true }).click()
     }
+    assert.equal(await page.getByRole('combobox', { name: 'Modèle par défaut', exact: true }).innerText(), 'Hériter du projet')
     await page.getByRole('spinbutton', { name: 'Budget maximal par session (USD)' }).fill('2')
     await page.screenshot({ path: join(shots, `${profile}-${name}-permissions.png`), fullPage: true })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -207,6 +226,7 @@ async function exercise(context, base, profile) {
   assert.equal(response.status(), 201, await response.text())
   const token = await response.json()
   assert.deepEqual(token.token.projectIds, [projects[0].id])
+  assert.equal(token.token.executionPolicy.inheritProjectModel, true)
   assert.deepEqual(token.token.executionPolicy.agents, [{ agent: 'claude', models: ['alpha', 'beta'], efforts: ['low'], maxBudgetUsd: 2 }])
   await page.getByRole('heading', { name: 'Ton jeton', exact: true }).waitFor()
   assert.ok(await page.getByText(`Authorization: Bearer ${token.secret}`, { exact: true }).isVisible())
@@ -214,6 +234,7 @@ async function exercise(context, base, profile) {
   await page.getByRole('button', { name: 'Terminé', exact: true }).click()
   await page.getByRole('button', { name: 'Modifier les permissions' }).click()
   await page.getByRole('checkbox', { name: 'Beta', exact: true }).uncheck()
+  assert.equal(await page.getByRole('combobox', { name: 'Modèle par défaut', exact: true }).innerText(), 'Hériter du projet')
   const updated = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().endsWith(`/api/tokens/${token.token.id}`))
   await page.getByRole('button', { name: 'Enregistrer les permissions' }).click()
   assert.equal((await updated).status(), 200)
@@ -233,6 +254,7 @@ async function exercise(context, base, profile) {
   assert.deepEqual(mcpTools, restTools)
   const access = await (await context.request.get(`${base}/api/v1/access`, { headers })).json()
   assert.deepEqual(access.executionPolicy.agents[0].models, ['alpha'])
+  assert.equal(access.executionPolicy.inheritProjectModel, true)
   assert.deepEqual(errors, [])
   await context.close()
 }

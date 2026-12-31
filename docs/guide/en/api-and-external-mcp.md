@@ -99,19 +99,20 @@ lists what the token may call, with JSON schemas, and `POST /api/v1/tools/:name`
 arguments as the JSON body. Check `isError` in the result even on an HTTP 200.
 
 A request that asks for a CLI, model or effort the token does not allow is refused
-(`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`). Allowed
-values apply after defaults resolve, request first, then the token, the project and the account. A
-session cannot run unattended without the {{ui:apiTokens.scopeLabel.autonomous}} scope.
+(`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`).
+These limits also apply to inherited values. A session cannot run unattended without the
+{{ui:apiTokens.scopeLabel.autonomous}} scope.
 
-## Connect ChatGPT with OAuth
+## Connect an MCP client with OAuth
 
 On **Server**, an administrator must [set the public HTTPS address](remote-access.md).
-ChatGPT must be able to reach it. Desktop keeps local API keys and stdio.
+Your MCP client must be able to reach it and support dynamic client registration (DCR)
+and PKCE with S256. On Desktop, use a local API key or stdio.
 
 1. Open {{ui:settings.title > settings.section.api}}. On a computer choose {{ui:apiKeys.tab.client}}.
-   Copy the address next to {{ui:mcpConsent.chat}}.
-2. Add a custom MCP server in ChatGPT. Paste the address, choose OAuth and dynamic client
-   registration, and leave the client ID and secret blank.
+   Copy the address next to {{ui:mcpConsent.oauth}}.
+2. Add an MCP server in your client. Paste the address and choose OAuth with dynamic client
+   registration. In ChatGPT, for example, add a custom server and leave the client ID and secret blank.
 3. Sign in to Sillage if asked. Check the recipient domain and your account. Choose at least
    one project. This connection acts as the account shown on this screen.
 4. Under {{ui:mcpConsent.preset}}, choose what this connection can do.
@@ -137,11 +138,40 @@ It decides whether to follow that guidance. A session it launches runs as you an
 according to the selected CLI's permissions. The connection itself has no direct shell or file tools.
 
 Under {{ui:settings.title > settings.section.api}}, open the menu for **OAuth · domain**.
-Choose {{ui:apiTokens.edit.action}} to change permissions, CLI limits or defaults for subsequent calls,
-or {{ui:apiTokens.action.revoke}} to stop access. Existing connections keep their original permissions
+Choose {{ui:apiTokens.edit.action}} to change permissions, limits or defaults without reconnecting.
+Changes apply from the next call.
+
+Choose {{ui:apiTokens.action.revoke}} to stop access. Existing connections keep their original permissions
 until you change them. Access lasts up to 90 days with automatic renewal, or one hour without it.
 To change the projects, revoke and reconnect. Revocation leaves running sessions and scheduled tasks
 in place. OAuth credentials work only with the MCP server.
+
+## How Sillage chooses a model
+
+For an OAuth connection or an API key, open {{ui:apiTokens.edit.action}} and scroll to
+{{ui:apiTokens.model.label}}. The client can request an allowed CLI and model explicitly.
+When the client omits the CLI, Sillage uses the {{ui:apiTokens.agent.label}}. When it omits the model,
+the following rules apply.
+
+| Choice for the default CLI | Model used for a new session |
+| --- | --- |
+| A specific model | That model, across all projects. |
+| {{ui:apiTokens.model.project}} | The target project's model for this CLI. Without a preset for this CLI, Sillage uses the connection owner's account settings, then the CLI's own default. |
+| {{ui:apiTokens.model.default}} | The CLI chooses directly, skipping project and account presets. New OAuth connections start here. |
+
+If a project preset explicitly leaves the model to the CLI, Sillage honours that choice.
+{{ui:apiTokens.model.project}} follows model changes on future launches. Effort, permissions
+and budget stay with the connection. For a different allowed CLI, Sillage uses its project
+preset or, if absent, its account settings.
+
+For example, set Codex as the default CLI and choose {{ui:apiTokens.model.project}}.
+When the client sends only a prompt for your store, Codex uses the store's model.
+If that model is forbidden, the launch fails. To enforce a single model, allow only one
+CLI and select only that model under {{ui:apiTokens.policy.models}}.
+
+You can check the setting without starting a session. Ask your MCP client to call
+`inspect_access` to see whether inheritance is enabled, then `list_task_projects` to read
+the starting model for each accessible project. An empty model lets the CLI choose.
 
 ## Connect an external CLI to Sillage's MCP server
 

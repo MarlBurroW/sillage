@@ -18,7 +18,7 @@ import * as Sheet from '../components/ui/Sheet'
 import { Tooltip } from '../components/ui/Tooltip'
 import {
   API_PERMISSION_MODES, DOCS, GROK_API_PERMISSION_MODES, GROK_PERMISSION_MODE_KEYS, PERMISSION_MODE_KEYS, SCOPES, SCOPE_HINT_KEYS, SCOPE_LABEL_KEYS,
-  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useChatGptMcp, useKeyForm, useKeyWindow, useKeyWindows,
+  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useKeyForm, useKeyWindow, useKeyWindows, useMcpOAuthEndpoint,
 } from '../components/settings/api-key-form'
 import { DeskApiKeys } from '../components/settings/DeskApiKeys'
 import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } from '../components/settings/SettingsKit'
@@ -33,6 +33,7 @@ import { effortLabel } from '../lib/agents'
 import {
   TOKEN_AGENTS,
   impliedPolicyText,
+  keyDefaultField,
   useApiTokens,
   useCreateApiToken,
   useDeleteApiToken,
@@ -54,7 +55,7 @@ function PhoneApiKeys() {
   const t = useTranslate()
   const { data: tokens } = useApiTokens()
   const { adding, setAdding, created, setCreated } = useKeyWindows()
-  const chat = useChatGptMcp()
+  const oauth = useMcpOAuthEndpoint()
   const [guide, setGuide] = useState(false)
 
   const active = tokens?.filter((token) => token.revokedAt === null) ?? []
@@ -92,9 +93,9 @@ function PhoneApiKeys() {
           endpoint={mcpEndpoint()} docs={DOCS.mcp}>
           <Button size="sm" variant="secondary" onClick={() => setGuide(true)}>{t('apiTokens.mcpGuide.toggle')}</Button>
         </SurfaceRow>
-        {chat && (chat.endpoint
-          ? <SurfaceRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} endpoint={chat.endpoint} hint={t('mcpConsent.help')} />
-          : <SettingsRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} detail={t('mcpConsent.setup')} hint={t('mcpConsent.configure')} />)}
+        {oauth && (oauth.endpoint
+          ? <SurfaceRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.oauth')} endpoint={oauth.endpoint} hint={t('mcpConsent.help')} />
+          : <SettingsRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.oauth')} detail={t('mcpConsent.setup')} hint={t('mcpConsent.configure')} />)}
       </SettingsGroup>
 
       {adding ? <CreateTokenDialog onCreated={(token) => { setCreated(token); setAdding(false) }} onClose={() => setAdding(false)} /> : null}
@@ -312,8 +313,8 @@ function CreateTokenDialog({
   const createToken = useCreateApiToken()
 
   const {
-    policy, changePolicy, label, setLabel, agent, pickAgent, model, pickModel, effort, setEffort, scopes, toggleScope, projectIds, setProjectIds, projectMode, setProjectMode, lifetime, setLifetime,
-    webhookUrl, setWebhookUrl, permissionMode, pickPermission, grokPermissionMode, pickGrokPermission, google, setGoogle, pickGooglePermission, rule, rules, models, efforts, validPolicy, submit,
+    policy, changePolicy, label, setLabel, agent, pickAgent, modelField, effort, setEffort, scopes, toggleScope, projectIds, setProjectIds, projectMode, setProjectMode, lifetime, setLifetime,
+    webhookUrl, setWebhookUrl, permissionMode, pickPermission, grokPermissionMode, pickGrokPermission, google, setGoogle, pickGooglePermission, rule, rules, efforts, validPolicy, submit,
   } = useKeyForm((input) => createToken.mutate(input, { onSuccess: onCreated }))
 
   return (
@@ -389,7 +390,7 @@ function CreateTokenDialog({
             <fieldset className="min-w-0 space-y-4 border-t border-line pt-4">
               <legend className="flex items-center gap-0.5 pt-4 text-sm font-semibold">
                 {t('apiTokens.defaults.title')}
-                <InfoHint label={t('apiTokens.defaults.title')} size={13}>{t('apiTokens.defaults.hint')}</InfoHint>
+                <InfoHint label={t('apiTokens.defaults.title')} size={13}>{t('apiTokens.defaults.hint')} {t('apiTokens.model.hint')}</InfoHint>
               </legend>
               {/* Two columns at most: the window is narrower than the page the form used to fill. */}
               <div className="grid gap-4 sm:grid-cols-2">
@@ -403,28 +404,15 @@ function CreateTokenDialog({
                     icon: <AgentIcon agent={kind} size={13} />,
                   }))}
                 />
-                <Select
-                  label={t('apiTokens.model.label')}
-                  value={model}
-                  onChange={pickModel}
-                  placeholder={t('apiTokens.model.default')}
-                  options={[
-                    ...(!rule?.models ? [{ value: '', label: t('apiTokens.model.default') }] : []),
-                    ...models.map((entry) => ({ value: entry.value, label: entry.displayName })),
-                    ...(rule?.models?.filter((value) => !models.some((entry) => entry.value === value)).map((value) => ({ value, label: value })) ?? []),
-                  ]}
-                />
+                <Select label={t('apiTokens.model.label')} {...modelField} />
                 <Select
                   label={t('apiTokens.effort.label')}
-                  value={effort}
-                  onChange={setEffort}
-                  placeholder={t('apiTokens.effort.default')}
                   disabled={efforts.length === 0 && !rule?.efforts?.length}
-                  options={[
+                  {...keyDefaultField(effort, setEffort, [
                     ...(!rule?.efforts ? [{ value: '', label: t('apiTokens.effort.default') }] : []),
                     ...efforts.map((entry) => ({ value: entry.value, label: effortLabel(t, entry) })),
                     ...(rule?.efforts?.filter((value) => !efforts.some((entry) => entry.value === value)).map((value) => ({ value, label: value })) ?? []),
-                  ]}
+                  ])}
                 />
               </div>
 

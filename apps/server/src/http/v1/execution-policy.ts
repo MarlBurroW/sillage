@@ -11,11 +11,13 @@ export function assertAgentAllowed(policy: ApiExecutionPolicy | null, agent: Age
 }
 
 /** Check effective values, including inherited defaults and aliases resolved by the CLI. */
-export function assertExecutionAllowed(policy: ApiExecutionPolicy | null, config: AgentConfig, checkBudget = true): void {
+export function assertExecutionAllowed(policy: ApiExecutionPolicy | null, config: AgentConfig, phase: 'save' | 'launch' = 'launch'): void {
   assertAgentAllowed(policy, config.agent)
   const rule = policy?.agents.find((entry) => entry.agent === config.agent)
   if (!rule) return
-  if (rule.models && !rule.models.includes(config.model)) {
+  // There is no target project when saving the key. Every launch checks the actual model.
+  const pendingModel = phase === 'save' && policy?.inheritProjectModel
+  if (!pendingModel && rule.models && !rule.models.includes(config.model)) {
     throw forbidden('token_model_denied', 'Model {model} is not allowed by this token. Allowed: {allowed}.', {
       model: config.model || '(CLI default)', allowed: rule.models.join(', '),
     })
@@ -26,7 +28,7 @@ export function assertExecutionAllowed(policy: ApiExecutionPolicy | null, config
       effort: effort || '(CLI default)', allowed: rule.efforts.join(', '),
     })
   }
-  if (checkBudget && hasBudgetCap(config) && rule.maxBudgetUsd !== null &&
+  if (phase === 'launch' && hasBudgetCap(config) && rule.maxBudgetUsd !== null &&
     (config.maxBudgetUsd === null || config.maxBudgetUsd > rule.maxBudgetUsd)) {
     throw forbidden('token_budget_denied', 'This token allows a budget of at most {budget} USD per session.', { budget: rule.maxBudgetUsd })
   }

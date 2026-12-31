@@ -70,7 +70,7 @@
       <nav class="guide-nav" aria-label="Pages du guide">
         <div class="guide-search-slot"></div>
         <details class="guide-nav-fold" name="guide-menu"><summary>Guide</summary><div class="guide-nav-groups"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="added-agents.html">Autres agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group" open><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="review-pull-requests.html">Relire les pull requests</a></li><li><a href="pull-requests.html">Pull requests</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html" aria-current="page">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="features.html">Fonctionnalités</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div></details>
-        <details class="guide-section-fold" name="guide-menu"><summary>Sur cette page</summary><ol><li><a href="#creer-un-jeton">Créer un jeton</a></li><li><a href="#appeler-l-api-des-taches">Appeler l’API des tâches</a></li><li><a href="#connecter-chatgpt-avec-oauth">Connecter ChatGPT avec OAuth</a></li><li><a href="#connecter-un-cli-externe-au-serveur-mcp-de-sillage">Connecter un CLI externe au serveur MCP de Sillage</a></li></ol></details>
+        <details class="guide-section-fold" name="guide-menu"><summary>Sur cette page</summary><ol><li><a href="#creer-un-jeton">Créer un jeton</a></li><li><a href="#appeler-l-api-des-taches">Appeler l’API des tâches</a></li><li><a href="#connecter-un-client-mcp-avec-oauth">Connecter un client MCP avec OAuth</a></li><li><a href="#comment-sillage-choisit-le-modele">Comment Sillage choisit le modèle</a></li><li><a href="#connecter-un-cli-externe-au-serveur-mcp-de-sillage">Connecter un CLI externe au serveur MCP de Sillage</a></li></ol></details>
         <div class="guide-nav-groups guide-nav-side"><details class="guide-nav-group"><summary>Premiers pas</summary><ul><li><a href="getting-started.html">Premiers pas avec Sillage</a></li><li><a href="interface-tour.html">L’interface</a></li><li><a href="desktop-or-server.html">Desktop ou Server</a></li><li><a href="install-desktop.html">Installer Desktop</a></li><li><a href="install-server.html">Installer Server</a></li><li><a href="remote-access.html">Accès distant</a></li></ul></details><details class="guide-nav-group"><summary>Agents et comptes</summary><ul><li><a href="connect-agents.html">Les CLI des agents</a></li><li><a href="added-agents.html">Autres agents</a></li><li><a href="agent-accounts.html">Comptes par agent</a></li><li><a href="usage-limits.html">Limites d’usage</a></li></ul></details><details class="guide-nav-group"><summary>Conversations</summary><ul><li><a href="conversations.html">Conversations</a></li><li><a href="composer-and-status-line.html">Composeur et barre d’état</a></li><li><a href="voice.html">Mode vocal</a></li><li><a href="tool-activity.html">Activité des outils</a></li><li><a href="switch-agents.html">Passage de relais et forks</a></li><li><a href="find-your-work.html">Recherche et palette</a></li><li><a href="personal-discussions.html">Discussions personnelles</a></li></ul></details><details class="guide-nav-group"><summary>Projets et code</summary><ul><li><a href="projects.html">Projets</a></li><li><a href="files-editor-git.html">Fichiers, éditeur et Git</a></li><li><a href="worktrees.html">Worktrees</a></li><li><a href="terminals-and-actions.html">Terminaux et actions</a></li><li><a href="previews.html">Aperçus</a></li><li><a href="services-and-resources.html">Services et ressources</a></li></ul></details><details class="guide-nav-group"><summary>Planification et coordination</summary><ul><li><a href="board.html">Board</a></li><li><a href="topics.html">Topics</a></li><li><a href="coordinate-sessions.html">Sessions qui coopèrent</a></li></ul></details><details class="guide-nav-group"><summary>Contexte et outils des agents</summary><ul><li><a href="instructions-and-memory.html">Consignes et mémoire</a></li><li><a href="skills.html">Skills</a></li><li><a href="mcp-servers.html">Serveurs MCP</a></li><li><a href="secrets-and-git.html">Secrets et accès Git</a></li><li><a href="agent-tools.html">Outils des agents</a></li><li><a href="browsers.html">Navigateurs</a></li></ul></details><details class="guide-nav-group" open><summary>Automatisation</summary><ul><li><a href="scheduled-tasks.html">Tâches planifiées</a></li><li><a href="webhooks-and-issues.html">Webhooks et issues</a></li><li><a href="review-pull-requests.html">Relire les pull requests</a></li><li><a href="pull-requests.html">Pull requests</a></li><li><a href="activity-and-notifications.html">Activité et notifications</a></li><li><a href="api-and-external-mcp.html" aria-current="page">API et MCP externe</a></li></ul></details><details class="guide-nav-group"><summary>Suivi et partage</summary><ul><li><a href="session-wall.html">Mur de sessions</a></li><li><a href="consumption.html">Consommation</a></li><li><a href="benchmarks.html">Benchmarks</a></li><li><a href="export-and-share.html">Exporter et partager</a></li></ul></details><details class="guide-nav-group"><summary>Administration</summary><ul><li><a href="users-and-permissions.html">Comptes et droits</a></li><li><a href="appearance-and-preferences.html">Apparence et préférences</a></li><li><a href="features.html">Fonctionnalités</a></li><li><a href="storage-and-backup.html">Stockage et sauvegardes</a></li><li><a href="updates-and-release-notes.html">Mises à jour et notes de version</a></li></ul></details></div>
       </nav>
       <article class="guide-article">
@@ -256,18 +256,19 @@ appel quand le travail se termine ou demande une réponse.</p>
 <code>POST /api/v1/tools/:name</code> en appelle un avec ses arguments en corps JSON. Vérifie <code>isError</code> dans le
 résultat, même sur un HTTP 200.</p>
 <p>Une requête qui demande un CLI, un modèle ou un effort que le jeton n’autorise pas est refusée
-(<code>token_agent_denied</code>, <code>token_model_denied</code>, <code>token_effort_denied</code>, <code>token_budget_denied</code>). Les
-valeurs autorisées s’appliquent après la résolution des valeurs par défaut : la requête d’abord,
-puis le jeton, le projet et le compte. Une session ne peut pas tourner sans surveillance sans la
-portée <span class="ui-path"><span class="ui">Exécuter sans validation</span></span>.</p>
-<h2 id="connecter-chatgpt-avec-oauth" data-alternate="connect-chatgpt-with-oauth">Connecter ChatGPT avec OAuth<a class="anchor" href="#connecter-chatgpt-avec-oauth" aria-label="Lien vers cette section">#</a></h2>
+(<code>token_agent_denied</code>, <code>token_model_denied</code>, <code>token_effort_denied</code>, <code>token_budget_denied</code>).
+Ces limites s’appliquent aussi aux valeurs héritées. Une session ne peut pas tourner sans
+surveillance sans la portée <span class="ui-path"><span class="ui">Exécuter sans validation</span></span>.</p>
+<h2 id="connecter-un-client-mcp-avec-oauth" data-alternate="connect-an-mcp-client-with-oauth">Connecter un client MCP avec OAuth<a class="anchor" href="#connecter-un-client-mcp-avec-oauth" aria-label="Lien vers cette section">#</a></h2>
 <p>Sur <strong>Server</strong>, un administrateur doit <a href="remote-access.html">régler l’adresse publique HTTPS</a>.
-ChatGPT doit pouvoir la joindre. Sur Desktop, tu gardes les clés d’API locales et le mode stdio.</p>
+Ton client MCP doit pouvoir la joindre et prendre en charge l’inscription dynamique (DCR)
+et PKCE avec S256. Sur Desktop, utilise une clé d’API locale ou le mode stdio.</p>
 <ol>
 <li>Ouvre <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API et MCP</span></span>. Sur ordinateur, choisis <span class="ui-path"><span class="ui">Brancher un client</span></span>.
-Copie l’adresse de la ligne <span class="ui-path"><span class="ui">ChatGPT · OAuth</span></span>.</li>
-<li>Ajoute un serveur MCP personnalisé dans ChatGPT. Colle l’adresse, choisis OAuth et
-l’inscription dynamique. Laisse les champs identifiant et secret du client vides.</li>
+Copie l’adresse de la ligne <span class="ui-path"><span class="ui">MCP · OAuth</span></span>.</li>
+<li>Ajoute un serveur MCP dans ton client. Colle l’adresse et choisis OAuth avec inscription
+dynamique. Dans ChatGPT, par exemple, ajoute un serveur personnalisé et laisse les champs
+identifiant et secret du client vides.</li>
 <li>Connecte-toi à Sillage si nécessaire. Vérifie le domaine destinataire et ton compte. Choisis au
 moins un projet. Cette connexion agit au nom du compte affiché.</li>
 <li>Dans <span class="ui-path"><span class="ui">Préréglage des permissions</span></span>, choisis ce que cette connexion peut faire.</li>
@@ -311,12 +312,51 @@ existantes avant de proposer des changements. Le client décide de suivre ou non
 La session lancée agit en ton nom et peut modifier des fichiers selon les permissions du CLI choisi.
 La connexion elle-même ne donne aucun outil d’accès direct au terminal ou aux fichiers.</p>
 <p>Dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API et MCP</span></span>, ouvre le menu de la ligne <strong>OAuth · domaine</strong>.
-Choisis <span class="ui-path"><span class="ui">Modifier les permissions</span></span> pour changer les permissions, les limites des CLI ou les valeurs
-par défaut dès l’appel suivant, ou <span class="ui-path"><span class="ui">Révoquer</span></span> pour couper l’accès. Les connexions
+Choisis <span class="ui-path"><span class="ui">Modifier les permissions</span></span> pour changer les permissions, les limites ou les valeurs par
+défaut sans te reconnecter. Les changements s’appliquent dès l’appel suivant.</p>
+<p>Choisis <span class="ui-path"><span class="ui">Révoquer</span></span> pour couper l’accès. Les connexions
 existantes gardent leurs permissions tant que tu ne les modifies pas. L’accès dure jusqu’à 90 jours avec
 renouvellement automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès
 et reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
 L’accès OAuth fonctionne uniquement en MCP.</p>
+<h2 id="comment-sillage-choisit-le-modele" data-alternate="how-sillage-chooses-a-model">Comment Sillage choisit le modèle<a class="anchor" href="#comment-sillage-choisit-le-modele" aria-label="Lien vers cette section">#</a></h2>
+<p>Sur une connexion OAuth ou une clé d’API, ouvre <span class="ui-path"><span class="ui">Modifier les permissions</span></span> et descends jusqu’à
+<span class="ui-path"><span class="ui">Modèle par défaut</span></span>. Le client peut demander explicitement un CLI et un modèle autorisés.
+S’il ne précise pas le CLI, Sillage prend le <span class="ui-path"><span class="ui">CLI par défaut</span></span>.
+S’il ne précise pas le modèle, voici comment Sillage le choisit.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Choix pour le CLI par défaut</th>
+<th>Modèle utilisé pour une nouvelle session</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Un modèle précis</th>
+<td>Ce modèle pour tous les projets.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Hériter du projet</span></span></th>
+<td>Le modèle du projet ciblé pour ce CLI. Sans préréglage pour ce CLI, Sillage consulte le compte qui a autorisé la connexion, puis laisse le CLI choisir.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Défini par le CLI</span></span></th>
+<td>Le CLI choisit directement, sans consulter les réglages du projet ni du compte. C’est le choix initial des connexions OAuth.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Si le projet laisse explicitement le CLI choisir le modèle, Sillage respecte ce choix.
+Avec <span class="ui-path"><span class="ui">Hériter du projet</span></span>, les changements de modèle s’appliquent aux prochains
+lancements. L’effort, les permissions et le budget restent ceux de la connexion.
+Pour un autre CLI autorisé, Sillage reprend ses réglages dans le projet ou, à défaut, ceux du compte.</p>
+<p>Par exemple, choisis Codex comme CLI par défaut et sélectionne <span class="ui-path"><span class="ui">Hériter du projet</span></span>.
+Si le client envoie seulement une consigne pour ta boutique, Codex utilise le modèle de la boutique.
+Si ce modèle est interdit, le lancement échoue. Pour imposer un seul modèle, autorise un seul CLI
+et coche uniquement ce modèle dans <span class="ui-path"><span class="ui">Modèles autorisés</span></span>.</p>
+<p>Tu peux vérifier ce réglage sans lancer de session. Demande à ton client MCP d’appeler
+<code>inspect_access</code> pour voir si l’héritage est activé, puis <code>list_task_projects</code> pour lire
+le modèle de départ de chaque projet accessible. Un modèle vide laisse le CLI choisir.</p>
 <h2 id="connecter-un-cli-externe-au-serveur-mcp-de-sillage" data-alternate="connect-an-external-cli-to-sillage-s-mcp-server">Connecter un CLI externe au serveur MCP de Sillage<a class="anchor" href="#connecter-un-cli-externe-au-serveur-mcp-de-sillage" aria-label="Lien vers cette section">#</a></h2>
 <p>C’est l’inverse de <a href="mcp-servers.html">brancher des serveurs MCP</a> : un agent ailleurs utilise Sillage
 comme serveur. Les outils sont filtrés par les portées du jeton et limités à ses projets.</p>
@@ -325,12 +365,12 @@ comme serveur. Les outils sont filtrés par les portées du jeton et limités à
 réglages pour une clé d’API : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 <code>https://&lt;ton-adresse&gt;/api/v1/mcp</code>, et l’authentification, un en-tête
 <code>Authorization: Bearer &lt;jeton&gt;</code>. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :</p>
-<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-385" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-385"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
+<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-441" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-441"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;jeton&gt;&quot;
 </code></pre>
 </div>
 <p>Pour Codex, dans <code>~/.codex/config.toml</code> :</p>
-<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-389" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-389"><code class="language-toml">[mcp_servers.sillage]
+<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-445" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-445"><code class="language-toml">[mcp_servers.sillage]
 url = &quot;https://&lt;ton-adresse&gt;/api/v1/mcp&quot;
 bearer_token_env_var = &quot;SILLAGE_TOKEN&quot;
 </code></pre>
@@ -354,7 +394,7 @@ répondre aux sessions de son compte.</p>
           <p class="guide-tools"><a href="api-and-external-mcp.md" type="text/markdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 15V9l2.5 3L12 9v6M15.5 9v6m0 0 2-2m-2 2-2-2"/></svg>Markdown pour les agents</a><a href="https://github.com/MarlBurroW/sillage/blob/main/docs/guide/fr/api-and-external-mcp.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Modifier cette page</a></p>
         </footer>
       </article>
-      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#creer-un-jeton">Créer un jeton</a></li><li><a href="#appeler-l-api-des-taches">Appeler l’API des tâches</a></li><li><a href="#connecter-chatgpt-avec-oauth">Connecter ChatGPT avec OAuth</a></li><li><a href="#connecter-un-cli-externe-au-serveur-mcp-de-sillage">Connecter un CLI externe au serveur MCP de Sillage</a></li></ol></div></aside>
+      <aside class="guide-toc" aria-labelledby="toc-title"><div class="guide-toc-inner" data-guide-toc><p id="toc-title">Sur cette page</p><ol><li><a href="#creer-un-jeton">Créer un jeton</a></li><li><a href="#appeler-l-api-des-taches">Appeler l’API des tâches</a></li><li><a href="#connecter-un-client-mcp-avec-oauth">Connecter un client MCP avec OAuth</a></li><li><a href="#comment-sillage-choisit-le-modele">Comment Sillage choisit le modèle</a></li><li><a href="#connecter-un-cli-externe-au-serveur-mcp-de-sillage">Connecter un CLI externe au serveur MCP de Sillage</a></li></ol></div></aside>
     </div>
   </main>
   <button type="button" class="guide-search-open" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg> <span>Rechercher dans le guide</span> <kbd></kbd></button>

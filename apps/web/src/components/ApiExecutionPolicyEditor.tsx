@@ -4,7 +4,7 @@ import { AgentIcon } from './AgentIcon'
 import { Field, InfoHint, Select, cx } from './ui'
 import { agentLabel, useAgentList } from '../lib/agent-identities'
 import { effortLabel, useAgentCapabilities, useAgentModels, useConversationAgent } from '../lib/agents'
-import { TOKEN_AGENTS } from '../lib/api-tokens'
+import { TOKEN_AGENTS, keyModelEfforts } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 import { unrestrictedAgent } from './settings/api-key-form'
 
@@ -47,8 +47,7 @@ function RuleFields({ rule, onChange }: { rule: ApiAgentPermission; onChange: (v
   // A dollar cap only for a CLI that enforces one: the server refuses it for the others.
   const { budgetCap } = useAgentCapabilities(rule.agent)
   const models = catalog?.models ?? []
-  const efforts = [...new Map(models.filter((model) => !rule.models || rule.models.includes(model.value))
-    .flatMap((model) => model.efforts).map((effort) => [effort.value, effort])).values()]
+  const efforts = keyModelEfforts(models, rule.models)
   return <div className="mt-4 grid gap-4 xl:grid-cols-2">
     <AllowedValues label={t('apiTokens.policy.models')} allLabel={t('apiTokens.policy.allModels')} value={rule.models}
       options={models.map((model) => ({ value: model.value, label: model.displayName }))} onChange={(models) => onChange({ ...rule, models })} />

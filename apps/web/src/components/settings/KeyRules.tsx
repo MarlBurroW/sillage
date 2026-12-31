@@ -3,7 +3,7 @@ import { ChevronDown, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { agentLabel, useAgentList } from '../../lib/agent-identities'
 import { effortLabel, useAgentModels, useConversationAgent } from '../../lib/agents'
-import { TOKEN_AGENTS } from '../../lib/api-tokens'
+import { TOKEN_AGENTS, keyModelEfforts } from '../../lib/api-tokens'
 import { useTranslate } from '../../lib/i18n'
 import { useRovingFocus } from '../../lib/roving-focus'
 import { hasWords, typedWords } from '../../lib/typed-words'
@@ -48,7 +48,7 @@ function Limits({ rule, onChange }: { rule: ApiAgentPermission; onChange: (rule:
   const { refusal, usable } = useConversationAgent(rule.agent)
   const { data: catalog, isPending, error } = useAgentModels(rule.agent, usable)
   const models = catalog?.models ?? []
-  const efforts = [...new Map(models.filter((model) => !rule.models || rule.models.includes(model.value)).flatMap((model) => model.efforts).map((effort) => [effort.value, effort])).values()]
+  const efforts = keyModelEfforts(models, rule.models)
   const note = refusal ?? (isPending ? t('apiTokens.policy.loading') : error ? t('apiTokens.policy.unavailable') : null)
   return <>
     <Allowed name={`${t('apiTokens.policy.models')}, ${agentLabel(rule.agent)}`} all={t('apiTokens.policy.allModels')} many={(count) => t('apiKeys.models', { count })} note={note}

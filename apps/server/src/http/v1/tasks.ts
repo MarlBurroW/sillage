@@ -112,8 +112,8 @@ export function registerTaskRoutes(
   /**
    * Starts a task.
    *
-   * A prompt suffices: CLI, model and effort come from the token, project or
-   * CLI defaults, in that order.
+   * A prompt suffices. resolveTaskConfig applies the same model selection
+   * and limits as the MCP session tools.
    */
   app.post('/api/v1/projects/:id/tasks', async (request, reply) => {
     const { token, user } = requireScope(request, 'tasks:write')

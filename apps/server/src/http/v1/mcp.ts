@@ -228,7 +228,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
         : `${tool.description} For this access key, omitted choices use its defaults; CLI, model and effort must satisfy inspect_access.`,
         inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties,
           agent: { type: 'string', description: 'Authorized CLI. Omit for this key’s default; see inspect_access.' },
-          model: { type: 'string', description: 'Authorized model ID or display name; see list_models. Omit for this key’s default.' },
+          model: { type: 'string', description: 'Authorized model ID or display name from list_models. Omit to use the configured default, which may depend on the target project.' },
           effort: { type: 'string', description: 'Authorized reasoning effort. Omit for defaults. max selects the model’s highest supported level, subject to key permissions.' },
         } } }
     })

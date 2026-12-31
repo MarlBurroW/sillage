@@ -5,11 +5,11 @@ import {
 } from '@sillage/protocol'
 import { useCatalogAccount } from '../../lib/agent-accounts'
 import { effortsFor, useAgentModels, useConversationAgent } from '../../lib/agents'
-import { useUpdateApiTokenPermissions, type CreateApiTokenInput } from '../../lib/api-tokens'
+import { keyModelEfforts, keyModelField, useUpdateApiTokenPermissions, type CreateApiTokenInput } from '../../lib/api-tokens'
 import { useAppSettings } from '../../lib/app-settings'
 import { useCapability } from '../../lib/instance'
 import { useCarriedState } from '../../lib/carried-state'
-import type { MessageKey } from '../../lib/i18n'
+import { useTranslate, type MessageKey } from '../../lib/i18n'
 
 export { unrestrictedAgent }
 
@@ -111,6 +111,7 @@ export const useKeyWindow = (token: ApiTokenDto) => useCarriedState<'edit' | 're
 
 /** A new key as it is being filled, whatever form it is drawn in. `send` receives the whole of it. */
 export function useKeyForm(send: (input: CreateApiTokenInput) => void) {
+  const t = useTranslate()
   const [policy, setPolicy] = useCarriedState<ApiExecutionPolicy>('key.policy', { agents: [unrestrictedAgent('claude')] })
   const [label, setLabel] = useCarriedState('key.label', '')
   const [agent, setAgent] = useCarriedState<AgentKind>('key.agent', 'claude')
@@ -130,14 +131,15 @@ export function useKeyForm(send: (input: CreateApiTokenInput) => void) {
   const rules = policy.agents.map((entry) => entry.agent)
   const rule = policy.agents.find((entry) => entry.agent === agent)
   const models = (catalog?.models ?? []).filter((entry) => !rule?.models || rule.models.includes(entry.value))
-  const efforts = effortsFor(models, model).filter((entry) => !rule?.efforts || rule.efforts.includes(entry.value))
+  const efforts = (policy.inheritProjectModel ? keyModelEfforts(models) : effortsFor(models, model))
+    .filter((entry) => !rule?.efforts || rule.efforts.includes(entry.value))
   const validPolicy = policy.agents.length > 0 && policy.agents.every((entry) => entry.models?.length !== 0 && entry.efforts?.length !== 0)
   const changePolicy = (next: ApiExecutionPolicy) => {
-    setPolicy(next)
+    setPolicy({ ...policy, agents: next.agents })
     const nextAgent = next.agents.find((entry) => entry.agent === agent) ?? next.agents[0]
     if (!nextAgent) return
     if (nextAgent.agent !== agent) chooseAgent(nextAgent.agent)
-    if (nextAgent.models && !nextAgent.models.includes(model)) setModel(nextAgent.models[0] ?? '')
+    if (!policy.inheritProjectModel && nextAgent.models && !nextAgent.models.includes(model)) setModel(nextAgent.models[0] ?? '')
     if (nextAgent.efforts && !nextAgent.efforts.includes(effort)) setEffort(nextAgent.efforts[0] ?? '')
   }
 
@@ -168,13 +170,14 @@ export function useKeyForm(send: (input: CreateApiTokenInput) => void) {
   const pickAgent = (value: AgentKind) => {
     chooseAgent(value)
     const next = policy.agents.find((entry) => entry.agent === value)
-    setModel(next?.models?.[0] ?? '')
+    setModel(policy.inheritProjectModel ? '' : next?.models?.[0] ?? '')
     setEffort(next?.efforts?.[0] ?? '')
   }
-  const pickModel = (value: string) => {
+  const modelField = keyModelField(t, policy, config, models, (value, next) => {
+    setPolicy(next)
     setModel(value)
-    setEffort(rule?.efforts?.[0] ?? '')
-  }
+    if (!next.inheritProjectModel) setEffort(rule?.efforts?.[0] ?? '')
+  })
   const pickPermission = (mode: ApiPermissionMode) => {
     setPermissionMode(mode)
     grantAutonomyIfNeeded({ ...DEFAULT_CLAUDE_CONFIG, permissionMode: mode })
@@ -206,14 +209,15 @@ export function useKeyForm(send: (input: CreateApiTokenInput) => void) {
   }
 
   return {
-    policy, changePolicy, label, setLabel, agent, pickAgent, model, pickModel, effort, setEffort, scopes, toggleScope: (scope: ApiScope) => setScopes(toggle(scopes, scope)),
+    policy, changePolicy, label, setLabel, agent, pickAgent, modelField, effort, setEffort, scopes, toggleScope: (scope: ApiScope) => setScopes(toggle(scopes, scope)),
     projectIds, setProjectIds, projectMode, setProjectMode, lifetime, setLifetime, webhookUrl, setWebhookUrl, permissionMode, pickPermission, grokPermissionMode, pickGrokPermission,
-    google, setGoogle, pickGooglePermission, rule, rules, models, efforts, config, validPolicy, submit,
+    google, setGoogle, pickGooglePermission, rule, rules, efforts, config, validPolicy, submit,
   }
 }
 
 /** What an existing key may do, being changed: its secret and the safeguards of its CLIs stay as they are. */
 export function useKeyLimits(token: ApiTokenDto, onDone: () => void) {
+  const t = useTranslate()
   const update = useUpdateApiTokenPermissions()
   const [permissions, setPermissions] = useCarriedState(`key.permissions:${token.id}`, token.mcpPermissions)
   const delegate = permissions?.includes('mcp:delegate') ?? true
@@ -224,21 +228,25 @@ export function useKeyLimits(token: ApiTokenDto, onDone: () => void) {
   const { data: catalog } = useAgentModels(config.agent, delegate && usable, useCatalogAccount(config.agent, configAccount(config)))
   const rule = policy.agents.find((entry) => entry.agent === config.agent)
   const models = catalog?.models ?? []
-  const modelValues = rule?.models ?? models.map((entry) => entry.value)
-  const efforts = effortsFor(models, config.model)
+  const modelField = keyModelField(t, policy, config, models, (model, next) => {
+    setPolicy(next)
+    setConfig({ ...config, model })
+  })
+  const efforts = policy.inheritProjectModel ? keyModelEfforts(models, rule?.models) : effortsFor(models, config.model)
   const effortValues = rule?.efforts ?? efforts.map((entry) => entry.value)
   const effort = effortOf(config)
   const fit = (base: AgentConfig, next: ApiExecutionPolicy) => {
     const allowed = next.agents.find((entry) => entry.agent === base.agent) ?? next.agents[0]
     if (!allowed) return base
     let result = base.agent === allowed.agent ? { ...base } : { ...defaultConfigFor(allowed.agent) }
-    if (allowed.models && !allowed.models.includes(result.model)) result.model = allowed.models[0] ?? ''
+    if (policy.inheritProjectModel) result.model = ''
+    else if (allowed.models && !allowed.models.includes(result.model)) result.model = allowed.models[0] ?? ''
     if (allowed.efforts && !allowed.efforts.includes(effortOf(result))) result = withEffort(result, allowed.efforts[0] ?? '')
     return result
   }
   return {
-    update, permissions, setPermissions, delegate, policy, config, setConfig, rule, models, modelValues, efforts, effortValues, effort,
-    changePolicy: (next: ApiExecutionPolicy) => { setPolicy(next); setConfig(fit(config, next)) },
+    update, permissions, setPermissions, delegate, policy, config, setConfig, rule, modelField, efforts, effortValues, effort,
+    changePolicy: (next: ApiExecutionPolicy) => { setPolicy({ ...policy, agents: next.agents }); setConfig(fit(config, next)) },
     pickAgent: (agent: AgentKind) => setConfig(fit(agent === token.agent ? agentConfigSchema.parse(token.config) : defaultConfigFor(agent), policy)),
     valid: permissions?.length !== 0 && (!delegate || (policy.agents.length > 0 && policy.agents.every((entry) => entry.models?.length !== 0 && entry.efforts?.length !== 0))),
     submit: () => update.mutate(permissions && !delegate
@@ -247,8 +255,8 @@ export function useKeyLimits(token: ApiTokenDto, onDone: () => void) {
   }
 }
 
-/** ChatGPT needs the instance's configured address even when Settings is open over a local link. */
-export function useChatGptMcp() {
+/** OAuth clients must use the configured public origin even when Settings is open over a local link. */
+export function useMcpOAuthEndpoint() {
   const server = useCapability('passwordAuth')
   const { data } = useAppSettings()
   if (!server || !data) return null

@@ -3,7 +3,7 @@ import { BookOpen, Ellipsis, KeyRound, List, Plug, Plus, ShieldAlert, ShieldChec
 import { useId, useState, type ReactNode } from 'react'
 import { agentLabel } from '../../lib/agent-identities'
 import { effortLabel, useAgentCapabilities } from '../../lib/agents'
-import { TOKEN_AGENTS, impliedPolicyText, useApiTokens, useCreateApiToken, useDeleteApiToken, useRevokeApiToken } from '../../lib/api-tokens'
+import { TOKEN_AGENTS, impliedPolicyText, keyDefaultField, useApiTokens, useCreateApiToken, useDeleteApiToken, useRevokeApiToken } from '../../lib/api-tokens'
 import { useAwaitedCount } from '../../lib/awaited-count'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { upperFirst } from '../../lib/format'
@@ -24,7 +24,7 @@ import * as Sheet from '../ui/Sheet'
 import { Ago } from './Ago'
 import {
   API_PERMISSION_MODES, DOCS, GROK_API_PERMISSION_MODES, GROK_PERMISSION_MODE_KEYS, PERMISSION_MODE_KEYS, SCOPES, SCOPE_HINT_KEYS, SCOPE_LABEL_KEYS,
-  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useChatGptMcp, useKeyForm, useKeyLimits, useKeyWindow, useKeyWindows,
+  apiEndpoint, claudeCommandExample, codexTomlExample, launchesTasks, mcpEndpoint, mcpJsonExample, useKeyForm, useKeyLimits, useKeyWindow, useKeyWindows, useMcpOAuthEndpoint,
 } from './api-key-form'
 import { KeyRules } from './KeyRules'
 import { FormDialog, SettingsHeader } from './SettingsKit'
@@ -185,15 +185,15 @@ function ConnectHelp() {
 function Connect() {
   const t = useTranslate()
   const [client, setClient] = useState<Client>('claude')
-  const chat = useChatGptMcp()
+  const oauth = useMcpOAuthEndpoint()
   return (
     <ListCards>
       <ListCard title={t('apiKeys.mcp')} hint={<ConnectHelp />} action={<ClientChoice value={client} onChange={setClient} />}>
         <Entry icon={<Plug size={16} />} title={t('apiTokens.surface.mcp.title')} endpoint={mcpEndpoint()} docs={DOCS.mcp}
           hint={<><p>{t('apiTokens.surface.mcp.description')}</p><p className="mt-2">{t('apiTokens.surface.mcp.scopes')}</p></>} />
-        {chat && (chat.endpoint
-          ? <Entry icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} endpoint={chat.endpoint} hint={t('mcpConsent.help')} />
-          : <ListRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.chat')} detail={t('mcpConsent.setup')} hint={t('mcpConsent.configure')} />)}
+        {oauth && (oauth.endpoint
+          ? <Entry icon={<ShieldCheck size={16} />} title={t('mcpConsent.oauth')} endpoint={oauth.endpoint} hint={t('mcpConsent.help')} />
+          : <ListRow icon={<ShieldCheck size={16} />} title={t('mcpConsent.oauth')} detail={t('mcpConsent.setup')} hint={t('mcpConsent.configure')} />)}
         <li className="desk-long"><CodeBlock wrap code={EXAMPLE[client](t('apiTokens.mcpGuide.placeholder'))} label={t(WHERE[client])} /></li>
       </ListCard>
       <ListCard title={t('apiKeys.scripts')}>
@@ -303,9 +303,7 @@ function NewKey({ onCreated, onClose }: { onCreated: (created: CreatedApiTokenDt
           <div className="flex flex-col gap-4 pt-1">
             <div className="grid grid-cols-2 gap-4">
               <Defaults agent={form.agent} agents={form.rules} onAgent={form.pickAgent}
-                model={form.model} onModel={form.pickModel} effort={form.effort} onEffort={form.setEffort}
-                models={[...(rule?.models ? [] : ['']), ...form.models.map((entry) => entry.value), ...(rule?.models ?? []).filter((value) => !form.models.some((entry) => entry.value === value))]}
-                modelName={(value) => form.models.find((entry) => entry.value === value)?.displayName}
+                modelField={form.modelField} effort={form.effort} onEffort={form.setEffort}
                 efforts={[...(rule?.efforts ? [] : ['']), ...form.efforts.map((entry) => entry.value), ...(rule?.efforts ?? []).filter((value) => !form.efforts.some((entry) => entry.value === value))]}
                 effortName={(value) => { const effort = form.efforts.find((entry) => entry.value === value); return effort && effortLabel(t, effort) }} />
               {form.agent === 'claude' ? (
@@ -335,19 +333,12 @@ function NewKey({ onCreated, onClose }: { onCreated: (created: CreatedApiTokenDt
   )
 }
 
-/** The CLI's own default, which a key says with no value: a `Select` takes an empty one for nothing chosen. */
-const OWN = ' own'
-
 /** With what a session starts when the client does not say: the CLI, its model, its effort. */
-function Defaults({ agent, agents, onAgent, model, models, modelName, onModel, effort, efforts, effortName, onEffort }: {
+function Defaults({ agent, agents, onAgent, modelField, effort, efforts, effortName, onEffort }: {
   agent: AgentKind
   agents: AgentKind[]
   onAgent: (agent: AgentKind) => void
-  model: string
-  /** Those it may take; empty for the CLI's own. */
-  models: string[]
-  modelName: (value: string) => string | undefined
-  onModel: (model: string) => void
+  modelField: ReturnType<typeof useKeyForm>['modelField']
   effort: string
   efforts: string[]
   effortName: (value: string) => string | undefined
@@ -355,14 +346,14 @@ function Defaults({ agent, agents, onAgent, model, models, modelName, onModel, e
 }) {
   const t = useTranslate()
   const named = (values: string[], name: (value: string) => string | undefined, own: MessageKey) =>
-    [...new Set(values)].map((value) => ({ value: value || OWN, label: value === '' ? t(own) : name(value) ?? value }))
-  const group = { key: 'model', label: t('apiTokens.model.label'), value: model || OWN, options: named(models, modelName, 'apiTokens.model.default'), onChange: (value: string) => onModel(value === OWN ? '' : value) }
+    [...new Set(values)].map((value) => ({ value, label: value === '' ? t(own) : name(value) ?? value }))
+  const group = { key: 'model', label: t('apiTokens.model.label'), ...modelField }
   return <>
     <Select label={t('apiTokens.agent.label')} explain={t('apiTokens.defaults.hint')} value={agent} onChange={onAgent}
       options={[...new Set<AgentKind>([...TOKEN_AGENTS, ...agents])].filter((kind) => agents.includes(kind)).map((kind) => ({ value: kind, label: agentLabel(kind), icon: <AgentIcon agent={kind} size={16} /> }))} />
-    {isSearchableModels(group) ? <div><FieldLabel>{group.label}</FieldLabel><ModelField group={group} /></div>
-      : <Select label={group.label} value={group.value} onChange={group.onChange} options={group.options} />}
-    {efforts.some((value) => value !== '') ? <Select label={t('apiTokens.effort.label')} value={effort || OWN} onChange={(value) => onEffort(value === OWN ? '' : value)} options={named(efforts, effortName, 'apiTokens.effort.default')} /> : null}
+    {isSearchableModels(group) ? <div><FieldLabel hint={t('apiTokens.model.hint')}>{group.label}</FieldLabel><ModelField group={group} /></div>
+      : <Select label={group.label} explain={t('apiTokens.model.hint')} {...modelField} />}
+    {efforts.some((value) => value !== '') ? <Select label={t('apiTokens.effort.label')} {...keyDefaultField(effort, onEffort, named(efforts, effortName, 'apiTokens.effort.default'))} /> : null}
   </>
 }
 
@@ -381,7 +372,7 @@ function Budget({ agent, value, onChange }: { agent: AgentKind; value: number | 
 /** The limits of a key that exists: they hold from its next call on, and its secret stays the same. */
 function KeyLimits({ token, onClose }: { token: ApiTokenDto; onClose: () => void }) {
   const t = useTranslate()
-  const { update, permissions, setPermissions, delegate, policy, changePolicy, config, setConfig, pickAgent, rule, models, modelValues, efforts, effortValues, effort, submit } = useKeyLimits(token, onClose)
+  const { update, permissions, setPermissions, delegate, policy, changePolicy, config, setConfig, pickAgent, rule, modelField, efforts, effortValues, effort, submit } = useKeyLimits(token, onClose)
   return (
     <FormDialog open onOpenChange={(open) => { if (!open) onClose() }} title={t('apiKeys.edit.title', { name: token.label })} hint={t('apiTokens.edit.hint')} width="parts"
       submitLabel={t('apiTokens.edit.save')} busy={update.isPending} onSubmit={submit} missing={permissions?.length === 0 ? { text: t('mcpConsent.required') } : delegate && policy.agents.length === 0 ? { text: t(NO_CLI.text) } : null}>
@@ -390,8 +381,7 @@ function KeyLimits({ token, onClose }: { token: ApiTokenDto; onClose: () => void
       {!delegate || policy.agents.length === 0 ? null : (
         <div className="grid grid-cols-2 gap-4">
           <Defaults agent={config.agent} agents={policy.agents.map((entry) => entry.agent)} onAgent={pickAgent}
-            model={config.model} onModel={(model) => setConfig({ ...config, model })} modelName={(value) => models.find((entry) => entry.value === value)?.displayName}
-            models={[...(rule?.models ? [] : ['']), ...modelValues, ...(config.model ? [config.model] : [])]}
+            modelField={modelField}
             effort={effort} onEffort={(value) => setConfig(withEffort(config, value))}
             effortName={(value) => effortLabel(t, efforts.find((entry) => entry.value === value) ?? { value, label: value, hint: null })}
             efforts={[...(!rule?.efforts && config.agent !== 'claude' ? [''] : []), ...effortValues, ...(effort ? [effort] : [])]} />

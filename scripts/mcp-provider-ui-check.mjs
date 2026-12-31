@@ -194,6 +194,7 @@ try {
     if (level !== 'observer') {
       const access = (await invoke('inspect_access')).structuredContent.data
       assert.equal(access.defaults.agent, 'codex')
+      assert.equal(access.defaults.config.model, '', 'A new grant uses the default model of its CLI')
       assert.equal(access.mcpPermissions.includes('mcp:approve'), level === 'custom')
       const reply = listing.find((tool) => tool.name === 'reply_task').inputSchema.properties
       if (level !== 'custom') {
@@ -266,16 +267,63 @@ try {
     }
     if (level !== 'observer') {
       if (level === 'manager' || level === 'developer') {
+        // Use a stable catalog so these choices don't depend on a locally signed-in CLI.
+        await page.route('**/api/agents/*/models*', (route) => route.fulfill({ json: {
+          models: [{ value: 'alpha', displayName: 'Alpha', isDefault: true, defaultEffort: 'medium',
+            efforts: ['medium', 'high'].map((value) => ({ value, label: value, hint: null })) }],
+          outputStyles: [],
+        } }))
         await page.goto('/settings/api')
-        if (phone) await page.getByRole('button', { name: t('apiTokens.edit.action'), exact: true }).click()
-        else {
-          await page.getByRole('button', { name: t('apiKeys.actions', { name: 'OAuth · client.example' }), exact: true }).click()
-          await page.getByRole('menuitem', { name: t('apiTokens.edit.action') }).click()
+        const edit = async () => {
+          if (phone) await page.getByRole('button', { name: t('apiTokens.edit.action'), exact: true }).click()
+          else {
+            await page.getByRole('button', { name: t('apiKeys.actions', { name: 'OAuth · client.example' }), exact: true }).click()
+            await page.getByRole('menuitem', { name: t('apiTokens.edit.action') }).click()
+          }
+          assert.equal(await preset.innerText(), t('mcpConsent.' + level))
         }
-        assert.equal(await preset.innerText(), t('mcpConsent.' + level))
+        const save = async () => {
+          await page.getByRole('button', { name: t('apiTokens.edit.save') }).click()
+          await page.locator('[role=dialog]').waitFor({ state: 'detached' })
+        }
+        await edit()
+        const model = page.getByRole('combobox', { name: t('apiTokens.model.label'), exact: true })
+        assert.equal(await model.innerText(), t('apiTokens.model.default'))
+        if (phone) {
+          const effort = page.getByRole('combobox', { name: t('apiTokens.effort.label'), exact: true })
+          assert.equal(await effort.innerText(), t('apiTokens.effort.default'))
+          // Effort options come from the selected model, so reset them before clearing it.
+          await model.click()
+          await page.getByRole('option', { name: 'Alpha', exact: true }).click()
+          assert.equal(await model.innerText(), 'Alpha')
+          await effort.click()
+          await page.getByRole('option').filter({ hasNotText: t('apiTokens.effort.default') }).first().click()
+          for (const [field, key] of [[effort, 'effort'], [model, 'model']]) {
+            const fallback = t(`apiTokens.${key}.default`)
+            assert.notEqual(await field.innerText(), fallback)
+            await field.click()
+            await page.getByRole('option', { name: fallback, exact: true }).click()
+            assert.equal(await field.innerText(), fallback)
+          }
+        }
+        await model.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+        if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `defaults-${phone ? 'phone' : 'wide'}.png`) })
+        await model.click()
+        const projectChoice = page.getByRole('option', { name: t('apiTokens.model.project'), exact: true })
+        await projectChoice.waitFor()
+        if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `models-${phone ? 'phone' : 'wide'}.png`) })
+        await projectChoice.click()
+        await save()
+        const updated = (await invoke('inspect_access')).structuredContent.data
+        assert.equal(updated.executionPolicy.inheritProjectModel, true)
+        assert.equal(updated.defaults.config.model, '')
+        await page.reload()
+        await edit()
+        assert.equal(await model.innerText(), t('apiTokens.model.project'))
+        await model.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+        if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `inherit-${phone ? 'phone' : 'wide'}.png`) })
         await choose('observer')
-        await page.getByRole('button', { name: t('apiTokens.edit.save') }).click()
-        await page.locator('[role=dialog]').waitFor({ state: 'detached' })
+        await save()
         // A live MCP session must respect the edit even if its client cached the old catalog.
         assert.match((await invoke('create_task', {})).content[0].text, /scope_missing/)
         assert.match((await invoke('start_session', {})).content[0].text, /scope_missing/)
@@ -300,21 +348,32 @@ try {
     assert.equal((await rpc('tools/list', {}, next.access_token)).status, 401)
     assert.equal((await token({ grant_type: 'refresh_token', refresh_token: next.refresh_token })).status, 400)
   }
-  // The host configured by the administrator is also the one to paste into ChatGPT.
+  // The address shown to any MCP client must match the resource advertised by discovery.
   const origin = 'https://sillage.example'
   assert.ok((await context.request.patch('/api/settings', { data: { publicUrl: origin } })).ok())
   const pinned = await (await fetch(base + '/.well-known/oauth-protected-resource')).json()
   assert.equal(pinned.resource, origin + '/api/v1/mcp')
   assert.deepEqual(pinned.authorization_servers, [origin])
-  const t = translator('fr')
-  for (const phone of [false, true]) {
-    const client = await stack.newContext({ locale: 'fr', viewport: phone ? { width: 360, height: 740 } : { width: 1280, height: 800 }, isMobile: phone, hasTouch: phone })
+  for (const [locale, phone] of [['fr', false], ['fr', true], ['en', false], ['en', true]]) {
+    const t = translator(locale)
+    const client = await stack.newContext({ locale, viewport: phone ? { width: 360, height: 740 } : { width: 1280, height: 800 }, isMobile: phone, hasTouch: phone })
+    await client.addInitScript((theme) => localStorage.setItem('sillage.theme', theme), locale === 'fr' ? 'dark' : 'light')
     const page = await client.newPage()
     page.setDefaultTimeout(10000)
     page.on('pageerror', (error) => stack.errors.push(error.message))
     await page.goto('/settings/api')
     if (!phone) await page.getByRole('tab', { name: t('apiKeys.tab.client'), exact: true }).click()
-    const row = page.locator('li').filter({ has: page.getByText(t('mcpConsent.chat'), { exact: true }) }).filter({ hasText: pinned.resource })
+    const row = page.locator('li').filter({ has: page.getByText('MCP · OAuth', { exact: true }) }).filter({ hasText: pinned.resource })
+    const view = `${locale === 'fr' ? '' : 'en-'}${phone ? 'phone' : 'wide'}`
+    const info = row.getByRole('button', { name: 'MCP · OAuth', exact: true })
+    if (shots) await row.screenshot({ animations: 'disabled', path: join(shots, `row-${view}.png`) })
+    await info.click()
+    const help = page.getByText(t('mcpConsent.help'), { exact: true })
+    await help.waitFor()
+    assert.match(await help.innerText(), /DCR/)
+    if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `help-${view}.png`) })
+    await page.keyboard.press('Escape')
+    await help.waitFor({ state: 'hidden' })
     const copy = phone ? `${t('apiTokens.secret.copy')} · ${t('apiTokens.surface.endpoint')}` : t('apiKeys.copyAddress')
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (value) => { window.copiedUrl = value } } })
@@ -322,7 +381,8 @@ try {
     await row.getByRole('button', { name: copy, exact: true }).click()
     assert.equal(await page.evaluate(() => window.copiedUrl), pinned.resource)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
-    if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `settings-${phone ? 'phone' : 'wide'}.png`) })
+    if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `settings-${view}.png`) })
+    await client.close()
   }
   assert.deepEqual(stack.errors, [])
   console.log('MCP OAuth: sign-in, project selection, presets, custom permissions, multiple CLIs, task access, renewal, revocation, phone denial and copying the HTTPS URL passed.')

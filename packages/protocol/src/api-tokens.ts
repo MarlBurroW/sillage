@@ -48,6 +48,8 @@ export const apiAgentPermissionSchema = z.object({
 })
 export const apiExecutionPolicySchema = z.object({
   agents: z.array(apiAgentPermissionSchema).min(1),
+  /** Resolve only the default CLI's model from the target project at launch. Omitted on existing keys. */
+  inheritProjectModel: z.boolean().optional(),
 }).strict().refine((policy) => new Set(policy.agents.map((rule) => rule.agent)).size === policy.agents.length, {
   message: 'Each CLI must appear only once.',
 })

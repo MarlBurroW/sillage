@@ -1,4 +1,4 @@
-import type { ApiTokenRow, ProjectRow } from '@sillage/db'
+import type { ApiTokenRow, Db, ProjectRow } from '@sillage/db'
 import {
   agentDefaultOf,
   effortFieldOf,
@@ -15,16 +15,15 @@ import {
 } from '@sillage/protocol'
 import { installedModels, type AgentRegistry } from '../../agents/registry.js'
 import { readExecutionPolicy } from '../../auth/api-tokens.js'
+import { readUserSettings } from '../../settings/user-settings.js'
 import { assertAgentAllowed, assertTokenExecution } from './execution-policy.js'
 import { badRequest } from '../errors.js'
 
 /**
  * Configuration a task will run with.
  *
- * Four levels, from most to least specific: request settings, token settings,
- * project settings, then defaults of the account owning the token. A machine
- * caller only needs to supply a prompt; someone made the model choice once
- * through a form with the necessary context.
+ * The request overrides a key's defaults for its own CLI. Other CLIs start
+ * from the matching project preset or the account defaults.
  */
 export async function resolveTaskConfig(
   registry: AgentRegistry,
@@ -37,7 +36,9 @@ export async function resolveTaskConfig(
   const agent = body.agent ?? token.agent
   const policy = readExecutionPolicy(token)
   assertAgentAllowed(policy, agent)
-  const base = baseConfigFor(agent, token, project, defaults)
+  const base = agent === token.agent
+    ? keyConfigForProject(parseAgentConfig(token.config), project, policy.inheritProjectModel ? defaults : null)
+    : projectOrAccount(agent, project, defaults)
 
   let catalog: AgentModelsDto | undefined
   try {
@@ -101,20 +102,22 @@ export async function resolveTaskConfig(
   return { agent, config: resolved }
 }
 
-/**
- * Base configuration to which the override applies.
- *
- * Configurations do not merge: each level is complete, and the first matching
- * the requested CLI wins. Layering Claude settings onto Codex settings would
- * make no sense.
- */
-function baseConfigFor(
-  agent: AgentKind,
-  token: ApiTokenRow,
-  project: ProjectRow,
-  defaults: AgentDefaults,
-): AgentConfig {
-  if (agent === token.agent) return parseAgentConfig(token.config)
-
+function projectOrAccount(agent: AgentKind, project: Pick<ProjectRow, 'defaultConfig'>, defaults: AgentDefaults): AgentConfig {
   return readProjectDefaults(project.defaultConfig)[agent] ?? agentDefaultOf(defaults, agent)
+}
+
+/** A model preference must never import project credentials, permissions, directories or effort. */
+function keyConfigForProject(config: AgentConfig, project: Pick<ProjectRow, 'defaultConfig'>, inheritFrom: AgentDefaults | null): AgentConfig {
+  if (!inheritFrom) return config
+  return { ...config, model: projectOrAccount(config.agent, project, inheritFrom).model }
+}
+
+/** Discovery returns the same starting configuration as a launch, with one account lookup per list. */
+export function taskDefaultsForProjects(db: Db, token: ApiTokenRow) {
+  const config = parseAgentConfig(token.config)
+  const defaults = readExecutionPolicy(token).inheritProjectModel ? readUserSettings(db, token.userId).agentDefaults : null
+  return (project: Pick<ProjectRow, 'defaultConfig'>) => ({
+    agent: token.agent,
+    config: keyConfigForProject(config, project, defaults),
+  })
 }

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify'
-import { parseAgentConfig, type TaskProjectDto } from '@sillage/protocol'
+import type { TaskProjectDto } from '@sillage/protocol'
 import { createProject } from '../../projects/create.js'
 import { readGitStatus } from '../../git.js'
 import type { AppEvents } from '../../events/app-events.js'
@@ -7,6 +7,7 @@ import type { AppContext } from '../context.js'
 import { forbidden } from '../errors.js'
 import { requireScope } from '../require-user.js'
 import { allowedProjectIds } from './access.js'
+import { taskDefaultsForProjects } from './config.js'
 
 export function registerProjectCreationRoutes(app: FastifyInstance, ctx: AppContext, events: AppEvents): void {
   app.post('/api/v1/projects', async (request, reply) => {
@@ -22,7 +23,7 @@ export function registerProjectCreationRoutes(app: FastifyInstance, ctx: AppCont
       workspacePath: row.workspacePath,
       git: (await readGitStatus(row.workspacePath)) !== null,
       worktrees: [],
-      defaults: { agent: token.agent, config: parseAgentConfig(token.config) },
+      defaults: taskDefaultsForProjects(ctx.db, token)(row),
     }
     return reply.status(201).send(dto)
   })
