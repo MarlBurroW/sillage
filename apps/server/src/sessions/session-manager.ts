@@ -1030,6 +1030,11 @@ export class SessionManager {
     return this.liveConfig.reconnectMcpServer(conversationId, name)
   }
 
+  /** Back to the configured model after a refusal; a closed session has nothing to leave, its next start uses that model. */
+  async leaveModelFallback(conversationId: string): Promise<void> {
+    await this.runners.get(conversationId)?.runner.leaveModelFallback?.()
+  }
+
   /** Sillage's own MCP server says that this session's agent started it. */
   sillageToolsStarted(conversationId: string): void {
     this.runners.get(conversationId)?.runner.sillageToolsStarted?.()

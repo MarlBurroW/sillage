@@ -1037,8 +1037,12 @@ export class ClaudeRunner implements AgentRunner {
 
     // The CLI default is stored as '': 2.1.312 rejects it as an unknown model id, which made every
     // live change fail and fall back to a restart. Undefined is the SDK's way to ask for the default.
-    await this.session.setModel(this.cliModel(config.model) || undefined)
-    this.stream.modelChosen()
+    // Setting even the same model lifts a refusal fallback (probed on 2.1.355), while the other
+    // settings leave it alone: a new effort must not send the session back to the model that refused.
+    if (!this.stream.modelSwapped || config.model !== this.config.model) {
+      await this.session.setModel(this.cliModel(config.model) || undefined)
+      this.stream.modelChosen()
+    }
     await this.session.applyFlagSettings(liveFlagSettings(this.config, config))
     // Since 2.1.332 the answer names the mode now in effect, which the CLI may adjust (an auto mode
     // the model refuses, for instance); older CLIs answer with no payload.
@@ -1058,6 +1062,13 @@ export class ClaudeRunner implements AgentRunner {
 
     this.config = config
     return true
+  }
+
+  /** Setting the configured model again is what lifts the CLI's swap (probed on 2.1.355). */
+  async leaveModelFallback(): Promise<void> {
+    if (!this.session || !this.stream.modelSwapped) return
+    await this.session.setModel(this.cliModel(this.config.model) || undefined)
+    this.stream.modelChosen()
   }
 
   /**

@@ -22,6 +22,13 @@ La pastille sous le texte affiche le modèle et, quand le CLI en a un, l'effort 
 
 **Les choix s’appliquent au fur et à mesure.** Certains changements demandent un redémarrage de la session ; ils prennent effet à la fin du tour, et la ligne **Réglage en attente** s'affiche d'ici là. Quand le CLI ne peut pas lister ses modèles, **Liste des modèles indisponible, le réglage enregistré est conservé.**
 
+Quand les protections d'un fournisseur bloquent un message, Claude Code continue avec un autre modèle. La pastille nomme alors le modèle qui répond vraiment, avec une flèche dans la couleur d'avertissement, et sa liste dit pourquoi et propose deux issues :
+
+- **Rester sur** ce modèle : l'enregistre pour cette conversation.
+- **Revenir à** ton modèle : il peut bloquer de nouveau le même sujet.
+
+Sans choix de ta part, la conversation revient à ton modèle au redémarrage de sa session. Changer un autre réglage, comme l'effort, garde le remplaçant. Codex ne remplace le modèle que pour un tour : il n'y a donc rien à choisir.
+
 Dans une nouvelle conversation, les valeurs par défaut viennent de **Réglages du projet › Agents** quand le projet en fixe pour cet agent, sinon des tiennes, dans l'onglet **Par défaut** de la page du CLI dans **Réglages**.
 
 ## Ouvrir tous les réglages de la conversation

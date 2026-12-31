@@ -85,6 +85,12 @@
 <li>Règle l'effort avec le curseur sous la liste. Il dépend du modèle.</li>
 </ol>
 <p><span class="ui-path"><span class="ui ui-long">Les choix s’appliquent au fur et à mesure.</span></span> Certains changements demandent un redémarrage de la session ; ils prennent effet à la fin du tour, et la ligne <span class="ui-path"><span class="ui">Réglage en attente</span></span> s'affiche d'ici là. Quand le CLI ne peut pas lister ses modèles, <span class="ui-path"><span class="ui ui-long">Liste des modèles indisponible, le réglage enregistré est conservé.</span></span></p>
+<p>Quand les protections d'un fournisseur bloquent un message, Claude Code continue avec un autre modèle. La pastille nomme alors le modèle qui répond vraiment, avec une flèche dans la couleur d'avertissement, et sa liste dit pourquoi et propose deux issues :</p>
+<ul>
+<li><strong>Rester sur</strong> ce modèle : l'enregistre pour cette conversation.</li>
+<li><strong>Revenir à</strong> ton modèle : il peut bloquer de nouveau le même sujet.</li>
+</ul>
+<p>Sans choix de ta part, la conversation revient à ton modèle au redémarrage de sa session. Changer un autre réglage, comme l'effort, garde le remplaçant. Codex ne remplace le modèle que pour un tour : il n'y a donc rien à choisir.</p>
 <p>Dans une nouvelle conversation, les valeurs par défaut viennent de <span class="ui-path"><span class="ui">Réglages du projet</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">Agents</span></span> quand le projet en fixe pour cet agent, sinon des tiennes, dans l'onglet <span class="ui-path"><span class="ui">Par défaut</span></span> de la page du CLI dans <span class="ui-path"><span class="ui">Réglages</span></span>.</p>
 <h2 id="ouvrir-tous-les-reglages-de-la-conversation" data-alternate="open-all-the-conversation-settings">Ouvrir tous les réglages de la conversation<a class="anchor" href="#ouvrir-tous-les-reglages-de-la-conversation" aria-label="Lien vers cette section">#</a></h2>
 <p>Clique sur le bouton à curseurs à côté du modèle et des réglages épinglés pour ouvrir <span class="ui-path"><span class="ui">Réglages de la conversation</span></span>. Tu y retrouves tous les réglages du CLI. Un point sur le bouton signale le mode plan, ou, dans la couleur d'avertissement, un réglage qui retire une protection, quand il n'est pas déjà épinglé sous le texte. Ceux que tu croiseras le plus :</p>

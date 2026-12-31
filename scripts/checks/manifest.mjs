@@ -100,6 +100,7 @@ export const CHECKS = {
   'test:concentration-ui': { tier: 'local' },
   'test:toolbars-ui': { tier: 'local' },
   'test:composer-ui': { tier: 'ci' },
+  'test:model-fallback-ui': { tier: 'local' },
   'test:composer-picker-ui': { tier: 'local' },
   'test:usage-resets-ui': { tier: 'local' },
   'test:restart-resume-ui': { tier: 'local' },

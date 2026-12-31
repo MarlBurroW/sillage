@@ -95,6 +95,34 @@ test('journals without the configured model keep the plain switch notice', () =>
   ])
 })
 
+const swap = (until: 'session' | 'turn' = 'session'): SillageEvent =>
+  ({ type: 'model.fallback', fallback: { from: 'claude-opus-5-6', to: 'claude-opus-5', category: 'bio', until } })
+
+test('a session fallback is said at once, then holds until the process ends', () => {
+  const before = [started('claude-opus-5-6', 'default'), said, swap()]
+  const state = fold(before)
+  assert.equal(state.modelFallback?.to, 'claude-opus-5')
+  assert.equal(state.model, 'claude-opus-5')
+  // The next turn's init names the fallback: no second line.
+  const next = fold([...before, started('claude-opus-5', null)])
+  assert.equal(next.modelFallback?.to, 'claude-opus-5')
+  assert.deepEqual(notices(next), [{ key: 'activity.modelChanged', model: 'claude-opus-5' }])
+  const ended = fold([...before, { type: 'session.ended', reason: 'interrupted' }])
+  assert.equal(ended.modelFallback, null)
+  // A daemon that died journaled no end: the configured model answering again is enough.
+  const resumed = fold([...before, started('claude-opus-5-6', 'default')])
+  assert.equal(resumed.modelFallback, null)
+  assert.deepEqual(notices(resumed).at(-1), { key: 'activity.modelChanged', model: 'claude-opus-5-6' })
+})
+
+test('a turn fallback leaves with its turn and does not rename the session model', () => {
+  const during = [started('claude-opus-5-6'), said, swap('turn')]
+  assert.equal(fold(during).modelFallback?.until, 'turn')
+  assert.equal(fold(during).model, 'claude-opus-5-6')
+  const after = fold([...during, { type: 'turn.completed', stopReason: 'success', costUsd: 0, inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 } as SillageEvent])
+  assert.equal(after.modelFallback, null)
+})
+
 test('aliasMoves marks only the first run after the move', () => {
   // Newest first, as the history lists them.
   const moves = aliasMoves([

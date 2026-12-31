@@ -59,6 +59,7 @@ import { useAgentCapabilities } from '../../lib/agents'
 import { AttachmentTray } from './AttachmentTray'
 import { DictationStrip } from './DictationStrip'
 import { ThreadStrip } from './StepLine'
+import type { ModelStandIn } from '../../lib/model-fallback'
 import { useAgentSettings } from './agent-settings'
 import { useComposerDictation } from './use-composer-dictation'
 import { TokenPicker } from './TokenPicker'
@@ -177,6 +178,8 @@ interface ComposerProps {
    * awaiting restart.
    */
   appliedConfig?: AgentConfig | null
+  /** See `useAgentSettings`. */
+  modelStandIn?: ModelStandIn | null
   /** See `useAgentSettings`: what the session of an added agent offers. */
   agentOptions?: AcpOption[]
   /**
@@ -275,6 +278,7 @@ export const Composer = memo(function Composer({
   probeModels,
   mcpInventory,
   appliedConfig = null,
+  modelStandIn = null,
   agentOptions,
   commands,
   skills,
@@ -379,6 +383,7 @@ export const Composer = memo(function Composer({
     config,
     onConfigChange,
     appliedConfig,
+    modelStandIn,
     agentOptions,
     mcpInventory,
     disabled,

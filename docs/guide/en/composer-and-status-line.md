@@ -24,6 +24,13 @@ The chip below the text shows the model and, when the CLI has one, the thinking 
 
 {{ui:composer.settings.immediate}} Some changes need the session to restart; they take effect when the turn ends and the line {{ui:signal.pending}} appears until then. When the CLI cannot list its models, {{ui:composer.catalog.unavailable}}.
 
+When a provider's safeguards stop a message, Claude Code continues with another model. The chip then names the model that really answers, with an arrow in the caution colour, and its list says why and offers two ways out:
+
+- **Stay on** that model: saves it for this conversation.
+- **Back to** your model: it may stop the same subject again.
+
+Without a choice, the conversation returns to your model when its session restarts. Changing another setting, such as the effort, keeps the replacement. Codex replaces the model for one turn only, so there is nothing to choose.
+
 In a new conversation, the defaults come from the project's {{ui:project.settings.title > project.section.agents}} when it sets some for that agent, otherwise from yours, in the {{ui:cliSettings.tab.defaults}} tab of the CLI's page in {{ui:settings.title}}.
 
 ## Open all the conversation settings

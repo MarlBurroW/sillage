@@ -1,3 +1,4 @@
+import type { ModelFallback } from './events.js'
 import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, DETACHED_WORK_EVICTED_NOTICE, MEMORY_LIMIT_NOTICE, PERMISSION_AUTO_ACCEPTED_NOTICE } from './events.js'
 import { RESTART_RESUMED_NOTICE } from './restart-resume.js'
 import { USAGE_LIMIT_RESUMED_NOTICE, USAGE_LIMIT_STOP_NOTICE } from './usage-limit-resume.js'
@@ -472,6 +473,11 @@ export interface ChatState {
    * chose. Optional for the same reason as `cliVersion`.
    */
   resolvedModels?: Record<string, string>
+  /**
+   * The model standing in for the configured one after a refusal (`model.fallback`), null or absent
+   * when the configured one answers. Optional for the same reason as `cliVersion`.
+   */
+  modelFallback?: ModelFallback | null
   rateLimit: RateLimitState | null
   context: ContextState | null
   /** Track turn completion to display a reliable activity indicator. */
@@ -942,6 +948,9 @@ const THINKING_ENDED_BY = new Set<SillageEvent['type']>([
   'context.compaction_started',
 ])
 
+/** The `[1m]` suffix asks for a context window: with or without it, the same model answers. */
+const bareModel = (model: string) => model.replace(/\[1m\]$/i, '')
+
 /** Notice codes rendered inline rather than grouped under a collapsed “warnings” row. */
 // A Codex goal says what the agent pursues on its own across turns, and why it stopped. A denial
 // by the automatic review carries the button that allows the action anyway.
@@ -1049,6 +1058,8 @@ export function applyEvent(
       // Replaced, not mutated: folded states may share this object with an earlier snapshot.
       if (requested) state.resolvedModels = { ...state.resolvedModels, [requested]: event.model }
       state.model = event.model
+      // A process started afresh is back on the configured model.
+      if (state.modelFallback && bareModel(state.modelFallback.to) !== bareModel(event.model)) state.modelFallback = null
       // Replaced rather than kept: a later process that does not report its version must not
       // inherit the previous one's.
       state.cliVersion = event.cliVersion ?? null
@@ -1066,6 +1077,7 @@ export function applyEvent(
 
     case 'turn.completed': {
       state.turnRunning = false
+      if (state.modelFallback?.until === 'turn') state.modelFallback = null
       state.planId = null
       state.diffId = null
       closeRunningWork(state, ts, true)
@@ -1081,7 +1093,21 @@ export function applyEvent(
       break
     }
 
+    case 'model.fallback': {
+      const { fallback } = event
+      state.modelFallback = fallback
+      // Said when it happens: the CLI's next init, which names the new model, only comes with the
+      // next turn, and finds it already there.
+      if (fallback?.until === 'session' && state.model !== fallback.to) {
+        state.model = fallback.to
+        appendItem(state, { kind: 'notice', id: `model-${seq}`, text: '', translation: { key: 'activity.modelChanged', model: fallback.to } })
+      }
+      break
+    }
+
     case 'session.ended': {
+      // The swap lives in the CLI process: the next one starts on the configured model.
+      state.modelFallback = null
       state.turnRunning = false
       state.compacting = false
       // Background work belongs to the CLI process and stops with it without an announcement. Loops

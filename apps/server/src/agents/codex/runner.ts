@@ -840,6 +840,8 @@ export class CodexRunner implements AgentRunner {
 
       case 'model/rerouted': {
         const p = params as ModelReroutedNotification
+        // Named by turn: the next one asks for the configured model again.
+        this.ctx.emit({ type: 'model.fallback', fallback: { from: p.fromModel, to: p.toModel, category: p.reason === 'highRiskCyberActivity' ? 'cyber' : null, until: 'turn' } })
         this.notice('codex_model_rerouted', `Codex uses ${p.toModel} instead of ${p.fromModel}.`, 'warning', p)
         return
       }

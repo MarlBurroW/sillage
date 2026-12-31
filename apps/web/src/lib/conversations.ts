@@ -322,6 +322,11 @@ export function compactConversation(conversationId: string): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/compact`)
 }
 
+/** Return to the configured model after a refusal; the new state arrives through `model.fallback`. */
+export function leaveModelFallback(conversationId: string): Promise<unknown> {
+  return api.post(`/api/conversations/${conversationId}/model-fallback/leave`)
+}
+
 /** Retry a failed MCP server; the new state arrives through `mcp.updated`. */
 export function reconnectMcpServer(conversationId: string, name: string): Promise<unknown> {
   return api.post(`/api/conversations/${conversationId}/mcp/${encodeURIComponent(name)}/reconnect`)

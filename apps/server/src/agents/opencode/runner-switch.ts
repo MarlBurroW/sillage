@@ -100,6 +100,11 @@ export class OpencodeRunnerSwitch implements AgentRunner {
     return this.inner ? this.inner.reconnectMcpServer(...args) : false
   }
 
+  /** Neither major swaps the model by itself. */
+  async leaveModelFallback(...args: Args<'leaveModelFallback'>): Promise<void> {
+    await this.inner?.leaveModelFallback?.(...args)
+  }
+
   /** Neither major needs it: both report their servers. */
   sillageToolsStarted(...args: Args<'sillageToolsStarted'>): void {
     this.inner?.sillageToolsStarted?.(...args)

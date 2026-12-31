@@ -1,6 +1,6 @@
 import { EffortSlider } from './EffortSlider'
 import { TooltipButton } from '../ui/Tooltip'
-import { ChevronDown, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, CornerDownRight, SlidersHorizontal } from 'lucide-react'
 import { cloneElement, createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslate } from '../../lib/i18n'
@@ -54,6 +54,8 @@ export interface SettingGroup {
    * the time.
    */
   notice?: string
+  /** What applies in place of the chosen value, without having been chosen: a model after a refusal. */
+  standIn?: SettingStandIn
   /**
    * Enabled value for two-state categories. When pinned, render a switch rather than a two-item
    * menu so state is visible and one click toggles.
@@ -71,6 +73,16 @@ export interface SettingGroup {
    * value is chosen. Its detail says how far it reaches: the list itself is about one session.
    */
   companion?: SettingCompanion
+}
+
+export interface SettingStandIn {
+  label: string
+  /** Why, in a sentence. */
+  said: string
+  /** Ways out; none when it ends by itself. */
+  actions: { key: string; label: string; run: () => void }[]
+  busy: boolean
+  error: string | null
 }
 
 export interface SettingCompanion {
@@ -99,6 +111,7 @@ export function setting<V extends string>(group: {
   value: V
   onChange: (value: V) => void
   notice?: string
+  standIn?: SettingStandIn
   active?: V
   refresh?: { run: () => void; busy: boolean }
   fixed?: boolean
@@ -210,8 +223,8 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
   if (!phone) return (
     <>
       <SettingsSurface label={name} inputRef={inputRef} disabled={disabled} quick trigger={
-        <TooltipButton type="button" disabled={disabled} aria-label={label} title={<KeyTip label={name} detail={model.notice} />} data-model-key="" className="composer-model">
-          <span className="shrink-0 text-accent roomy:[&>svg]:size-4">{model.icon}</span>
+        <TooltipButton type="button" disabled={disabled} aria-label={label} title={<KeyTip label={name} detail={model.standIn?.said ?? model.notice} />} data-model-key="" data-stand-in={model.standIn ? '' : undefined} className="composer-model">
+          <span className={cx('shrink-0 roomy:[&>svg]:size-4', model.standIn ? 'text-caution' : 'text-accent')}>{model.standIn ? <CornerDownRight size={16} /> : model.icon}</span>
           <span className="truncate">{chipValue(model, t)}</span>
           {effort ? <span className="composer-effort truncate">{chipValue(effort, t)}</span> : null}
           <ChevronDown size={12} className="shrink-0 text-ink-faint" />
@@ -220,7 +233,7 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
         {(close) => (
           <>
             <SettingsHeading title={name} onClose={() => close()} action={model.refresh ? <RefreshButton group={model} refresh={model.refresh} /> : null} />
-            <SettingNotice group={model} />
+            <SettingNotice group={model} disabled={disabled} />
             <SettingOptions group={model} disabled={disabled} dense onPick={model.onChange} />
             {effort ? (
               <section aria-label={effort.label} className="set-effort">
@@ -239,7 +252,8 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
       <SettingsSurface label={t('composer.settings.title')} inputRef={inputRef} disabled={disabled} trigger={
         <TooltipButton type="button" disabled={disabled}
           aria-label={statusLabels.length > 0 ? [label, ...statusLabels].join(' · ') : label}
-          title={[label, ...statusLabels].join(' · ')} className="composer-chip">
+          title={[label, model.standIn?.said, ...statusLabels].filter(Boolean).join(' · ')} data-stand-in={model.standIn ? '' : undefined} className="composer-chip">
+          {model.standIn ? <CornerDownRight size={14} className="shrink-0 text-caution" /> : null}
           <span className="min-w-0 truncate text-left">
             {chipValue(model, t)}{effort ? <span className="font-normal text-ink-soft"> · {chipValue(effort, t)}</span> : null}
           </span>
@@ -299,11 +313,12 @@ export function ComposerSettingsButton(props: ComposerSettingsProps) {
 }
 
 export function valueLabel(group: SettingGroup, t: ReturnType<typeof useTranslate>): string {
-  return group.options.find((option) => option.value === group.value)?.label || group.value || t('composer.select.default')
+  return group.standIn?.label || group.options.find((option) => option.value === group.value)?.label || group.value || t('composer.select.default')
 }
 
 /** The value as a chip shows it, short enough for its place. */
 export function chipValue(group: SettingGroup, t: ReturnType<typeof useTranslate>): string {
+  if (group.standIn) return group.standIn.label
   return group.options.find((option) => option.value === group.value)?.short ?? valueLabel(group, t)
 }
 
@@ -346,7 +361,7 @@ function SettingChip({ group, disabled, inputRef }: { group: SettingGroup; disab
         <>
           <SettingsHeading title={group.label} onClose={() => close()} />
           <SettingsBody last>
-            <SettingNotice group={group} />
+            <SettingNotice group={group} disabled={disabled} />
             <SettingOptions group={group} disabled={disabled} onPick={(value) => { group.onChange(value); if (phone) close(true) }} />
           </SettingsBody>
         </>

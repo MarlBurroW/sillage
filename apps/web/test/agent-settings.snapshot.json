@@ -614,7 +614,7 @@
         "key": "model",
         "label": "Model",
         "options": [
-          {"value":"claude-opus-4[1m]","label":"claude-opus-4[1m]","hint":"Saved setting"},
+          {"value":"claude-opus-4[1m]","label":"Opus 4","hint":"claude-opus-4[1m] · Saved setting"},
           {
             "value": "default",
             "label": "Default: Opus",
@@ -839,7 +839,7 @@
       }
     ],
     "summary": [
-      {"key":"model","label":"claude-opus-4[1m]"},
+      {"key":"model","label":"Opus 4"},
       {"key":"account","label":"Work"},
       {"key":"permission","label":"Edits accepted"}
     ],

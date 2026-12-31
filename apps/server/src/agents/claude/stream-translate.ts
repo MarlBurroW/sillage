@@ -152,7 +152,7 @@ export class ClaudeStreamTranslator {
    * The CLI swapped the session model after a refusal: init then names the fallback, which says
    * nothing about where the configured alias resolves. Cleared when the user picks a model again.
    */
-  private modelSwapped = false
+  private swapped = false
   /** Latest CLI Fast state, journaling changes only. */
   private fastMode: { state: FastModeState; reason: FastModeDisabledReason | null } | null = null
   /**
@@ -217,7 +217,17 @@ export class ClaudeStreamTranslator {
 
   /** The user picked a model again: `session.started` may name the alias it came from once more. */
   modelChosen(): void {
-    this.modelSwapped = false
+    if (!this.swapped) return
+    this.swapped = false
+    // The thread already names the fallback: the next init is journaled whatever it names, so that
+    // going back to the configured model within the same turn shows too.
+    this.initSignature = null
+    this.host.emit({ type: 'model.fallback', fallback: null })
+  }
+
+  /** A fallback answers in place of the configured model, until a model is set again. */
+  get modelSwapped(): boolean {
+    return this.swapped
   }
 
   /** The stream ended: no `result` will close the open turn, and no watchdog must fire for it. */
@@ -468,7 +478,7 @@ export class ClaudeStreamTranslator {
                 cliVersion: message.claude_code_version ?? null,
                 // What `model` was resolved from ('' is the CLI default, which the catalog calls
                 // `default`), so the thread can tell an alias that moved from a chosen switch.
-                requestedModel: this.modelSwapped ? null : this.host.config().model || 'default',
+                requestedModel: this.swapped ? null : this.host.config().model || 'default',
               },
               message,
             )
@@ -485,7 +495,13 @@ export class ClaudeStreamTranslator {
         }
         // A session-wide swap persists until the model is set again; 'local' (a subagent, a side
         // question) leaves the session model alone. Older CLIs omit the scope: session.
-        if (message.subtype === 'model_refusal_fallback' && message.scope !== 'local') this.modelSwapped = true
+        if (message.subtype === 'model_refusal_fallback' && message.scope !== 'local') {
+          this.swapped = true
+          this.host.emit({
+            type: 'model.fallback',
+            fallback: { from: message.original_model, to: message.fallback_model, category: message.api_refusal_category ?? null, until: 'session' },
+          })
+        }
         // A command moved to the background or ended has returned from its call: its card is final.
         if (message.subtype === 'task_updated' && (message.patch.is_backgrounded === true || message.patch.end_time !== undefined)) {
           this.host.liveOutput.forgetTask(message.task_id)

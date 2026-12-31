@@ -191,3 +191,35 @@ test('a side question goes through side_question with its history, and journals 
   await new Promise((resolve) => setTimeout(resolve, 50))
   assert.deepEqual(f.events.slice(before).filter((event) => /^(message|turn|thinking|tool|usage|agent)\./.test(event.type)), [])
 })
+
+const refusal = { type: 'system', subtype: 'model_refusal_fallback', trigger: 'refusal', direction: 'retry', scope: 'session', original_model: 'claude-opus-5-6', fallback_model: 'claude-opus-5', request_id: null, api_refusal_category: 'bio', content: '', uuid: 'r', session_id: 's' }
+
+test('a refusal fallback survives other settings and ends when a model is set', async (t) => {
+  const f = await setup(t, [], null, [refusal])
+  const fallbacks = () => f.events.flatMap((event) => event.type === 'model.fallback' ? [event.fallback] : [])
+  const setModels = async () => (await f.trace()).filter((message) => message.request?.subtype === 'set_model').length
+  await waitFor(async () => fallbacks()[0] ?? undefined)
+  assert.deepEqual(fallbacks(), [{ from: 'claude-opus-5-6', to: 'claude-opus-5', category: 'bio', until: 'session' }])
+
+  // Setting a model, even the same one, would send the session back to the one that refused.
+  const low: ClaudeConfig = { ...f.config, effort: 'low' }
+  assert.equal(await f.runner.applyConfig(low), true)
+  assert.equal(await setModels(), 0)
+  assert.equal(fallbacks().length, 1)
+
+  await f.runner.leaveModelFallback()
+  assert.equal(await setModels(), 1)
+  assert.equal(fallbacks().at(-1), null)
+  // Nothing left to leave.
+  await f.runner.leaveModelFallback()
+  assert.equal(await setModels(), 1)
+})
+
+test('keeping the fallback model saves it and ends the fallback', async (t) => {
+  const f = await setup(t, [], null, [refusal])
+  const fallbacks = () => f.events.flatMap((event) => event.type === 'model.fallback' ? [event.fallback] : [])
+  await waitFor(async () => fallbacks()[0] ?? undefined)
+  assert.equal(await f.runner.applyConfig({ ...f.config, model: 'claude-opus-5' }), true)
+  assert.equal((await f.trace()).findLast((message) => message.request?.subtype === 'set_model')?.request.model, 'claude-opus-5')
+  assert.equal(fallbacks().at(-1), null)
+})

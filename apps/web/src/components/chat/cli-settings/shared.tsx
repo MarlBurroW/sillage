@@ -12,8 +12,9 @@ import {
 import { catalogModel, effortLabel, effortsFor } from '../../../lib/agents'
 import { withAccount, type AccountConfig } from '../../../lib/agent-accounts'
 import type { MessageKey, MessageParams } from '../../../lib/i18n'
+import { modelIdName, type ModelStandIn } from '../../../lib/model-fallback'
 import { formatContextWindow, formatCount } from '../../../lib/format'
-import { setting, type SettingChoice, type SettingGroup, type SettingOption, type SummarySegment } from '../ComposerSettings'
+import { setting, type SettingChoice, type SettingGroup, type SettingOption, type SettingStandIn, type SummarySegment } from '../ComposerSettings'
 
 /**
  * What every CLI's settings are built from, and the builders for the settings they share.
@@ -57,6 +58,8 @@ export interface SettingsContext<C extends AgentConfig> {
    */
   resolvedModel: string
   modelOptions: SettingChoice<string>[]
+  /** The model answering in place of the configured one, null outside a session and when none does. */
+  modelStandIn: ModelStandIn | null
   /** Levels the effective model accepts, plus a saved one it no longer lists. Empty without levels. */
   effortOptions: SettingChoice<string>[]
   /** Empty when there is no account to choose: CLI login is then implicit. */
@@ -142,11 +145,11 @@ export function modelChoices(catalog: AgentModelsDto | undefined, saved: string,
   // would erase conversation settings. Only preserve actual values, not the sentinel. Old names
   // for still-listed models retain the readable catalog name.
   if (saved && !known.some((option) => option.value === saved)) {
-    const listed = catalogModel(models, saved)
+    const label = catalogModel(models, saved)?.displayName ?? modelIdName(saved)
     known.unshift({
       value: saved,
-      label: listed?.displayName ?? saved,
-      hint: [listed ? saved : null, t('composer.select.saved')].filter(Boolean).join(' · '),
+      label,
+      hint: [label === saved ? null : saved, t('composer.select.saved')].filter(Boolean).join(' · '),
     })
   }
   return known
@@ -241,6 +244,31 @@ function clampEffort<C extends AgentConfig>(ctx: SettingsContext<C>, model: stri
   return !style.narrow || style.narrow.accepts(effort) ? effort : style.narrow.fallback
 }
 
+/** The categories Claude and Codex are known to give; another one shows in the provider's words. */
+const FLAGGED: Partial<Record<string, MessageKey>> = { bio: 'composer.fallback.bio', cyber: 'composer.fallback.cyber' }
+
+/** What the picker says of a model that stands in for the chosen one, and how to settle it. */
+function standInOf<C extends AgentConfig>({ config, change, t, modelStandIn }: SettingsContext<C>): SettingStandIn | undefined {
+  // Just kept: the session confirms in a moment, and the choice is already the model that answers.
+  if (!modelStandIn || modelStandIn.fallback.to === config.model) return undefined
+  const { fallback, leave, leaving, error } = modelStandIn
+  const from = modelIdName(fallback.from)
+  const to = modelIdName(fallback.to)
+  const flagged = fallback.category ? FLAGGED[fallback.category] : undefined
+  const category = flagged ? t(flagged) : fallback.category
+  return {
+    label: to,
+    said: t(fallback.until === 'turn' ? 'composer.fallback.turn' : 'composer.fallback.session', { from, to, why: category ? ` (${category})` : '' }),
+    // The rest of the configuration stays: the CLI already runs this model with it.
+    actions: fallback.until === 'turn' ? [] : [
+      { key: 'stay', label: t('composer.fallback.stay', { model: to }), run: () => change({ ...config, model: fallback.to }) },
+      { key: 'leave', label: t('composer.fallback.leave', { model: from }), run: leave },
+    ],
+    busy: leaving,
+    error,
+  }
+}
+
 /**
  * The model picker. Changing the model clamps the effort to the levels the new model offers; `follow`
  * adjusts what else depends on the model (Claude's fast mode, Codex's speed tier).
@@ -261,6 +289,7 @@ export function modelGroup<C extends AgentConfig>(
       ctx.change(follow ? follow(next, model) : next)
     },
     refresh: ctx.catalogRefresh,
+    standIn: standInOf(ctx),
   })
 }
 

@@ -205,6 +205,8 @@ export interface AgentRunner {
    * themselves.
    */
   reconnectMcpServer(name: string): Promise<boolean>
+  /** Back to the configured model after a refusal swapped it (`model.fallback`). Optional: only Claude keeps the swap beyond the turn. */
+  leaveModelFallback?(): Promise<void>
   /** Sillage's own MCP server started, by its own word (`SILLAGE_MCP_ANNOUNCE`). Optional: the built-in CLIs report their servers. */
   sillageToolsStarted?(): void
   /** CLI-derived title or null, replacing unhelpful 'New conversation' defaults. */

@@ -2,6 +2,7 @@ import {
   BookOpen, BrushCleaning, CalendarClock, Cpu, FileCheck, Flame, FlaskConical, FolderGit2, ListChecks, MessagesSquare,
   Pencil, PlugZap, Snowflake,
 } from 'lucide-react'
+import type { ModelStandIn } from '../../lib/model-fallback'
 import { memo, useState, type ReactNode } from 'react'
 import {
   benchmarkPath, conversationPath, schedulePath,
@@ -69,6 +70,7 @@ interface SessionSheetProps extends ConversationToolsProps {
   config: AgentConfig
   onConfigChange: (config: AgentConfig) => void
   appliedConfig: AgentConfig | null
+  modelStandIn: ModelStandIn | null
   /** See `useAgentSettings`: what the session of an added agent offers. */
   agentOptions: AcpOption[] | undefined
   /** The agent's lists can be asked for (`useConversationAgent`). */
@@ -235,7 +237,7 @@ function PlaceGroup({ conversation, project, canClean, over, setOver, leaving }:
 }
 
 /** What runs the session: its model, its context, what it can reach, and what it spent. */
-function AgentGroup({ conversation, config, onConfigChange, appliedConfig, agentOptions, usable, mcpInventory, commands, skills, isOwner, stream, compact, over, setOver, close, ...props }: Omit<SessionSheetProps, 'project' | 'canClean' | 'signals' | 'linked' | 'plain' | 'compact'> & {
+function AgentGroup({ conversation, config, onConfigChange, appliedConfig, modelStandIn, agentOptions, usable, mcpInventory, commands, skills, isOwner, stream, compact, over, setOver, close, ...props }: Omit<SessionSheetProps, 'project' | 'canClean' | 'signals' | 'linked' | 'plain' | 'compact'> & {
   compact: ConversationTool | undefined
   over: Over | null
   setOver: (over: Over | null) => void
@@ -245,7 +247,7 @@ function AgentGroup({ conversation, config, onConfigChange, appliedConfig, agent
   const features = useFeatures()
   const { projectId } = conversation
   const { groups, summary, mcp, mcpPanel } = useAgentSettings({
-    config, onConfigChange, appliedConfig, agentOptions, mcpInventory, disabled: !isOwner, probeModels: usable, projectId,
+    config, onConfigChange, appliedConfig, modelStandIn, agentOptions, mcpInventory, disabled: !isOwner, probeModels: usable, projectId,
   })
   const library = useSkillLibrary(projectId ?? null).data
   const inLibrary = config.skillLibrary && library?.enabled ? library.skills.filter((skill) => skill.enabled && !skill.problem).length : 0

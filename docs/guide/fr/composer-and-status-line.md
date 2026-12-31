@@ -1,5 +1,5 @@
 ---
-source: 2ed57ce3fc10
+source: aac513859394
 title: Régler le composeur et la barre d'état
 nav: Composeur et barre d’état
 summary: Choisis le modèle, l'effort et les permissions d'une conversation, épingle les contrôles que tu utilises le plus, décide de ce que montre la barre d'état et dicte un prompt.
@@ -24,6 +24,13 @@ La pastille sous le texte affiche le modèle et, quand le CLI en a un, l'effort 
 3. Règle l'effort avec le curseur sous la liste. Il dépend du modèle.
 
 {{ui:composer.settings.immediate}} Certains changements demandent un redémarrage de la session ; ils prennent effet à la fin du tour, et la ligne {{ui:signal.pending}} s'affiche d'ici là. Quand le CLI ne peut pas lister ses modèles, {{ui:composer.catalog.unavailable}}
+
+Quand les protections d'un fournisseur bloquent un message, Claude Code continue avec un autre modèle. La pastille nomme alors le modèle qui répond vraiment, avec une flèche dans la couleur d'avertissement, et sa liste dit pourquoi et propose deux issues :
+
+- **Rester sur** ce modèle : l'enregistre pour cette conversation.
+- **Revenir à** ton modèle : il peut bloquer de nouveau le même sujet.
+
+Sans choix de ta part, la conversation revient à ton modèle au redémarrage de sa session. Changer un autre réglage, comme l'effort, garde le remplaçant. Codex ne remplace le modèle que pour un tour : il n'y a donc rien à choisir.
 
 Dans une nouvelle conversation, les valeurs par défaut viennent de {{ui:project.settings.title > project.section.agents}} quand le projet en fixe pour cet agent, sinon des tiennes, dans l'onglet {{ui:cliSettings.tab.defaults}} de la page du CLI dans {{ui:settings.title}}.
 

@@ -17,7 +17,7 @@ import { useRovingFocus } from '../../lib/roving-focus'
 import { matchesModelQuery } from '../../lib/model-search'
 import { fieldAttributes } from '../../lib/field-kind'
 import { usePhoneLayout } from '../../lib/viewport'
-import { CutText, cx, IconButton, InfoHint, Switch } from '../ui'
+import { Button, CutText, cx, IconButton, InfoHint, Switch } from '../ui'
 import { mcpSaid, type McpControlProps } from './McpControl'
 import { MODEL_EFFORT_KEYS, pinnedExtras, useSurfaceEscape, type SettingCompanion, type SettingGroup } from './ComposerSettings'
 
@@ -120,7 +120,7 @@ export function SettingsPanel({ groups, pinned = [], onPinnedChange, disabled, e
           action={detail.refresh ? <RefreshButton group={detail} refresh={detail.refresh} />
             : togglePin && !fixed.includes(detail) ? <PinButton group={detail} pinned={pinnedKeys.has(detail.key)} onToggle={togglePin} /> : null} />
         <SettingsBody>
-          <SettingNotice group={detail} />
+          <SettingNotice group={detail} disabled={disabled} />
           {/* In a phone's sheet a choice goes back to the overview, which shows it applied. Beside its key the list stays: choices are compared there. */}
           {detail.key === 'effort'
             ? <EffortSlider group={detail} model={groups.find((group) => group.key === 'model')} disabled={disabled} />
@@ -245,14 +245,17 @@ function InlineModelEffort({ groups, disabled, onOpen }: { groups: SettingGroup[
   return (
     <div className="mb-2">
       {groups.map((group) => group.key === 'model' && group.options.length > INLINE_MODELS_MAX ? (
-        <SettingRow key={group.key} group={group} disabled={disabled} onOpen={onOpen} pinned={false} />
+        <Fragment key={group.key}>
+          <SettingNotice group={group} disabled={disabled} />
+          <SettingRow group={group} disabled={disabled} onOpen={onOpen} pinned={false} />
+        </Fragment>
       ) : (
         <section key={group.key} aria-label={group.label} className="px-2 pb-3">
           <div className="flex items-center">
             <h3 className="flex-1 pt-1 pb-1.5 text-xs font-medium text-ink-faint">{group.label}</h3>
             {group.refresh ? <RefreshButton group={group} refresh={group.refresh} /> : null}
           </div>
-          {group.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{group.notice}</p> : null}
+          <SettingNotice group={group} disabled={disabled} />
           {group.key === 'effort'
             ? <EffortSlider group={group} model={groups.find((item) => item.key === 'model')} disabled={disabled} />
             : <SettingOptions group={group} disabled={disabled} onPick={group.onChange} />}
@@ -461,8 +464,22 @@ export function SettingsList({ rows, items, tall = false, children }: { rows?: s
 }
 
 /** What holds the chosen value back, over the values. */
-export function SettingNotice({ group }: { group: SettingGroup }) {
+export function SettingNotice({ group, disabled = false }: { group: SettingGroup; disabled?: boolean }) {
   const phone = usePhoneLayout()
+  const { standIn } = group
+  if (standIn) return (
+    <div data-stand-in-notice className={cx('text-xs sg-notice sg-notice-caution sg-notice-message', phone ? 'mb-2' : 'mx-3 mb-2')}>
+      <p>{standIn.said}</p>
+      {standIn.actions.length > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {standIn.actions.map((action) => (
+            <Button key={action.key} type="button" size="low" variant="secondary" disabled={disabled || standIn.busy} onClick={action.run}>{action.label}</Button>
+          ))}
+        </div>
+      ) : null}
+      {standIn.error ? <p role="alert" className="mt-2 text-critical-text">{standIn.error}</p> : null}
+    </div>
+  )
   if (!group.notice) return null
   return <p className={cx('text-xs sg-notice sg-notice-caution sg-notice-message', phone ? 'mb-2' : 'mx-3 mb-2')}>{group.notice}</p>
 }

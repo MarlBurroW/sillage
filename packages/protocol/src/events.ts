@@ -310,6 +310,17 @@ export const checkpointFileSchema = z.object({
 })
 export type CheckpointFile = z.infer<typeof checkpointFileSchema>
 
+/** A model answering in place of the configured one, after the provider's safeguards stopped a message. */
+export const modelFallbackSchema = z.object({
+  from: z.string(),
+  to: z.string(),
+  /** What the safeguards flagged (`bio`, `cyber`…), in the provider's own words; null when it does not say. */
+  category: z.string().nullable(),
+  /** How long it stands in: Claude Code keeps it until the process ends or a model is set, Codex for one turn. */
+  until: z.enum(['session', 'turn']),
+})
+export type ModelFallback = z.infer<typeof modelFallbackSchema>
+
 export const sillageEventSchema = z.discriminatedUnion('type', [
   // Lifecycle
   z.object({
@@ -332,6 +343,15 @@ export const sillageEventSchema = z.discriminatedUnion('type', [
      * absent from older journals.
      */
     requestedModel: z.string().nullish(),
+  }),
+  /**
+   * The CLI answers with another model than the configured one: the provider's safeguards stopped
+   * the message and it went to a fallback. The configuration does not change. Null once the
+   * configured model answers again, or another one was picked.
+   */
+  z.object({
+    type: z.literal('model.fallback'),
+    fallback: modelFallbackSchema.nullable(),
   }),
   z.object({
     type: z.literal('session.ended'),

@@ -779,6 +779,15 @@ export function registerConversationRoutes(
     return reply.status(202).send({ accepted: true })
   })
 
+  /** Returns to the configured model after a refusal moved the session to a fallback. The outcome arrives through the journal's `model.fallback` event. */
+  app.post('/api/conversations/:id/model-fallback/leave', async (request, reply) => {
+    const user = requireUser(request)
+    const { id } = request.params as { id: string }
+    await loadWritable(id, user.id)
+    await sessions.leaveModelFallback(id)
+    return reply.status(202).send({ accepted: true })
+  })
+
   /** Stops background work (command, workflow, watch) without affecting the turn. Completion is not in the response: it arrives through the journal's next `background.updated` event. */
   app.post('/api/conversations/:id/background/:taskId/stop', async (request, reply) => {
     const user = requireUser(request)

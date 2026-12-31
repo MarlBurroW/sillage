@@ -8,6 +8,7 @@ import { isExtraAccountAgent, useAgentAccounts, useCatalogAccount } from '../../
 import { serversForProject, useMcpServers } from '../../lib/mcp'
 import { useCurrentUser } from '../../lib/session'
 import { useSkillLibrary } from '../../lib/skill-library'
+import type { ModelStandIn } from '../../lib/model-fallback'
 import { useTranslate } from '../../lib/i18n'
 import { useUpdateCliOptions, useUserSettings } from '../../lib/user-settings'
 import type { SettingChoice, SettingGroup, SummarySegment } from './ComposerSettings'
@@ -86,6 +87,8 @@ interface AgentSettingsParams {
    * adoption failed.
    */
   appliedConfig?: AgentConfig | null
+  /** The model answering in place of the configured one (`useModelStandIn`). */
+  modelStandIn?: ModelStandIn | null
   /**
    * What the conversation's own session offers, for an added agent. Absent in a draft and until the
    * session said so, where the lists of its last check stand in.
@@ -139,6 +142,7 @@ export function useAgentSettings({
   config,
   onConfigChange,
   appliedConfig = null,
+  modelStandIn = null,
   agentOptions,
   mcpInventory = NO_INVENTORY,
   disabled = false,
@@ -232,6 +236,7 @@ export function useAgentSettings({
       catalog,
       agentOptions,
       resolvedModel,
+      modelStandIn,
       modelOptions: modelChoices(catalog, config.model, t),
       effortOptions: effortChoices(catalog, config, resolvedModel, t),
       accountOptions,
@@ -241,7 +246,7 @@ export function useAgentSettings({
       bashSandbox,
       neverAsk,
     })
-  }, [config, appliedConfig, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh, isAdmin, bashSandbox, neverAsk])
+  }, [config, appliedConfig, modelStandIn, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh, isAdmin, bashSandbox, neverAsk])
 
   const strictMcp = model?.strictMcp ?? null
   const mcp = useMemo(

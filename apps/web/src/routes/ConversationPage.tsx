@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
+import { useModelStandIn } from '../lib/model-fallback'
 import { ConversationLoading, isNotFound, PageLoadError, PageNotFound } from '../components/PageLoading'
 import { conversationPath, newConversationPath, type ConversationDto } from '@sillage/protocol'
 import { agentLabel } from '../lib/agent-identities'
@@ -175,6 +176,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
 
   // The welcome conversation shows what the agent says, not how it works (`usePlainThread`).
   const plain = conversation?.welcome === true
+  const modelStandIn = useModelStandIn(conversationId, stream.state.modelFallback)
   // Someone who is not technical keeps the simple composer everywhere; their threads follow the
   // display defaults of their profile instead (`appearance-sync`), which they can change.
   const novice = useWelcomeProfile() === 'nonTechnical'
@@ -515,6 +517,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             config={config}
             onConfigChange={updateConfig}
             appliedConfig={stream.appliedConfig}
+            modelStandIn={modelStandIn}
             agentOptions={stream.state.agentOptions}
             usable={usable}
             mcpInventory={stream.state.mcp}
@@ -731,6 +734,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
             commands={stream.state.commands}
             skills={stream.state.skills}
             appliedConfig={stream.appliedConfig}
+            modelStandIn={modelStandIn}
             agentOptions={stream.state.agentOptions}
             projectId={conversation.projectId}
             worktreeId={conversation.worktreeId}

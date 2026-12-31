@@ -6,6 +6,8 @@ import { join } from 'node:path'
  * SDK's stream-json for turns that end well, and answers « OK ». Asked for an index.html, it writes
  * that page around the last word in capitals it was given, as the benchmark's prompt asks.
  *
+ * Asked for something FLAGGED, its model refuses and Opus 5 takes the session over, as on 2.1.355.
+ *
  *   const cli = await fakeClaude(data)
  *   await writeFile(config, cli.config)        // the other CLIs are off
  *   const env = { ...process.env, ...cli.env } // for the server under test
@@ -23,17 +25,19 @@ const args = process.argv.slice(2)
 if (args.includes('--version')) { console.log('2.1.358 (Claude Code)'); process.exit(0) }
 if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: true, authMethod: 'api-key' })); process.exit(0) }
 const model = 'claude-opus-5-6'
+let current = model
 const models = [{ value: 'default', displayName: 'Default (recommended)', description: 'Opus 5.6', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high'] }]
 const at = args.findIndex((arg) => arg === '--resume' || arg === '--session-id')
 const session = at === -1 ? randomUUID() : args[at + 1]
 const usage = { input_tokens: 1200, output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
 const send = (message) => process.stdout.write(JSON.stringify(message) + '\\n')
 const base = () => ({ parent_tool_use_id: null, session_id: session, uuid: randomUUID() })
-const say = (...content) => send({ type: 'assistant', ...base(), message: { id: 'msg_' + randomUUID(), model, role: 'assistant', content, usage } })
+const say = (...content) => send({ type: 'assistant', ...base(), message: { id: 'msg_' + randomUUID(), model: current, role: 'assistant', content, usage } })
 for await (const line of createInterface({ input: process.stdin })) {
   const message = JSON.parse(line)
   if (message.type === 'control_request') {
     const { subtype } = message.request
+    if (subtype === 'set_model') current = /^claude-/.test(message.request.model ?? '') ? message.request.model : model
     // What initialize carries is confirmed, or the SDK ends the session.
     const extra = subtype === 'initialize' ? { settings_applied: true, mcp_servers_applied: true }
       : subtype === 'get_context_usage' ? { totalTokens: 1240, maxTokens: 200000, percentage: 0.6 } : {}
@@ -42,7 +46,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     const content = message.message.content
     const asked = typeof content === 'string' ? content : content.map((block) => block.text ?? block.source?.data ?? '').join('\\n')
     const started = Date.now()
-    send({ type: 'system', subtype: 'init', uuid: randomUUID(), session_id: session, permissionMode: 'default', cwd: process.cwd(), tools: ['Write'], model, mcp_servers: [], slash_commands: [] })
+    send({ type: 'system', subtype: 'init', uuid: randomUUID(), session_id: session, permissionMode: 'default', cwd: process.cwd(), tools: ['Write'], model: current, mcp_servers: [], slash_commands: [] })
+    if (asked.includes('FLAGGED') && current === model) {
+      current = 'claude-opus-5'
+      send({ type: 'system', subtype: 'model_refusal_fallback', uuid: randomUUID(), session_id: session, trigger: 'refusal', direction: 'retry', scope: 'session', original_model: model, fallback_model: current, request_id: null, api_refusal_category: 'bio', content: 'Switched to Opus 5.' })
+    }
     // Long enough for a check to see the run under way.
     await delay(2500)
     let answer = 'OK'
