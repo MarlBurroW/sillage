@@ -27,7 +27,7 @@ When the agent presents its dev server, the thread gets a card at its bottom wit
 
 The agent can point at a page, such as `/settings/profile`, and the card, the tab and the address all land on it. Servers the agent did not present get no card, since agents start many that are not meant for you (tests, fixtures, APIs); they stay in the tab's list. When a server the agent presented stops, its card turns into a line saying so, which you can dismiss.
 
-The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar, with its **More** menu, offers:
+The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). In a conversation without a project, it shows the servers of that conversation. Its toolbar, with its **More** menu, offers:
 
 - the port list: servers of this project, those of the current conversation first;
 - **Reload**;

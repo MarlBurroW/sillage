@@ -1,5 +1,5 @@
 ---
-source: 4d32c4b695cc
+source: b6b568672512
 title: S’orienter dans l’interface
 nav: L’interface
 summary: Le rail, la colonne, la conversation, le panneau et la palette, nommés un par un, pour donner et suivre des indications (toi ou un agent).
@@ -114,7 +114,7 @@ Le panneau se tient à côté de la conversation. Il s’ouvre et se ferme avec 
 | {{ui:panel.tab.history}} | Dans une conversation | Ce que l’agent a modifié, tour par tour. |
 | {{ui:panel.tab.terminals}} | Dans un projet | Les terminaux : [terminals-and-actions](terminals-and-actions.md). |
 | {{ui:panel.tab.actions}} | Dans un projet | Les actions du projet. |
-| {{ui:panel.tab.preview}} | Dans un projet, tant qu’un serveur de dev écoute (toujours sur Desktop) | [previews](previews.md). |
+| {{ui:panel.tab.preview}} | Dans un projet ou une conversation, tant qu’un de ses serveurs de dev écoute (toujours sur Desktop) | [previews](previews.md). |
 | {{ui:panel.tab.card}} | Quand la conversation a une carte | La carte, à côté du fil. |
 | {{ui:panel.tab.agents}} | Dans une conversation | Les sous-agents et le travail en arrière-plan. |
 | {{ui:panel.tab.browser}} | Là où les agents peuvent utiliser un navigateur | [browsers](browsers.md). |

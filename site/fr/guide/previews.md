@@ -27,7 +27,7 @@ Quand l’agent présente son serveur de dev, le fil reçoit en bas une carte av
 
 L’agent peut viser une page, comme `/settings/profile` : la carte, l’onglet et l’adresse y mènent. Les serveurs que l’agent n’a pas présentés n’ont pas de carte, car les agents en lancent beaucoup qui ne te sont pas destinés (tests, jeux de données, API) ; ils restent dans la liste de l’onglet. Quand un serveur présenté s’arrête, sa carte devient une ligne qui le dit, que tu peux fermer.
 
-L’onglet **Aperçu** apparaît dans le panneau tant qu’un serveur de dev du projet écoute (toujours, sur Desktop). Sa barre d’outils, avec son menu **Plus**, offre :
+L’onglet **Aperçu** apparaît dans le panneau tant qu’un serveur de dev du projet écoute (toujours, sur Desktop). Dans une conversation sans projet, il montre les serveurs de cette conversation. Sa barre d’outils, avec son menu **Plus**, offre :
 
 - la liste des ports : les serveurs de ce projet, ceux de la conversation en cours d’abord ;
 - **Recharger** ;

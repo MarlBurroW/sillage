@@ -113,7 +113,7 @@ The panel sits beside the conversation. It opens and closes with the header's pa
 | {{ui:panel.tab.history}} | In a conversation | What the agent changed, turn by turn. |
 | {{ui:panel.tab.terminals}} | In a project | Terminals: [terminals-and-actions](terminals-and-actions.md). |
 | {{ui:panel.tab.actions}} | In a project | The project's actions. |
-| {{ui:panel.tab.preview}} | In a project, while a dev server listens (always on Desktop) | [previews](previews.md). |
+| {{ui:panel.tab.preview}} | In a project or a conversation, while one of its dev servers listens (always on Desktop) | [previews](previews.md). |
 | {{ui:panel.tab.card}} | When the conversation has a card | The card, beside the thread. |
 | {{ui:panel.tab.agents}} | In a conversation | Sub-agents and background work. |
 | {{ui:panel.tab.browser}} | Where agents may use a browser | [browsers](browsers.md). |

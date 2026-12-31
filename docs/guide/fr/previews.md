@@ -1,5 +1,5 @@
 ---
-source: 84f3105d72a2
+source: e19113c9f58c
 title: Prévisualiser ce qu’un agent construit
 nav: Aperçus
 summary: Ouvre le serveur de dev d’un agent dans le panneau avec rechargement à chaud, désigne un élément de la page pour l’envoyer à l’agent, et sur Server donne un lien de démo à des personnes sans compte.
@@ -31,7 +31,7 @@ Quand l’agent présente son serveur de dev, le fil reçoit en bas une carte av
 
 L’agent peut viser une page, comme `/settings/profile` : la carte, l’onglet et l’adresse y mènent. Les serveurs que l’agent n’a pas présentés n’ont pas de carte, car les agents en lancent beaucoup qui ne te sont pas destinés (tests, jeux de données, API) ; ils restent dans la liste de l’onglet. Quand un serveur présenté s’arrête, sa carte devient une ligne qui le dit, que tu peux fermer.
 
-L’onglet {{ui:panel.tab.preview}} apparaît dans le panneau tant qu’un serveur de dev du projet écoute (toujours, sur Desktop). Sa barre d’outils, avec son menu {{ui:toolbar.more}}, offre :
+L’onglet {{ui:panel.tab.preview}} apparaît dans le panneau tant qu’un serveur de dev du projet écoute (toujours, sur Desktop). Dans une conversation sans projet, il montre les serveurs de cette conversation. Sa barre d’outils, avec son menu {{ui:toolbar.more}}, offre :
 
 - la liste des ports : les serveurs de ce projet, ceux de la conversation en cours d’abord ;
 - {{ui:preview.reload}} ;

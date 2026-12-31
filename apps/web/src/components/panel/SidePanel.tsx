@@ -178,8 +178,10 @@ export const SidePanel = memo(function SidePanel({
   const wide = !usePhoneLayout()
   // A session has one card or none; a project's views have them all, one of which may be open.
   const cardHere = Boolean(cardId) || (wide && Boolean(projectId) && !conversationId)
+  // A conversation without a project has dev servers too: its thread card opens them here.
+  const previewHere = Boolean(projectId) || conversationId !== undefined
   const tab: PanelTab =
-    (!projectId && ['actions', 'terminals', 'preview'].includes(chosenTab)) || (chosenTab === 'card' && !cardHere) || off(chosenTab)
+    (!projectId && ['actions', 'terminals'].includes(chosenTab)) || (chosenTab === 'preview' && !previewHere) || (chosenTab === 'card' && !cardHere) || off(chosenTab)
       ? 'files'
       : conversationId || !['history', 'agents', 'mcp', 'browser'].includes(chosenTab) ? chosenTab : 'files'
   const selectedSubAgent = useSelectedSubAgent()
@@ -187,11 +189,11 @@ export const SidePanel = memo(function SidePanel({
   // one is open anyway (turned off since, still running).
   const { data: browsers } = useBrowsers()
   const { data: appSettings } = useAppSettings()
-  // The Preview tab follows the project's dev servers: shown while one listens (always on Desktop,
-  // where ports can be named by hand), with their count.
+  // The Preview tab follows the dev servers of the project, or of the conversation without one:
+  // shown while one listens (always on Desktop, where ports can be named by hand), with their count.
   const { data: previewList } = usePreviews()
-  const previewCount = projectId ? projectTargets(previewList?.targets ?? [], projectId, conversationId).length : 0
-  const previewTab = projectId !== undefined && !off('preview') && (previewCount > 0 || previewList?.mode === 'direct' || chosenTab === 'preview')
+  const previewCount = previewHere ? projectTargets(previewList?.targets ?? [], projectId, conversationId).length : 0
+  const previewTab = previewHere && !off('preview') && (previewCount > 0 || previewList?.mode === 'direct' || chosenTab === 'preview')
   const browserOpen = conversationId !== undefined && browserOfConversation(browsers, conversationId) !== undefined
   const browserTab = conversationId !== undefined && !off('browser') && (browserOpen || resolveAgentTools(appSettings?.agentTools ?? {}, project?.agentTools ?? null).browser)
   const browserBadge = browserOpen ? 1 : 0
@@ -405,7 +407,7 @@ export const SidePanel = memo(function SidePanel({
       ) : null}
 
       {/* Like subagents, log-derived content loses nothing by mounting only when viewed. */}
-      {tab === 'preview' && projectId ? <PreviewPane key={projectId} projectId={projectId} conversationId={conversationId} /> : null}
+      {tab === 'preview' ? <PreviewPane key={projectId ?? conversationId} projectId={projectId} conversationId={conversationId} /> : null}
 
       {tab === 'browser' && conversationId ? <BrowserPane target={{ kind: 'conversation', conversationId }} /> : null}
 

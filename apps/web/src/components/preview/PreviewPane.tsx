@@ -17,15 +17,15 @@ import { PanelPage, usePhonePanel } from '../phone/PanelPage'
 import { FormDialog } from '../settings/SettingsKit'
 import { Banner, Button, buttonClass, EmptyState, Field, IconButton, LoadFailed, Menu, MenuChoices, MenuItem, MenuSeparator, PageNotice, PageStrip, ScreenButton, Select, StateTile, StripButton, StripSpace } from '../ui'
 
-/** Ports of this project's dev servers, the conversation's own first. */
-export function projectTargets(targets: PreviewTargetDto[], projectId: string | undefined, conversationId: string | undefined): PreviewTargetDto[] {
+/** Ports of this project's dev servers, the conversation's own first; without a project, its own alone. */
+export function projectTargets(targets: PreviewTargetDto[], projectId: string | null, conversationId: string | undefined): PreviewTargetDto[] {
   return targets
-    .filter((target) => target.projectId === (projectId ?? null))
+    .filter((target) => projectId ? target.projectId === projectId : conversationId !== undefined && target.conversationId === conversationId)
     .sort((a, b) => Number(b.conversationId === conversationId) - Number(a.conversationId === conversationId) || a.port - b.port)
 }
 
 /** What both forms of the tool show and do: the server chosen, its page once signed in, and what acts on them. */
-function usePreviewPane({ projectId, conversationId }: { projectId?: string; conversationId?: string }) {
+function usePreviewPane({ projectId, conversationId }: { projectId: string | null; conversationId?: string }) {
   const t = useTranslate()
   const query = usePreviews()
   const { data } = query
@@ -95,7 +95,7 @@ type Preview = ReturnType<typeof usePreviewPane>
  * The project's dev server inside Sillage. On Server it loads through the preview host (its own
  * origin, signed in by the link); on Desktop straight from the loopback port.
  */
-export function PreviewPane({ projectId, conversationId }: { projectId?: string; conversationId?: string }) {
+export function PreviewPane({ projectId, conversationId }: { projectId: string | null; conversationId?: string }) {
   const preview = usePreviewPane({ projectId, conversationId })
   const phone = usePhonePanel() !== null
   return phone ? <PhonePreview preview={preview} /> : <DeskPreview preview={preview} />

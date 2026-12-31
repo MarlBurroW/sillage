@@ -83,13 +83,19 @@ try {
   // An origin token for the first project, read by the server at start like an agent's.
   server.kill()
   await once(server, 'exit')
-  const db = new Database(join(data, 'data', 'sillage.db'), { readonly: true })
+  const db = new Database(join(data, 'data', 'sillage.db'))
   const project = db.prepare("SELECT p.id, p.name FROM projects AS p JOIN users AS u ON u.id = p.owner_id WHERE u.username = 'alex' ORDER BY p.position LIMIT 1").get()
   const conversation = db.prepare("SELECT id FROM conversations WHERE project_id = ? AND archived_at IS NULL AND schedule_id IS NULL ORDER BY updated_at DESC LIMIT 1").get(project.id)
+  // A conversation without a project, whose agent runs a server of its own.
+  const personal = { ...db.prepare('SELECT * FROM conversations WHERE id = ?').get(conversation.id), id: randomUUID(), title: 'Hors projet', project_id: null, worktree_id: null, card_id: null, cli_session_id: null }
+  const columns = db.prepare('PRAGMA table_info(conversations)').all().map((column) => column.name)
+  db.prepare(`INSERT INTO conversations (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).run(...columns.map((column) => personal[column] ?? null))
   db.close()
   const token = randomUUID()
   await mkdir(join(data, 'data', 'process-origins'), { recursive: true })
   await writeFile(join(data, 'data', 'process-origins', `${token}.json`), JSON.stringify({ projectId: project.id, conversationId: conversation.id }))
+  const personalToken = randomUUID()
+  await writeFile(join(data, 'data', 'process-origins', `${personalToken}.json`), JSON.stringify({ projectId: null, conversationId: personal.id, userId: personal.user_id }))
   server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
   await ready(`http://127.0.0.1:${apiPort}/api/health`, server)
 
@@ -112,8 +118,8 @@ try {
     process.execPath, '-e', `require('node:http').createServer((_, res) => res.end('{}')).listen(${apiServerPort}, '127.0.0.1')`])
 
   // The agent's own MCP server, answered by this instance's request sweep.
-  const describe = async (args) => {
-    const child = run([join(serverDir, 'src/mcp/sillage-mcp.mjs')], serverDir, { ...process.env, SILLAGE_MCP_DB: join(data, 'data', 'sillage.db'), SILLAGE_MCP_PROJECT: project.id, SILLAGE_MCP_CONVERSATION: conversation.id })
+  const describe = async (args, from = { project: project.id, conversation: conversation.id }) => {
+    const child = run([join(serverDir, 'src/mcp/sillage-mcp.mjs')], serverDir, { ...process.env, SILLAGE_MCP_DB: join(data, 'data', 'sillage.db'), ...(from.project ? { SILLAGE_MCP_PROJECT: from.project } : { SILLAGE_MCP_PERSONAL: '1' }), SILLAGE_MCP_CONVERSATION: from.conversation })
     let out = ''
     child.stdout.on('data', (chunk) => { out += chunk })
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'describe_preview', arguments: args } }) + '\n')
@@ -404,6 +410,37 @@ try {
 
   // Stopping from Sillage: the card and the Preview tab stop a server and leave no "stopped" line,
   // the person knows. The Preview tab moves on to the next server, so the button stays in place.
+  // Without a project, the card opens the preview too, not Files.
+  const personalPort = await freePort()
+  const personalUnit = `sillage-app-pvpersonal-${token.slice(0, 8)}`
+  units.push(`${personalUnit}.service`)
+  await promisify(execFile)('systemd-run', ['--user', '--collect', `--unit=${personalUnit}`, `--setenv=SILLAGE_PROCESS_ORIGIN=${personalToken}`, `--working-directory=${app}`,
+    process.execPath, '-e', `require('node:http').createServer((_, res) => { res.setHeader('content-type', 'text/html; charset=utf-8'); res.end('<h1>Hors projet</h1>') }).listen(${personalPort}, '127.0.0.1')`])
+  for (let i = 0; i < 50 && !list.targets.some((entry) => entry.port === personalPort); i++) {
+    await delay(300)
+    list = (await call('GET', '/api/previews')).body
+  }
+  await describe({ port: personalPort, title: 'Arbre' }, { project: null, conversation: personal.id })
+  const alone = await chromium.launch({ args: [`--host-resolver-rules=MAP app.preview.test 127.0.0.1:${webPort}, MAP *.preview.test 127.0.0.1:${previewPort}`] })
+  try {
+    for (const [name, viewport, mobile] of [['desktop', { width: 1440, height: 1000 }, false], ['phone', { width: 390, height: 844 }, true]]) {
+      const context = await alone.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: 'fr-FR', colorScheme: 'dark', serviceWorkers: 'block' })
+      const page = await context.newPage()
+      page.on('pageerror', (error) => errors.push(`personal/${name}: ${error.message}`))
+      await page.goto(`${base}/api/health`)
+      await page.evaluate(async () => fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'alex', password: 'sillage-demo' }) }))
+      await page.goto(`${base}/discussions/${personal.id}`)
+      await page.locator('[data-preview-card]', { hasText: 'Arbre' }).getByRole('button', { name: "Ouvrir l'aperçu" }).click({ timeout: 30000 })
+      await page.frameLocator('[data-preview-frame]').getByText('Hors projet').waitFor({ timeout: 20000 })
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: join(shots, `personal-${name}-dark.png`) })
+      await context.close()
+    }
+  } finally {
+    await alone.close()
+  }
+  assert.deepEqual(errors, [])
+
   const demos = []
   for (const index of [1, 2, 3]) {
     const port = await freePort()

@@ -207,7 +207,7 @@ The panel sits beside the conversation. It opens and closes with the header's pa
 | **History** | In a conversation | What the agent changed, turn by turn. |
 | **Terminals** | In a project | Terminals: [terminals-and-actions](terminals-and-actions.md). |
 | **Actions** | In a project | The project's actions. |
-| **Preview** | In a project, while a dev server listens (always on Desktop) | [previews](previews.md). |
+| **Preview** | In a project or a conversation, while one of its dev servers listens (always on Desktop) | [previews](previews.md). |
 | **Card** | When the conversation has a card | The card, beside the thread. |
 | **Agents and background work** | In a conversation | Sub-agents and background work. |
 | **Browser** | Where agents may use a browser | [browsers](browsers.md). |
@@ -2165,7 +2165,7 @@ When the agent presents its dev server, the thread gets a card at its bottom wit
 
 The agent can point at a page, such as `/settings/profile`, and the card, the tab and the address all land on it. Servers the agent did not present get no card, since agents start many that are not meant for you (tests, fixtures, APIs); they stay in the tab's list. When a server the agent presented stops, its card turns into a line saying so, which you can dismiss.
 
-The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). Its toolbar, with its **More** menu, offers:
+The **Preview** tab appears in the panel while a dev server of the project listens (always, on Desktop). In a conversation without a project, it shows the servers of that conversation. Its toolbar, with its **More** menu, offers:
 
 - the port list: servers of this project, those of the current conversation first;
 - **Reload**;

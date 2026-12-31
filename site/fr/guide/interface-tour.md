@@ -112,7 +112,7 @@ Le panneau se tient à côté de la conversation. Il s’ouvre et se ferme avec 
 | **Historique** | Dans une conversation | Ce que l’agent a modifié, tour par tour. |
 | **Terminaux** | Dans un projet | Les terminaux : [terminals-and-actions](terminals-and-actions.md). |
 | **Actions** | Dans un projet | Les actions du projet. |
-| **Aperçu** | Dans un projet, tant qu’un serveur de dev écoute (toujours sur Desktop) | [previews](previews.md). |
+| **Aperçu** | Dans un projet ou une conversation, tant qu’un de ses serveurs de dev écoute (toujours sur Desktop) | [previews](previews.md). |
 | **Carte** | Quand la conversation a une carte | La carte, à côté du fil. |
 | **Agents et tâches de fond** | Dans une conversation | Les sous-agents et le travail en arrière-plan. |
 | **Navigateur** | Là où les agents peuvent utiliser un navigateur | [browsers](browsers.md). |
