@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { agentConfigSchema } from './agent-config.js'
 import { staticCapabilities } from './capabilities.js'
 import { agentKindSchema, builtinAgentSchema, type AgentKind } from './events.js'
+import { mcpPermissionsSchema, type McpPermission } from './mcp-permissions.js'
 
 /**
  * API tokens: what a machine client presents in `Authorization: Bearer`.
@@ -53,6 +54,8 @@ export const apiExecutionPolicySchema = z.object({
 export type ApiAgentPermission = z.infer<typeof apiAgentPermissionSchema>
 export type ApiExecutionPolicy = z.infer<typeof apiExecutionPolicySchema>
 
+export const unrestrictedAgent = (agent: AgentKind): ApiAgentPermission => ({ agent, models: null, efforts: null, maxBudgetUsd: null })
+
 /**
  * What a token without a policy allows: the built-in CLIs and its own default agent, without limits.
  * Its author agreed to those programs, not to whatever an administrator adds later: an added agent
@@ -60,7 +63,7 @@ export type ApiExecutionPolicy = z.infer<typeof apiExecutionPolicySchema>
  */
 export function impliedExecutionPolicy(defaultAgent: AgentKind): ApiExecutionPolicy {
   const agents = new Set<AgentKind>([...builtinAgentSchema.options, defaultAgent])
-  return { agents: [...agents].map((agent) => ({ agent, models: null, efforts: null, maxBudgetUsd: null })) }
+  return { agents: [...agents].map(unrestrictedAgent) }
 }
 
 export interface ApiTokenDto {
@@ -69,6 +72,8 @@ export interface ApiTokenDto {
   /** First characters of the secret, the only part that can be shown again after creation. */
   hint: string
   scopes: ApiScope[]
+  /** Present on OAuth connections with per-family permissions. */
+  mcpPermissions?: McpPermission[]
   /** Allowed projects; empty means “all projects its user can see”. */
   projectIds: string[]
   agent: AgentKind
@@ -115,15 +120,24 @@ export const createApiTokenBodySchema = z.object({
   webhookUrl: z.string().url().nullable().default(null),
 })
 
+const updateExecutionPolicySchema = z.object({
+  executionPolicy: apiExecutionPolicySchema,
+  agent: agentKindSchema,
+  config: agentConfigSchema,
+}).strict()
+
 /** Cookie-authenticated owners may revise execution limits without redistributing a secret. */
 export const updateApiTokenBodySchema = z.union([
   z.object({ revoked: z.literal(true) }).strict(),
-  z.object({
-    executionPolicy: apiExecutionPolicySchema,
-    agent: agentKindSchema,
-    config: agentConfigSchema,
-  }).strict(),
+  updateExecutionPolicySchema,
 ])
+
+/** Enabling delegation requires choosing its execution limits in the same request. */
+export const updateMcpGrantBodySchema = z.union([
+  z.object({ mcpPermissions: mcpPermissionsSchema.refine((value) => !value.includes('mcp:delegate')) }).strict(),
+  updateExecutionPolicySchema.extend({ mcpPermissions: mcpPermissionsSchema.refine((value) => value.includes('mcp:delegate')) }),
+])
+export type ApiTokenPermissionUpdate = z.infer<typeof updateExecutionPolicySchema> | z.infer<typeof updateMcpGrantBodySchema>
 
 /** One OAuth scope delegates access to MCP. The owner chooses the underlying actions at consent. */
 export const MCP_HTTP_PATH = '/api/v1/mcp'
@@ -152,8 +166,15 @@ export const mcpDecisionSchema = z.discriminatedUnion('allow', [
   z.object({
     allow: z.literal(true),
     projectIds: z.array(z.string().min(1)).min(1).max(500),
-    access: mcpAccessSchema,
+    access: z.union([mcpAccessSchema, mcpPermissionsSchema]),
     agent: builtinAgentSchema,
+    /** A cached single-CLI consent page sends only its default. */
+    agents: z.array(builtinAgentSchema).min(1).max(builtinAgentSchema.options.length).optional(),
   }).strict(),
-])
+]).refine((choice) => {
+  if (!choice.allow) return true
+  const { access, agent, agents } = choice
+  if (Array.isArray(access) && access.includes('mcp:delegate') !== !!agents) return false
+  return !agents || (access !== 'read' && agents.includes(agent) && new Set(agents).size === agents.length)
+}, { message: 'Select each allowed CLI once and include the default CLI.' })
 export type McpDecision = z.infer<typeof mcpDecisionSchema>

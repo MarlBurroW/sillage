@@ -1,20 +1,16 @@
-import { MCP_GRANT_DAYS, mcpAccessSchema, type BuiltinAgent, type McpAccess } from '@sillage/protocol'
+import { MCP_GRANT_DAYS, MCP_PRESETS, type BuiltinAgent, type McpPermission } from '@sillage/protocol'
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { AgentIcon } from '../components/AgentIcon'
 import { EntryPage } from '../components/EntryPage'
 import { Logo } from '../components/Logo'
+import { McpPermissions } from '../components/McpPermissions'
 import { ProjectSelector } from '../components/ProjectSelector'
-import { Button, PageNotice, Select } from '../components/ui'
-import { agentLabel } from '../lib/agent-identities'
+import { Button, CheckBox, PageNotice, Select } from '../components/ui'
+import { agentLabel, agentMeta } from '../lib/agent-identities'
 import { TOKEN_AGENTS, useMcpConsent } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 import { useProjects } from '../lib/projects'
-
-const ACCESS = {
-  read: { label: 'mcpConsent.read', detail: 'mcpConsent.detail.read' },
-  tasks: { label: 'mcpConsent.tasks', detail: 'mcpConsent.detail.tasks' },
-  tools: { label: 'mcpConsent.tools', detail: 'mcpConsent.detail.tools' },
-} as const
 
 export function McpConsentPage() {
   const { hash } = useLocation()
@@ -26,15 +22,20 @@ function Consent({ handle }: { handle: string }) {
   const { review, decide } = useMcpConsent(handle)
   const projects = useProjects()
   const [projectIds, setProjectIds] = useState<string[]>([])
-  const [access, setAccess] = useState<McpAccess>('read')
-  const [agent, setAgent] = useState<BuiltinAgent>('claude')
+  const [access, setAccess] = useState<McpPermission[]>(MCP_PRESETS.observer)
+  const delegate = access.includes('mcp:delegate')
+  // The first selection is the default. Keep the choices in their usual order on screen.
+  const [selected, setSelected] = useState<BuiltinAgent[]>(['claude'])
+  const agents = TOKEN_AGENTS.filter((agent) => selected.includes(agent))
+  const agent = selected[0] ?? 'claude'
   const options = (projects.data ?? []).filter((p) => !p.archivedAt).map((project) => ({ value: project.id, label: project.name, project }))
   const busy = decide.isPending || decide.isSuccess
   const recipient = review.data
   const valid = projectIds.length > 0 && projectIds.every((id) => options.some((p) => p.value === id))
+    && access.length > 0 && (!delegate || agents.length > 0)
   return (
     <EntryPage>
-      <main className="flex flex-1 items-center justify-center px-5 py-8 text-sm phone:py-4">
+      <main className="flex flex-1 items-center justify-center px-5 py-8 text-sm [--sg-field-line:var(--sg-ink-faint)] [--sg-line-strong:var(--sg-ink-faint)] phone:py-4">
         <div className="flex w-full max-w-[28rem] min-w-0 flex-col gap-5 phone:gap-4">
           <header className="flex items-center gap-3">
             <Logo size={40} className="shrink-0 text-accent" />
@@ -53,20 +54,30 @@ function Consent({ handle }: { handle: string }) {
             {projects.isError || (projects.data && !options.length)
               ? <PageNotice box>{t(projects.isError ? 'mcpConsent.failed' : 'mcpConsent.noProjects')}</PageNotice>
               : <ProjectSelector multiple label={t('apiTokens.projects.label')} options={options} value={projectIds} onChange={setProjectIds} disabled={!options.length || busy} />}
-            <fieldset disabled={busy} className="flex min-w-0 flex-col">
-              <legend className="mb-1 font-medium">{t('apiTokens.scopes.label')}</legend>
-              {mcpAccessSchema.options.map((level) => <label key={level} className="flex min-h-11 cursor-pointer items-center gap-3">
-                <input type="radio" name="access" className="size-4 shrink-0 accent-accent" checked={access === level} onChange={() => setAccess(level)} />
-                {t(ACCESS[level].label)}
-              </label>)}
-              <p role="status" className="mt-1 text-ink-soft">{t(ACCESS[access].detail)}</p>
-              {access !== 'read' ? <Select<BuiltinAgent> className="mt-2" label={t('mcpConsent.agent')} value={agent} onChange={setAgent}
-                options={TOKEN_AGENTS.map((value) => ({ value, label: agentLabel(value) }))} /> : null}
-            </fieldset>
+            <McpPermissions value={access} onChange={setAccess} disabled={busy} />
+            {delegate && <fieldset disabled={busy} className="min-w-0">
+              <legend className="mb-1 font-medium">{t('mcpConsent.agents')}</legend>
+              <div className="grid grid-cols-2 gap-x-4">
+                {TOKEN_AGENTS.map((value) => (
+                  <CheckBox key={value} className="min-h-11 gap-2" label={agentLabel(value)} checked={selected.includes(value)}
+                    onChange={(on) => setSelected((prev) => on ? [...prev, value] : prev.filter((item) => item !== value))}>
+                    <span className="flex items-center gap-2">
+                      <AgentIcon agent={value} size={16} />
+                      {agentMeta(value).short ?? agentLabel(value)}
+                    </span>
+                  </CheckBox>
+                ))}
+              </div>
+              {!agents.length && <p role="status" className="text-ink-soft">{t('apiTokens.policy.selectCli')}</p>}
+              {agents.length > 1 && <Select<BuiltinAgent> className="mt-2" label={t('apiTokens.agent.label')} value={agent}
+                onChange={(value) => setSelected((prev) => [value, ...prev.filter((item) => item !== value)])}
+                options={agents.map((value) => ({ value, label: agentLabel(value) }))} />}
+            </fieldset>}
             {decide.isError && <PageNotice box tone="critical">{t('mcpConsent.failed')}</PageNotice>}
             <footer className="flex justify-end gap-3 border-t border-line pt-5">
               <Button variant="secondary" disabled={busy} onClick={() => decide.mutate({ allow: false })}>{t('mcpConsent.deny')}</Button>
-              <Button disabled={!valid || busy} onClick={() => decide.mutate({ allow: true, projectIds, agent, access })}>
+              <Button disabled={!valid || busy} onClick={() => decide.mutate({ allow: true, projectIds, access,
+                ...(delegate ? { agent, agents } : { agent: 'claude' }) })}>
                 {t('mcpConsent.allow')}
               </Button>
             </footer>

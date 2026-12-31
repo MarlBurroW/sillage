@@ -12,7 +12,7 @@ import { Button, CheckBox, FieldLabel, Popover, StripSearch } from '../ui'
 import { unrestrictedAgent } from './api-key-form'
 
 /** Which CLIs a key may start, a line each, with the models and the efforts it may ask of them. */
-export function KeyRules({ value, onChange }: { value: ApiExecutionPolicy; onChange: (value: ApiExecutionPolicy) => void }) {
+export function KeyRules({ value, onChange, builtinsOnly }: { value: ApiExecutionPolicy; builtinsOnly?: boolean; onChange: (value: ApiExecutionPolicy) => void }) {
   const t = useTranslate()
   // A rule outlives its agent: one that was removed stays listed while the key allows it.
   const added = [...new Set<AgentKind>([...TOKEN_AGENTS, ...useAgentList(), ...value.agents.map((rule) => rule.agent)])].slice(TOKEN_AGENTS.length)
@@ -33,7 +33,7 @@ export function KeyRules({ value, onChange }: { value: ApiExecutionPolicy; onCha
         <FieldLabel hint={t('apiTokens.policy.hint')}>{t('apiTokens.policy.title')}</FieldLabel>
         <div className="desk-rules">{TOKEN_AGENTS.map(line)}</div>
       </div>
-      {added.length > 0 ? (
+      {!builtinsOnly && added.length > 0 ? (
         <div role="group" aria-label={t('acp.agents.others')}>
           <FieldLabel hint={t('acp.tokens.others.hint', { scope: t('apiTokens.scopeLabel.autonomous') })}>{t('acp.agents.others')}</FieldLabel>
           <div className="desk-rules">{added.map(line)}</div>

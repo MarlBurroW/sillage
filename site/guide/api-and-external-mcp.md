@@ -109,17 +109,35 @@ ChatGPT must be able to reach it. Desktop keeps local API keys and stdio.
 2. Add a custom MCP server in ChatGPT. Paste the address, choose OAuth and dynamic client
    registration, and leave the client ID and secret blank.
 3. Sign in to Sillage if asked. Check the recipient domain and your account. Choose at least
-   one project. The default, **Read only**, lets the client list those projects and read your sessions in them.
-   To find existing sessions, ask it to use `list_tasks` with `scope` set to `user`.
-4. Choose **Read and control sessions** to let the client start agents and answer permission requests
-   on your behalf. **Session control and project tools** also allows changes to the board, memory, project
-   instructions and scheduled work. For either level, choose the allowed CLI for launches.
-   Click **Allow access**.
+   one project. This connection acts as the account shown on this screen.
+4. Under **Permission preset**, choose what this connection can do.
+5. If the client can start sessions, check one or more boxes under **Allowed CLIs**.
+   When several are selected, choose the **Default CLI** to use when the client
+   leaves the choice to Sillage. Click **Allow access**.
 
-You can revoke **OAuth · domain** in **Settings › API & MCP** with
-**Revoke**. Access lasts up to 90 days with automatic renewal, or one
-hour without it. To change the projects, revoke and reconnect. Revocation leaves running
-sessions and scheduled tasks in place. OAuth credentials work only with the MCP server.
+| Preset | What the client can do |
+| --- | --- |
+| **Observer** (default) | Read the project's Sillage instructions, memory and board. No session access. |
+| **Project manager** | Also add local cards and notes, start agents, follow and steer this connection's sessions, stop them and answer their questions. |
+| **Developer** | Also search project history including other members' conversations, control your other sessions, edit memory and instructions, and manage scheduled tasks. |
+| **Custom** | Start with the current choices and change individual permissions. Removing a prerequisite removes its dependent permissions too. |
+
+Approving permission requests, plans and other confirmations requires an explicit choice in
+**Custom**. So does editing existing cards or publishing to a linked GitHub repository.
+The presets keep new cards and notes local even on a board that usually publishes new issues.
+Sillage checks the account's own rights on every project.
+
+For example, to delegate work on a store, select just that project and **Project manager**.
+The client receives guidance to consult the existing instructions and memory before proposing work.
+It decides whether to follow that guidance. A session it launches runs as you and can change files
+according to the selected CLI's permissions. The connection itself has no direct shell or file tools.
+
+Under **Settings › API & MCP**, open the menu for **OAuth · domain**.
+Choose **Edit permissions** to change permissions, CLI limits or defaults for subsequent calls,
+or **Revoke** to stop access. Existing connections keep their original permissions
+until you change them. Access lasts up to 90 days with automatic renewal, or one hour without it.
+To change the projects, revoke and reconnect. Revocation leaves running sessions and scheduled tasks
+in place. OAuth credentials work only with the MCP server.
 
 ## Connect an external CLI to Sillage's MCP server
 

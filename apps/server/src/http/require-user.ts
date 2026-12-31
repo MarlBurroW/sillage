@@ -1,7 +1,7 @@
 import type { ApiTokenRow, UserRow } from '@sillage/db'
 import type { FastifyRequest } from 'fastify'
 import type { ApiScope } from '@sillage/protocol'
-import { assertTokenReadable } from '../auth/api-tokens.js'
+import { assertTokenReadable, operationScopes } from '../auth/api-tokens.js'
 import { forbidden, unauthorized } from './errors.js'
 
 export function requireUser(request: FastifyRequest): UserRow {
@@ -25,7 +25,7 @@ export function requireScope(
   if (!token || !user) throw unauthorized()
   assertTokenReadable(token)
 
-  const scopes = JSON.parse(token.scopes) as ApiScope[]
+  const scopes = operationScopes(token)
   if (!scopes.includes(scope)) {
     throw forbidden('scope_missing', 'This token is missing the {scope} scope.', { scope })
   }

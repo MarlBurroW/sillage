@@ -22,6 +22,7 @@ import {
   taskSteerBodySchema,
   type TaskEventsPageDto,
 } from '@sillage/protocol'
+import { mcpPermissions } from '../../auth/api-tokens.js'
 import { createConversation } from '../../conversations/create.js'
 import { deliverMessage } from '../../conversations/send.js'
 import { listReadable, readStoredConfig } from '../../conversations/stored-config.js'
@@ -78,6 +79,8 @@ export function registerTaskRoutes(
     },
   ) => {
     const allowed = allowedProjectIds(token)
+    const permissions = mcpPermissions(token)
+    const ownOnly = filter.scope === 'token' || (permissions && !permissions.includes('mcp:history'))
 
     const rows = ctx.db
       .select({ conversation: conversations })
@@ -91,7 +94,7 @@ export function registerTaskRoutes(
           // once the owner stops sharing its project, and archived projects stay hidden.
           readableProjectsFilter(filter.userId, { includeArchived: false }),
           allowed.length > 0 ? inArray(projects.id, allowed) : undefined,
-          filter.scope === 'token' ? eq(conversations.createdByTokenId, token.id) : undefined,
+          ownOnly ? eq(conversations.createdByTokenId, token.id) : undefined,
           filter.projectId ? eq(conversations.projectId, filter.projectId) : undefined,
           filter.status ? eq(conversations.status, filter.status) : undefined,
         ),
@@ -258,7 +261,7 @@ export function registerTaskRoutes(
   app.get('/api/v1/tasks/:id', async (request) => {
     const { token, user } = requireScope(request, 'tasks:read')
     const { id } = request.params as { id: string }
-    return view(request, loadTaskForToken(ctx, token, user.id, id))
+    return view(request, loadTaskForToken(ctx, token, user.id, id, 'read'))
   })
 
   /**
@@ -271,7 +274,7 @@ export function registerTaskRoutes(
     const { token, user } = requireScope(request, 'tasks:read')
     const { id } = request.params as { id: string }
     const query = parseQuery(taskEventsQuerySchema, request)
-    const task = loadTaskForToken(ctx, token, user.id, id)
+    const task = loadTaskForToken(ctx, token, user.id, id, 'read')
 
     const wanted = query.types
       ? [...new Set(query.types.split(',').map((type) => type.trim()).filter(Boolean))]
@@ -310,7 +313,7 @@ export function registerTaskRoutes(
     const { token, user } = requireScope(request, 'tasks:write')
     const { id } = request.params as { id: string }
     const body = taskMessageBodySchema.parse(request.body)
-    const target = loadTaskForToken(ctx, token, user.id, id)
+    const target = loadTaskForToken(ctx, token, user.id, id, 'control')
     assertTokenExecution(token, parseAgentConfig(target.config))
 
     const clientMessageId = randomUUID()
@@ -334,7 +337,7 @@ export function registerTaskRoutes(
     const { token, user } = requireScope(request, 'tasks:write')
     const { id } = request.params as { id: string }
     const body = taskSteerBodySchema.parse(request.body)
-    const target = loadTaskForToken(ctx, token, user.id, id)
+    const target = loadTaskForToken(ctx, token, user.id, id, 'control')
     assertTokenExecution(token, parseAgentConfig(target.config))
 
     const clientMessageId = randomUUID()
@@ -364,7 +367,7 @@ export function registerTaskRoutes(
   app.post('/api/v1/tasks/:id/interrupt', async (request, reply) => {
     const { token, user } = requireScope(request, 'tasks:write')
     const { id } = request.params as { id: string }
-    loadTaskForToken(ctx, token, user.id, id)
+    loadTaskForToken(ctx, token, user.id, id, 'control')
 
     await sessions.interrupt(id)
     // Emit nothing when the author is the original token: it already knows.
@@ -384,7 +387,7 @@ export function registerTaskRoutes(
     const { token, user } = requireScope(request, 'tasks:write')
     const { id, requestId } = request.params as { id: string; requestId: string }
     const body = taskReplyBodySchema.parse(request.body)
-    const target = loadTaskForToken(ctx, token, user.id, id)
+    const target = loadTaskForToken(ctx, token, user.id, id, 'control')
     assertTokenExecution(token, parseAgentConfig(target.config))
 
     // Use the user ID, as an interface click would: the journal's `decidedBy` names an account,

@@ -9,9 +9,9 @@ import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { resolveEntry } from '../../agents/mcp-builtin.js'
 import type { AppContext } from '../context.js'
 import { DomainError, badRequest, notFound, unauthorized, forbidden } from '../errors.js'
-import { apiTokenToDto, assertTokenReadable, isMcpGrant, readExecutionPolicy } from '../../auth/api-tokens.js'
+import { apiTokenToDto, assertTokenReadable, isMcpGrant, mcpPermissions, operationScopes, readExecutionPolicy } from '../../auth/api-tokens.js'
 import { TOOL_OPERATIONS, callOperation, operationTools } from './tool-operations.js'
-import { assertGrantTool, grantTools, type McpTool } from '../../mcp-provider/tools.js'
+import { assertGrantTool, CONTEXT_HINT, grantTools, type McpTool } from '../../mcp-provider/tools.js'
 import { allowedProjectIds } from './access.js'
 
 /**
@@ -211,7 +211,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
   // Stopped once the server has closed: no request can open a session past it.
   lifecycle.add({ name: 'mcpBridge', start: () => bridge.start(), stop: () => bridge.stop() })
 
-  const scopesFor = (request: FastifyRequest): string[] => JSON.parse(requireToken(request).token.scopes)
+  const scopesFor = (request: FastifyRequest) => operationScopes(requireToken(request).token)
   const taskTools = (request: FastifyRequest) => {
     const { agents } = readExecutionPolicy(requireToken(request).token)
     return operationTools(scopesFor(request), offeredAgents(ctx.db).map(({ key }) => key).filter((key) => agents.some((rule) => rule.agent === key)))
@@ -235,15 +235,18 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
     const operations = taskTools(request)
     const { token } = requireToken(request)
     if (!isMcpGrant(token)) return { tools: [...tools, ...operations] }
-    return { tools: grantTools(tools, operations, readExecutionPolicy(token).agents.map((rule) => rule.agent)) }
+    return { tools: grantTools(tools, operations, readExecutionPolicy(token).agents.map((rule) => rule.agent), mcpPermissions(token)) }
   }
   const callTool = async (request: FastifyRequest, session: McpSession | null, name: string, args: Record<string, unknown>) => {
     const operation = TOOL_OPERATIONS.find((entry) => entry.name === name)
-    if (isMcpGrant(requireToken(request).token)) assertGrantTool(name, args, !!operation)
-    if (operation) return callOperation(app, request, operation, args)
+    const { token } = requireToken(request)
+    const permissions = mcpPermissions(token)
+    const checked = isMcpGrant(token) ? assertGrantTool(name, args, permissions) : args
+    if (operation) return callOperation(app, request, operation, checked)
     if (!scopesFor(request).includes('mcp')) throw forbidden('scope_missing', 'This token is missing the mcp scope.')
     if (!session) throw badRequest('tool_unavailable', 'Tool unavailable.')
-    const response = await session.send({ jsonrpc: '2.0', id: randomUUID(), method: 'tools/call', params: { name, arguments: args } })
+    const hideHistory = permissions && !permissions.includes('mcp:history:project')
+    const response = await session.send({ jsonrpc: '2.0', id: randomUUID(), method: 'tools/call', params: { name, arguments: checked, hideHistory } })
     if (response?.error) throw badRequest('tool_call_failed', JSON.stringify(response.error))
     return response?.result
   }
@@ -251,7 +254,7 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
   app.get('/api/v1/access', async (request) => {
     const { token } = requireToken(request)
     const dto = apiTokenToDto(token)
-    return { scopes: dto.scopes, projectIds: dto.projectIds, executionPolicy: dto.executionPolicy, defaults: { agent: dto.agent, config: dto.config } }
+    return { scopes: dto.scopes, mcpPermissions: dto.mcpPermissions, projectIds: dto.projectIds, executionPolicy: dto.executionPolicy, defaults: { agent: dto.agent, config: dto.config } }
   })
   app.get('/api/v1/tools', async (request) => {
     const { token, user } = requireToken(request)
@@ -281,6 +284,9 @@ export function registerMcpRoutes(app: FastifyInstance, ctx: AppContext, lifecyc
     if (body.method === 'initialize') {
       const session = bridge.open(token, user)
       const response = await session.send(body)
+      if (response?.result && mcpPermissions(token)?.includes('mcp:context')) {
+        response.result = { ...response.result, instructions: CONTEXT_HINT }
+      }
       return reply.header('Mcp-Session-Id', session.id).send(response)
     }
 

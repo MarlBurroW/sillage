@@ -17,9 +17,11 @@ const shots = process.env.MCP_PROVIDER_SHOTS
 try {
   const settings = await context.request.patch('/api/settings', { data: { publicUrl: base } })
   assert.ok(settings.ok(), await settings.text())
-  await context.request.patch('/api/me/settings', { data: { onboarding: { pending: false } } })
+  await context.request.patch('/api/me/settings', { data: { onboarding: { pending: false }, whatsNew: { showAfterUpdate: false } } })
   const projects = await (await context.request.get('/api/projects')).json()
   const [project, outside] = projects.filter((p) => !p.archivedAt)
+  const [existing] = await (await context.request.get('/api/projects/' + project.id + '/conversations')).json()
+  assert.ok(existing.id)
   const challenge = await fetch(resource)
   assert.equal(challenge.status, 401)
   const metadata = challenge.headers.get('www-authenticate').match(/resource_metadata="([^"]+)"/)[1]
@@ -32,10 +34,10 @@ try {
   })
   assert.equal(registration.status, 201)
   const { client_id } = await registration.json()
-  for (const [locale, width, level] of [['fr', 1280, 'read'], ['en', 360, 'deny'], ['fr', 360, 'tools'], ['en', 1280, 'tasks']]) {
+  for (const [locale, width, level] of [['fr', 1280, 'observer'], ['en', 360, 'deny'], ['fr', 360, 'manager'], ['en', 1280, 'developer'], ['fr', 1280, 'custom']]) {
     const phone = width < 600
     const allow = level !== 'deny'
-    const login = level === 'read'
+    const login = level === 'observer'
     const t = translator(locale)
     const client = await stack.newContext({ locale, signIn: !login, viewport: { width, height: phone ? 740 : 800 }, isMobile: phone, hasTouch: phone, colorScheme: phone ? 'dark' : 'light' })
     const page = await client.newPage()
@@ -58,7 +60,13 @@ try {
     assert.equal(await page.getByText('Untrusted name').count(), 0)
     const accept = page.getByRole('button', { name: t('mcpConsent.allow'), exact: true })
     assert.ok(await accept.isDisabled())
-    assert.ok(await page.getByRole('radio', { name: t('mcpConsent.read'), exact: true }).isChecked())
+    const preset = page.getByRole('combobox', { name: t('mcpConsent.preset') })
+    const choose = async (choice) => {
+      await preset.click()
+      await page.getByRole('option', { name: t('mcpConsent.' + choice), exact: true }).click()
+      await page.locator('[role=listbox]').waitFor({ state: 'detached' })
+    }
+    assert.equal(await preset.innerText(), t('mcpConsent.observer'))
     const picker = page.getByRole('button', { name: t('apiTokens.projects.label') })
     if (!phone) {
       await picker.focus()
@@ -71,13 +79,68 @@ try {
     if (!phone) {
       await page.waitForFunction((node) => node === document.activeElement, await picker.elementHandle())
       await page.keyboard.press('Tab')
-      assert.ok(await page.getByRole('radio', { name: t('mcpConsent.read') }).evaluate((node) => node.matches(':focus-visible')))
+      assert.ok(await preset.evaluate((node) => node.matches(':focus-visible')))
     }
     assert.ok(await accept.isEnabled())
-    if (level !== 'read') {
-      await page.getByRole('radio', { name: t(level === 'tools' ? 'mcpConsent.tools' : 'mcpConsent.tasks') }).check()
-      await page.getByRole('combobox', { name: t('mcpConsent.agent') }).click()
+    const clis = page.getByRole('group', { name: t('mcpConsent.agents') })
+    assert.equal(await clis.count(), 0)
+    if (level !== 'observer') {
+      await choose(level === 'deny' ? 'manager' : level)
+      if (level === 'custom') {
+        const check = (key) => page.getByRole('checkbox', { name: t('mcpConsent.' + key), exact: true })
+        assert.ok(await check('approve').isDisabled())
+        await check('boardCreate').click()
+        await check('boardWrite').click()
+        await check('context').click()
+        await check('boardRead').click()
+        assert.ok(!(await check('boardCreate').isChecked()))
+        assert.ok(!(await check('boardWrite').isChecked()))
+        assert.ok(await accept.isDisabled())
+        assert.ok(await check('boardWrite').isDisabled())
+        await check('delegate').click()
+        await check('approve').click()
+        await check('delegate').click()
+        assert.ok(!(await check('approve').isChecked()))
+        await check('delegate').click()
+        await check('approve').click()
+        await check('history').click()
+        await check('projectHistory').click()
+        await check('control').click()
+        await check('history').click()
+        assert.ok(!(await check('projectHistory').isChecked()))
+        assert.ok(!(await check('control').isChecked()))
+        await check('history').click()
+      }
+      const claude = clis.getByRole('checkbox', { name: 'Claude Code' })
+      const codex = clis.getByRole('checkbox', { name: 'Codex' })
+      const byDefault = clis.getByRole('combobox', { name: t('apiTokens.agent.label') })
+      assert.equal(await clis.getByRole('checkbox').count(), 6)
+      assert.ok(await claude.isChecked())
+      assert.equal(await byDefault.count(), 0)
+      await claude.click()
+      assert.ok(await accept.isDisabled())
+      await clis.getByText(t('apiTokens.policy.selectCli')).waitFor()
+      await claude.click()
+      await codex.click()
+      assert.equal(await byDefault.innerText(), 'Claude Code')
+      await byDefault.click()
+      assert.equal(await page.getByRole('option').count(), 2)
       await page.getByRole('option', { name: 'Codex', exact: true }).click()
+      await page.locator('[role=listbox]').waitFor({ state: 'detached' })
+      assert.equal(await byDefault.innerText(), 'Codex')
+      if (level === 'custom') {
+        await claude.click()
+        assert.equal(await byDefault.count(), 0)
+        assert.ok(await codex.isChecked())
+      }
+      if (level === 'deny') {
+        await codex.click()
+        assert.equal(await byDefault.count(), 0)
+        await codex.click()
+        assert.equal(await byDefault.innerText(), 'Claude Code')
+      }
+      assert.ok(await accept.isEnabled())
+      await accept.scrollIntoViewIfNeeded()
     }
     assert.ok(await page.evaluate(() => document.querySelector('main').scrollWidth <= window.innerWidth))
     if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `consent-${locale}-${level}.png`) })
@@ -103,31 +166,66 @@ try {
     const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'local', version: '1' } })
     assert.equal(init.status, 200)
     session = init.headers.get('mcp-session-id')
+    assert.equal((await init.json()).result.instructions?.includes('read_memory') ?? false, level !== 'custom')
     const listing = (await (await rpc('tools/list')).json()).result.tools
     const names = listing.map(({ name }) => name)
     for (const tool of listing) {
-      if (level === 'read') assert.equal(tool.annotations.readOnlyHint, true)
+      if (level === 'observer') assert.equal(tool.annotations.readOnlyHint, true)
       assert.deepEqual(tool.securitySchemes, [{ type: 'oauth2', scopes: server.scopes_supported }])
       assert.deepEqual(tool._meta.securitySchemes, tool.securitySchemes)
     }
-    assert.ok(names.includes('read_task') && !names.includes('create_project'))
-    assert.equal(names.includes('create_task'), level !== 'read')
-    assert.equal(names.includes('write_memory'), level === 'tools')
+    assert.equal(names.includes('read_task'), level !== 'observer')
+    assert.equal(names.includes('read_memory'), level !== 'custom')
+    assert.ok(!names.includes('create_project'))
+    assert.equal(names.includes('create_task'), level !== 'observer')
+    assert.equal(names.includes('write_memory'), level === 'developer')
     const call = await (await rpc('tools/call', { name: 'list_task_projects' })).json()
     assert.deepEqual(call.result.structuredContent.data.map((p) => p.id), [project.id])
     assert.equal((await fetch(base + '/api/v1/access', { headers: { authorization: 'Bearer ' + credentials.access_token } })).status, 401)
     const invoke = async (name, args) => (await (await rpc('tools/call', { name, arguments: args })).json()).result
-    if (level !== 'read') {
+    if (level !== 'custom') {
+      const instructions = await invoke('read_instructions', { project: project.id })
+      assert.match(instructions.content[0].text, /SILLAGE\.md, project section/)
+      assert.ok(!(await invoke('read_memory', { project: project.id })).isError)
+      for (const name of ['read_instructions', 'read_memory']) {
+        assert.ok((await invoke(name, { project: outside.id })).isError)
+      }
+    }
+    if (level !== 'observer') {
       const access = (await invoke('inspect_access')).structuredContent.data
-      assert.deepEqual(access.executionPolicy.agents.map((rule) => rule.agent), ['codex'])
+      assert.equal(access.defaults.agent, 'codex')
+      assert.equal(access.mcpPermissions.includes('mcp:approve'), level === 'custom')
+      const reply = listing.find((tool) => tool.name === 'reply_task').inputSchema.properties
+      if (level !== 'custom') {
+        assert.deepEqual(reply.kind.enum, ['question'])
+        for (const kind of ['permission', 'plan', 'elicitation']) {
+          const denied = await invoke('reply_task', { taskId: existing.id, requestId: 'test', kind })
+          assert.match(denied.content[0].text, /scope_missing/)
+        }
+      }
+      const expectedAgents = level === 'custom' ? ['codex'] : ['claude', 'codex']
+      assert.deepEqual(access.executionPolicy.agents.map((rule) => rule.agent), expectedAgents)
       assert.ok(!access.scopes.includes('tasks:autonomous'))
       const properties = listing.find((tool) => tool.name === 'create_task').inputSchema.properties
-      assert.deepEqual(properties.agent.enum, ['codex'])
+      assert.deepEqual(properties.agent.enum, expectedAgents)
+      assert.deepEqual(listing.find((tool) => tool.name === 'start_session').inputSchema.properties.agent.enum, expectedAgents)
       assert.ok(!('webhookUrl' in properties))
       assert.ok((await invoke('create_task', { webhookUrl: 'https://other.example' })).isError)
     }
-    if (level === 'tools') {
-      assert.ok(names.includes('create_card') && names.includes('list_projects') && names.includes('link_cards'))
+    if (level === 'custom') {
+      assert.ok(names.includes('read_session') && !names.includes('search_history') && !names.includes('read_conversation'))
+      assert.ok(!(await invoke('read_task', { taskId: existing.id })).isError)
+      const other = await invoke('interrupt_task', { taskId: existing.id })
+      assert.match(other.content[0].text, /task_not_found/)
+    }
+    if (level === 'developer' || level === 'manager') {
+      assert.ok(names.includes('create_card') && names.includes('list_projects') && !names.includes('move_card'))
+      assert.ok(!('github' in listing.find((tool) => tool.name === 'create_card').inputSchema.properties))
+      assert.match((await invoke('create_card', { project: project.id, github: true })).content[0].text, /scope_missing/)
+      const card = await invoke('read_card', { number: 2, project: project.id })
+      assert.ok(!card.isError)
+      assert.equal(card.content[0].text.includes('session(s) on this card'), level === 'developer')
+      assert.equal(names.includes('list_worktrees'), level === 'developer')
       assert.ok(!names.includes('register_action') && !names.includes('run_action') && !names.includes('count_active_sessions'))
       assert.deepEqual(listing.find((tool) => tool.name === 'read_instructions').inputSchema.properties.scope.enum, ['project'])
       assert.ok(!(await invoke('list_cards', { project: project.id })).isError)
@@ -136,7 +234,16 @@ try {
         assert.ok((await invoke('read_instructions', { scope, project: project.id })).isError)
       }
     }
-    if (level === 'tasks') {
+    if (level === 'manager') {
+      assert.ok(!names.includes('list_sessions') && !names.includes('write_instructions') && !names.includes('run_schedule'))
+      const local = await invoke('create_card', { project: project.id, title: 'Update the storefront' })
+      assert.ok(!local.isError, JSON.stringify(local))
+      assert.match((await invoke('list_cards', { project: project.id })).content[0].text, /Update the storefront/)
+      assert.ok((await invoke('list_tasks', { scope: 'user' })).isError)
+      assert.deepEqual((await invoke('list_tasks', {})).structuredContent.data, [])
+      for (const name of ['read_task', 'read_task_events', 'interrupt_task']) {
+        assert.match((await invoke(name, { taskId: existing.id })).content[0].text, /task_not_found/)
+      }
       // Check transport negotiation and parsing against the SDK, alongside the raw wire checks.
       const sdk = new Client({ name: 'Sillage integration test', version: '1' })
       const transport = new StreamableHTTPClientTransport(new URL(resource), {
@@ -152,12 +259,28 @@ try {
         await sdk.close()
       }
     }
-    for (const name of ['create_task', 'write_memory', 'register_action', 'run_action', 'count_active_sessions'].filter((name) => !names.includes(name))) {
+    for (const name of ['create_task', 'start_session', 'read_memory', 'write_memory', 'edit_instructions', 'list_sessions', 'wait_for_session', 'read_session', 'read_conversation', 'search_history', 'list_schedules', 'create_card', 'register_action', 'run_action', 'count_active_sessions'].filter((name) => !names.includes(name))) {
       const denied = await (await rpc('tools/call', { name, arguments: { projectId: project.id } })).json()
       assert.equal(denied.result.isError, true)
       assert.match(denied.result.content[0].text, /scope_missing/)
     }
-    if (level !== 'read') {
+    if (level !== 'observer') {
+      if (level === 'manager' || level === 'developer') {
+        await page.goto('/settings/api')
+        if (phone) await page.getByRole('button', { name: t('apiTokens.edit.action'), exact: true }).click()
+        else {
+          await page.getByRole('button', { name: t('apiKeys.actions', { name: 'OAuth · client.example' }), exact: true }).click()
+          await page.getByRole('menuitem', { name: t('apiTokens.edit.action') }).click()
+        }
+        assert.equal(await preset.innerText(), t('mcpConsent.' + level))
+        await choose('observer')
+        await page.getByRole('button', { name: t('apiTokens.edit.save') }).click()
+        await page.locator('[role=dialog]').waitFor({ state: 'detached' })
+        // A live MCP session must respect the edit even if its client cached the old catalog.
+        assert.match((await invoke('create_task', {})).content[0].text, /scope_missing/)
+        assert.match((await invoke('start_session', {})).content[0].text, /scope_missing/)
+        assert.ok((await (await rpc('tools/list')).json()).result.tools.every((tool) => tool.annotations.readOnlyHint))
+      }
       const revoked = await fetch(endpoints.revocation_endpoint, { method: 'POST', body: new URLSearchParams({ client_id, token: credentials.access_token }) })
       assert.equal(revoked.status, 200)
       assert.equal((await rpc('tools/list')).status, 401)
@@ -202,7 +325,7 @@ try {
     if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `settings-${phone ? 'phone' : 'wide'}.png`) })
   }
   assert.deepEqual(stack.errors, [])
-  console.log('MCP OAuth: sign-in, project selection, three access levels, renewal, revocation, phone denial and copying the HTTPS URL passed.')
+  console.log('MCP OAuth: sign-in, project selection, presets, custom permissions, multiple CLIs, task access, renewal, revocation, phone denial and copying the HTTPS URL passed.')
 } catch (error) {
   for (const page of stack.browser.contexts().flatMap((c) => c.pages())) console.error((await page.locator('body').innerText()).slice(0, 800))
   throw error

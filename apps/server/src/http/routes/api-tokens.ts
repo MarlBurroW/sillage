@@ -2,9 +2,11 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { apiTokens, projects } from '@sillage/db'
 import {
+  builtinAgentSchema,
   createApiTokenBodySchema,
   isPermissiveConfig,
   updateApiTokenBodySchema,
+  updateMcpGrantBodySchema,
   type ApiExecutionPolicy,
   type CreatedApiTokenDto,
 } from '@sillage/protocol'
@@ -14,6 +16,7 @@ import {
   apiTokenToDto,
   assertTokenReadable,
   createApiToken,
+  editableMcpPermissions,
   findApiToken,
   listApiTokens,
   readExecutionPolicy,
@@ -110,7 +113,9 @@ export function registerApiTokenRoutes(
   app.patch('/api/tokens/:id', async (request) => {
     const user = requireUser(request)
     const { id } = request.params as { id: string }
-    const body = updateApiTokenBodySchema.parse(request.body)
+    const body = request.body && typeof request.body === 'object' && 'mcpPermissions' in request.body
+      ? updateMcpGrantBodySchema.parse(request.body)
+      : updateApiTokenBodySchema.parse(request.body)
 
     const row = findApiToken(ctx.db, id, user.id)
     if (!row) throw notFound('token_not_found', 'Token not found.')
@@ -118,18 +123,33 @@ export function registerApiTokenRoutes(
       throw conflict('token_revoked', 'This token is already revoked.')
     }
 
-    if ('executionPolicy' in body) {
+    if (!('revoked' in body)) {
       // New limits would erase what the newer version saved: this one only revokes.
       assertTokenReadable(row)
-      if (body.config.agent !== body.agent) throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
-      assertKnownAgents(ctx.db, agentsAllowed(body.executionPolicy), agentsAllowed(readExecutionPolicy(row)))
-      const config = await registry.adapter(body.agent).resolveDefaults(body.config)
-      if (isPermissiveConfig(config) && !(JSON.parse(row.scopes) as string[]).includes('tasks:autonomous')) {
-        throw badRequest('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.')
+      const current = editableMcpPermissions(row)
+      const changed: Partial<typeof row> = {}
+      if ('mcpPermissions' in body) {
+        if (!current) throw badRequest('not_mcp_grant', 'Only OAuth connections have MCP permissions.')
+        if (body.mcpPermissions.length !== current.length || body.mcpPermissions.some((item) => !current.includes(item))) {
+          changed.scopes = JSON.stringify(['projects:read', ...body.mcpPermissions])
+        }
       }
-      assertExecutionAllowed(body.executionPolicy, config, false)
-      const changed = { agent: body.agent, config: JSON.stringify(config), executionPolicy: JSON.stringify(body.executionPolicy) }
-      ctx.db.update(apiTokens).set(changed).where(eq(apiTokens.id, id)).run()
+      if ('executionPolicy' in body) {
+        if (current && !body.executionPolicy.agents.every(({ agent }) => builtinAgentSchema.safeParse(agent).success)) {
+          throw badRequest('config_requires_autonomous', 'Added agents require the tasks:autonomous scope.')
+        }
+        if (body.config.agent !== body.agent) throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
+        assertKnownAgents(ctx.db, agentsAllowed(body.executionPolicy), agentsAllowed(readExecutionPolicy(row)))
+        const config = await registry.adapter(body.agent).resolveDefaults(body.config)
+        if (isPermissiveConfig(config) && !(JSON.parse(row.scopes) as string[]).includes('tasks:autonomous')) {
+          throw badRequest('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.')
+        }
+        assertExecutionAllowed(body.executionPolicy, config, false)
+        changed.agent = body.agent
+        changed.config = JSON.stringify(config)
+        changed.executionPolicy = JSON.stringify(body.executionPolicy)
+      }
+      if (Object.keys(changed).length) ctx.db.update(apiTokens).set(changed).where(eq(apiTokens.id, id)).run()
       return apiTokenToDto({ ...row, ...changed })
     }
 

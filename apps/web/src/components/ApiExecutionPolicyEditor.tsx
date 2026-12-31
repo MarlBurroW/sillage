@@ -8,7 +8,7 @@ import { TOKEN_AGENTS } from '../lib/api-tokens'
 import { useTranslate } from '../lib/i18n'
 import { unrestrictedAgent } from './settings/api-key-form'
 
-export function ApiExecutionPolicyEditor({ value, onChange }: { value: ApiExecutionPolicy; onChange: (value: ApiExecutionPolicy) => void }) {
+export function ApiExecutionPolicyEditor({ value, onChange, builtinsOnly }: { value: ApiExecutionPolicy; builtinsOnly?: boolean; onChange: (value: ApiExecutionPolicy) => void }) {
   const t = useTranslate()
   // A rule outlives its agent: one that was removed stays listed while the token allows it.
   const added = [...new Set<AgentKind>([...TOKEN_AGENTS, ...useAgentList(), ...value.agents.map((rule) => rule.agent)])].slice(TOKEN_AGENTS.length)
@@ -29,7 +29,7 @@ export function ApiExecutionPolicyEditor({ value, onChange }: { value: ApiExecut
     <div className="divide-y divide-line overflow-hidden rounded-lg border border-line">
       {TOKEN_AGENTS.map(row)}
     </div>
-    {added.length > 0 ? <div role="group" aria-label={t('acp.agents.others')} className="space-y-2">
+    {!builtinsOnly && added.length > 0 ? <div role="group" aria-label={t('acp.agents.others')} className="space-y-2">
       <p className="flex items-center gap-0.5 text-sm font-medium text-ink-soft">
         {t('acp.agents.others')}
         <InfoHint label={t('acp.agents.others')} size={13}>{t('acp.tokens.others.hint', { scope: t('apiTokens.scopeLabel.autonomous') })}</InfoHint>

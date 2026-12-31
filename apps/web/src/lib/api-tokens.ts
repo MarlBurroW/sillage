@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isAcpAgent, type McpConsentDto, type McpDecision, type AgentConfig, type ApiExecutionPolicy, type AgentKind, type ApiScope, type ApiTokenDto, type BuiltinAgent, type CreatedApiTokenDto } from '@sillage/protocol'
+import { isAcpAgent, type McpConsentDto, type McpDecision, type ApiTokenPermissionUpdate, type ApiExecutionPolicy, type AgentKind, type ApiScope, type ApiTokenDto, type BuiltinAgent, type CreatedApiTokenDto } from '@sillage/protocol'
 import { agentLabel, agentList } from './agent-identities'
 import { api } from './api'
 import type { translate } from './i18n'
@@ -69,7 +69,7 @@ export function useDeleteApiToken() {
 export function useUpdateApiTokenPermissions() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; executionPolicy: ApiExecutionPolicy; agent: AgentKind; config: AgentConfig }) =>
+    mutationFn: ({ id, ...body }: { id: string } & ApiTokenPermissionUpdate) =>
       api.patch<ApiTokenDto>(`/api/tokens/${id}`, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TOKENS_KEY }),
   })

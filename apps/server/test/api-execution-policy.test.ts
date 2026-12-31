@@ -4,11 +4,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import cookie from '@fastify/cookie'
 import { eq } from 'drizzle-orm'
 import Fastify from 'fastify'
-import { apiTokens, scheduledTasks, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
-import { DEFAULT_CONFIGS, apiExecutionPolicySchema, type AgentConfig, type AgentModelsDto, type ApiExecutionPolicy, type ApiScope } from '@sillage/protocol'
-import { bearerSecret, createApiToken, resolveApiToken } from '../src/auth/api-tokens.js'
+import { apiTokens, mcpClients, scheduledTasks, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { DEFAULT_CONFIGS, MCP_PRESETS, apiExecutionPolicySchema, type AgentConfig, type AgentModelsDto, type ApiExecutionPolicy, type ApiScope } from '@sillage/protocol'
+import { createApiToken, insertApiIdentity } from '../src/auth/api-tokens.js'
+import { createSession, SESSION_COOKIE } from '../src/auth/sessions.js'
+import { registerIdentityHook } from '../src/http/identity.js'
+import { startGrant } from '../src/mcp-provider/grants.js'
 import { TOOL_OPERATIONS } from '../src/http/v1/tool-operations.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
 import { LifecycleRegistry } from '../src/lifecycle/registry.js'
@@ -46,7 +50,8 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
     projectIds: ['project'], agent: 'claude', config: initial, executionPolicy: options.policy === undefined ? policy : options.policy, expiresAt: null, webhookUrl: null })
   let offline = false
   const sent: string[] = []
-  const sessions = {    modelsFor: async (_user: string, config: AgentConfig) => { if (offline) throw new Error('Catalog offline'); return catalogs(config.agent) },
+  const sessions = {
+    modelsFor: async (_user: string, config: AgentConfig) => { if (offline) throw new Error('Catalog offline'); return catalogs(config.agent) },
     sendMessage: async (id: string) => { sent.push(id) }, interrupt: async () => {}, steer: async () => true,
   } as unknown as SessionManager
   const adapter = (kind: string) => ({ kind, label: kind, models: async () => catalogs(kind), resolveDefaults: async (config: AgentConfig) => ({ ...config,
@@ -56,12 +61,9 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   const registry = { adapter, all: () => ['claude', 'codex', 'opencode'].map(adapter) } as unknown as AgentRegistry
   const ctx = { db, config: { retention: { autoArchiveDays: 0, autoArchiveSchedule: '0 3 * * *' }, limits: { maxConcurrentSessions: 4 }, server: { port: 7317, publicUrl: 'https://example.test' }, paths: { database, memory: join(dir, 'memory'), worktrees: join(dir, 'worktrees') } } as Config }
   const app = Fastify({ logger: { level: 'error' } })
-  app.addHook('onRequest', async (request) => {
-    const supplied = bearerSecret(request.headers.authorization)
-    const identity = supplied ? resolveApiToken(db, supplied) : null
-    if (identity) { request.user = identity.user; request.apiToken = identity.token }
-    else if (request.headers.cookie === 'test-owner') request.user = db.select().from(users).get()!
-  })
+  await app.register(cookie)
+  registerIdentityHook(app, ctx)
+  const owner = { cookie: `${SESSION_COOKIE}=${(await createSession(db, 'owner', undefined)).token}` }
   registerErrorHandler(app)
   const routes: string[] = []
   app.addHook('onRoute', (route) => { if (route.method === 'GET' || route.method === 'POST') routes.push(`${route.method} ${route.url}`) })
@@ -82,7 +84,7 @@ async function harness(t: TestContext, options: { policy?: ApiExecutionPolicy | 
   }
   const rpc = (session: string, method: string, params?: object) => app.inject({ method: 'POST', url: '/api/v1/mcp', headers: { ...headers, 'mcp-session-id': session }, payload: { jsonrpc: '2.0', id: Math.random(), method, params } })
   const call = async (session: string, name: string, args: object) => (await rpc(session, 'tools/call', { name, arguments: args })).json().result
-  return { app, db, headers, token, post, initialize, rpc, call, sent, initial, routes, setOffline: () => { offline = true } }
+  return { app, db, headers, owner, token, post, initialize, rpc, call, sent, initial, routes, setOffline: () => { offline = true } }
 }
 
 test('policies distinguish unrestricted lists from empty lists and reject invalid budgets', () => {
@@ -145,6 +147,64 @@ test('REST and MCP publish the same complete tool catalog and execute both famil
   assert.equal(h.sent.length, 3)
 })
 
+test('one OAuth connection delegates with either authorized CLI and loses both on a live downgrade', async (t) => {
+  const h = await harness(t)
+  const existing = (await h.post('/api/v1/projects/project/tasks', { prompt: 'A separate task' })).json().id
+  assert.ok(existing)
+  const client = h.db.insert(mcpClients).values({ id: 'external', issuer: 'https://example.test', redirectUris: ['https://client.test/'],
+    authMethod: 'none', refresh: true, createdAt: Date.now() }).returning().get()
+  const grant = startGrant(h.db, client, {
+    userId: 'owner', label: 'OAuth', scopes: ['projects:read'], mcpPermissions: MCP_PRESETS.manager,
+    projectIds: ['project'], agent: 'claude', config: h.initial, executionPolicy: policy, webhookUrl: null,
+  })
+  h.headers.authorization = `Bearer ${grant.access_token}`
+  const session = await h.initialize()
+  const call = (name: string, args: object) => h.call(session, name, args)
+  const first = await call('create_task', { projectId: 'project', prompt: 'Default CLI' })
+  assert.equal(first.isError, undefined, JSON.stringify(first))
+  const second = await call('start_session', { project: 'project', prompt: 'Alternate CLI', agent: 'codex', effort: 'high' })
+  assert.equal(second.isError, undefined, JSON.stringify(second))
+  const [, firstId, secondId] = h.sent
+  assert.ok(firstId && secondId)
+  const find = (id: string) => h.db.select().from(conversations).where(eq(conversations.id, id)).get()!
+  const grantId = find(firstId).createdByTokenId
+  assert.ok(grantId && grantId !== h.token.id)
+  assert.equal(find(secondId).createdByTokenId, grantId)
+  assert.equal(find(firstId).agent, 'claude')
+  assert.equal(find(secondId).agent, 'codex')
+  for (const taskId of [firstId, secondId]) assert.equal((await call('read_task', { taskId })).isError, undefined)
+  for (const name of ['read_task', 'read_task_events', 'interrupt_task']) assert.equal((await call(name, { taskId: existing })).isError, true)
+  assert.equal((await call('create_task', { projectId: 'project', prompt: 'Denied', agent: 'opencode' })).isError, true)
+  assert.equal((await call('start_session', { project: 'project', prompt: 'Denied', agent: 'opencode' })).isError, true)
+  const edit = (payload: object) => h.app.inject({ method: 'PATCH', url: `/api/tokens/${grantId}`, headers: h.owner, payload })
+  const downgrade = await edit({ mcpPermissions: MCP_PRESETS.observer })
+  assert.equal(downgrade.statusCode, 200, downgrade.body)
+  assert.equal((await call('read_task', { taskId: firstId })).isError, true)
+  assert.equal((await call('create_task', { projectId: 'project', prompt: 'Denied' })).isError, true)
+  assert.equal((await call('start_session', { project: 'project', prompt: 'Denied', agent: 'codex' })).isError, true)
+  assert.equal((await edit({ mcpPermissions: MCP_PRESETS.manager })).statusCode, 400)
+  const restore = await edit({ mcpPermissions: MCP_PRESETS.manager, executionPolicy: { agents: [policy.agents[0]] }, agent: 'claude', config: h.initial })
+  assert.equal(restore.statusCode, 200, restore.body)
+  assert.equal((await call('start_session', { project: 'project', prompt: 'Denied', agent: 'codex', effort: 'high' })).isError, true)
+  assert.equal((await call('create_task', { projectId: 'project', prompt: 'Allowed again' })).isError, undefined)
+  assert.equal(h.sent.length, 4)
+})
+
+test('editing CLI limits preserves legacy OAuth scopes and cannot turn a personal key into a grant', async (t) => {
+  const h = await harness(t)
+  const legacy = insertApiIdentity(h.db, { userId: 'owner', label: 'Legacy', scopes, projectIds: ['project'],
+    agent: 'claude', config: h.initial, executionPolicy: policy, webhookUrl: null, expiresAt: null })
+  const edit = (id: string, payload: object) => h.app.inject({ method: 'PATCH', url: `/api/tokens/${id}`, headers: h.owner, payload })
+  const limits = { executionPolicy: { agents: [policy.agents[0]] }, agent: 'claude', config: h.initial }
+  const saved = await edit(legacy.id, limits)
+  assert.equal(saved.statusCode, 200, saved.body)
+  const { mcpPermissions } = saved.json()
+  assert.ok(mcpPermissions.includes('mcp:approve'))
+  assert.equal((await edit(legacy.id, { ...limits, mcpPermissions })).statusCode, 200)
+  assert.equal(h.db.select().from(apiTokens).where(eq(apiTokens.id, legacy.id)).get()!.scopes, legacy.scopes)
+  assert.equal((await edit(h.token.id, { mcpPermissions: MCP_PRESETS.observer })).json().error.code, 'not_mcp_grant')
+})
+
 test('scope-limited keys have identical transport access without gaining project tools', async (t) => {
   const h = await harness(t, { scopes: ['projects:read'] })
   const session = await h.initialize()
@@ -165,7 +225,7 @@ test('editing a key affects connected clients and resumption; revocation still r
   const task = await h.post('/api/v1/projects/project/tasks', { prompt: 'First', model: 'beta' })
   const id = task.json().id
   const updatedPolicy = { agents: [{ ...policy.agents[0], models: ['alpha'] }] }
-  const updated = await h.app.inject({ method: 'PATCH', url: `/api/tokens/${h.token.id}`, headers: { cookie: 'test-owner' }, payload: { executionPolicy: updatedPolicy, agent: 'claude', config: h.initial } })
+  const updated = await h.app.inject({ method: 'PATCH', url: `/api/tokens/${h.token.id}`, headers: h.owner, payload: { executionPolicy: updatedPolicy, agent: 'claude', config: h.initial } })
   assert.equal(updated.statusCode, 200, updated.body)
   const denied = await h.call(session, 'start_session', { project: 'project', prompt: 'Denied', model: 'beta' })
   assert.equal(denied.isError, true)
@@ -230,7 +290,7 @@ test('the owner still lists and revokes a key whose stored config the schema ref
   const h = await harness(t)
   const refused = JSON.stringify({ ...h.initial, effort: 'retired' })
   h.db.update(apiTokens).set({ config: refused }).where(eq(apiTokens.id, h.token.id)).run()
-  const owner = { cookie: 'test-owner' }
+  const { owner } = h
   const listed = await h.app.inject({ url: '/api/tokens', headers: owner })
   assert.equal(listed.statusCode, 200, listed.body)
   assert.equal(listed.json()[0].config.effort, 'retired')

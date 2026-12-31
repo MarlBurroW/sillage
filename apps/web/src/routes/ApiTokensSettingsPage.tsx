@@ -1,7 +1,7 @@
 import { ProjectSelector } from '../components/ProjectSelector'
 import { BookOpen, Check, Copy, KeyRound, List, Pencil, Plug, Plus, ShieldCheck, Terminal, Trash2, Unplug } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import type { AgentKind, ApiTokenDto, CreatedApiTokenDto } from '@sillage/protocol'
+import { mcpPresetFor, type AgentKind, type ApiTokenDto, type CreatedApiTokenDto } from '@sillage/protocol'
 import {
   Badge,
   Banner,
@@ -25,6 +25,7 @@ import { FormDialog, HeaderAction, SettingsGroup, SettingsHeader, SettingsRow } 
 import { ApiTokenPermissionsEditor } from '../components/ApiTokenPermissionsEditor'
 import { ApiExecutionPolicyEditor } from '../components/ApiExecutionPolicyEditor'
 import { AccountChoice } from '../components/chat/AccountChoice'
+import { McpPermissionSummary } from '../components/McpPermissions'
 import { AgentIcon } from '../components/AgentIcon'
 import { agentLabel } from '../lib/agent-identities'
 import { refusalOf } from '../lib/api'
@@ -517,8 +518,8 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
       hintLabel={token.label}
       // What the key may do, behind the info icon: the row keeps to who uses it and when.
       hint={<div className="flex flex-col gap-2">
-        <p>{token.scopes.map((scope) => t(SCOPE_LABEL_KEYS[scope])).join(', ')}</p>
-        {token.executionPolicy ? token.executionPolicy.agents.map((rule) => <p key={rule.agent}>
+        <p>{token.mcpPermissions ? <McpPermissionSummary permissions={token.mcpPermissions} /> : token.scopes.map((scope) => t(SCOPE_LABEL_KEYS[scope])).join(', ')}</p>
+        {token.mcpPermissions && !token.mcpPermissions.includes('mcp:delegate') ? null : token.executionPolicy ? token.executionPolicy.agents.map((rule) => <p key={rule.agent}>
           <span className="font-medium">{agentLabel(rule.agent)}</span>
           {' · '}{rule.models?.join(', ') ?? t('apiTokens.policy.allModels')}
           {' · '}{t('apiTokens.policy.efforts')}: {rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts')}
@@ -526,6 +527,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
         </p>) : <p>{token.unreadable ? t('apiTokens.unreadable.hint') : impliedPolicyText(token.agent, t)}</p>}
       </div>}
       detail={[
+        ...(token.mcpPermissions ? [t(`mcpConsent.${mcpPresetFor(token.mcpPermissions)}`)] : []),
         token.projectIds.length === 0 ? t('apiTokens.projects.all') : t('apiTokens.projects.count', { count: token.projectIds.length }),
         token.lastUsedAt === null ? t('apiTokens.lastUsed.never') : t('apiTokens.lastUsed', { date: formatDateTime(token.lastUsedAt) }),
         ...(token.expiresAt === null ? [] : [t('apiTokens.expires', { date: formatDateTime(token.expiresAt) })]),

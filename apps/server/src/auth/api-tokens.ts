@@ -7,6 +7,8 @@ import {
   type ApiExecutionPolicy,
   apiExecutionPolicySchema,
   impliedExecutionPolicy,
+  mcpPermissionsSchema,
+  type McpPermission,
   type ApiScope,
   type ApiTokenDto,
   tryParseAgentConfig,
@@ -33,6 +35,43 @@ export interface ApiTokenIdentity {
 
 export function isMcpGrant(token: ApiTokenRow): boolean {
   return token.tokenHash === `oauth:${token.id}`
+}
+
+/** Older grants keep exactly their original API scopes, including after a refresh. */
+export function mcpPermissions(token: ApiTokenRow): McpPermission[] | undefined {
+  if (!isMcpGrant(token)) return undefined
+  const scopes = JSON.parse(token.scopes) as string[]
+  const permissions = scopes.filter((scope) => scope.startsWith('mcp:'))
+  if (!permissions.length) return undefined
+  const result = mcpPermissionsSchema.safeParse(permissions)
+  if (!result.success) throw forbidden('token_unreadable', 'This token was saved by a newer version of Sillage.')
+  return result.data
+}
+
+/**
+ * Internal routes behind an authorized tool. Never persist these broad scopes: a daemon without
+ * per-tool checks must not give an OAuth client more access after a downgrade.
+ */
+export function operationScopes(token: ApiTokenRow): ApiScope[] {
+  const permissions = mcpPermissions(token)
+  if (!permissions) return JSON.parse(token.scopes) as ApiScope[]
+  const scopes: ApiScope[] = ['projects:read', 'mcp']
+  if (permissions.includes('mcp:delegate') || permissions.includes('mcp:history')) scopes.push('tasks:read')
+  if (permissions.includes('mcp:delegate')) scopes.push('tasks:write')
+  return scopes
+}
+
+/** Present older connections in the editor without silently migrating them on a CLI-only edit. */
+export function editableMcpPermissions(token: ApiTokenRow): McpPermission[] | undefined {
+  if (!isMcpGrant(token)) return undefined
+  const permissions = mcpPermissions(token)
+  if (permissions) return permissions
+  const scopes = operationScopes(token)
+  const legacy: McpPermission[] = ['mcp:history']
+  if (scopes.includes('tasks:write')) legacy.push('mcp:delegate', 'mcp:control', 'mcp:approve')
+  if (scopes.includes('mcp')) legacy.push('mcp:history:project', 'mcp:context', 'mcp:board:read', 'mcp:board:create',
+    'mcp:board:write', 'mcp:memory:write', 'mcp:instructions:write', 'mcp:schedules')
+  return legacy
 }
 
 /**
@@ -66,12 +105,19 @@ export function assertTokenReadable(token: Pick<ApiTokenRow, 'config' | 'executi
 }
 
 export function apiTokenToDto(row: ApiTokenRow): ApiTokenDto {
-  const readable = isTokenReadable(row)
+  let readable = isTokenReadable(row)
+  let permissions: McpPermission[] | undefined
+  try {
+    permissions = editableMcpPermissions(row)
+  } catch {
+    readable = false
+  }
   return {
     id: row.id,
     label: row.label,
     hint: row.hint,
-    scopes: JSON.parse(row.scopes) as ApiScope[],
+    scopes: (JSON.parse(row.scopes) as ApiScope[]).filter((scope) => !scope.startsWith('mcp:')),
+    ...(permissions ? { mcpPermissions: permissions } : {}),
     projectIds: JSON.parse(row.projectIds) as string[],
     agent: row.agent,
     config: tokenConfig(row.config),
@@ -89,6 +135,7 @@ export interface NewApiToken {
   userId: string
   label: string
   scopes: ApiScope[]
+  mcpPermissions?: McpPermission[]
   projectIds: string[]
   agent: AgentKind
   config: unknown
@@ -115,7 +162,7 @@ export function insertApiIdentity(db: Db | Tx, input: NewApiToken, credentials?:
     ...(credentials ?? { tokenHash: `oauth:${id}`, hint: '', webhookSecret: null }),
     label: input.label,
     userId: input.userId,
-    scopes: JSON.stringify(input.scopes),
+    scopes: JSON.stringify([...input.scopes, ...(input.mcpPermissions ?? [])]),
     projectIds: JSON.stringify(input.projectIds),
     agent: input.agent,
     config: JSON.stringify(input.config),

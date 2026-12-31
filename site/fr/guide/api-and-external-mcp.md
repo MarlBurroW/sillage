@@ -111,17 +111,36 @@ ChatGPT doit pouvoir la joindre. Sur Desktop, tu gardes les clés d’API locale
 2. Ajoute un serveur MCP personnalisé dans ChatGPT. Colle l’adresse, choisis OAuth et
    l’inscription dynamique. Laisse les champs identifiant et secret du client vides.
 3. Connecte-toi à Sillage si nécessaire. Vérifie le domaine destinataire et ton compte. Choisis au
-   moins un projet. Avec **Lecture seule**, le choix par défaut, le client peut lister ces projets et y lire tes sessions. Pour
-   retrouver tes sessions existantes, demande-lui d’utiliser `list_tasks` avec `scope` réglé sur `user`.
-4. Choisis **Lecture et pilotage des sessions** pour permettre au client de lancer des agents et de répondre
-   aux demandes de permission en ton nom. Avec **Pilotage des sessions et outils de projet**, il peut aussi modifier le board,
-   la mémoire, les consignes du projet et les tâches planifiées. Dans les deux cas, choisis le CLI autorisé pour les lancements.
-   Clique sur **Autoriser**.
+   moins un projet. Cette connexion agit au nom du compte affiché.
+4. Dans **Préréglage des permissions**, choisis ce que cette connexion peut faire.
+5. Si le client peut lancer des sessions, coche un ou plusieurs CLI sous **CLI autorisés**.
+   Si tu en coches plusieurs, choisis le **CLI par défaut** à utiliser quand le client
+   ne précise rien. Clique sur **Autoriser**.
 
-Dans **Réglages › API et MCP**, utilise **Révoquer** sur
-la ligne **OAuth · domaine** pour couper l’accès. Il dure jusqu’à 90 jours avec renouvellement
-automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès et
-reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
+| Préréglage | Ce que le client peut faire |
+| --- | --- |
+| **Observateur** (par défaut) | Lire les consignes Sillage, la mémoire et le board du projet. Aucun accès aux sessions. |
+| **Chef de projet** | En plus, ajouter des cartes et des notes locales, lancer des agents, suivre, guider et arrêter les sessions de cette connexion et répondre à leurs questions. |
+| **Développeur** | En plus, rechercher dans l’historique du projet, sessions des autres membres comprises, piloter tes autres sessions, modifier la mémoire et les consignes et gérer les tâches planifiées. |
+| **Personnalisé** | Partir des choix actuels et ajuster chaque permission. Retirer un droit retire aussi ceux qui en dépendent. |
+
+Pour valider des demandes de permission, des plans et d’autres confirmations, coche explicitement
+la permission dans **Personnalisé**. Il en va de même pour modifier les cartes existantes
+ou publier sur un dépôt GitHub lié. Les préréglages gardent les nouvelles cartes et notes en local,
+même si le board publie habituellement les nouvelles issues. Sillage vérifie aussi les droits du compte sur chaque projet.
+
+Par exemple, pour déléguer des demandes sur une boutique, sélectionne uniquement son projet et
+**Chef de projet**. Sillage suggère au client de consulter les consignes et la mémoire
+existantes avant de proposer des changements. Le client décide de suivre ou non cette indication.
+La session lancée agit en ton nom et peut modifier des fichiers selon les permissions du CLI choisi.
+La connexion elle-même ne donne aucun outil d’accès direct au terminal ou aux fichiers.
+
+Dans **Réglages › API et MCP**, ouvre le menu de la ligne **OAuth · domaine**.
+Choisis **Modifier les permissions** pour changer les permissions, les limites des CLI ou les valeurs
+par défaut dès l’appel suivant, ou **Révoquer** pour couper l’accès. Les connexions
+existantes gardent leurs permissions tant que tu ne les modifies pas. L’accès dure jusqu’à 90 jours avec
+renouvellement automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès
+et reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
 L’accès OAuth fonctionne uniquement en MCP.
 
 ## Connecter un CLI externe au serveur MCP de Sillage

@@ -269,17 +269,53 @@ Copie l’adresse de la ligne <span class="ui-path"><span class="ui">ChatGPT · 
 <li>Ajoute un serveur MCP personnalisé dans ChatGPT. Colle l’adresse, choisis OAuth et
 l’inscription dynamique. Laisse les champs identifiant et secret du client vides.</li>
 <li>Connecte-toi à Sillage si nécessaire. Vérifie le domaine destinataire et ton compte. Choisis au
-moins un projet. Avec <span class="ui-path"><span class="ui">Lecture seule</span></span>, le choix par défaut, le client peut lister ces projets et y lire tes sessions. Pour
-retrouver tes sessions existantes, demande-lui d’utiliser <code>list_tasks</code> avec <code>scope</code> réglé sur <code>user</code>.</li>
-<li>Choisis <span class="ui-path"><span class="ui ui-long">Lecture et pilotage des sessions</span></span> pour permettre au client de lancer des agents et de répondre
-aux demandes de permission en ton nom. Avec <span class="ui-path"><span class="ui ui-long">Pilotage des sessions et outils de projet</span></span>, il peut aussi modifier le board,
-la mémoire, les consignes du projet et les tâches planifiées. Dans les deux cas, choisis le CLI autorisé pour les lancements.
-Clique sur <span class="ui-path"><span class="ui">Autoriser</span></span>.</li>
+moins un projet. Cette connexion agit au nom du compte affiché.</li>
+<li>Dans <span class="ui-path"><span class="ui">Préréglage des permissions</span></span>, choisis ce que cette connexion peut faire.</li>
+<li>Si le client peut lancer des sessions, coche un ou plusieurs CLI sous <span class="ui-path"><span class="ui">CLI autorisés</span></span>.
+Si tu en coches plusieurs, choisis le <span class="ui-path"><span class="ui">CLI par défaut</span></span> à utiliser quand le client
+ne précise rien. Clique sur <span class="ui-path"><span class="ui">Autoriser</span></span>.</li>
 </ol>
-<p>Dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API et MCP</span></span>, utilise <span class="ui-path"><span class="ui">Révoquer</span></span> sur
-la ligne <strong>OAuth · domaine</strong> pour couper l’accès. Il dure jusqu’à 90 jours avec renouvellement
-automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès et
-reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Préréglage</th>
+<th>Ce que le client peut faire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Observateur</span></span> (par défaut)</th>
+<td>Lire les consignes Sillage, la mémoire et le board du projet. Aucun accès aux sessions.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Chef de projet</span></span></th>
+<td>En plus, ajouter des cartes et des notes locales, lancer des agents, suivre, guider et arrêter les sessions de cette connexion et répondre à leurs questions.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Développeur</span></span></th>
+<td>En plus, rechercher dans l’historique du projet, sessions des autres membres comprises, piloter tes autres sessions, modifier la mémoire et les consignes et gérer les tâches planifiées.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Personnalisé</span></span></th>
+<td>Partir des choix actuels et ajuster chaque permission. Retirer un droit retire aussi ceux qui en dépendent.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pour valider des demandes de permission, des plans et d’autres confirmations, coche explicitement
+la permission dans <span class="ui-path"><span class="ui">Personnalisé</span></span>. Il en va de même pour modifier les cartes existantes
+ou publier sur un dépôt GitHub lié. Les préréglages gardent les nouvelles cartes et notes en local,
+même si le board publie habituellement les nouvelles issues. Sillage vérifie aussi les droits du compte sur chaque projet.</p>
+<p>Par exemple, pour déléguer des demandes sur une boutique, sélectionne uniquement son projet et
+<span class="ui-path"><span class="ui">Chef de projet</span></span>. Sillage suggère au client de consulter les consignes et la mémoire
+existantes avant de proposer des changements. Le client décide de suivre ou non cette indication.
+La session lancée agit en ton nom et peut modifier des fichiers selon les permissions du CLI choisi.
+La connexion elle-même ne donne aucun outil d’accès direct au terminal ou aux fichiers.</p>
+<p>Dans <span class="ui-path"><span class="ui">Réglages</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API et MCP</span></span>, ouvre le menu de la ligne <strong>OAuth · domaine</strong>.
+Choisis <span class="ui-path"><span class="ui">Modifier les permissions</span></span> pour changer les permissions, les limites des CLI ou les valeurs
+par défaut dès l’appel suivant, ou <span class="ui-path"><span class="ui">Révoquer</span></span> pour couper l’accès. Les connexions
+existantes gardent leurs permissions tant que tu ne les modifies pas. L’accès dure jusqu’à 90 jours avec
+renouvellement automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès
+et reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
 L’accès OAuth fonctionne uniquement en MCP.</p>
 <h2 id="connecter-un-cli-externe-au-serveur-mcp-de-sillage" data-alternate="connect-an-external-cli-to-sillage-s-mcp-server">Connecter un CLI externe au serveur MCP de Sillage<a class="anchor" href="#connecter-un-cli-externe-au-serveur-mcp-de-sillage" aria-label="Lien vers cette section">#</a></h2>
 <p>C’est l’inverse de <a href="mcp-servers.html">brancher des serveurs MCP</a> : un agent ailleurs utilise Sillage
@@ -289,12 +325,12 @@ comme serveur. Les outils sont filtrés par les portées du jeton et limités à
 réglages pour une clé d’API : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 <code>https://&lt;ton-adresse&gt;/api/v1/mcp</code>, et l’authentification, un en-tête
 <code>Authorization: Bearer &lt;jeton&gt;</code>. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :</p>
-<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-328" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-328"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
+<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-385" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-385"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;jeton&gt;&quot;
 </code></pre>
 </div>
 <p>Pour Codex, dans <code>~/.codex/config.toml</code> :</p>
-<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-332" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-332"><code class="language-toml">[mcp_servers.sillage]
+<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-389" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-389"><code class="language-toml">[mcp_servers.sillage]
 url = &quot;https://&lt;ton-adresse&gt;/api/v1/mcp&quot;
 bearer_token_env_var = &quot;SILLAGE_TOKEN&quot;
 </code></pre>

@@ -1,7 +1,7 @@
 import {
-  MCP_HTTP_PATH, mcpPublicOrigin,
+  MCP_HTTP_PATH, mcpPublicOrigin, unrestrictedAgent,
   DEFAULT_ANTIGRAVITY_CONFIG, DEFAULT_CLAUDE_CONFIG, DEFAULT_GROK_CONFIG, agentConfigSchema, apiScopeSchema, configAccount, defaultConfigFor, effortOf, impliedExecutionPolicy, isPermissiveConfig, withEffort,
-  type AgentConfig, type AgentKind, type AntigravityConfig, type ApiAgentPermission, type ApiExecutionPolicy, type ApiScope, type ApiTokenDto, type CreatedApiTokenDto,
+  type AgentConfig, type AgentKind, type AntigravityConfig, type ApiExecutionPolicy, type ApiScope, type ApiTokenDto, type CreatedApiTokenDto,
 } from '@sillage/protocol'
 import { useCatalogAccount } from '../../lib/agent-accounts'
 import { effortsFor, useAgentModels, useConversationAgent } from '../../lib/agents'
@@ -11,7 +11,7 @@ import { useCapability } from '../../lib/instance'
 import { useCarriedState } from '../../lib/carried-state'
 import type { MessageKey } from '../../lib/i18n'
 
-export const unrestrictedAgent = (agent: AgentKind): ApiAgentPermission => ({ agent, models: null, efforts: null, maxBudgetUsd: null })
+export { unrestrictedAgent }
 
 export const SCOPES = apiScopeSchema.options
 
@@ -215,10 +215,13 @@ export function useKeyForm(send: (input: CreateApiTokenInput) => void) {
 /** What an existing key may do, being changed: its secret and the safeguards of its CLIs stay as they are. */
 export function useKeyLimits(token: ApiTokenDto, onDone: () => void) {
   const update = useUpdateApiTokenPermissions()
-  const [policy, setPolicy] = useCarriedState<ApiExecutionPolicy>(`key.limits:${token.id}`, () => token.executionPolicy ?? impliedExecutionPolicy(token.agent))
+  const [permissions, setPermissions] = useCarriedState(`key.permissions:${token.id}`, token.mcpPermissions)
+  const delegate = permissions?.includes('mcp:delegate') ?? true
+  const [policy, setPolicy] = useCarriedState<ApiExecutionPolicy>(`key.limits:${token.id}`, () => token.executionPolicy
+    ?? (token.mcpPermissions ? { agents: [unrestrictedAgent(token.agent)] } : impliedExecutionPolicy(token.agent)))
   const [config, setConfig] = useCarriedState(`key.config:${token.id}`, () => agentConfigSchema.parse(token.config))
   const { usable } = useConversationAgent(config.agent)
-  const { data: catalog } = useAgentModels(config.agent, usable, useCatalogAccount(config.agent, configAccount(config)))
+  const { data: catalog } = useAgentModels(config.agent, delegate && usable, useCatalogAccount(config.agent, configAccount(config)))
   const rule = policy.agents.find((entry) => entry.agent === config.agent)
   const models = catalog?.models ?? []
   const modelValues = rule?.models ?? models.map((entry) => entry.value)
@@ -234,11 +237,13 @@ export function useKeyLimits(token: ApiTokenDto, onDone: () => void) {
     return result
   }
   return {
-    update, policy, config, setConfig, rule, models, modelValues, efforts, effortValues, effort,
+    update, permissions, setPermissions, delegate, policy, config, setConfig, rule, models, modelValues, efforts, effortValues, effort,
     changePolicy: (next: ApiExecutionPolicy) => { setPolicy(next); setConfig(fit(config, next)) },
     pickAgent: (agent: AgentKind) => setConfig(fit(agent === token.agent ? agentConfigSchema.parse(token.config) : defaultConfigFor(agent), policy)),
-    valid: policy.agents.length > 0 && policy.agents.every((entry) => entry.models?.length !== 0 && entry.efforts?.length !== 0),
-    submit: () => update.mutate({ id: token.id, executionPolicy: policy, agent: config.agent, config }, { onSuccess: onDone }),
+    valid: permissions?.length !== 0 && (!delegate || (policy.agents.length > 0 && policy.agents.every((entry) => entry.models?.length !== 0 && entry.efforts?.length !== 0))),
+    submit: () => update.mutate(permissions && !delegate
+      ? { id: token.id, mcpPermissions: permissions }
+      : { id: token.id, ...(permissions && { mcpPermissions: permissions }), executionPolicy: policy, agent: config.agent, config }, { onSuccess: onDone }),
   }
 }
 

@@ -2272,6 +2272,7 @@ function listProjects() {
 
 function renderProjects(rows) {
   if (rows.length === 0) return 'No projects in this instance.'
+  if (callScope().hideHistory) return rows.map((row) => `- ${row.name} (id ${row.id}) — ${row.path}`).join('\n')
   return [
     `${rows.length} project(s):`,
     ...rows.map(
@@ -3292,7 +3293,7 @@ function renderCards(rows, column, tag, cursor) {
     const summary = excerpt
       ? `\n  ${excerpt.length > CARD_EXCERPT_CHARS ? `${excerpt.slice(0, CARD_EXCERPT_CHARS)}...` : excerpt}`
       : ''
-    const sessions = row.sessions > 0 ? `, ${row.sessions} session(s)` : ''
+    const sessions = !callScope().hideHistory && row.sessions > 0 ? `, ${row.sessions} session(s)` : ''
     const self = row.number === mine ? ' <- this conversation\'s card' : ''
     const issue =
       row.issue === null || row.issue === undefined
@@ -3341,14 +3342,14 @@ function renderCard(card) {
       card.attachments.map((file) => JSON.stringify(file)).join('\n'))
   }
 
-  if (card.sessions.length > 0) {
+  if (!callScope().hideHistory && card.sessions.length > 0) {
     const lines = card.sessions.map((session) => {
       const where = session.worktree ? `worktree ${session.worktree}` : 'project root'
       const self = session.id === CURRENT_CONVERSATION ? ' <- this session' : ''
       return `- ${agentName(session.agent)} | ${describeActivity(session)} | ${where} | ${ago(session.updatedAt)}${self}\n  ${session.title}`
     })
     parts.push(`${card.sessions.length} session(s) on this card:\n${lines.join('\n')}`)
-  } else {
+  } else if (!callScope().hideHistory) {
     parts.push('No session has worked on this card yet.')
   }
 
@@ -3369,6 +3370,7 @@ function renderCard(card) {
         ? `${note.userName}${published}`
         : note.conversationId === CURRENT_CONVERSATION
           ? 'this conversation'
+          : callScope().hideHistory ? 'session'
           : `session ${agentName(note.agent ?? '?')}${note.conversationTitle ? ` « ${note.conversationTitle} »` : ''}`
       const tail = note.githubAuthor || note.userName ? '' : published
       return `[${who}${tail}, ${ago(note.createdAt)}]\n${note.body}`
@@ -4403,7 +4405,9 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   if (msg.method === 'tools/call') {
     // Concurrent: each call has its own project scope, so a slow call (waiting on a session or
     // on the daemon) no longer holds the others back.
-    void callScopes.run({ projectId: HOME_PROJECT_ID, memoryDir: HOME_MEMORY_DIR }, async () => {
+    // The HTTP bridge decides this afresh for every call, including after a permissions edit.
+    const hideHistory = msg.params?.hideHistory === true
+    void callScopes.run({ projectId: HOME_PROJECT_ID, memoryDir: HOME_MEMORY_DIR, hideHistory }, async () => {
       const name = msg.params?.name
       const args = msg.params?.arguments ?? {}
       let result

@@ -275,17 +275,52 @@ Copy the address next to <span class="ui-path"><span class="ui">ChatGPT · OAuth
 <li>Add a custom MCP server in ChatGPT. Paste the address, choose OAuth and dynamic client
 registration, and leave the client ID and secret blank.</li>
 <li>Sign in to Sillage if asked. Check the recipient domain and your account. Choose at least
-one project. The default, <span class="ui-path"><span class="ui">Read only</span></span>, lets the client list those projects and read your sessions in them.
-To find existing sessions, ask it to use <code>list_tasks</code> with <code>scope</code> set to <code>user</code>.</li>
-<li>Choose <span class="ui-path"><span class="ui">Read and control sessions</span></span> to let the client start agents and answer permission requests
-on your behalf. <span class="ui-path"><span class="ui ui-long">Session control and project tools</span></span> also allows changes to the board, memory, project
-instructions and scheduled work. For either level, choose the allowed CLI for launches.
-Click <span class="ui-path"><span class="ui">Allow access</span></span>.</li>
+one project. This connection acts as the account shown on this screen.</li>
+<li>Under <span class="ui-path"><span class="ui">Permission preset</span></span>, choose what this connection can do.</li>
+<li>If the client can start sessions, check one or more boxes under <span class="ui-path"><span class="ui">Allowed CLIs</span></span>.
+When several are selected, choose the <span class="ui-path"><span class="ui">Default CLI</span></span> to use when the client
+leaves the choice to Sillage. Click <span class="ui-path"><span class="ui">Allow access</span></span>.</li>
 </ol>
-<p>You can revoke <strong>OAuth · domain</strong> in <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API &amp; MCP</span></span> with
-<span class="ui-path"><span class="ui">Revoke</span></span>. Access lasts up to 90 days with automatic renewal, or one
-hour without it. To change the projects, revoke and reconnect. Revocation leaves running
-sessions and scheduled tasks in place. OAuth credentials work only with the MCP server.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>What the client can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Observer</span></span> (default)</th>
+<td>Read the project's Sillage instructions, memory and board. No session access.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Project manager</span></span></th>
+<td>Also add local cards and notes, start agents, follow and steer this connection's sessions, stop them and answer their questions.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Developer</span></span></th>
+<td>Also search project history including other members' conversations, control your other sessions, edit memory and instructions, and manage scheduled tasks.</td>
+</tr>
+<tr>
+<th scope="row"><span class="ui-path"><span class="ui">Custom</span></span></th>
+<td>Start with the current choices and change individual permissions. Removing a prerequisite removes its dependent permissions too.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Approving permission requests, plans and other confirmations requires an explicit choice in
+<span class="ui-path"><span class="ui">Custom</span></span>. So does editing existing cards or publishing to a linked GitHub repository.
+The presets keep new cards and notes local even on a board that usually publishes new issues.
+Sillage checks the account's own rights on every project.</p>
+<p>For example, to delegate work on a store, select just that project and <span class="ui-path"><span class="ui">Project manager</span></span>.
+The client receives guidance to consult the existing instructions and memory before proposing work.
+It decides whether to follow that guidance. A session it launches runs as you and can change files
+according to the selected CLI's permissions. The connection itself has no direct shell or file tools.</p>
+<p>Under <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">API &amp; MCP</span></span>, open the menu for <strong>OAuth · domain</strong>.
+Choose <span class="ui-path"><span class="ui">Edit permissions</span></span> to change permissions, CLI limits or defaults for subsequent calls,
+or <span class="ui-path"><span class="ui">Revoke</span></span> to stop access. Existing connections keep their original permissions
+until you change them. Access lasts up to 90 days with automatic renewal, or one hour without it.
+To change the projects, revoke and reconnect. Revocation leaves running sessions and scheduled tasks
+in place. OAuth credentials work only with the MCP server.</p>
 <h2 id="connect-an-external-cli-to-sillage-s-mcp-server" data-alternate="connecter-un-cli-externe-au-serveur-mcp-de-sillage">Connect an external CLI to Sillage's MCP server<a class="anchor" href="#connect-an-external-cli-to-sillage-s-mcp-server" aria-label="Link to this section">#</a></h2>
 <p>This is the reverse of <a href="mcp-servers.html">connecting MCP servers</a>: an agent elsewhere uses Sillage as
 its server. Tools are filtered by the token's scopes and restricted to its projects.</p>
@@ -293,12 +328,12 @@ its server. Tools are filtered by the token's scopes and restricted to its proje
 <span class="ui-path"><span class="ui">Connect a client</span></span> (<span class="ui-path"><span class="ui">How to connect an MCP client</span></span> on a phone) shows the three settings for an API key: the transport
 (streamable HTTP, not stdio or SSE), the URL, <code>https://&lt;your-address&gt;/api/v1/mcp</code>, and the
 authentication, an <code>Authorization: Bearer &lt;token&gt;</code> header. On a computer, choose your client to get its lines ready to copy. For Claude Code:</p>
-<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-328" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-328"><code class="language-bash">claude mcp add --transport http sillage https://&lt;your-address&gt;/api/v1/mcp \
+<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-385" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-385"><code class="language-bash">claude mcp add --transport http sillage https://&lt;your-address&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;token&gt;&quot;
 </code></pre>
 </div>
 <p>For Codex, in <code>~/.codex/config.toml</code>:</p>
-<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-332" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-332"><code class="language-toml">[mcp_servers.sillage]
+<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-389" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-389"><code class="language-toml">[mcp_servers.sillage]
 url = &quot;https://&lt;your-address&gt;/api/v1/mcp&quot;
 bearer_token_env_var = &quot;SILLAGE_TOKEN&quot;
 </code></pre>

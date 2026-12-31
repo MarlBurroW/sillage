@@ -346,16 +346,31 @@ See the [OpenAI client setup](https://developers.openai.com/api/docs/guides/cust
   Send the same resource, redirect URI and verifier to `POST /oauth/token`
   as form data. The browser has ten minutes to approve. The single-use code
   expires after one minute. Both steps must complete on the same daemon.
-- The OAuth scope `sillage:mcp` grants only the MCP transport. The owner picks
-  projects and actions in Sillage. Access starts with `projects:read` and
-  `tasks:read`. For existing sessions use `list_tasks` with `scope: "user"`.
-  Writes and the broader project tools require explicit consent. No OAuth
-  grant includes `projects:write` or `tasks:autonomous`.
-- Session control adds `tasks:write`, including permission replies. The owner
-  chooses a CLI. The project level adds history, board, memory, project
-  instructions, schedules, guides and session tools. It excludes direct shell
-  actions, task webhooks and global and personal instructions. It also checks
-  these limits on calls made without first listing tools.
+- The OAuth scope `sillage:mcp` grants only the MCP transport. The owner selects
+  projects and actions in Sillage. `inspect_access` reports `mcpPermissions`, the
+  project list, CLI limits and the default for calls omitting `agent`. Use the
+  current `tools/list` schemas. The same allowlist applies to direct tool calls.
+- New grants store the individual actions, so changing a preset cannot silently
+  change an existing connection. The original read, task and project levels keep
+  their old tool sets until the owner changes the action permissions.
+  Every grant can inspect the selected projects and agents. No OAuth grant
+  includes `projects:write`, autonomous execution, direct shell or filesystem
+  tools, task webhooks, global instructions or personal instructions.
+- Observer, the default, reads project instructions, memory and board cards.
+  With context access, the server recommends consulting `read_instructions` and
+  `read_memory` at initialization. No project content is sent automatically.
+- Project manager adds local cards and notes and can start and control its own
+  sessions. Follow the ID from `create_task` or `start_session` with `read_task`.
+  Only `reply_task` with `kind: "question"` is allowed unless the owner explicitly
+  enables approvals. Launches use one of the selected built-in CLIs. A delegated
+  session runs with that CLI's safeguards and may change the workspace.
+- Developer adds project history (including shared conversations), control of
+  the owner's other sessions, memory and instruction edits, and scheduling.
+  `list_tasks` with `scope: "user"` lists the account's tasks when allowed.
+- Custom starts from the current permissions. Approvals and full board edits
+  (including GitHub synchronization) each require a separate opt-in. The owner
+  can change actions and CLI rules in Settings → API and MCP. Existing MCP
+  sessions see the new limits on subsequent requests, including after refresh.
 - Access tokens last up to one hour. Serialize refreshes and save the new pair
   on every refresh. The previous access token stops working, and reuse of any
   spent refresh token revokes the grant. After 90 days reconnect. The grant

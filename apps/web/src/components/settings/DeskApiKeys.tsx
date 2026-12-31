@@ -1,4 +1,4 @@
-import { withEffort, isPermissiveConfig, type AgentKind, type ApiScope, type ApiTokenDto, type CreatedApiTokenDto } from '@sillage/protocol'
+import { mcpPresetFor, withEffort, isPermissiveConfig, type AgentKind, type ApiScope, type ApiTokenDto, type CreatedApiTokenDto } from '@sillage/protocol'
 import { BookOpen, Ellipsis, KeyRound, List, Plug, Plus, ShieldAlert, ShieldCheck, Terminal, Trash2, Unplug } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { agentLabel } from '../../lib/agent-identities'
@@ -10,6 +10,7 @@ import { upperFirst } from '../../lib/format'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { useNow } from '../../lib/now'
 import { useProjects } from '../../lib/projects'
+import { McpPermissions, McpPermissionSummary } from '../McpPermissions'
 import { AgentIcon } from '../AgentIcon'
 import { ProjectSelector } from '../ProjectSelector'
 import { AccountChoice } from '../chat/AccountChoice'
@@ -122,16 +123,16 @@ function KeyRow({ token }: { token: ApiTokenDto }) {
         </>}
         hintLabel={token.label}
         hint={<div className="flex flex-col gap-2">
-          <p>{token.scopes.map((scope) => t(SCOPE_LABEL_KEYS[scope])).join(', ')}</p>
+          <p>{token.mcpPermissions ? <McpPermissionSummary permissions={token.mcpPermissions} /> : token.scopes.map((scope) => t(SCOPE_LABEL_KEYS[scope])).join(', ')}</p>
           <p>{token.projectIds.length === 0 ? t('apiTokens.projects.all') : token.projectIds.map((id) => projects?.find((project) => project.id === id)?.name ?? id).join(', ')}</p>
-          {token.executionPolicy ? token.executionPolicy.agents.map((rule) => <p key={rule.agent}>
+          {token.mcpPermissions && !token.mcpPermissions.includes('mcp:delegate') ? null : token.executionPolicy ? token.executionPolicy.agents.map((rule) => <p key={rule.agent}>
             <span className="font-medium">{agentLabel(rule.agent)}</span>{' : '}
             {[rule.models?.join(', ') ?? t('apiTokens.policy.allModels'), rule.efforts?.join(', ') ?? t('apiTokens.policy.allEfforts'), rule.maxBudgetUsd === null ? null : t('apiTokens.policy.cap', { value: rule.maxBudgetUsd })].filter(Boolean).join(', ')}
           </p>) : <p>{token.unreadable ? t('apiTokens.unreadable.hint') : impliedPolicyText(token.agent, t)}</p>}
         </div>}
         detail={<span className="truncate">
           {revoked ? t('apiKeys.revokedOn', { date: formatDate(token.revokedAt!) }) : <>
-            {words(token.scopes)}{', '}
+            {token.mcpPermissions ? t(`mcpConsent.${mcpPresetFor(token.mcpPermissions)}`) : words(token.scopes)}{', '}
             {token.lastUsedAt === null ? t('apiKeys.neverUsed') : <Ago at={token.lastUsedAt}>{(when) => t('apiKeys.used', { when })}</Ago>}
             {soon ? null : <>{', '}{token.expiresAt === null ? t('apiKeys.endless') : <Tooltip label={formatDateTime(token.expiresAt)}><span>{t('apiKeys.expires', { date: formatDate(token.expiresAt) })}</span></Tooltip>}</>}
           </>}
@@ -380,12 +381,13 @@ function Budget({ agent, value, onChange }: { agent: AgentKind; value: number | 
 /** The limits of a key that exists: they hold from its next call on, and its secret stays the same. */
 function KeyLimits({ token, onClose }: { token: ApiTokenDto; onClose: () => void }) {
   const t = useTranslate()
-  const { update, policy, changePolicy, config, setConfig, pickAgent, rule, models, modelValues, efforts, effortValues, effort, submit } = useKeyLimits(token, onClose)
+  const { update, permissions, setPermissions, delegate, policy, changePolicy, config, setConfig, pickAgent, rule, models, modelValues, efforts, effortValues, effort, submit } = useKeyLimits(token, onClose)
   return (
     <FormDialog open onOpenChange={(open) => { if (!open) onClose() }} title={t('apiKeys.edit.title', { name: token.label })} hint={t('apiTokens.edit.hint')} width="parts"
-      submitLabel={t('apiTokens.edit.save')} busy={update.isPending} onSubmit={submit} missing={policy.agents.length === 0 ? { text: t(NO_CLI.text) } : null}>
-      <KeyRules value={policy} onChange={changePolicy} />
-      {policy.agents.length === 0 ? null : (
+      submitLabel={t('apiTokens.edit.save')} busy={update.isPending} onSubmit={submit} missing={permissions?.length === 0 ? { text: t('mcpConsent.required') } : delegate && policy.agents.length === 0 ? { text: t(NO_CLI.text) } : null}>
+      {permissions && <McpPermissions value={permissions} onChange={setPermissions} disabled={update.isPending} />}
+      {delegate && <KeyRules value={policy} onChange={changePolicy} builtinsOnly={!!permissions} />}
+      {!delegate || policy.agents.length === 0 ? null : (
         <div className="grid grid-cols-2 gap-4">
           <Defaults agent={config.agent} agents={policy.agents.map((entry) => entry.agent)} onAgent={pickAgent}
             model={config.model} onModel={(model) => setConfig({ ...config, model })} modelName={(value) => models.find((entry) => entry.value === value)?.displayName}

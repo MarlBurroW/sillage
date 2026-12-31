@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
 import { conversations, worktrees, type ApiTokenRow, type ProjectRow } from '@sillage/db'
+import { mcpPermissions } from '../../auth/api-tokens.js'
 import { readStoredConfig } from '../../conversations/stored-config.js'
 import { publicUrlOf } from '../../settings/app-settings.js'
 import { requireReadableProject } from '../../projects/access.js'
@@ -53,6 +54,7 @@ export function loadTaskForToken(
   token: ApiTokenRow,
   userId: string,
   taskId: string,
+  action: 'read' | 'control',
 ) {
   const conversation = ctx.db
     .select()
@@ -61,6 +63,10 @@ export function loadTaskForToken(
     .get()
 
   if (!conversation || !conversation.projectId || conversation.userId !== userId) {
+    throw notFound('task_not_found', 'Task not found.')
+  }
+  const permissions = mcpPermissions(token)
+  if (permissions && conversation.createdByTokenId !== token.id && !permissions.includes(action === 'read' ? 'mcp:history' : 'mcp:control')) {
     throw notFound('task_not_found', 'Task not found.')
   }
   try {

@@ -1,7 +1,7 @@
 import { verifyChallenge } from 'pkce-challenge'
 import { and, eq, inArray } from 'drizzle-orm'
 import { projects, users, type Db } from '@sillage/db'
-import { defaultConfigFor, type ApiScope, type McpDecision } from '@sillage/protocol'
+import { defaultConfigFor, unrestrictedAgent, type ApiScope, type McpDecision } from '@sillage/protocol'
 import type { NewApiToken } from '../auth/api-tokens.js'
 import { readableProjectsFilter } from '../projects/access.js'
 import { badRequest, notFound } from '../http/errors.js'
@@ -78,17 +78,23 @@ export class Authorizations {
       inArray(projects.id, projectIds), readableProjectsFilter(userId, { includeArchived: false }),
     )).all()
     if (visible.length !== projectIds.length) throw notFound('project_not_found', 'Project not found.')
-    const scopes: ApiScope[] = ['projects:read', 'tasks:read']
-    // Project tools include session control under other names. Never imply that it is excluded.
-    if (decision.access !== 'read') scopes.push('tasks:write')
-    if (decision.access === 'tools') scopes.push('mcp')
+    const scopes: ApiScope[] = ['projects:read']
+    const { access } = decision
+    // A cached consent page still presents the three original levels.
+    if (!Array.isArray(access)) {
+      scopes.push('tasks:read')
+      if (access !== 'read') scopes.push('tasks:write')
+      if (access === 'tools') scopes.push('mcp')
+    }
+    const launches = Array.isArray(access) ? access.includes('mcp:delegate') : access !== 'read'
     const agent = decision.agent
     const code = this.codes.put({
       authorization: auth,
       identity: {
         label: `OAuth · ${new URL(auth.redirect).host}`, userId, scopes, projectIds,
+        mcpPermissions: Array.isArray(access) ? access : undefined,
         agent, config: defaultConfigFor(agent), webhookUrl: null,
-        executionPolicy: decision.access === 'read' ? null : { agents: [{ agent, models: null, efforts: null, maxBudgetUsd: null }] },
+        executionPolicy: launches ? { agents: (decision.agents ?? [agent]).map(unrestrictedAgent) } : null,
       },
     }, 60_000)
     this.reviews.get(handle, true)

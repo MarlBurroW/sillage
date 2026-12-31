@@ -4,15 +4,20 @@ import { fileURLToPath } from 'node:url'
 import cookie from '@fastify/cookie'
 import { auth, type OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import type { OAuthClientInformationMixed, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
-import { apiTokens, mcpClients, mcpGrants, mcpRefreshTokens, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { apiTokens, conversations, mcpClients, mcpGrants, mcpRefreshTokens, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { MCP_PRESETS, builtinAgentSchema, defaultConfigFor, mcpPresetFor, type McpPermission } from '@sillage/protocol'
 import Fastify from 'fastify'
 import pkceChallenge from 'pkce-challenge'
 import { createSession, SESSION_COOKIE } from '../src/auth/sessions.js'
+import { apiTokenToDto, mcpPermissions, operationScopes } from '../src/auth/api-tokens.js'
 import type { Config } from '../src/config.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { registerIdentityHook } from '../src/http/identity.js'
+import { loadTaskForToken } from '../src/http/v1/access.js'
+import { assertTokenExecution } from '../src/http/v1/execution-policy.js'
 import { purgeGrants, resolveMcpToken } from '../src/mcp-provider/grants.js'
 import { mcpIssuer, registerMcpProvider } from '../src/mcp-provider/routes.js'
+import { assertGrantTool } from '../src/mcp-provider/tools.js'
 
 const redirect = 'https://app.example/callback?app=1'
 const decision = { allow: true, projectIds: ['mine'], access: 'read', agent: 'codex' }
@@ -60,7 +65,7 @@ async function setup(t: TestContext) {
     assert.ok(handle)
     return handle
   }
-  async function approve(overrides = {}, choice = decision) {
+  async function approve(overrides = {}, choice: object = decision) {
     const handle = await begin(overrides)
     assert.equal((await consent(handle)).statusCode, 200)
     const response = await consent(handle, choice)
@@ -185,6 +190,93 @@ test('a client without a refresh grant receives one hour of task access and no p
   assert.deepEqual(JSON.parse(row.token.scopes), ['projects:read', 'tasks:read', 'tasks:write'])
   assert.deepEqual(JSON.parse(row.token.executionPolicy!).agents.map((rule: { agent: string }) => rule.agent), ['codex'])
   assert.equal(h.db.select().from(mcpRefreshTokens).get(), undefined)
+})
+
+test('consent binds the default to a nonempty selection of distinct built-in CLIs', async (t) => {
+  const h = await setup(t)
+  const handle = await h.begin()
+  await h.consent(handle)
+  const choice = { ...decision, access: 'tools', agents: ['claude', 'codex'] }
+  for (const agents of [[], ['claude'], ['codex', 'codex'], ['codex', 'acp-custom']]) {
+    assert.equal((await h.consent(handle, { ...choice, agents })).statusCode, 400)
+  }
+  assert.equal((await h.consent(handle, { ...choice, access: 'read' })).statusCode, 400)
+  const credentials = (await h.submit(await h.approve({}, choice))).json()
+  const token = resolveMcpToken(h.db, credentials.access_token, h.base)!.token
+  assert.equal(token.agent, 'codex')
+  assert.deepEqual(JSON.parse(token.config), defaultConfigFor('codex'))
+  assertTokenExecution(token, defaultConfigFor('claude'))
+  assertTokenExecution(token, defaultConfigFor('codex'))
+  assert.throws(() => assertTokenExecution(token, defaultConfigFor('grok')), { code: 'token_agent_denied' })
+})
+
+test('OAuth keeps the precise actions and all selected CLI rules across renewal', async (t) => {
+  const h = await setup(t)
+  const choice = { ...decision, access: MCP_PRESETS.manager, agents: builtinAgentSchema.options }
+  const handle = await h.begin()
+  await h.consent(handle)
+  for (const access of [[], ['tasks:autonomous'], ['mcp'], ['mcp:delegate', 'mcp:delegate'],
+    ['mcp:approve'], ['mcp:delegate', 'mcp:control'], ['mcp:delegate', 'mcp:memory:write'],
+    ['mcp:delegate', 'mcp:board:write'], MCP_PRESETS.observer]) {
+    assert.equal((await h.consent(handle, { ...choice, access })).statusCode, 400)
+  }
+  assert.equal((await h.consent(handle, { ...decision, access: MCP_PRESETS.manager })).statusCode, 400)
+  const initial = (await h.submit(await h.approve({}, choice))).json()
+  const renewed = (await h.submit({ ...h.client, resource: h.resource, grant_type: 'refresh_token', refresh_token: initial.refresh_token })).json()
+  const { token } = resolveMcpToken(h.db, renewed.access_token, h.base)!
+  assert.deepEqual(JSON.parse(token.scopes), ['projects:read', ...MCP_PRESETS.manager])
+  assert.deepEqual(mcpPermissions(token), MCP_PRESETS.manager)
+  assert.deepEqual(apiTokenToDto(token).mcpPermissions, MCP_PRESETS.manager)
+  assert.equal(mcpPresetFor([...MCP_PRESETS.manager].reverse()), 'manager')
+  assert.equal(mcpPresetFor([...MCP_PRESETS.manager, 'mcp:approve']), 'custom')
+  for (const agent of builtinAgentSchema.options) assertTokenExecution(token, defaultConfigFor(agent))
+  const newer = { ...token, scopes: JSON.stringify(['projects:read', 'mcp:unknown']) }
+  assert.throws(() => operationScopes(newer), { code: 'token_unreadable' })
+  assert.equal(apiTokenToDto(newer).unreadable, true)
+})
+
+test('session history and session control are independent of managing a connection’s own work', async (t) => {
+  const h = await setup(t)
+  const credentials = (await h.submit(await h.approve({}, { ...decision, agents: ['codex'], access: MCP_PRESETS.manager }))).json()
+  const { token } = resolveMcpToken(h.db, credentials.access_token, h.base)!
+  for (const id of ['own', 'other']) h.db.insert(conversations).values({
+    id, userId: 'mine', projectId: 'mine', agent: 'codex', config: JSON.stringify(defaultConfigFor('codex')),
+    title: id, createdByTokenId: id === 'own' ? token.id : null, status: 'idle', createdAt: 1, updatedAt: 1,
+  } as typeof conversations.$inferInsert).run()
+  const read = { ...token, scopes: JSON.stringify([...MCP_PRESETS.manager, 'mcp:history']) }
+  const control = { ...token, scopes: JSON.stringify([...MCP_PRESETS.manager, 'mcp:history', 'mcp:control']) }
+  for (const action of ['read', 'control'] as const) {
+    assert.equal(loadTaskForToken(h.ctx, token, 'mine', 'own', action).id, 'own')
+    assert.throws(() => loadTaskForToken(h.ctx, token, 'mine', 'other', action), { code: 'task_not_found' })
+    assert.equal(loadTaskForToken(h.ctx, control, 'mine', 'other', action).id, 'other')
+  }
+  assert.equal(loadTaskForToken(h.ctx, read, 'mine', 'other', 'read').id, 'other')
+  assert.throws(() => loadTaskForToken(h.ctx, read, 'mine', 'other', 'control'), { code: 'task_not_found' })
+})
+
+test('a permission reply always requires an explicit grant, even for the developer preset', () => {
+  const denied = { code: 'scope_missing' }
+  for (const preset of [MCP_PRESETS.manager, MCP_PRESETS.developer]) {
+    assert.deepEqual(assertGrantTool('create_card', { title: 'Local' }, preset), { title: 'Local', github: false })
+    assert.throws(() => assertGrantTool('add_card_note', { github: true }, preset), denied)
+    assert.throws(() => assertGrantTool('update_card', {}, preset), denied)
+    assert.throws(() => assertGrantTool('start_session', { card: 1 }, preset), denied)
+    assertGrantTool('update_card', {}, [...preset, 'mcp:board:write'])
+    assertGrantTool('reply_task', { kind: 'question' }, preset)
+    for (const kind of ['permission', 'plan', 'elicitation', undefined]) {
+      assert.throws(() => assertGrantTool('reply_task', { kind }, preset), denied)
+    }
+    assertGrantTool('reply_task', { kind: 'permission' }, [...preset, 'mcp:approve'])
+    for (const name of ['reply_session', 'run_action', 'message_session', 'create_project', 'unknown']) {
+      assert.throws(() => assertGrantTool(name, {}, preset), denied)
+    }
+  }
+  const minimal: McpPermission[] = ['mcp:delegate']
+  assertGrantTool('start_session', {}, minimal)
+  assert.throws(() => assertGrantTool('start_session', { card: 1 }, minimal), denied)
+  assert.throws(() => assertGrantTool('list_tasks', { scope: 'user' }, minimal), denied)
+  assert.throws(() => assertGrantTool('read_memory', {}, minimal), denied)
+  assert.throws(() => assertGrantTool('create_task', {}, MCP_PRESETS.observer), denied)
 })
 
 test('duplicate parameters and redirects with a changed query fail before any redirect', async (t) => {
