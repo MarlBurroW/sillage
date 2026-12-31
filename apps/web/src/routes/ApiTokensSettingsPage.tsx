@@ -516,6 +516,7 @@ function TokenRow({ token }: { token: ApiTokenDto }) {
       </div>}
       detail={[
         ...(token.mcpPermissions ? [t(`mcpConsent.${mcpPresetFor(token.mcpPermissions)}`)] : []),
+        ...(token.mcpPermissions?.includes('mcp:autonomous') || token.scopes.includes('tasks:autonomous') ? [t('apiKeys.free.short')] : []),
         token.projectIds.length === 0 ? t('apiTokens.projects.all') : t('apiTokens.projects.count', { count: token.projectIds.length }),
         token.lastUsedAt === null ? t('apiTokens.lastUsed.never') : t('apiTokens.lastUsed', { date: formatDateTime(token.lastUsedAt) }),
         ...(token.expiresAt === null ? [] : [t('apiTokens.expires', { date: formatDateTime(token.expiresAt) })]),

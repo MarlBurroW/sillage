@@ -20,6 +20,7 @@ import { registerApiTokenRoutes } from '../src/http/routes/api-tokens.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { EventLog } from '../src/events/event-log.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
+import { externalPermission } from '../src/sessions/external-permissions.js'
 import { writeUserAgentDefault } from '../src/settings/user-settings.js'
 import type { AgentRegistry } from '../src/agents/registry.js'
 import type { SessionManager } from '../src/sessions/session-manager.js'
@@ -222,6 +223,89 @@ test('a project model is resolved per launch, falling back to the key owner when
   assert.equal((await run()).model, 'beta')
 })
 
+test('only a live autonomous API key may approve an extra action in its own running session', async (t) => {
+  const h = await harness(t, { scopes: [...scopes, 'tasks:autonomous'] })
+  const created = await h.post('/api/v1/projects/project/tasks', { prompt: 'Launch from the API' })
+  assert.equal(created.statusCode, 201, created.body)
+  const row = h.db.select().from(conversations).where(eq(conversations.id, created.json().id)).get()!
+  const decide = externalPermission(h.db, row)!
+  assert.deepEqual(decide('Bash'), { decision: 'allowed', scope: 'once', decidedBy: 'external' })
+  const manual = { ...row, createdByTokenId: null, originLabel: null }
+  assert.equal(externalPermission(h.db, manual), undefined)
+  const stdio = externalPermission(h.db, { ...manual, originLabel: 'MCP (stdio)' })!
+  assert.equal(stdio('Bash')?.decision, 'denied')
+  assert.equal(stdio('sillage/read_memory')?.decision, 'allowed')
+  for (const change of [
+    { scopes: JSON.stringify(scopes) }, { revokedAt: Date.now() }, { expiresAt: 1 }, { projectIds: '["other"]' },
+    { executionPolicy: JSON.stringify({ agents: [policy.agents[1]] }) }, { executionPolicy: 'invalid' },
+  ]) {
+    h.db.update(apiTokens).set(change).where(eq(apiTokens.id, row.createdByTokenId!)).run()
+    assert.equal(decide('Bash')?.decision, 'denied', JSON.stringify(change))
+    h.db.update(apiTokens).set(h.token).where(eq(apiTokens.id, row.createdByTokenId!)).run()
+  }
+  h.db.delete(apiTokens).where(eq(apiTokens.id, h.token.id)).run()
+  assert.equal(decide('Bash')?.decision, 'denied')
+})
+
+test('a second key cannot borrow automatic approvals by steering a session with ordinary CLI settings', async (t) => {
+  const h = await harness(t, { scopes: [...scopes, 'tasks:autonomous'] })
+  const task = await h.post('/api/v1/projects/project/tasks', { prompt: 'Start' })
+  assert.equal(task.statusCode, 201, task.body)
+  const { secret } = createApiToken(h.db, { userId: 'owner', label: 'Limited', scopes, projectIds: ['project'],
+    agent: 'claude', config: h.initial, executionPolicy: policy, expiresAt: null, webhookUrl: null })
+  h.headers.authorization = `Bearer ${secret}`
+  const url = `/api/v1/tasks/${task.json().id}`
+  for (const action of ['steer', 'messages']) {
+    const limited = await h.post(`${url}/${action}`, { prompt: 'Change direction' })
+    assert.equal(limited.statusCode, 403, limited.body)
+    assert.equal(limited.json().error.code, 'config_requires_autonomous')
+  }
+  assert.equal(h.sent.length, 1)
+  h.db.update(apiTokens).set({ scopes: JSON.stringify(scopes) }).where(eq(apiTokens.id, h.token.id)).run()
+  assert.equal((await h.post(`${url}/steer`, { prompt: 'Continue' })).statusCode, 202)
+})
+
+test('OAuth can still read a session switched to full access but needs an explicit grant to steer it', async (t) => {
+  const h = await harness(t)
+  const client = h.db.insert(mcpClients).values({ id: 'external', issuer: 'https://example.test', redirectUris: ['https://client.test/'],
+    authMethod: 'none', refresh: true, createdAt: Date.now() }).returning().get()
+  const grant = startGrant(h.db, client, {
+    userId: 'owner', label: 'OAuth', scopes: ['projects:read'], mcpPermissions: MCP_PRESETS.manager,
+    projectIds: ['project'], agent: 'claude', config: h.initial, executionPolicy: policy, webhookUrl: null,
+  })
+  h.headers.authorization = `Bearer ${grant.access_token}`
+  const session = await h.initialize()
+  const launch = () => h.call(session, 'start_session', { project: 'project', prompt: 'Test', agent: 'codex', effort: 'high' })
+  const start = await launch()
+  assert.match(start.content[0].text, /decline extra tool permissions without waiting/)
+  const row = h.db.select().from(conversations).where(eq(conversations.id, h.sent[0]!)).get()!
+  const config = (askForApproval: string, sandbox: string) => h.db.update(conversations)
+    .set({ config: JSON.stringify({ ...JSON.parse(row.config), askForApproval, sandbox }) }).where(eq(conversations.id, row.id)).run()
+  const steer = () => h.call(session, 'steer_task', { taskId: row.id, prompt: 'Leave the upstream data intact' })
+  const toggle = (enabled: boolean) => h.app.inject({
+    method: 'PATCH', url: `/api/tokens/${row.createdByTokenId}`, headers: h.owner, payload: {
+      mcpPermissions: enabled ? [...MCP_PRESETS.manager, 'mcp:autonomous'] : MCP_PRESETS.manager,
+      executionPolicy: policy, agent: 'claude', config: h.initial,
+    },
+  })
+  config('on-request', 'workspace-write')
+  assert.equal((await steer()).structuredContent.data.applied, 'steer')
+  for (const [approval, sandbox] of [['never', 'workspace-write'], ['on-request', 'danger-full-access'], ['never', 'danger-full-access']] as const) {
+    config(approval, sandbox)
+    assert.equal((await h.call(session, 'read_task', { taskId: row.id })).isError, undefined)
+    const refused = await steer()
+    assert.equal(refused.structuredContent.data.error.code, 'config_requires_autonomous')
+    assert.match(refused.content[0].text, /on-request.*workspace-write/)
+  }
+  assert.equal((await toggle(true)).statusCode, 200)
+  assert.equal((await steer()).structuredContent.data.applied, 'steer')
+  assert.match((await launch()).content[0].text, /approve extra tool permissions/)
+  assert.equal((await toggle(false)).statusCode, 200)
+  assert.equal((await steer()).structuredContent.data.error.code, 'config_requires_autonomous')
+  config('on-request', 'workspace-write')
+  assert.equal((await steer()).structuredContent.data.applied, 'steer')
+})
+
 test('one OAuth connection delegates with either authorized CLI and loses both on a live downgrade', async (t) => {
   const h = await harness(t)
   const existing = (await h.post('/api/v1/projects/project/tasks', { prompt: 'A separate task' })).json().id
@@ -252,8 +336,24 @@ test('one OAuth connection delegates with either authorized CLI and loses both o
   assert.equal((await call('create_task', { projectId: 'project', prompt: 'Denied', agent: 'opencode' })).isError, true)
   assert.equal((await call('start_session', { project: 'project', prompt: 'Denied', agent: 'opencode' })).isError, true)
   const edit = (payload: object) => h.app.inject({ method: 'PATCH', url: `/api/tokens/${grantId}`, headers: h.owner, payload })
+  const approvals = [externalPermission(h.db, find(firstId))!, externalPermission(h.db, find(secondId))!]
+  for (const decide of approvals) {
+    for (const tool of ['sillage_builtin/read_instructions', 'mcp__sillage__read_memory', 'sillage/list_worktrees', 'sillage_read_card']) {
+      assert.equal(decide(tool)?.decision, 'allowed', tool)
+    }
+    for (const tool of ['Bash', 'Permissions', 'sillage_builtin/write_memory', 'sillage/read_session_messages', 'other/read_card']) {
+      assert.equal(decide(tool)?.decision, 'denied', tool)
+    }
+  }
+  const limits = { executionPolicy: policy, agent: 'claude', config: h.initial }
+  assert.equal((await edit({ ...limits, mcpPermissions: [...MCP_PRESETS.manager, 'mcp:approve'] })).statusCode, 200)
+  for (const decide of approvals) assert.equal(decide('Bash')?.decision, 'denied')
+  const autonomy = await edit({ ...limits, mcpPermissions: [...MCP_PRESETS.manager, 'mcp:autonomous'] })
+  assert.equal(autonomy.statusCode, 200, autonomy.body)
+  for (const decide of approvals) assert.equal(decide('Bash')?.decision, 'allowed')
   const downgrade = await edit({ mcpPermissions: MCP_PRESETS.observer })
   assert.equal(downgrade.statusCode, 200, downgrade.body)
+  for (const decide of approvals) assert.equal(decide('Bash')?.decision, 'denied')
   assert.equal((await call('read_task', { taskId: firstId })).isError, true)
   assert.equal((await call('create_task', { projectId: 'project', prompt: 'Denied' })).isError, true)
   assert.equal((await call('start_session', { project: 'project', prompt: 'Denied', agent: 'codex' })).isError, true)

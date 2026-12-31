@@ -95,13 +95,18 @@ export class PendingInteractions {
     this.ctx.setStatus(this.hasBlocking ? 'awaiting_input' : this.turnOpen() ? 'running' : 'idle')
   }
 
+  /** Codex also sends tool approvals on the MCP elicitation channel. */
+  automaticPermission(toolName: string): PermissionDecision | null {
+    return this.ctx.autoPermission?.(toolName) ?? null
+  }
+
   requestPermission(
     details: PermissionDetails,
     respond: (decision: PermissionDecision | null) => void,
   ): string {
     // Decided by the conversation's rule: no card, no waiting. Answered once the caller has stored
     // the id, in the order an answer from the card would come.
-    const automatic = this.ctx.autoPermission?.(details.toolName) ?? null
+    const automatic = this.automaticPermission(details.toolName)
     if (automatic) {
       queueMicrotask(() => respond(settled(details, automatic)))
       return randomUUID()

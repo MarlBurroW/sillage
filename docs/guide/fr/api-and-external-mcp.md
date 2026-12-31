@@ -1,5 +1,5 @@
 ---
-source: 18d01760ac97
+source: 30d593ca2ec4
 title: Piloter Sillage depuis tes propres outils
 nav: API et MCP externe
 summary: Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.
@@ -45,7 +45,7 @@ n’exposent pas l’app.
    | {{ui:apiTokens.scopeLabel.projectsWrite}} | Créer des projets (seulement pour un jeton sans restriction de projet) |
    | {{ui:apiTokens.scopeLabel.tasksRead}} | Lire les tâches, leur état et leurs résultats |
    | {{ui:apiTokens.scopeLabel.tasksWrite}} | Lancer, répondre à et arrêter des tâches |
-   | {{ui:apiTokens.scopeLabel.autonomous}} | Autoriser une configuration sans garde-fous |
+   | {{ui:apiTokens.scopeLabel.autonomous}} | Approuver automatiquement les permissions supplémentaires et autoriser les modes sans restriction du CLI |
    | {{ui:apiTokens.scopeLabel.tools}} | Les outils de projet : historique, board, mémoire, consignes, worktrees, planification, lancement de sessions, en REST et en MCP |
 
 6. Règle {{ui:apiTokens.projects.access}} sur
@@ -102,8 +102,7 @@ résultat, même sur un HTTP 200.
 
 Une requête qui demande un CLI, un modèle ou un effort que le jeton n’autorise pas est refusée
 (`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`).
-Ces limites s’appliquent aussi aux valeurs héritées. Une session ne peut pas tourner sans
-surveillance sans la portée {{ui:apiTokens.scopeLabel.autonomous}}.
+Ces limites s’appliquent aussi aux valeurs héritées.
 
 ## Connecter un client MCP avec OAuth
 
@@ -130,9 +129,9 @@ et PKCE avec S256. Sur Desktop, utilise une clé d’API locale ou le mode stdio
 | {{ui:mcpConsent.developer}} | En plus, rechercher dans l’historique du projet, sessions des autres membres comprises, piloter tes autres sessions, modifier la mémoire et les consignes et gérer les tâches planifiées. |
 | {{ui:mcpConsent.custom}} | Partir des choix actuels et ajuster chaque permission. Retirer un droit retire aussi ceux qui en dépendent. |
 
-Pour valider des demandes de permission, des plans et d’autres confirmations, coche explicitement
-la permission dans {{ui:mcpConsent.custom}}. Il en va de même pour modifier les cartes existantes
-ou publier sur un dépôt GitHub lié. Les préréglages gardent les nouvelles cartes et notes en local,
+Pour laisser le client répondre aux demandes en attente, coche {{ui:mcpConsent.approve}}
+dans {{ui:mcpConsent.custom}}. Modifier les cartes existantes ou publier sur un dépôt GitHub lié
+exige aussi un droit distinct. Les préréglages gardent les nouvelles cartes et notes en local,
 même si le board publie habituellement les nouvelles issues. Sillage vérifie aussi les droits du compte sur chaque projet.
 
 Par exemple, pour déléguer des demandes sur une boutique, sélectionne uniquement son projet et
@@ -150,6 +149,33 @@ existantes gardent leurs permissions tant que tu ne les modifies pas. L’accès
 renouvellement automatique, ou une heure sans renouvellement. Pour changer les projets, révoque l’accès
 et reconnecte le client. Les sessions en cours et les tâches planifiées continuent.
 L’accès OAuth fonctionne uniquement en MCP.
+
+## Autorisations des sessions lancées par API ou MCP
+
+Sillage autorise ses outils internes de lecture, dont la consultation des consignes, de la
+mémoire, des worktrees et des cartes. Quand l’agent demande une permission supplémentaire
+pour lancer une commande ou modifier un fichier, Sillage répond immédiatement.
+La session peut continuer sans attendre ta réponse.
+
+| {{ui:apiTokens.scopeLabel.autonomous}} | Quand l’agent demande une permission supplémentaire |
+| --- | --- |
+| Décoché par défaut | Sillage refuse cette action. L’agent peut toujours faire ce que son CLI autorise déjà. |
+| Coché | Sillage approuve automatiquement cet appel. Ce droit autorise aussi les modes sans restriction du CLI. |
+
+Pour OAuth, coche la case sous {{ui:mcpConsent.preset}} à la connexion ou plus tard dans
+{{ui:apiTokens.edit.action}}. Elle apparaît quand le client peut lancer des agents.
+Aucun préréglage ne la coche. Pour une clé d’API, choisis cette portée à la création.
+Un client local en mode stdio n’a pas de clé et ne peut accorder de permission supplémentaire.
+
+Sillage vérifie les droits de la connexion d’origine à chaque demande, même en cours de session.
+Les questions, les validations de plan et les formulaires de connexion attendent toujours une réponse.
+Les sessions ouvertes à la main gardent leurs réglages habituels.
+
+Si le client voit encore l’avancement mais que `steer_task` renvoie `config_requires_autonomous`,
+vérifie les réglages de la session. Dans Codex, `never` ou `danger-full-access` suffit pour que
+Sillage exige ce droit. Pour reprendre le pilotage sans élargir les droits du client,
+remets `on-request` et `workspace-write`. Tu peux garder ces deux réglages même si tu coches
+{{ui:apiTokens.scopeLabel.autonomous}}.
 
 ## Comment Sillage choisit le modèle
 

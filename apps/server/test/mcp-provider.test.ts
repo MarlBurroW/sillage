@@ -216,7 +216,7 @@ test('OAuth keeps the precise actions and all selected CLI rules across renewal'
   const handle = await h.begin()
   await h.consent(handle)
   for (const access of [[], ['tasks:autonomous'], ['mcp'], ['mcp:delegate', 'mcp:delegate'],
-    ['mcp:approve'], ['mcp:delegate', 'mcp:control'], ['mcp:delegate', 'mcp:memory:write'],
+    ['mcp:approve'], ['mcp:autonomous'], ['mcp:delegate', 'mcp:control'], ['mcp:delegate', 'mcp:memory:write'],
     ['mcp:delegate', 'mcp:board:write'], MCP_PRESETS.observer]) {
     assert.equal((await h.consent(handle, { ...choice, access })).statusCode, 400)
   }
@@ -229,6 +229,8 @@ test('OAuth keeps the precise actions and all selected CLI rules across renewal'
   assert.deepEqual(apiTokenToDto(token).mcpPermissions, MCP_PRESETS.manager)
   assert.equal(mcpPresetFor([...MCP_PRESETS.manager].reverse()), 'manager')
   assert.equal(mcpPresetFor([...MCP_PRESETS.manager, 'mcp:approve']), 'custom')
+  assert.ok(!operationScopes(token).includes('tasks:autonomous'))
+  assert.equal(mcpPresetFor([...MCP_PRESETS.manager, 'mcp:autonomous']), 'manager')
   for (const agent of builtinAgentSchema.options) assertTokenExecution(token, defaultConfigFor(agent))
   const newer = { ...token, scopes: JSON.stringify(['projects:read', 'mcp:unknown']) }
   assert.throws(() => operationScopes(newer), { code: 'token_unreadable' })

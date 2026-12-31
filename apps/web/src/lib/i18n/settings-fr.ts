@@ -348,7 +348,7 @@ export const settingsFr: Record<keyof typeof settingsEn, string> = {
   'apiKeys.may.tools': 'outils de projet',
   'apiKeys.projects.one': '{count} projet',
   'apiKeys.projects.other': '{count} projets',
-  'apiKeys.free': 'Une session lancée par cette clé peut agir sans rien demander.',
+  'apiKeys.free': 'Les sessions lancées par cette connexion peuvent exécuter des commandes et modifier des fichiers sans ta validation.',
   'apiKeys.free.short': 'Sans validation',
   'apiKeys.free.ticked': '« {scope} » est coché avec.',
   'apiKeys.soon.one': 'Expire d’ici un jour',

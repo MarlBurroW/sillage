@@ -117,7 +117,8 @@ function KeyRow({ token }: { token: ApiTokenDto }) {
         onClick={editable ? () => setOpen('edit') : undefined}
         tag={<>
           {token.projectIds.length > 0 ? <Tag>{only ?? t(token.projectIds.length > 1 ? 'apiKeys.projects.other' : 'apiKeys.projects.one', { count: token.projectIds.length })}</Tag> : null}
-          {token.scopes.includes('tasks:autonomous') ? <Tooltip label={t('apiKeys.free')}><Tag tone="caution">{t('apiKeys.free.short')}</Tag></Tooltip> : null}
+          {token.scopes.includes('tasks:autonomous') || token.mcpPermissions?.includes('mcp:autonomous')
+            ? <Tooltip label={t('apiKeys.free')}><Tag tone="caution">{t('apiKeys.free.short')}</Tag></Tooltip> : null}
           {soon ? <Tooltip label={formatDateTime(token.expiresAt!)}><Tag tone={daysLeft > 0 ? 'caution' : 'critical'}>{daysLeft > 0 ? t(daysLeft > 1 ? 'apiKeys.soon.other' : 'apiKeys.soon.one', { count: daysLeft }) : t('apiKeys.expired')}</Tag></Tooltip> : null}
           {token.unreadable ? <Tag tone="caution">{t('apiTokens.unreadable')}</Tag> : null}
         </>}

@@ -83,6 +83,8 @@ try {
     }
     assert.ok(await accept.isEnabled())
     const clis = page.getByRole('group', { name: t('mcpConsent.agents') })
+    const autonomous = page.getByRole('checkbox', { name: t('apiTokens.scopeLabel.autonomous'), exact: true })
+    assert.equal(await autonomous.count(), 0)
     assert.equal(await clis.count(), 0)
     if (level !== 'observer') {
       await choose(level === 'deny' ? 'manager' : level)
@@ -99,7 +101,10 @@ try {
         assert.ok(await check('boardWrite').isDisabled())
         await check('delegate').click()
         await check('approve').click()
+        assert.ok(!(await autonomous.isChecked()))
+        await autonomous.click()
         await check('delegate').click()
+        assert.equal(await autonomous.count(), 0)
         assert.ok(!(await check('approve').isChecked()))
         await check('delegate').click()
         await check('approve').click()
@@ -110,6 +115,12 @@ try {
         assert.ok(!(await check('projectHistory').isChecked()))
         assert.ok(!(await check('control').isChecked()))
         await check('history').click()
+      }
+      assert.ok(!(await autonomous.isChecked()), 'No preset or permission to answer a prompt grants autonomy')
+      if (level === 'developer') {
+        await autonomous.press('Space')
+        assert.ok(await autonomous.isChecked())
+        assert.equal(await preset.innerText(), t('mcpConsent.developer'))
       }
       const claude = clis.getByRole('checkbox', { name: 'Claude Code' })
       const codex = clis.getByRole('checkbox', { name: 'Codex' })
@@ -196,6 +207,7 @@ try {
       assert.equal(access.defaults.agent, 'codex')
       assert.equal(access.defaults.config.model, '', 'A new grant uses the default model of its CLI')
       assert.equal(access.mcpPermissions.includes('mcp:approve'), level === 'custom')
+      assert.equal(access.mcpPermissions.includes('mcp:autonomous'), level === 'developer')
       const reply = listing.find((tool) => tool.name === 'reply_task').inputSchema.properties
       if (level !== 'custom') {
         assert.deepEqual(reply.kind.enum, ['question'])
@@ -287,6 +299,21 @@ try {
           await page.locator('[role=dialog]').waitFor({ state: 'detached' })
         }
         await edit()
+        assert.equal(await autonomous.isChecked(), level === 'developer')
+        await page.getByRole('button', { name: t('apiTokens.scopeLabel.autonomous'), exact: true }).click()
+        const explanation = page.getByText(t('apiTokens.scope.tasks:autonomous'), { exact: true }).first()
+        await explanation.waitFor()
+        const bounds = await explanation.boundingBox()
+        assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width)
+        if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `autonomy-help-${phone ? 'phone' : 'wide'}.png`) })
+        await page.keyboard.press('Escape')
+        await explanation.waitFor({ state: 'hidden' })
+        await autonomous.click()
+        assert.equal(await autonomous.isChecked(), level === 'manager')
+        if (shots) {
+          await autonomous.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+          await page.screenshot({ animations: 'disabled', path: join(shots, `autonomy-${phone ? 'phone' : 'wide'}.png`) })
+        }
         const model = page.getByRole('combobox', { name: t('apiTokens.model.label'), exact: true })
         assert.equal(await model.innerText(), t('apiTokens.model.default'))
         if (phone) {
@@ -315,15 +342,19 @@ try {
         await projectChoice.click()
         await save()
         const updated = (await invoke('inspect_access')).structuredContent.data
+        assert.equal(updated.mcpPermissions.includes('mcp:autonomous'), level === 'manager')
         assert.equal(updated.executionPolicy.inheritProjectModel, true)
         assert.equal(updated.defaults.config.model, '')
         await page.reload()
         await edit()
+        assert.equal(await autonomous.isChecked(), level === 'manager')
         assert.equal(await model.innerText(), t('apiTokens.model.project'))
         await model.evaluate((node) => node.scrollIntoView({ block: 'center' }))
         if (shots) await page.screenshot({ animations: 'disabled', path: join(shots, `inherit-${phone ? 'phone' : 'wide'}.png`) })
         await choose('observer')
+        assert.equal(await autonomous.count(), 0)
         await save()
+        assert.ok(!(await invoke('inspect_access')).structuredContent.data.mcpPermissions.includes('mcp:autonomous'))
         // A live MCP session must respect the edit even if its client cached the old catalog.
         assert.match((await invoke('create_task', {})).content[0].text, /scope_missing/)
         assert.match((await invoke('start_session', {})).content[0].text, /scope_missing/)

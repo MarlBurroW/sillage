@@ -354,7 +354,7 @@ for example, leave the client ID and secret blank.
   change an existing connection. The original read, task and project levels keep
   their old tool sets until the owner changes the action permissions.
   Every grant can inspect the selected projects and agents. No OAuth grant
-  includes `projects:write`, autonomous execution, direct shell or filesystem
+  includes `projects:write`, direct shell or filesystem
   tools, task webhooks, global instructions or personal instructions.
 - Observer, the default, reads project instructions, memory and board cards.
   With context access, the server recommends consulting `read_instructions` and
@@ -371,6 +371,12 @@ for example, leave the client ID and secret blank.
   (including GitHub synchronization) each require a separate opt-in. The owner
   can change actions and CLI rules in Settings → API and MCP. Existing MCP
   sessions see the new limits on subsequent requests, including after refresh.
+- **Run without approval** (`mcp:autonomous`) requires `mcp:delegate` and is
+  independent of every preset. The owner must explicitly check it at consent or
+  when editing the connection. It maps to `tasks:autonomous` internally, including
+  the ability to launch unrestricted configurations. It never gives the client
+  permission to answer prompts in other sessions. That is a separate action,
+  `mcp:approve`, subject to the connection's control and project limits.
 - Access tokens last up to one hour. Serialize refreshes and save the new pair
   on every refresh. The previous access token stops working, and reuse of any
   spent refresh token revokes the grant. After 90 days reconnect. The grant

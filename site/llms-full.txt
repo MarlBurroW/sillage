@@ -4147,7 +4147,7 @@ the app.
    | **Create projects** | Create projects (only for a token without project restrictions) |
    | **Read sessions** | Read tasks, their status and their results |
    | **Control sessions** | Launch, answer and stop tasks |
-   | **Run without approval** | Allow a configuration without guardrails |
+   | **Run without approval** | Automatically approve extra tool permissions and allow unrestricted CLI modes |
    | **Project tools** | Project tools: history, board, memory, instructions, worktrees, scheduling, session launches, through REST and MCP |
 
 6. Set **Project access** to
@@ -4203,8 +4203,7 @@ arguments as the JSON body. Check `isError` in the result even on an HTTP 200.
 
 A request that asks for a CLI, model or effort the token does not allow is refused
 (`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`).
-These limits also apply to inherited values. A session cannot run unattended without the
-**Run without approval** scope.
+These limits also apply to inherited values.
 
 ### Connect an MCP client with OAuth
 
@@ -4230,8 +4229,9 @@ and PKCE with S256. On Desktop, use a local API key or stdio.
 | **Developer** | Also search project history including other members' conversations, control your other sessions, edit memory and instructions, and manage scheduled tasks. |
 | **Custom** | Start with the current choices and change individual permissions. Removing a prerequisite removes its dependent permissions too. |
 
-Approving permission requests, plans and other confirmations requires an explicit choice in
-**Custom**. So does editing existing cards or publishing to a linked GitHub repository.
+To let the client answer pending requests, select **Respond to pending permission requests and plans** under
+**Custom**. Editing existing cards or publishing to a linked GitHub repository
+also requires a separate permission.
 The presets keep new cards and notes local even on a board that usually publishes new issues.
 Sillage checks the account's own rights on every project.
 
@@ -4248,6 +4248,31 @@ Choose **Revoke** to stop access. Existing connections keep their original permi
 until you change them. Access lasts up to 90 days with automatic renewal, or one hour without it.
 To change the projects, revoke and reconnect. Revocation leaves running sessions and scheduled tasks
 in place. OAuth credentials work only with the MCP server.
+
+### Tool approvals in sessions started by API or MCP
+
+Sillage allows its internal read-only tools, including reading instructions, memory,
+worktrees and cards. When an agent asks for extra permission to run a command or edit
+a file, Sillage answers immediately. The session can continue without waiting for you.
+
+| **Run without approval** | What happens when the agent needs extra permission |
+| --- | --- |
+| Off by default | Sillage declines that action. The agent can still do what the CLI already allows. |
+| On | Sillage approves that call automatically. This also allows unrestricted CLI modes. |
+
+For OAuth, check the box below **Permission preset** when you connect or under
+**Edit permissions** later. It appears when the client can start agents.
+No preset turns it on. For an API key, choose the scope when creating the key.
+A local stdio client has no key, so it cannot grant extra permissions.
+
+The original connection's current rights apply to each request, even during a session.
+Questions, plan reviews and sign-in forms still need an answer. Manually started
+sessions keep their usual approval settings.
+
+If the client can still read progress but `steer_task` returns `config_requires_autonomous`,
+check the session settings. In Codex, either `never` or `danger-full-access` requires this
+permission. Restore `on-request` and `workspace-write` to resume steering without granting
+more access. You can keep both settings even if you enable **Run without approval**.
 
 ### How Sillage chooses a model
 

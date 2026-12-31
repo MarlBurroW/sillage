@@ -5,11 +5,12 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
-import { attachments, conversations, messageDeliveries, openDatabase, runMigrations, users } from '@sillage/db'
+import { attachments, conversations, messageDeliveries, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, type ConversationStatus, type SillageEvent } from '@sillage/protocol'
 import type { AgentRunner, RunnerContext } from '../src/agents/types.js'
 import type { RunnerPool } from '../src/sessions/runner-pool.js'
 import { RunnerExitTimeout } from '../src/agents/session-close.js'
+import { createApiToken } from '../src/auth/api-tokens.js'
 import { loadConfig } from '../src/config.js'
 import { createPersonalWorkspace } from '../src/conversations/personal-workspaces.js'
 import { EventLog } from '../src/events/event-log.js'
@@ -119,6 +120,27 @@ async function harness(t: TestContext, rows: Record<string, ConversationStatus>,
     db.select().from(messageDeliveries).where(eq(messageDeliveries.clientMessageId, clientMessageId)).all().find((entry) => entry.conversationId === id)?.state
   return { db, log, sessions, runners, starts, sendGates, interruptGates, dead, deliveries, row, events, types, run, workspace, restart, received, steerReplies, recoveryToken, delivery }
 }
+
+test('only external launches get an automatic tool policy when a runner starts from stored state', async (t) => {
+  const h = await harness(t, { manual: 'idle', remote: 'idle', stdio: 'idle' })
+  h.db.insert(projects).values({ id: 'p', ownerId: 'user', name: 'Project', visibility: 'private', workspacePath: h.workspace.path, createdAt: 1 }).run()
+  const { row } = createApiToken(h.db, { userId: 'user', label: 'API', scopes: ['tasks:write', 'tasks:autonomous'], projectIds: ['p'],
+    agent: 'codex', config: defaultConfigFor('codex'), executionPolicy: null, expiresAt: null, webhookUrl: null })
+  h.db.update(conversations).set({ projectId: 'p', workspaceId: null }).run()
+  h.db.update(conversations).set({ createdByTokenId: row.id, originLabel: row.label }).where(eq(conversations.id, 'remote')).run()
+  h.db.update(conversations).set({ originLabel: 'MCP (stdio)' }).where(eq(conversations.id, 'stdio')).run()
+  for (const id of ['manual', 'remote', 'stdio']) {
+    await h.run(id, `start-${id}`)
+    const ctx = h.runners.get(id)!.ctx
+    if (id === 'manual') {
+      assert.equal(ctx.autoPermission, undefined)
+      continue
+    }
+    assert.match(ctx.projectOverview(ctx.config) ?? '', /no pending approval card/)
+    assert.equal(ctx.autoPermission?.('sillage_builtin/list_worktrees')?.decision, 'allowed')
+    assert.equal(ctx.autoPermission?.('Edit')?.decision, id === 'remote' ? 'allowed' : 'denied')
+  }
+})
 
 for (const orderly of [false, true]) for (const profile of ['server', 'desktop'] as const) {
   test(`Stop survives a ${orderly ? 'shutdown' : 'crash'} on ${profile} until new work starts`, async (t) => {

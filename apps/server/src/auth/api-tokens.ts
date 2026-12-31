@@ -58,6 +58,7 @@ export function operationScopes(token: ApiTokenRow): ApiScope[] {
   const scopes: ApiScope[] = ['projects:read', 'mcp']
   if (permissions.includes('mcp:delegate') || permissions.includes('mcp:history')) scopes.push('tasks:read')
   if (permissions.includes('mcp:delegate')) scopes.push('tasks:write')
+  if (permissions.includes('mcp:autonomous')) scopes.push('tasks:autonomous')
   return scopes
 }
 
@@ -192,12 +193,14 @@ export function resolveApiToken(db: Db, secret: string): ApiTokenIdentity | null
   return activeIdentity(db, row)
 }
 
+export function tokenActive(token: ApiTokenRow): boolean {
+  return token.revokedAt === null && (token.expiresAt === null || token.expiresAt > Date.now())
+}
+
 export function activeIdentity(db: Db, row: ApiTokenIdentity | undefined): ApiTokenIdentity | null {
-  if (!row) return null
-  if (row.token.revokedAt !== null) return null
+  if (!row || !tokenActive(row.token)) return null
 
   const now = Date.now()
-  if (row.token.expiresAt !== null && row.token.expiresAt <= now) return null
 
   if (row.token.lastUsedAt === null || now - row.token.lastUsedAt > LAST_USED_THROTTLE_MS) {
     db.update(apiTokens).set({ lastUsedAt: now }).where(eq(apiTokens.id, row.token.id)).run()

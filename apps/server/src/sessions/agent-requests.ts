@@ -67,6 +67,7 @@ import { LaunchConfigs } from './agent-requests-models.js'
 import { ScheduleRequests } from './agent-requests-schedules.js'
 import { SessionOperations } from './agent-requests-sessions.js'
 import { describeError, Refusal, topicParam, type Requester } from './agent-requests-shared.js'
+import { tokenActive } from '../auth/api-tokens.js'
 import { describePreview } from './agent-requests-previews.js'
 import type { ReviewGuideService } from '../review-guides/service.js'
 import type { PullRequestWatchService } from '../pull-requests/service.js'
@@ -629,7 +630,7 @@ export class AgentRequests {
     const tokenId = payload.__apiTokenId
     const token = typeof tokenId === 'string' ? this.ctx.db.select().from(apiTokens).where(eq(apiTokens.id, tokenId)).get() : undefined
     if (tokenId !== undefined) {
-      if (!token || token.userId !== user.id || token.revokedAt !== null || (token.expiresAt !== null && token.expiresAt <= Date.now())) {
+      if (!token || token.userId !== user.id || !tokenActive(token)) {
         throw new Refusal('The API token is no longer valid.')
       }
       const allowed = allowedProjectIds(token)

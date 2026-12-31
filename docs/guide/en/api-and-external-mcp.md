@@ -44,7 +44,7 @@ the app.
    | {{ui:apiTokens.scopeLabel.projectsWrite}} | Create projects (only for a token without project restrictions) |
    | {{ui:apiTokens.scopeLabel.tasksRead}} | Read tasks, their status and their results |
    | {{ui:apiTokens.scopeLabel.tasksWrite}} | Launch, answer and stop tasks |
-   | {{ui:apiTokens.scopeLabel.autonomous}} | Allow a configuration without guardrails |
+   | {{ui:apiTokens.scopeLabel.autonomous}} | Automatically approve extra tool permissions and allow unrestricted CLI modes |
    | {{ui:apiTokens.scopeLabel.tools}} | Project tools: history, board, memory, instructions, worktrees, scheduling, session launches, through REST and MCP |
 
 6. Set {{ui:apiTokens.projects.access}} to
@@ -100,8 +100,7 @@ arguments as the JSON body. Check `isError` in the result even on an HTTP 200.
 
 A request that asks for a CLI, model or effort the token does not allow is refused
 (`token_agent_denied`, `token_model_denied`, `token_effort_denied`, `token_budget_denied`).
-These limits also apply to inherited values. A session cannot run unattended without the
-{{ui:apiTokens.scopeLabel.autonomous}} scope.
+These limits also apply to inherited values.
 
 ## Connect an MCP client with OAuth
 
@@ -127,8 +126,9 @@ and PKCE with S256. On Desktop, use a local API key or stdio.
 | {{ui:mcpConsent.developer}} | Also search project history including other members' conversations, control your other sessions, edit memory and instructions, and manage scheduled tasks. |
 | {{ui:mcpConsent.custom}} | Start with the current choices and change individual permissions. Removing a prerequisite removes its dependent permissions too. |
 
-Approving permission requests, plans and other confirmations requires an explicit choice in
-{{ui:mcpConsent.custom}}. So does editing existing cards or publishing to a linked GitHub repository.
+To let the client answer pending requests, select {{ui:mcpConsent.approve}} under
+{{ui:mcpConsent.custom}}. Editing existing cards or publishing to a linked GitHub repository
+also requires a separate permission.
 The presets keep new cards and notes local even on a board that usually publishes new issues.
 Sillage checks the account's own rights on every project.
 
@@ -145,6 +145,31 @@ Choose {{ui:apiTokens.action.revoke}} to stop access. Existing connections keep 
 until you change them. Access lasts up to 90 days with automatic renewal, or one hour without it.
 To change the projects, revoke and reconnect. Revocation leaves running sessions and scheduled tasks
 in place. OAuth credentials work only with the MCP server.
+
+## Tool approvals in sessions started by API or MCP
+
+Sillage allows its internal read-only tools, including reading instructions, memory,
+worktrees and cards. When an agent asks for extra permission to run a command or edit
+a file, Sillage answers immediately. The session can continue without waiting for you.
+
+| {{ui:apiTokens.scopeLabel.autonomous}} | What happens when the agent needs extra permission |
+| --- | --- |
+| Off by default | Sillage declines that action. The agent can still do what the CLI already allows. |
+| On | Sillage approves that call automatically. This also allows unrestricted CLI modes. |
+
+For OAuth, check the box below {{ui:mcpConsent.preset}} when you connect or under
+{{ui:apiTokens.edit.action}} later. It appears when the client can start agents.
+No preset turns it on. For an API key, choose the scope when creating the key.
+A local stdio client has no key, so it cannot grant extra permissions.
+
+The original connection's current rights apply to each request, even during a session.
+Questions, plan reviews and sign-in forms still need an answer. Manually started
+sessions keep their usual approval settings.
+
+If the client can still read progress but `steer_task` returns `config_requires_autonomous`,
+check the session settings. In Codex, either `never` or `danger-full-access` requires this
+permission. Restore `on-request` and `workspace-write` to resume steering without granting
+more access. You can keep both settings even if you enable {{ui:apiTokens.scopeLabel.autonomous}}.
 
 ## How Sillage chooses a model
 

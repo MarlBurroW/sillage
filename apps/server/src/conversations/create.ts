@@ -40,8 +40,8 @@ export interface CreateConversationInput {
   title?: string
   /** Text for provisional titles when the first message is unsuitable: delegated missions start with a tagged envelope. */
   titleSource?: string
-  /** Originating API token; null for interface-created conversations. */
-  origin: { tokenId: string; label: string } | null
+  /** External launch. Local stdio has a label but no token. */
+  origin: { tokenId: string | null; label: string } | null
   /** Scheduled task whose run this conversation represents; absent otherwise. */
   scheduleId?: string
   /** Benchmark whose run this conversation measures; absent otherwise. Personal only. */

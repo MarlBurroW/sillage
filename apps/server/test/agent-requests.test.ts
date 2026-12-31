@@ -466,12 +466,15 @@ test('a global MCP client launches sessions and opens cards in the name of its a
 
   const launch = await mcp('', 'start_session', { project: 'project', prompt: 'Relire la doc.', agent: 'codex' })
   assert.equal(launch.isError, undefined, launch.content[0]?.text)
+  assert.match(launch.content[0]!.text, /decline extra tool permissions without waiting/)
   const request = db.select().from(agentRequests).get()!
   assert.equal(request.conversationId, '')
   assert.equal(request.userId, 'owner')
   const launched = db.select().from(conversations).where(eq(conversations.id, request.launchedConversationId!)).get()!
   assert.equal(launched.userId, 'owner')
   assert.equal(launched.agent, 'codex')
+  assert.equal(launched.originLabel, 'MCP (stdio)')
+  assert.equal(launched.createdByTokenId, null)
   // Without source sessions, missions arrive bare rather than with dangling envelopes.
   assert.equal(sent[0]!.text, 'Relire la doc.')
   assert.equal(parseSessionMessage(sent[0]!.text), null)

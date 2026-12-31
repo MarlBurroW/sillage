@@ -55,6 +55,7 @@ import { linkedWorktreePaths } from '../worktrees/linked.js'
 import type { TurnUsageRecorder } from '../consumption/recorder.js'
 import type { SessionAccounts } from './session-accounts.js'
 import { HistoryImport } from './history-import.js'
+import { externalPermission } from './external-permissions.js'
 import { subsystemLogger } from '../logging/logger.js'
 
 /**
@@ -197,6 +198,7 @@ export class RunnerContextFactory {
     // last got: a new one goes out whenever that changes, rather than once per launch (card #234).
     // Reads a change to write its guide: its own two tools, and no question to the person.
     const reviewing = isReviewWriter(this.db, conversationId)
+    const external = externalPermission(this.db, conversation)
     let browserGiven = false
     let browserNoteKey: string | null = null
     const agentBrowserNote = (): string | null => {
@@ -286,6 +288,7 @@ export class RunnerContextFactory {
       return {
         handoff,
         instructions: joined([
+          external ? 'This session was launched through the Sillage API or MCP. Sillage answers extra tool permission requests automatically using the connection’s current permissions. A refusal has no pending approval card. Respect it, continue within your permissions and report any remaining blocker. Keep asking genuine questions when needed.' : null,
           conversation.welcome ? welcomePlan({ profile: INSTANCE_PROFILE, isAdmin: this.db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, conversation.userId)).get()?.isAdmin ?? false }) : null,
           conversation.projectId === null ? `This is a personal Sillage discussion with its own persistent working directory. Keep new work and files here unless the user chooses another location. No project owns this discussion: never borrow Sandbox or another unrelated project just because a tool requires one. Model discovery with list_models needs no project. When the user wants this discussion to become a project, keep this same session and full history. For a new project call continue_in_project with mode "move", selected relative files and, only if asked to keep working now, a prompt for the next turn. For an existing project use move_session with its exact name or ID (list_projects if needed), even if it already has sessions. Finish the turn immediately after a successful move. Never reconstruct the history, delegate the transfer or start a replacement session. Before moving to a shared project, explain that members can read all messages and attachments and get explicit consent. If the user wants a separate session or a private source, use mode "brief" with a self-contained brief for a new project instead. Original files and personal memory stay here. You may inspect, steer, interrupt and resume this account's project sessions using read_session, steer_session, interrupt_session and message_session. Use existing projects only when the user targets them. Use native file tools elsewhere only as requested and permitted by the CLI. Cite sessions as session:<id>.` : null,
           instructionsAppendix(this.db, {
@@ -540,8 +543,7 @@ export class RunnerContextFactory {
         return row ? tryParseAgentConfig(row.config) : null
       },
 
-      // The welcome conversation never asks: Sillage's tools run, the rest is refused.
-      ...(conversation.welcome ? { autoPermission: welcomeToolDecision } : reviewing ? { autoPermission: reviewToolDecision } : {}),
+      autoPermission: conversation.welcome ? welcomeToolDecision : reviewing ? reviewToolDecision : external,
     }
   }
 }

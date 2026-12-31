@@ -89,6 +89,11 @@ interface UndeclaredAskFields {
 /** Reasons that are someone's explicit wish to be asked, never Claude Code's own check. */
 const PERSON_ONLY_REASONS = new Set(['rule', 'hook', 'classifier'])
 
+function mayAutoApprove(options: Parameters<CanUseTool>[2] & UndeclaredAskFields): boolean {
+  return !options.signal.aborted && !options.matchedAskRule && !options.requiresUserInteraction
+    && !PERSON_ONLY_REASONS.has(options.decisionReasonType ?? '')
+}
+
 const PLAN_FOLLOW_UP_OPTIONS: PlanFollowUpOption[] = [
   {
     id: 'acceptEdits',
@@ -529,8 +534,7 @@ export class ClaudeRunner implements AgentRunner {
     if (this.config.permissionMode !== 'bypassPermissions' || this.nativeMode !== 'bypassPermissions') return false
     const stored = this.ctx.storedConfig?.()
     if (stored && (stored.agent !== 'claude' || stored.permissionMode !== 'bypassPermissions')) return false
-    return !options.signal.aborted && !options.matchedAskRule && !options.requiresUserInteraction
-      && !PERSON_ONLY_REASONS.has(options.decisionReasonType ?? '')
+    return mayAutoApprove(options)
   }
 
   private requestPermission(
@@ -585,6 +589,8 @@ export class ClaudeRunner implements AgentRunner {
         (decision) => {
           if (decision === null) {
             resolve({ behavior: 'deny', message: 'Session ended before the reply.' })
+          } else if (decision.decidedBy === 'external' && !mayAutoApprove(options)) {
+            resolve({ behavior: 'deny', message: 'This request requires a person and cannot be approved automatically.' })
           } else if (decision.decision === 'allowed') {
             // One-time approval changes no rules; broader approval returns CLI-proposed updates,
             // only way to stop repeat prompts.

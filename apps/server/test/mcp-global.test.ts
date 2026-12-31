@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { eq } from 'drizzle-orm'
 import { cardNotes, cards, cardTagLinks, cardTags, conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
 import { EventLog } from '../src/events/event-log.js'
+import { READ_ONLY_SILLAGE_TOOLS } from '../src/agents/agent-tools.js'
 
 /** Global MCP server launched without projects as an account through local CLIs connected to the instance (`docs/mcp.md`). Daemon-backed actions are covered in `agent-requests.test.ts`; these tests cover tool lists, project selection and direct writes. */
 
@@ -45,6 +46,29 @@ async function harness(t: TestContext) {
   }
   return { db, dir, run, call }
 }
+
+test('the built-in MCP identifies reads to Codex without trusting a tool name prefix', async (t) => {
+  const { db, run } = await harness(t)
+  const listed = (env: Record<string, string>) => {
+    const listing = run(env, [{ method: 'tools/list' }])
+    assert.equal(listing.status, 0, listing.stderr)
+    return JSON.parse(listing.stdout).result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[]
+  }
+  const project = { SILLAGE_MCP_PROJECT: 'alpha', SILLAGE_MCP_CONVERSATION: 's1' }
+  const tools = listed(project)
+  const reads = new Set(tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name))
+  for (const name of ['read_instructions', 'read_memory', 'list_worktrees', 'read_card']) assert.ok(reads.has(name), name)
+  // Reading the mailbox marks incoming messages delivered.
+  for (const name of ['read_session_messages', 'write_memory', 'run_action', 'start_session']) assert.ok(!reads.has(name), name)
+  db.insert(conversations).values({ id: 'personal', userId: 'owner', projectId: null, agent: 'codex',
+    config: '{}', title: 'Personal', status: 'idle', createdAt: 1, updatedAt: 1 }).run()
+  const catalogs = [tools, listed({ SILLAGE_MCP_USER: 'owner' }), listed({ ...project, SILLAGE_MCP_REVIEW: '1' }),
+    listed({ SILLAGE_MCP_PERSONAL: '1', SILLAGE_MCP_CONVERSATION: 'personal' })]
+  for (const { name, annotations } of catalogs.flat()) {
+    assert.equal(annotations?.readOnlyHint === true, READ_ONLY_SILLAGE_TOOLS.has(name), name)
+  }
+  assert.deepEqual(new Set(catalogs.flat().filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name)), READ_ONLY_SILLAGE_TOOLS)
+})
 
 test('without a project, the server serves the whole instance in the name of one account', async (t) => {
   const { db, run } = await harness(t)

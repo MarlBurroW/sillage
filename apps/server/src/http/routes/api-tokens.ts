@@ -20,6 +20,7 @@ import {
   editableMcpPermissions,
   findApiToken,
   listApiTokens,
+  operationScopes,
   readExecutionPolicy,
 } from '../../auth/api-tokens.js'
 import type { AppContext } from '../context.js'
@@ -152,7 +153,7 @@ export function registerApiTokenRoutes(
         if (body.config.agent !== body.agent) throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
         assertKnownAgents(ctx.db, agentsAllowed(body.executionPolicy), agentsAllowed(readExecutionPolicy(row)))
         const config = await keyConfig(body.config, body.executionPolicy, !!current)
-        if (isPermissiveConfig(config) && !(JSON.parse(row.scopes) as string[]).includes('tasks:autonomous')) {
+        if (isPermissiveConfig(config) && !operationScopes({ ...row, ...changed }).includes('tasks:autonomous')) {
           throw badRequest('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.')
         }
         assertExecutionAllowed(body.executionPolicy, config, 'save')

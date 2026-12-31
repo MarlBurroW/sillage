@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { and, eq, isNull } from 'drizzle-orm'
 import { agentRequests, worktrees, type AgentRequestRow, type ProjectRow } from '@sillage/db'
 import { formatSessionMessage, type DeliveryReason } from '@sillage/protocol'
+import { operationScopes } from '../auth/api-tokens.js'
 import { advanceCardOnLaunch } from '../board/cards.js'
 import { createConversation } from '../conversations/create.js'
 import type { AppContext } from '../context.js'
@@ -69,7 +70,8 @@ export class SessionLaunches {
       topicId: topic.id,
       title,
       titleSource: prompt,
-      origin: requester.apiToken ? { tokenId: requester.apiToken.id, label: requester.apiToken.label } : null,
+      origin: requester.apiToken ? { tokenId: requester.apiToken.id, label: requester.apiToken.label }
+        : requester.id ? null : { tokenId: null, label: 'MCP (stdio)' },
       firstMessage: {
         clientMessageId: randomUUID(),
         // Account-launched missions arrive bare like user input,
@@ -102,7 +104,10 @@ export class SessionLaunches {
       tree ? `Working in worktree “${tree}”.` : 'Working at the project root.',
       card ? `Attached to card:${card.number} “${card.title}”.` : null,
       topic.name ? `Filed under topic “${topic.name}”${topic.created ? ' (new topic, created for it)' : ''}.` : null,
-      describePermissions(config),
+      requester.id ? describePermissions(config)
+        : requester.apiToken && operationScopes(requester.apiToken).includes('tasks:autonomous')
+          ? 'Sillage will approve extra tool permissions while this connection allows autonomous execution.'
+          : 'Sillage will decline extra tool permissions without waiting for a person. Keep the current safeguards.',
       requester.personal || !requester.id
         ? 'The user sees it in Sillage. Use read_session or wait_for_session for progress, and interrupt_session to stop its turn. Reuse this ID to continue the mission.'
         : requester.fromProject

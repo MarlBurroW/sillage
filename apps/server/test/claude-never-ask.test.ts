@@ -139,3 +139,17 @@ test('a rule of the conversation decides first: a guided review keeps its refusa
   assert.equal((await s.ask()).behavior, 'deny')
   assert.equal(s.count('agent.notice'), 0)
 })
+
+test('external approvals never turn human-only Claude requests into grants or waiting cards', async (t) => {
+  let allowed = false
+  const s = session(t, { autoPermission: () => ({ decision: allowed ? 'allowed' : 'denied', scope: 'once', decidedBy: 'external' }) })
+  assert.equal((await s.ask()).behavior, 'deny')
+  allowed = true
+  assert.equal((await s.ask()).behavior, 'allow')
+  for (const options of [{ requiresUserInteraction: true }, { decisionReasonType: 'hook' },
+    { matchedAskRule: { source: 'userSettings' } }, { signal: AbortSignal.abort() }]) {
+    assert.equal((await s.ask(options)).behavior, 'deny')
+  }
+  assert.equal(s.count('permission.requested'), 0)
+  assert.ok(!s.statuses.includes('awaiting_input'))
+})

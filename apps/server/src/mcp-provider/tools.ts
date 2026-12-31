@@ -1,6 +1,7 @@
 import type { McpPermission } from '@sillage/protocol'
 import { forbidden } from '../http/errors.js'
 import { MCP_SCOPE } from './grants.js'
+import { READ_ONLY_SILLAGE_TOOLS } from '../agents/agent-tools.js'
 
 export interface McpTool {
   name: string
@@ -32,7 +33,6 @@ const PROJECT_TOOLS = new Map<string, McpPermission>([
 const DISCOVERY = new Set(['inspect_access', 'list_task_projects', 'list_agents'])
 const READ_TASKS = new Set(['list_tasks', 'read_task', 'read_task_events'])
 const CONTROL_TASKS = new Set(['create_task', 'message_task', 'steer_task', 'interrupt_task', 'reply_task'])
-const READ_ONLY = new Set<McpPermission>(['mcp:context', 'mcp:board:read', 'mcp:history', 'mcp:history:project'])
 
 function allowed(name: string, permissions?: McpPermission[]) {
   if (DISCOVERY.has(name)) return true
@@ -113,8 +113,7 @@ export function grantTools(project: McpTool[], operations: McpTool[], agents: st
       const { properties } = inputSchema
       inputSchema = { ...inputSchema, properties: { ...properties, agent: { ...properties.agent, enum: agents } } }
     }
-    const permission = PROJECT_TOOLS.get(name)
-    const annotations = permission ? { ...tool.annotations, readOnlyHint: READ_ONLY.has(permission) || name === 'list_schedules' } : tool.annotations
+    const annotations = PROJECT_TOOLS.has(name) ? { ...tool.annotations, readOnlyHint: READ_ONLY_SILLAGE_TOOLS.has(name) } : tool.annotations
     return { ...tool, description, annotations, inputSchema, securitySchemes, _meta: { ...tool._meta, securitySchemes } }
   })
 }

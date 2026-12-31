@@ -14,7 +14,6 @@ import {
   UNREADABLE_HEADER,
   V1_NOISY_EVENT_TYPES,
   createTaskBodySchema,
-  parseAgentConfig,
   taskEventsQuerySchema,
   taskListQuerySchema,
   taskMessageBodySchema,
@@ -27,6 +26,7 @@ import { createConversation } from '../../conversations/create.js'
 import { deliverMessage } from '../../conversations/send.js'
 import { listReadable, readStoredConfig } from '../../conversations/stored-config.js'
 import { readableProjectsFilter } from '../../projects/access.js'
+import { assertSessionExecution } from '../../sessions/external-permissions.js'
 import { replyToPrompt, type PromptReply } from '../../sessions/prompt-replies.js'
 import { readUserSettings } from '../../settings/user-settings.js'
 import type { Services } from '../../composition.js'
@@ -41,7 +41,6 @@ import {
   loadTaskForToken,
   publicBaseUrl,
 } from './access.js'
-import { assertTokenExecution } from './execution-policy.js'
 import { resolveTaskConfig } from './config.js'
 import { taskToDto, taskToSummaryDto } from './task-view.js'
 
@@ -314,7 +313,7 @@ export function registerTaskRoutes(
     const { id } = request.params as { id: string }
     const body = taskMessageBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id, 'control')
-    assertTokenExecution(token, parseAgentConfig(target.config))
+    assertSessionExecution(ctx.db, token, target)
 
     const clientMessageId = randomUUID()
     await deliverMessage(deps, target, { clientMessageId, text: body.prompt }, { origin: 'api', mode: 'send' })
@@ -338,7 +337,7 @@ export function registerTaskRoutes(
     const { id } = request.params as { id: string }
     const body = taskSteerBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id, 'control')
-    assertTokenExecution(token, parseAgentConfig(target.config))
+    assertSessionExecution(ctx.db, token, target)
 
     const clientMessageId = randomUUID()
     const message = { clientMessageId, text: body.prompt }
@@ -388,7 +387,7 @@ export function registerTaskRoutes(
     const { id, requestId } = request.params as { id: string; requestId: string }
     const body = taskReplyBodySchema.parse(request.body)
     const target = loadTaskForToken(ctx, token, user.id, id, 'control')
-    assertTokenExecution(token, parseAgentConfig(target.config))
+    assertSessionExecution(ctx.db, token, target)
 
     // Use the user ID, as an interface click would: the journal's `decidedBy` names an account,
     // and tokens borrow their owner's identity rather than create another. The task origin marker

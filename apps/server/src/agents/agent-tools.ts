@@ -12,6 +12,17 @@ import {
 import type { Config } from '../config.js'
 import { readAppSettings } from '../settings/app-settings.js'
 
+/** Some CLIs still ask for tool approvals even when the MCP server advertises readOnlyHint.
+ * The stdio catalog is checked against this set in mcp-global.test.ts. */
+export const READ_ONLY_SILLAGE_TOOLS: ReadonlySet<string> = new Set([
+  'list_projects', 'search_history', 'read_conversation', 'work_log', 'list_sessions', 'find_file_edits',
+  'list_cards', 'read_card', 'list_actions', 'read_action_output', 'list_terminals', 'read_terminal',
+  'read_review_change', 'list_pull_request_watches', 'get_pull_request_watch_settings', 'list_worktrees',
+  'list_schedules', 'list_models', 'list_project_folders', 'read_instructions', 'read_memory',
+  'list_mcp_servers', 'list_browser_profiles', 'search_skills', 'count_active_sessions', 'read_session',
+  'wait_for_session', 'find_files', 'search_guide', 'read_guide',
+])
+
 /** Must match `TOOL_FAMILY_OFF` in `apps/server/src/mcp/sillage-mcp.mjs`. */
 export const TOOL_FAMILY_OFF = "This Sillage tool is turned off for this project. The project owner can turn its family back on from the project page, Agents tab, “Agent tools” (French interface: onglet « Agents », « Outils des agents »); an administrator sets the default under Settings › Agent tools. Tell the user about this setting instead of working around it."
 

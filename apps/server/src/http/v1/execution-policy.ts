@@ -1,6 +1,6 @@
 import type { ApiTokenRow } from '@sillage/db'
-import { effortOf, hasBudgetCap, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
-import { readExecutionPolicy } from '../../auth/api-tokens.js'
+import { builtinRow, effortOf, hasBudgetCap, isPermissiveConfig, type AgentConfig, type AgentKind, type AgentModelDto, type ApiExecutionPolicy } from '@sillage/protocol'
+import { operationScopes, readExecutionPolicy } from '../../auth/api-tokens.js'
 import { forbidden } from '../errors.js'
 
 /** `policy` is null for a caller without a key, which nothing limits. */
@@ -36,8 +36,11 @@ export function assertExecutionAllowed(policy: ApiExecutionPolicy | null, config
 
 export function assertTokenExecution(token: ApiTokenRow, config: AgentConfig): void {
   assertExecutionAllowed(readExecutionPolicy(token), config)
-  if (isPermissiveConfig(config) && !(JSON.parse(token.scopes) as string[]).includes('tasks:autonomous')) {
-    throw forbidden('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.')
+  if (isPermissiveConfig(config) && !operationScopes(token).includes('tasks:autonomous')) {
+    const hint = builtinRow({
+      codex: 'To keep the current permissions, the owner can set Codex to on-request and workspace-write in Sillage.',
+    }, config.agent)
+    throw forbidden('config_requires_autonomous', 'A configuration without guardrails requires the tasks:autonomous scope.' + (hint ? ' ' + hint : ''))
   }
 }
 

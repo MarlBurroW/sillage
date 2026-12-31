@@ -347,7 +347,7 @@ export const settingsEn = {
   'apiKeys.may.tools': 'project tools',
   'apiKeys.projects.one': '{count} project',
   'apiKeys.projects.other': '{count} projects',
-  'apiKeys.free': 'A session started by this key can act without asking anything.',
+  'apiKeys.free': 'Sessions started through this connection can run commands and change files without your approval.',
   'apiKeys.free.short': 'Without approval',
   'apiKeys.free.ticked': '“{scope}” is ticked with it.',
   'apiKeys.soon.one': 'Expires within a day',

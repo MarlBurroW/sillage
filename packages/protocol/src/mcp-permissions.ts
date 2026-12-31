@@ -8,6 +8,8 @@ export const MCP_PERMISSION_GROUPS = {
 } as const
 export const mcpPermissionSchema = z.enum([
   ...MCP_PERMISSION_GROUPS.project, ...MCP_PERMISSION_GROUPS.sessions, ...MCP_PERMISSION_GROUPS.settings,
+  // Separate opt-in beside every preset that can launch sessions. No preset grants it.
+  'mcp:autonomous',
 ])
 export type McpPermission = z.infer<typeof mcpPermissionSchema>
 
@@ -17,6 +19,7 @@ const requires: Partial<Record<McpPermission, McpPermission[]>> = {
   'mcp:history:project': ['mcp:history'],
   'mcp:control': ['mcp:history', 'mcp:delegate'],
   'mcp:approve': ['mcp:delegate'],
+  'mcp:autonomous': ['mcp:delegate'],
   'mcp:memory:write': ['mcp:context'],
   'mcp:instructions:write': ['mcp:context'],
   'mcp:schedules': ['mcp:delegate'],
@@ -42,8 +45,9 @@ export const MCP_PRESETS = {
 export type McpPreset = keyof typeof MCP_PRESETS
 
 export function mcpPresetFor(permissions: readonly McpPermission[]): McpPreset | 'custom' {
+  const actions = permissions.filter((item) => item !== 'mcp:autonomous')
   return (Object.keys(MCP_PRESETS) as McpPreset[]).find((key) => {
     const preset = MCP_PRESETS[key]
-    return permissions.length === preset.length && preset.every((item) => permissions.includes(item))
+    return actions.length === preset.length && preset.every((item) => permissions.includes(item))
   }) ?? 'custom'
 }

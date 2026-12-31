@@ -1,4 +1,4 @@
-import { parseElicitationFields, type AgentQuestion } from '@sillage/protocol'
+import { CODEX_BUILTIN_MCP_SERVER_NAME, parseElicitationFields, type AgentQuestion } from '@sillage/protocol'
 import type { RequestId } from '@sillage/codex-bindings'
 import type {
   CommandExecutionRequestApprovalParams,
@@ -198,6 +198,20 @@ export class CodexServerRequests {
     params: McpServerElicitationRequestParams,
     rpcId: RequestId,
   ): Promise<McpServerElicitationRequestResponse> {
+    // Codex 0.180 reports approval of an MCP call as an empty form. Use the protocol
+    // marker, never the server's free text. Real forms and sign-in URLs still need a person.
+    const meta = params._meta
+    if (params.mode === 'form' && params.requestedSchema?.type === 'object'
+      && params.requestedSchema.properties && Object.keys(params.requestedSchema.properties).length === 0
+      && !params.requestedSchema.required?.length && meta && typeof meta === 'object' && !Array.isArray(meta)
+      && meta.codex_approval_kind === 'mcp_tool_call' && typeof meta.tool_name === 'string') {
+      const tool = params.serverName === CODEX_BUILTIN_MCP_SERVER_NAME ? `${params.serverName}/${meta.tool_name}` : 'MCP'
+      const decision = this.interactions.automaticPermission(tool)
+      if (decision) {
+        const allow = decision.decision === 'allowed'
+        return Promise.resolve({ action: allow ? 'accept' : 'decline', content: allow ? {} : null, _meta: null })
+      }
+    }
     return new Promise<McpServerElicitationRequestResponse>((resolve) => {
       const requestId = this.interactions.requestElicitation(
         {

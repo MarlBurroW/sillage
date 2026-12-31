@@ -3,11 +3,10 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { conversations, type ConversationRow } from '@sillage/db'
 import { taskReplyBodySchema } from '@sillage/protocol'
 import { deliverMessage } from '../conversations/send.js'
-import { readStoredConfig } from '../conversations/stored-config.js'
 import type { AppEvents } from '../events/app-events.js'
 import type { EventLog } from '../events/event-log.js'
 import type { AppContext } from '../context.js'
-import { assertTokenExecution } from '../http/v1/execution-policy.js'
+import { assertSessionExecution } from './external-permissions.js'
 import { MAX_LAUNCH_PROMPT_CHARS } from './agent-requests-launch.js'
 import { describeZod, Refusal, type Requester } from './agent-requests-shared.js'
 import type { SessionManager } from './session-manager.js'
@@ -63,7 +62,7 @@ export class SessionOperations {
       return `Turn of “${target.title}” interrupted. A message resumes it with its context.`
     }
 
-    if (requester.apiToken) assertTokenExecution(requester.apiToken, readStoredConfig('conversation', target.config))
+    if (requester.apiToken) assertSessionExecution(this.ctx.db, requester.apiToken, target)
 
     if (kind === 'reply_session') return this.replyToSession(target, requester, payload)
 

@@ -346,6 +346,8 @@ const TAGS_PARAM = {
     "Tag names classifying the card (at most 8, each at most 40 characters); replaces the card's full set, an empty list clears it. Reuse the catalog listed by list_cards, matching each tag's description; names match regardless of case. A new name creates a tag when the project allows it: do so only when no existing tag fits, with a short lowercase name.",
 }
 
+// Codex asks before each unmarked call in on-request mode. Only annotate tools without side
+// effects: read_session_messages, for example, marks messages delivered.
 const TOOLS = [
   {
     name: 'move_session',
@@ -395,6 +397,7 @@ const TOOLS = [
   },
   {
     name: 'search_history',
+    annotations: { readOnlyHint: true },
     description:
       "Search past Sillage conversations in this project across CLIs. Returns conversations with excerpts, not their full contents; use read_conversation to read one. Call before concluding that a topic is new, when a decision may already exist, a bug seems familiar, or the user refers to earlier work.",
     inputSchema: {
@@ -414,6 +417,7 @@ const TOOLS = [
   },
   {
     name: 'read_conversation',
+    annotations: { readOnlyHint: true },
     description:
       "Read a past conversation in this project using the `id` returned by search_history. Returns user and agent messages without tool calls. For a thread too long to fit, returns the initial request and the end, stating how many messages were omitted and how to read them.",
     inputSchema: {
@@ -444,6 +448,7 @@ const TOOLS = [
   },
   {
     name: 'list_sessions',
+    annotations: { readOnlyHint: true },
     description:
       "List conversations in this project that are working now or worked recently, with their worktree, branch and modified file count. Call before starting work to check whether another session is already handling it, and before manipulating the Git working tree: another conversation may have left it on its own branch.",
     inputSchema: {
@@ -459,6 +464,7 @@ const TOOLS = [
   },
   {
     name: 'find_file_edits',
+    annotations: { readOnlyHint: true },
     description:
       "Find which other session edited a file and what it is doing now. Call when you find changes you did not make, before reverting or working around them or abandoning your turn: they often come from a session working in the same tree, and the result says whether it is still active. Without `path`, returns files recently edited by other sessions in the same tree.",
     inputSchema: {
@@ -479,6 +485,7 @@ const TOOLS = [
   },
   {
     name: 'list_cards',
+    annotations: { readOnlyHint: true },
     description:
       "List this project's board: cards representing work to do, in progress, awaiting review or done. A card survives the conversations working on it and can have several. Call before starting a new topic to check for an existing card, and when the user cites a card (`card:12`). Cite a card as `card:12` in replies and descriptions: Sillage shows it as a link to the card. A bare `#12` is never a card: keep it for the repository's pull requests and issues. Returns a summary per card with its tags, and the project's tag catalog with what each tag means; use read_card for full descriptions.",
     inputSchema: {
@@ -501,6 +508,7 @@ const TOOLS = [
   },
   {
     name: 'read_card',
+    annotations: { readOnlyHint: true },
     description:
       "Read a project card in full: description, attachments with local paths, column, sessions that worked on it and referring cards. Call before starting work on an assigned or cited card: its description states expectations, and previous sessions show what has been tried. Use move_card to change its column.",
     inputSchema: {
@@ -736,6 +744,7 @@ const TOOLS = [
   },
   {
     name: 'list_actions',
+    annotations: { readOnlyHint: true },
     description:
       "List project actions: buttons in Sillage's Actions panel that run a command (development server, tests, seed). Returns each action's ID, kind, command and user approval status. Call before register_action to update an existing button instead of creating a duplicate.",
     inputSchema: { type: 'object', properties: {} },
@@ -785,6 +794,7 @@ const TOOLS = [
   },
   {
     name: 'read_action_output',
+    annotations: { readOnlyHint: true },
     description:
       `Read the latest run of a project action, whether the user or an agent started it: state, exit code, directory and the end of its output (colors removed; for a systemd service, its journal). Use it when the user says they ran an action, or after run_action. The terminal keeps only recent output, so a long run may have lost its start.`,
     inputSchema: {
@@ -802,12 +812,14 @@ const TOOLS = [
   },
   {
     name: 'list_terminals',
+    annotations: { readOnlyHint: true },
     description:
       "List this project's panel terminals: shells the user opened beside the conversation, and the terminals project actions run in. Gives each one's title, id, state and directory, including where a shell is now after a `cd`. Use it when the user mentions their terminal, then read_terminal.",
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'read_terminal',
+    annotations: { readOnlyHint: true },
     description:
       `Read what a panel terminal shows: the end of its history and screen as plain text, colors removed. Use it when the user points you at their terminal (“look at the error in my terminal”) instead of asking them to paste it. Read only: you cannot type into the user's terminals; run commands in your own shell.`,
     inputSchema: {
@@ -898,6 +910,7 @@ const TOOLS = [
   },
   {
     name: 'read_review_change',
+    annotations: { readOnlyHint: true },
     description: 'Read the change this guided review is about. Without `path`, lists the changed files. With `path`, returns that file\'s diff with line numbers, to cite in publish_review_guide. With `path` and `whole`, returns any file of the repository in full, as the change leaves it.',
     inputSchema: {
       type: 'object',
@@ -952,6 +965,7 @@ const TOOLS = [
   },
   {
     name: 'list_pull_request_watches',
+    annotations: { readOnlyHint: true },
     description: 'List this session’s GitHub PR watches with their IDs, checks, pauses and recent interventions.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
@@ -965,6 +979,7 @@ const TOOLS = [
   },
   {
     name: 'get_pull_request_watch_settings',
+    annotations: { readOnlyHint: true },
     description: 'Read this project’s automatic PR tracking, autonomy and reactions to GitHub events.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
@@ -1008,6 +1023,7 @@ const TOOLS = [
   },
   {
     name: 'list_worktrees',
+    annotations: { readOnlyHint: true },
     description:
       "List project worktrees, including those created outside Sillage, with their state relative to the default branch (uncommitted, awaiting merge, merged, missing) and sessions working in them. Use before create_worktree to reuse a tree, and before remove_worktree to check whether work is already merged.",
     inputSchema: { type: 'object', properties: {} },
@@ -1175,6 +1191,7 @@ const TOOLS = [
   },
   {
     name: 'list_models',
+    annotations: { readOnlyHint: true },
     description:
       "List models offered by each CLI, their effort levels, and defaults for sessions in this project. Call when the user names a model for start_session and you are unsure of its value.",
     inputSchema: {
@@ -1294,6 +1311,7 @@ const TOOLS = [
   },
   {
     name: 'read_instructions',
+    annotations: { readOnlyHint: true },
     description:
       "Read SILLAGE.md, the project, personal or global user instructions injected into each session across CLIs. Your prompt contains the version from session startup; read the current version before editing.",
     inputSchema: {
@@ -1351,6 +1369,7 @@ const TOOLS = [
   },
   {
     name: 'read_memory',
+    annotations: { readOnlyHint: true },
     description:
       "Read project memory left by previous sessions across CLIs. Without `file`, returns the `MEMORY.md` index and note list; with `file`, the full note. Notes can become outdated: verify them before relying on them.",
     inputSchema: { type: 'object', properties: { file: { type: 'string', description: 'Note to read. Omit for the index.' } } },
@@ -1572,6 +1591,7 @@ const TOOLS = [
   },
   {
     name: 'count_active_sessions',
+    annotations: { readOnlyHint: true },
     description:
       "Count working conversations across the entire instance, not just this project. Use to assess whether restarting Sillage is safe: restarting kills all running CLI processes, including this conversation's. Returns counts only, without titles, projects or content.",
     inputSchema: { type: 'object', properties: {} },
@@ -1583,12 +1603,14 @@ const SESSION_PARAM = { type: 'string', description: 'Session ID returned by lis
 const GLOBAL_ONLY_TOOLS = [
   {
     name: 'read_session',
+    annotations: { readOnlyHint: true },
     description:
       "Read session progress: state, current activity, last message and any pending request (question, permission, plan, input), with the information needed for reply_session. Call after start_session or message_session, and before replying to a session listed as awaiting input.",
     inputSchema: { type: 'object', properties: { session: SESSION_PARAM }, required: ['session'] },
   },
   {
     name: 'wait_for_session',
+    annotations: { readOnlyHint: true },
     description:
       "Wait until a session finishes its turn or pauses for a question, then return its state as read_session does. Blocks up to `timeout_seconds`; on timeout, returns current state while the session continues. Use after start_session or message_session to avoid polling.",
     inputSchema: {
@@ -1652,6 +1674,7 @@ const GLOBAL_ONLY_TOOLS = [
 /** Global tool list replacing project-scoped tools. Add `list_projects` and `project` parameters, required except where calls make sense without projects (instance-wide account or global SILLAGE.md). Omit inter-session tools because external clients have neither a sender identity nor a turn receiving messages. */
 const LIST_PROJECTS = {
   name: 'list_projects',
+  annotations: { readOnlyHint: true },
   description:
     "List projects on this Sillage instance, their directories, working sessions and latest activity. Other tools accept `project`: a name or ID returned here. Call first when you do not know a project's Sillage name.",
   inputSchema: { type: 'object', properties: {} },

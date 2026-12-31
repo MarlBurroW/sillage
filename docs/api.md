@@ -102,6 +102,26 @@ may need to select an allowed value explicitly if a project's default is denied.
 `GET /agents` and `list_models` filter their catalogs to the key's permissions.
 If a CLI's catalog is unavailable, configured restrictions still apply.
 
+### Tool approvals in external sessions
+
+Sessions started by the task API, `create_task` or `start_session` answer CLI tool
+permission requests immediately. Sillage advertises its read-only MCP tools with
+`readOnlyHint` and allows those reads. An action the CLI already permits can run
+normally. When the CLI asks for extra permission, Sillage declines the action unless
+the originating API key has `tasks:autonomous` or the originating OAuth connection
+has `mcp:autonomous`. A global stdio launch has no key and cannot grant extra rights.
+
+Sillage takes a fresh decision for each request and uses the narrowest native scope
+(one call, or the current turn for a Codex permissions profile). It checks the
+original grant again, including its expiry, project and execution limits. A different
+key cannot lend the session its authority or steer a session with automatic approvals
+unless it also has `tasks:autonomous`. Removing autonomy stops subsequent approvals.
+It does not undo work or permissions the CLI has already applied. Questions, plan reviews, sign-in URLs
+and requests for form input still reach the person. A manually started session
+retains its normal approval flow even when a client sends it a message.
+
+### Execution policy
+
 Policy representation (`null` lists allow all values; empty lists are invalid):
 
 ```json
@@ -127,6 +147,12 @@ turn caps may be lowered by a request but cannot be raised or erased. Messages,
 steering and replies check the task's stored settings the same way: a Claude task
 saved before budgets existed has none, so a key with a budget cap refuses it with
 `token_budget_denied`.
+
+Changing the session to a permissive mode can leave reads available while messages,
+steering and replies fail with `config_requires_autonomous`. For example, either
+Codex `askForApproval: "never"` or `sandbox: "danger-full-access"` requires
+`tasks:autonomous`. Restore `on-request` and `workspace-write` to keep steering
+with the same restricted key.
 
 After a return to an older version of Sillage, a task or a key may hold settings that
 version does not know. Such a task is left out of the task lists, whose
