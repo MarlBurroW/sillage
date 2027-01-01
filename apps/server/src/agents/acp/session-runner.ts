@@ -37,6 +37,8 @@ export function acpStopReason(stopReason: unknown): string {
  * choice, interrupt guards, notices); what does not depend on the CLI lives here once.
  */
 export abstract class AcpSessionRunner<C extends AgentConfig> {
+  // Every ACP client waits for native history to close. Keep its slot until exit is confirmed.
+  readonly requiresConfirmedExit = true
   readonly conversationId: string
   protected config: C
   protected client: AcpClient | null = null

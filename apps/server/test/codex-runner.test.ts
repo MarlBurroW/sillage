@@ -837,3 +837,47 @@ test('a denial keeps its review on the notice, and allowing it sends the core ev
   // No turn starts from the approval itself.
   assert.equal((await f.records()).filter(record => record.method === 'turn/start').length, 1)
 })
+
+test('goal controls require explicit activation, preserve the budget on pause and reject stale edits', async t => {
+  const f = await runnerFixture(t)
+  const create = { action: 'create', threadId: 'root', objective: 'Check the fixtures', tokenBudget: 5000 } as const
+  assert.equal(await f.runner.threadGoal({ action: 'get' }), null)
+  await assert.rejects(f.runner.threadGoal({ ...create, threadId: 'previous' }), { code: 'goal_changed' })
+  const saving = f.runner.threadGoal(create)
+  await assert.rejects(f.runner.threadGoal(create), { code: 'goal_changed' })
+  const paused = await saving
+  assert.equal(paused?.status, 'paused')
+  assert.equal(paused.tokenBudget, 5000)
+  assert.equal(await f.runner.stopBackgroundTask('codex-goal'), false)
+  await assert.rejects(f.runner.threadGoal(create), { code: 'goal_changed' })
+  const active = await f.runner.threadGoal({ action: 'resume', expected: paused, tokenBudget: 7200 })
+  assert.equal(active?.status, 'active')
+  assert.equal(active.tokenBudget, 7200)
+  await assert.rejects(f.runner.threadGoal({ action: 'clear', expected: paused }), { code: 'goal_changed' })
+  await assert.rejects(f.runner.threadGoal({ action: 'clear', expected: active }), { code: 'goal_changed' })
+  const stopped = await f.runner.threadGoal({ action: 'pause', expected: active })
+  assert.equal(stopped?.status, 'paused')
+  assert.equal(stopped.tokenBudget, 7200)
+  await assert.rejects(f.runner.threadGoal({ action: 'clear', expected: paused }), { code: 'goal_changed' })
+  assert.equal(await f.runner.threadGoal({ action: 'clear', expected: stopped }), null)
+  assert.equal(await f.runner.threadGoal({ action: 'get' }), null)
+  const writes = (await f.records()).filter(r => ['thread/goal/set', 'thread/goal/clear'].includes(r.method))
+  assert.deepEqual(writes.map(r => r.params), [
+    { threadId: 'root', status: 'paused', origin: 'user', objective: create.objective, tokenBudget: 5000 },
+    { threadId: 'root', status: 'active', origin: 'user', tokenBudget: 7200 },
+    { threadId: 'root', status: 'paused', origin: 'user' },
+    { threadId: 'root', origin: 'user' },
+  ])
+  assert.equal(f.events.filter(e => e.type === 'agent.notice' && e.code === 'codex_goal').length, 4)
+})
+
+test('a goal that spent its budget needs a larger total or an explicit removal of its limit', async t => {
+  const f = await runnerFixture(t)
+  await f.emit([goal('budgetLimited', 51000), done()])
+  const expected = await f.runner.threadGoal({ action: 'get' })
+  assert.ok(expected)
+  await assert.rejects(f.runner.threadGoal({ action: 'resume', expected, tokenBudget: 51000 }), { code: 'goal_budget_spent' })
+  const resumed = await f.runner.threadGoal({ action: 'resume', expected, tokenBudget: null })
+  assert.equal(resumed?.status, 'active')
+  assert.equal(resumed.tokenBudget, null)
+})

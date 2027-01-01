@@ -8,6 +8,7 @@ import {
   ListTree,
   Maximize2,
   MessageCircleQuestion,
+  Target,
   Minimize2,
   Search,
   Share2,
@@ -43,6 +44,7 @@ export interface ConversationToolsProps {
   canMove: boolean
   /** The CLI answers side questions and the viewer owns the session, whose quota they spend. */
   canAskAside: boolean
+  canManageGoal: boolean
   /** No turn is open: compaction is offered only then. */
   idle: boolean
   cardShown: boolean
@@ -57,6 +59,7 @@ export interface ConversationToolsProps {
 export const TOOL_ICONS: Record<ConversationToolKey, ReactNode> = {
   'find': <Search size={18} />,
   'side-question': <MessageCircleQuestion size={18} />,
+  'goal': <Target size={18} />,
   'card': <SquareKanban size={18} />,
   'actions': <Zap size={18} />,
   'create-project': <FolderPlus size={18} />,
@@ -77,7 +80,7 @@ export const TOOL_ICONS: Record<ConversationToolKey, ReactNode> = {
  * and sheet.
  */
 export function useConversationTools({
-  conversation, isOwner, canCompact, compactBusy, canMove, canAskAside, idle, cardShown, showCard, compact, dialogs, windowed,
+  conversation, isOwner, canCompact, compactBusy, canMove, canAskAside, canManageGoal, idle, cardShown, showCard, compact, dialogs, windowed,
 }: ConversationToolsProps): Map<ConversationToolKey, ConversationTool> {
   const t = useTranslate()
   const features = useFeatures()
@@ -102,6 +105,9 @@ export function useConversationTools({
       pressed: dialogs.sideQuestionOpen,
       run: () => dialogs.setSideQuestionOpen(!dialogs.sideQuestionOpen),
     })
+  }
+  if (canManageGoal) {
+    add({ key: 'goal', label: t('goal.title'), icon: TOOL_ICONS.goal, afterClose: true, run: () => dialogs.setGoalOpen(true) })
   }
   // With a card, it toggles the panel's Card tab; without, it attaches the session to one. Readers
   // who cannot attach only see it with a card.

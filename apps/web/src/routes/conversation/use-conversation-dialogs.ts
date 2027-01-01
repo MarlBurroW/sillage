@@ -17,6 +17,7 @@ export function useConversationDialogs() {
   const [turnsOpen, setTurnsOpen] = useState(false)
   const [instructionsOpen, setInstructionsOpen] = useState(false)
   const [cardLinkOpen, setCardLinkOpen] = useState(false)
+  const [goalOpen, setGoalOpen] = useState(false)
   /** The side-question panel above the composer: not a dialog, the thread stays readable beside it. */
   const [sideQuestionOpen, setSideQuestionOpen] = useState(false)
   /** The phone's sheet of tools and state, and the title's own. */
@@ -47,6 +48,8 @@ export function useConversationDialogs() {
     setInstructionsOpen,
     cardLinkOpen,
     setCardLinkOpen,
+    goalOpen,
+    setGoalOpen,
     sideQuestionOpen,
     setSideQuestionOpen,
     sessionOpen,

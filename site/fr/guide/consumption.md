@@ -29,6 +29,8 @@ Quatre tuiles ouvrent la page :
 
 Un graphique en dessous montre la période **Par jour**, ou **Par mois** quand elle dépasse environ trois mois, une couleur par CLI. Fais basculer sa **Mesure** entre **Coût** et **Tokens**. Les flèches du clavier passent d’une barre à l’autre, et les tableaux dessous reprennent les mêmes chiffres.
 
+Si Copilot a signalé des crédits IA sur la période, choisis **Crédits IA**. Le premier chiffre, le graphique et la dernière colonne indiquent alors les crédits signalés pour les appels aux modèles et aux sous-agents. Les sessions sont aussi classées par crédits. Un tiret indique un montant inconnu et zéro un appel que Copilot déclare gratuit. Les autres chiffres couvrent toujours tous les agents. Cette vue ne modifie aucun plafond de dépense.
+
 Sous le graphique, un tableau à la fois, choisi avec les onglets **Répartition** :
 
 | Onglet | Lignes |

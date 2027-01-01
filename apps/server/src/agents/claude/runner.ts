@@ -1161,5 +1161,8 @@ export class ClaudeRunner implements AgentRunner {
     this.input.close()
     this.abort.abort()
     this.interactions.expireAll()
+    // Aborting only starts shutdown. The SDK's iterator waits for its subprocess to drain
+    // (bounded by the SDK) before the next session or an installer can replace it.
+    await this.session?.return()
   }
 }

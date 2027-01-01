@@ -13,6 +13,7 @@ export const ImageViewer = lazyWindow(() => import('./chat/ImageViewer').then((m
 export const InstallBrowserDialog = lazyWindow(() => import('./user-browser/InstallBrowserDialog').then((module) => ({ default: module.InstallBrowserDialog })))
 export const PreviewShareDialog = lazyWindow(() => import('./preview/PreviewShareDialog').then((module) => ({ default: module.PreviewShareDialog })))
 export const ProjectsDialog = lazyWindow(() => import('./nav/ProjectsDialog').then((module) => ({ default: module.ProjectsDialog })))
+export const ThreadGoalDialog = lazyWindow(() => import('./chat/ThreadGoalDialog').then((module) => ({ default: module.ThreadGoalDialog })))
 export const SideQuestionPanel = lazyWindow(() => import('./chat/SideQuestionPanel').then((module) => ({ default: module.SideQuestionPanel })))
 export const StatusBarSettings = lazyWindow(() => import('./chat/status-bar/StatusBarSettings').then((module) => ({ default: module.StatusBarSettings })))
 export const ToolbarSettings = lazyWindow(() => import('./toolbar/ToolbarSettings').then((module) => ({ default: module.ToolbarSettings }))) as typeof AnyToolbarSettings

@@ -7,6 +7,12 @@ const trace = (message) => appendFileSync(process.env.CLAUDE_FIXTURE_TRACE, `${J
 // Chunks the real CLI writes to stderr before its result (card 277), cut as the test chooses.
 for (const chunk of JSON.parse(process.env.CLAUDE_FIXTURE_STDERR ?? '[]')) process.stderr.write(chunk)
 trace({ type: 'launch', args: process.argv.slice(2), accountDialogDisabled: process.env.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG, webSearchModel: process.env.CLAUDE_CODE_WEB_SEARCH_MODEL })
+if (process.env.CLAUDE_FIXTURE_SLOW_EXIT) {
+  trace({ type: 'pid', pid: process.pid })
+  const drain = () => setTimeout(() => process.exit(0), 60)
+  process.once('SIGTERM', drain)
+  process.stdin.once('end', drain)
+}
 let startupSent = false
 // Played for the runner contract: `then` once the open permission request is answered,
 // `onInterrupt` once an interrupt is acknowledged (none: the CLI stays silent, as when nothing

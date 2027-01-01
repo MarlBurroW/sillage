@@ -18,6 +18,8 @@ export const consumptionAmountSchema = z.object({
   cacheWriteTokens: z.number(),
   /** Priced part only: tokens of a model missing from the price list add nothing here. */
   costUsd: z.number(),
+  /** Sum of reported Copilot credits, absent if none was reported. Independent of API prices. */
+  aiCredits: z.number().nonnegative().optional(),
 })
 export type ConsumptionAmount = z.infer<typeof consumptionAmountSchema>
 
@@ -78,7 +80,7 @@ export const consumptionReportSchema = z.object({
     name: z.string().nullable(),
   })),
   accounts: z.array(consumptionAmountSchema.extend({ userId: z.string(), name: z.string().nullable() })),
-  /** The costliest conversations of the range. */
+  /** The leading conversations by API cost, or by reported AI credits when requested. */
   conversations: z.array(consumptionAmountSchema.extend({
     conversationId: z.string(),
     /** Null once the conversation is deleted. */

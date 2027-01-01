@@ -122,6 +122,7 @@ function runner(reads: Map<string, BackgroundTaskOutput[]>) {
   const instance = new ClaudeRunner(ctx)
   // The control request the CLI answers; each call takes the next prepared read.
   ;(instance as unknown as { session: unknown }).session = {
+    return: async () => ({ done: true }),
     getTaskOutput: async (taskId: string) => {
       asked.push(taskId)
       const read = reads.get(taskId)?.shift()

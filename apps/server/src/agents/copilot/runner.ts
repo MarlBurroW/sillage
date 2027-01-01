@@ -91,7 +91,6 @@ export interface CopilotRunnerOptions {
  * completed by the session events subscribed at `initialize`; see `launch.ts`.
  */
 export class CopilotRunner extends AcpSessionRunner<CopilotConfig> implements AgentRunner {
-  readonly requiresConfirmedExit = true
   protected readonly label = 'GitHub Copilot'
   /** Copilot announces the same command list several times at startup. */
   protected override readonly repeatsCommands = true

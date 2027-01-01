@@ -34,6 +34,7 @@ import {
   resumeQueuedBodySchema,
   sendMessageBodySchema,
   sideQuestionBodySchema,
+  threadGoalBodySchema,
   type SideQuestionAnswerDto,
   steerBodySchema,
   updateConversationBodySchema,
@@ -753,6 +754,14 @@ export function registerConversationRoutes(
     const gone = new AbortController()
     reply.raw.on('close', () => gone.abort())
     return { answer: await sessions.askSideQuestion(id, body.question, body.history, gone.signal) }
+  })
+
+  // Reading can resume a CLI, writing can start autonomous turns. Both require the owner.
+  app.post('/api/conversations/:id/goal', async (request) => {
+    const user = requireUser(request)
+    const { id } = request.params as { id: string }
+    await loadWritable(id, user.id)
+    return { goal: await sessions.threadGoal(id, threadGoalBodySchema.parse(request.body)) }
   })
 
   /** Asks the agent to summarize the conversation to free context. */

@@ -63,12 +63,23 @@ Appuie sur <kbd>↑</kbd> dans un composeur vide pour rappeler tes messages pré
 
 ## Poser une question en aparté
 
-Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre l'agent ni rien ajouter à sa conversation, clique sur **Poser une question en aparté** dans l'en-tête. Un petit panneau s'ouvre au-dessus du composeur : écris la question et appuie sur <kbd>Entrée</kbd>. Le CLI de l'agent répond à partir de ce que la session sait déjà, pendant un tour comme entre deux tours, et la réponse reste dans le panneau : elle n'entre jamais dans le fil, ni dans l'historique du CLI, ni dans le contexte du tour suivant. Pose tes questions de suivi dans le même panneau. **Citer dans le message** place une question et sa réponse dans le composeur, en citation que tu complètes avant d'envoyer. Fermer le panneau efface les échanges.
+Pour demander « tu en es où ? » ou « pourquoi ce choix ? » sans interrompre l'agent ni rien ajouter à sa conversation, clique sur **Poser une question en aparté** dans l'en-tête. Un petit panneau s'ouvre au-dessus du composeur : écris la question et appuie sur <kbd>Entrée</kbd>. Le CLI de l'agent répond à partir de ce que la session sait déjà, pendant un tour comme entre deux tours, et la réponse reste dans le panneau : elle n'entre jamais dans le fil, ni dans l'historique du CLI, ni dans le contexte du tour suivant. Pose tes questions de suivi dans le même panneau. Chaque relance transmet les 20 derniers échanges ayant reçu une réponse. Au-delà de 20 000 caractères, elle reprend le début et la fin de la réponse. Tu peux toujours lire et citer chaque réponse en entier. **Citer dans le message** place une question et sa réponse dans le composeur, en citation que tu complètes avant d'envoyer. Fermer le panneau efface les échanges.
 
 - La question utilise le modèle et le quota de la session, avec tout le contexte en entrée. Codex et OpenCode comptent ses jetons dans la consommation de la conversation ; Claude Code les compte avec le tour suivant ; Grok Build ne les rapporte pas.
 - Une session dont le CLI est arrêté est relancée pour répondre. Une session qui n'a encore jamais fait de tour n'a rien sur quoi répondre.
 - Claude Code, Codex, OpenCode (2.x) et Grok Build répondent en aparté. OpenCode 1.x, Google Antigravity et GitHub Copilot CLI n'offrent aucun moyen de le faire hors du fil : le bouton n'apparaît pas pour eux.
 - Seul le propriétaire de la conversation peut poser la question : elle consomme son quota.
+
+## Définir un objectif Codex
+
+Dans ta propre conversation Codex, envoie un premier message puis ouvre **Plus** et choisis **Objectif Codex**. Tu le retrouves aussi dans la palette de commandes. Il faut Codex 0.172.0 ou plus récent et l’interrupteur **Objectifs Codex**, activé au départ pour les profils développeur et technique.
+
+1. Décris le résultat voulu et indique un budget total en tokens si tu le souhaites. **Créer en pause** enregistre l’objectif sans démarrer le travail.
+2. Choisis **Démarrer**. Si tu n’as pas fixé de budget, confirme ce choix. Codex peut maintenant enchaîner des tours sans nouveau message, même si tu quittes la conversation. L’effort choisi reste le même.
+3. Suis l’objectif et sa consommation dans le fil. **Mettre en pause** empêche les prochains tours autonomes. Tu peux aussi le suspendre dans [l’onglet Agents](tool-activity.md).
+4. Rouvre **Objectif Codex** pour reprendre le travail, ajuster le budget à la reprise ou effacer un objectif inactif. La conversation et l’historique de consommation sont conservés.
+
+Codex vérifie le budget **après** chaque tour. Le dernier tour peut donc le dépasser. Pour continuer, indique un total supérieur au nombre de tokens déjà utilisés ou laisse le champ vide pour retirer la limite.
 
 ## Répondre à l'agent
 

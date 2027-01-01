@@ -48,6 +48,7 @@ const ROWS: readonly ConversationToolKey[] = ['export', 'handoff', 'move', 'turn
 const TILE_NAMES: Record<Exclude<ConversationToolKey, 'compact'>, MessageKey> = {
   'find': 'session.tile.find',
   'side-question': 'session.tile.aside',
+  'goal': 'toolbar.tool.goal',
   'card': 'session.tile.card',
   'actions': 'session.tile.actions',
   'create-project': 'session.tile.createProject',

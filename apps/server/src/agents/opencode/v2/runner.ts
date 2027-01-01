@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { renderedImages } from './images.js'
 import { pathToFileURL } from 'node:url'
 import {
   parseSlashCommand,
@@ -106,8 +107,8 @@ const NOISE = [
   'plugin.', 'project.', 'worktree.', 'config.', 'reference.', 'filesystem.', 'pty.', 'persistent-pty.',
   'shell.', 'websearch.', 'artifact.', 'tui.', 'installation.', 'vcs.', 'mcp.resources.', 'experimental.mcp.',
   'session.agent.', 'session.model.', 'session.moved', 'session.metadata.', 'session.permissions',
-  'session.viewed', 'session.archived', 'session.unarchived', 'session.deleted',
-  'session.forked', 'session.inbox.delivered', 'session.inbox.cancelled', 'session.inbox.delivery.',
+  'session.viewed', 'session.archived', 'session.unarchived',
+  'session.inbox.delivered', 'session.inbox.cancelled', 'session.inbox.delivery.',
   'session.instructions.', 'session.synthetic', 'session.skill.', 'session.shell.', 'session.step.first-token',
   'session.step.streamed', 'session.tool.input.delta', 'session.compaction.delta', 'session.revert.',
   // Phone pairing for push notifications (2.4.2): nothing for Sillage to show.
@@ -218,15 +219,17 @@ export class Opencode2Runner implements AgentRunner {
   /**
    * Sessions the agent created itself, through OpenCode's own API, with no parent. The stream only
    * carries sessions of this conversation's server (two servers on the same data probed on 2.7.0).
-   * What they ask would otherwise wait forever unseen; their text and usage are not followed.
+   * Creation alone is not work. Each execution gets its own Agent row and stop handle.
    */
-  private readonly strays = new Set<string>()
+  private readonly apiSessions = new Map<string, string>()
+  private readonly executions = new Map<string, { id: string; startedAt: number; answer: string; tokens: number; tools: number }>()
   /** Background jobs still running, in launch order. */
   private readonly jobs = new Map<string, BackgroundTask>()
   /** Last progress line reported per running job, so repeated job updates stay silent. */
   private readonly jobProgress = new Map<string, string>()
   /** Subagent reports delivered to the parent's inbox, by child session, until the job closes. */
   private readonly reports = new Map<string, string>()
+  private readonly finishingImages = new Map<string, { job: JobInfo; timer: NodeJS.Timeout }>()
   /** Model of each assistant message, for the context gauge. */
   private readonly assistantModels = new Map<string, string>()
   private readonly noticed = new Set<string>()
@@ -361,6 +364,7 @@ export class Opencode2Runner implements AgentRunner {
     await this.loadCatalog(START_MODELS_FILL_MS)
 
     this.sessionId = session.id
+    this.apiSessions.delete(session.id)
     // A resumed session's earlier spending was counted by the runs that made it.
     this.sessionTotals.set(session.id, { reported: usageOf(session.tokens, session.cost), unreported: { ...NO_USAGE } })
     this.ctx.setAgentSessionId(session.id)
@@ -445,6 +449,8 @@ export class Opencode2Runner implements AgentRunner {
   private onProcessExit(code: number | null): void {
     this.server = null
     this.turn.abandon()
+    for (const { job } of this.finishingImages.values()) this.finishJob(job)
+    for (const id of this.executions.keys()) this.finishExecution(id, 'failed', Date.now(), 'OpenCode stopped unexpectedly')
     if (!this.sessionId) return
     this.interactions.expireAll()
     this.ctx.setStatus('error')
@@ -460,8 +466,12 @@ export class Opencode2Runner implements AgentRunner {
   private async resync(): Promise<void> {
     if (!this.server || !this.sessionId) return
     try {
+      const running = [...this.executions]
       const { data } = await this.server.get<{ data: Record<string, unknown> }>('/api/session/active')
       if (this.turn.open && !(this.sessionId in data)) this.endTurn()
+      for (const [id, run] of running) {
+        if (this.executions.get(id) === run && !(id in data)) this.finishExecution(id, 'stopped')
+      }
     } catch {
       // The reconnected stream reports what follows.
     }
@@ -473,7 +483,7 @@ export class Opencode2Runner implements AgentRunner {
 
   /** Whether this conversation answers what a session asks: its own tree, and sessions its agent created. */
   private answersFor(sessionId: string): boolean {
-    return this.inTree(sessionId) || this.strays.has(sessionId)
+    return this.inTree(sessionId) || this.apiSessions.has(sessionId)
   }
 
   /** Launching subagent call of a session, null for the main one. */
@@ -487,29 +497,55 @@ export class Opencode2Runner implements AgentRunner {
 
   private translate(event: Event): void {
     switch (event.type) {
+      // OpenCode 2.7.0 emits session.forked alone for a fork, including one made by a script.
+      case 'session.forked':
       case 'session.created': {
         const { sessionID, parentID } = event.data
-        if (!parentID || !this.inTree(parentID)) boundedAdd(this.strays, sessionID)
-        else if (!this.children.has(sessionID)) this.children.set(sessionID, null)
+        if (!this.sessionId || this.inTree(sessionID)) return
+        if (event.type === 'session.created' && parentID && this.inTree(parentID)) this.children.set(sessionID, null)
+        else {
+          if (event.type === 'session.forked' && !this.answersFor(event.data.parentID)) return
+          const title = event.type === 'session.created' ? event.data.title : undefined
+          this.apiSessions.set(sessionID, title || sessionID)
+          if (this.apiSessions.size > 4096) {
+            for (const id of this.apiSessions.keys()) {
+              if (this.executions.has(id)) continue
+              this.apiSessions.delete(id)
+              this.sessionTotals.delete(id)
+              break
+            }
+          }
+        }
+        return
+      }
+      case 'session.deleted': {
+        const id = event.data.sessionID
+        if (this.apiSessions.delete(id) || this.executions.has(id)) {
+          this.finishExecution(id, 'stopped')
+          this.sessionTotals.delete(id)
+        }
         return
       }
       case 'session.renamed':
+        if (event.data.title && this.apiSessions.has(event.data.sessionID)) this.apiSessions.set(event.data.sessionID, event.data.title)
         if (this.isRoot(event.data.sessionID) && event.data.title) this.suggested = event.data.title
         return
 
       case 'session.execution.started':
         if (this.isRoot(event.data.sessionID)) this.beginTurn()
+        else this.startExecution(event.data.sessionID, event.created, event)
         return
       case 'session.execution.succeeded':
         if (this.isRoot(event.data.sessionID)) this.endTurn()
+        else this.finishExecution(event.data.sessionID, 'completed', event.created)
         return
       case 'session.execution.failed':
-        if (!this.isRoot(event.data.sessionID)) return
+        if (!this.isRoot(event.data.sessionID)) return this.finishExecution(event.data.sessionID, 'failed', event.created, event.data.error.message)
         this.reportError(event.data.error, event)
         this.endTurn()
         return
       case 'session.execution.interrupted':
-        if (!this.isRoot(event.data.sessionID)) return
+        if (!this.isRoot(event.data.sessionID)) return this.finishExecution(event.data.sessionID, 'stopped', event.created)
         this.turnAborted = true
         this.endTurn()
         return
@@ -620,7 +656,7 @@ export class Opencode2Runner implements AgentRunner {
         return
 
       case 'session.usage.updated':
-        if (this.inTree(event.data.sessionID)) this.onSessionUsage(event.data.sessionID, usageOf(event.data.tokens, event.data.cost))
+        if (this.answersFor(event.data.sessionID)) this.onSessionUsage(event.data.sessionID, usageOf(event.data.tokens, event.data.cost))
         return
 
       case 'session.compaction.started':
@@ -671,6 +707,47 @@ export class Opencode2Runner implements AgentRunner {
     this.turn.begin()
   }
 
+  private closeOutput(sessionId: string | null): void {
+    for (const [key, open] of [...this.texts]) if (open.sessionId === sessionId) this.closeText(key)
+    for (const [id] of [...this.tools]) {
+      if (this.toolSession.get(id) !== sessionId) continue
+      this.stopShellReader(id)
+      this.tools.delete(id)
+      this.toolSession.delete(id)
+      boundedAdd(this.closedTools, id)
+      this.ctx.emit({ type: 'tool.completed', toolCallId: id, output: 'Tool execution aborted', isError: true, durationMs: 0 })
+    }
+  }
+
+  private startExecution(sessionId: string, startedAt: number, event: Event): void {
+    const description = this.apiSessions.get(sessionId)
+    if (!description || this.inTree(sessionId)) return
+    const id = 'opencode-agent-' + event.id
+    this.executions.set(sessionId, { id, startedAt, answer: '', tokens: 0, tools: 0 })
+    this.children.set(sessionId, id)
+    this.jobs.set(id, { id, kind: 'local_agent', description })
+    this.ctx.emit({ type: 'tool.started', toolCallId: id, name: 'Agent', input: { description }, parentToolCallId: null }, event)
+    this.ctx.emit({ type: 'task.started', taskId: id, toolCallId: id, kind: 'local_agent', description, workflowName: null })
+    // The creation call has returned. An unfinished task behind a returned Agent is stoppable.
+    this.ctx.emit({ type: 'tool.completed', toolCallId: id, output: '', isError: false, durationMs: 0 })
+    this.ctx.emit({ type: 'background.updated', tasks: [...this.jobs.values()] })
+  }
+
+  private finishExecution(sessionId: string, status: 'completed' | 'stopped' | 'failed', at = Date.now(), error?: string): void {
+    const run = this.executions.get(sessionId)
+    if (!run) return
+    this.closeOutput(sessionId)
+    this.expireRequestsOf(sessionId)
+    this.children.delete(sessionId)
+    this.executions.delete(sessionId)
+    this.jobs.delete(run.id)
+    const durationMs = Math.max(0, at - run.startedAt)
+    const summary = error ?? run.answer
+    this.ctx.emit({ type: 'task.completed', taskId: run.id, status, summary, durationMs, ambient: false })
+    this.ctx.emit({ type: 'background.updated', tasks: [...this.jobs.values()] })
+    if (this.server && !this.turn.open && !this.executions.size && this.reloadPending) detach(this.reloadInstance(), 'opencode location reload')
+  }
+
   private endTurn(): void {
     const usage = this.usage
     // OpenCode names no stop reason: the runner reads the end from the abort or the error it saw,
@@ -689,15 +766,7 @@ export class Opencode2Runner implements AgentRunner {
       // Last root assistant message gives forks their cut.
       raw: { sessionID: this.sessionId, messageID: this.lastAssistantMessageId },
       close: () => {
-        // Root output stops with the turn; background subagents keep writing theirs.
-        for (const [key, open] of [...this.texts]) if (open.sessionId === this.sessionId) this.closeText(key)
-        for (const [id] of [...this.tools]) {
-          if (this.toolSession.get(id) !== this.sessionId) continue
-          this.stopShellReader(id)
-          this.tools.delete(id)
-          boundedAdd(this.closedTools, id)
-          this.ctx.emit({ type: 'tool.completed', toolCallId: id, output: 'Tool execution aborted', isError: true, durationMs: 0 })
-        }
+        this.closeOutput(this.sessionId)
         this.compacting = false
       },
     })
@@ -705,7 +774,7 @@ export class Opencode2Runner implements AgentRunner {
     this.usage = { ...NO_USAGE }
     // A subagent may still be waiting on the user while the parent rests.
     if (this.interactions.hasBlocking) this.ctx.setStatus('awaiting_input')
-    if (this.reloadPending) detach(this.reloadInstance(), 'opencode location reload')
+    if (this.reloadPending && !this.executions.size) detach(this.reloadInstance(), 'opencode location reload')
   }
 
   private reportError(error: StructuredError, raw: unknown): void {
@@ -743,9 +812,24 @@ export class Opencode2Runner implements AgentRunner {
     const step = usageOf(tokens, cost)
     const { unreported } = this.totalsOf(sessionId)
     for (const field of USAGE_FIELDS) {
-      this.usage[field] += step[field]
       unreported[field] += step[field]
     }
+
+    // Unlike native subagents, API sessions do not wake the parent to settle their spending.
+    const execution = this.executions.get(sessionId)
+    if (execution) {
+      execution.tokens += step.input + step.output + step.cacheRead + step.cacheWrite
+      this.ctx.emit({
+        type: 'task.progress', taskId: execution.id, totalTokens: execution.tokens,
+        toolUses: execution.tools, durationMs: Math.max(0, Date.now() - execution.startedAt),
+        summary: null, workflow: null, lastTool: null, activity: '',
+      })
+    }
+    if (!this.turn.open && execution) {
+      this.emitSpending(sessionId, step, this.assistantModels.get(messageId) ?? null)
+      return
+    }
+    for (const field of USAGE_FIELDS) this.usage[field] += step[field]
 
     const used = tokens.input + tokens.cache.read + tokens.cache.write
     const model = this.isRoot(sessionId) ? this.assistantModels.get(messageId) : undefined
@@ -816,15 +900,19 @@ export class Opencode2Runner implements AgentRunner {
       for (const field of USAGE_FIELDS) this.usage[field] += extra[field]
       return
     }
+    this.emitSpending(sessionId, extra, null, total)
+  }
+
+  private emitSpending(sessionId: string, extra: Usage, model: string | null, raw = extra): void {
     this.ctx.emit({
       type: 'usage.consumed',
-      model: null,
+      model,
       costUsd: extra.cost,
       inputTokens: extra.input,
       outputTokens: extra.output,
       cacheReadTokens: extra.cacheRead,
       cacheCreationTokens: extra.cacheWrite,
-    }, { sessionID: sessionId, tokens: total })
+    }, { sessionID: sessionId, tokens: raw })
   }
 
   private openText(sessionId: string, key: string, kind: OpenText['kind']): OpenText | null {
@@ -849,6 +937,8 @@ export class Opencode2Runner implements AgentRunner {
     boundedAdd(this.closedTexts, key)
     // Provider-hidden reasoning arrives empty: nothing to show.
     if (!text.trim()) return
+    const run = this.executions.get(open.sessionId)
+    if (run && open.kind === 'text') run.answer = text
     this.ctx.emit({ type: 'message.completed', messageId: key, role: 'assistant', blocks: [{ type: open.kind, text }], parentToolCallId: open.parent }, raw)
   }
 
@@ -861,6 +951,8 @@ export class Opencode2Runner implements AgentRunner {
     const described = describeTool(tool, input, this.mcpServers.map((server) => server.name))
     this.tools.set(id, { tool, input, inputJson: JSON.stringify(described.input), startedAt: at })
     this.toolSession.set(id, sessionId)
+    const execution = this.executions.get(sessionId)
+    if (execution) execution.tools++
     this.ctx.emit({ type: 'tool.started', toolCallId: id, ...described, presentation: {}, parentToolCallId: this.parentOf(sessionId) }, raw)
   }
 
@@ -978,8 +1070,8 @@ export class Opencode2Runner implements AgentRunner {
   }
 
   /**
-   * A background job's report reaches its parent as a synthetic inbox item, just before the job
-   * closes (probed 2.4.1): `<background-result kind="subagent" sessionID="ses_…" …>report…` for a
+   * A background job's report reaches its parent as a synthetic inbox item around completion:
+   * `<background-result kind="subagent" sessionID="ses_…" …>report…` for a
    * subagent, whose job ID is its session, `<background-result kind="shell" id="sh_…" …>output…`
    * for a shell, whose job ID is the shell. Kept by job ID until the job closes.
    */
@@ -990,7 +1082,11 @@ export class Opencode2Runner implements AgentRunner {
     if (!match) return
     const attributes = match[1] ?? ''
     const id = /\bsessionID="([^"]+)"/.exec(attributes)?.[1] ?? /\bid="([^"]+)"/.exec(attributes)?.[1]
-    if (id && this.jobs.has(id)) this.reports.set(id, match[2] ?? '')
+    if (!id || !this.jobs.has(id)) return
+    const pending = this.finishingImages.get(id)
+    if (pending && data.sessionID !== pending.job.sessionID) return
+    this.reports.set(id, match[2] ?? '')
+    if (pending) this.finishJob(pending.job)
   }
 
   private onJob(job: JobInfo): void {
@@ -1015,20 +1111,40 @@ export class Opencode2Runner implements AgentRunner {
       this.ctx.emit({ type: 'background.updated', tasks: [...this.jobs.values()] })
       this.onJobProgress(job)
       return
-    } else {
-      if (!known) return
-      this.jobs.delete(job.id)
-      this.jobProgress.delete(job.id)
-      const summary = this.reports.get(job.id) ?? ''
-      this.reports.delete(job.id)
-      this.ctx.emit({
-        type: 'task.completed',
-        taskId: job.id,
-        status: job.status === 'completed' ? 'completed' : job.status === 'cancelled' ? 'stopped' : 'failed',
-        summary,
-        durationMs: job.time.completed ? Math.max(0, job.time.completed - job.time.started) : null,
-        ambient: false,
-      }, job)
+    }
+    if (!known || this.finishingImages.has(job.id)) return
+    // OpenCode 2.7.0 can announce completion before its inbox report. Only the latter confirms
+    // the saved files. Let either event arrive first, without keeping a lost report busy forever.
+    if (job.kind === 'image' && job.status === 'completed' && !this.reports.has(job.id)) {
+      const timer = setTimeout(() => this.finishJob(job), 1000)
+      timer.unref()
+      this.finishingImages.set(job.id, { job, timer })
+      return
+    }
+    this.finishJob(job)
+  }
+
+  private finishJob(job: JobInfo): void {
+    clearTimeout(this.finishingImages.get(job.id)?.timer)
+    this.finishingImages.delete(job.id)
+    this.jobs.delete(job.id)
+    this.jobProgress.delete(job.id)
+    const summary = this.reports.get(job.id) ?? ''
+    this.reports.delete(job.id)
+    this.ctx.emit({
+      type: 'task.completed',
+      taskId: job.id,
+      status: job.status === 'completed' ? 'completed' : job.status === 'cancelled' ? 'stopped' : 'failed',
+      summary,
+      durationMs: job.time.completed ? Math.max(0, job.time.completed - job.time.started) : null,
+      ambient: false,
+    }, job)
+    if (job.kind === 'image' && job.status === 'completed') {
+      const blocks = renderedImages(job, summary, this.ctx)
+      if (blocks.length) this.ctx.emit({
+        type: 'message.completed', messageId: 'image-' + job.id, role: 'assistant',
+        parentToolCallId: this.parentOf(job.sessionID), blocks,
+      })
     }
     this.ctx.emit({ type: 'background.updated', tasks: [...this.jobs.values()] })
   }
@@ -1184,6 +1300,12 @@ export class Opencode2Runner implements AgentRunner {
   async stopBackgroundTask(taskId: string): Promise<boolean> {
     if (!this.server || !this.jobs.has(taskId)) return false
     try {
+      for (const [session, run] of this.executions) {
+        if (run.id !== taskId) continue
+        const { interrupted } = await this.server.post<{ interrupted: boolean }>(`/api/session/${encodeURIComponent(session)}/interrupt`)
+        if (!interrupted && this.executions.get(session) === run) this.finishExecution(session, 'stopped')
+        return true
+      }
       await this.server.post(`/api/experimental/job/${encodeURIComponent(taskId)}/cancel`)
     } catch {
       return false
@@ -1265,7 +1387,7 @@ export class Opencode2Runner implements AgentRunner {
 
   /** Reloading cancels pending permissions and forms (2.x documentation): wait for idle. */
   async reloadSkillLibrary(): Promise<void> {
-    if (this.turn.open) {
+    if (this.turn.open || this.executions.size) {
       this.reloadPending = true
       return
     }
@@ -1341,6 +1463,8 @@ export class Opencode2Runner implements AgentRunner {
     for (const callId of [...this.shellReaders.keys()]) this.stopShellReader(callId)
     const server = this.server
     this.server = null
+    for (const { job } of this.finishingImages.values()) this.finishJob(job)
+    for (const id of this.executions.keys()) this.finishExecution(id, 'stopped')
     this.interactions.expireAll()
     // Until its process is gone: a restart's next server, or the daemon's exit, follows.
     await server?.close()

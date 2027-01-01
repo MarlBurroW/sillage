@@ -208,8 +208,17 @@ Probed on 2.4.1, data directories isolated.
   which ran it, without one request (probed). Sillage therefore applies the stricter of the
   two settings to every `POST`, `PUT`, `PATCH` and `DELETE`; reads stay free.
 - **Sessions the agent creates** (that API, or `opencode.session.create` since 2.6.0) have no
-  parent. Sillage shows what they ask in the conversation, as they would otherwise wait
-  unseen; their text, tokens and end are not followed.
+  parent. On 2.7.0 a second session on the conversation's server sent its own execution,
+  step, text and usage events (local provider fixture). Sillage opens an Agent row per execution,
+  nests its output there and keeps the server alive while it works. Stop interrupts that session
+  only. Spending after the parent turn goes straight to consumption, since these sessions need
+  not wake their parent. After a stream gap, a missing active session is marked stopped because
+  the final outcome is unknown. A fork sends only `session.forked` with its parent, followed
+  by its own execution and usage counters. Track it if its source belongs to this server.
+- **Side questions** still use `generate`. The 2.7.0 experimental `POST /api/experimental/session/{id}/side`
+  both creates a fork and starts a turn. In a local probe with and without `experimental.side_threads`,
+  the fork remained listed by the corresponding GET after completion. This does not meet the
+  side panel's expectation that closing it discards the exchange.
 - **Permissions**: `permission.asked {action, resources, metadata}`, edits carrying
   `metadata.files[]` with a unified patch; answered by
   `POST /api/session/{id}/permission/{req}/reply {decision: once|always|reject}`.
@@ -243,6 +252,13 @@ Probed on 2.4.1, data directories isolated.
   subagent can start its own (nesting depth 2): the runner follows the whole session
   tree. A job's `progress` (2.6.0, image and video renders: a step label and a
   fraction) becomes the task's activity (`task.progress`), such as `Rendering · 25%`.
+- **Image results** (probed on 2.7.0) arrive in a synthetic inbox report.
+  It can precede or follow completion. Wait at most a second for a missing report.
+  Match saved file names against the image job's path
+  stem and numbered suffixes, never arbitrary paths from the report. Inline up
+  to 4 MiB of raster images in total, from the project, conversation outputs or
+  OpenCode's temporary image folder for that session. Missing, linked or larger
+  files keep their normal report.
 - **Context gauge**: the window comes from the model catalog (`limit.context`; since
   2.6.0 Claude models above 432k are capped there). The auto-compaction point is read
   once per model from the experimental `GET /api/experimental/session/{id}/context/usage`

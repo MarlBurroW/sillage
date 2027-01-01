@@ -1,7 +1,6 @@
-import { readFileSync, statSync } from 'node:fs'
-import { extname, isAbsolute, resolve } from 'node:path'
-import { codexWebSearchInput, toolPresentation, type CanonicalToolName, type ToolPresentation, VIEWABLE_IMAGE_TYPES, type SillageEvent } from '@sillage/protocol'
+import { codexWebSearchInput, toolPresentation, type CanonicalToolName, type ToolPresentation, type SillageEvent } from '@sillage/protocol'
 import type { ThreadItem } from '@sillage/codex-bindings/v2'
+import { readImage } from '../inline-image.js'
 import { toWorkspacePath } from '../paths.js'
 
 type ToolStart = Extract<SillageEvent, { type: 'tool.started' }>
@@ -52,29 +51,6 @@ function tool(item: ThreadItem): { name: string; input: unknown; presentation?: 
       const unknown = futureItem(item)
       return { name: `Codex/${unknown.type}`, input: unknown }
     }
-  }
-}
-
-/**
- * Beyond this limit retain the path only. Logs and SSE carry full base64, and Codex screenshots fit
- * comfortably below it.
- */
-const MAX_INLINE_IMAGE_BYTES = 4 * 1024 * 1024
-
-/**
- * Shared by viewed images and generated images delivered as local files. Deliberately synchronous to
- * preserve tool.completed item ordering; reading a few local megabytes has negligible latency.
- * Missing, oversized, or unknown images keep their path in the tool output instead.
- */
-function readImage(cwd: string, path: string): { mediaType: string; data: string } | null {
-  const absolute = isAbsolute(path) ? path : resolve(cwd, path)
-  const mediaType = VIEWABLE_IMAGE_TYPES[extname(absolute).slice(1).toLowerCase()]
-  if (!mediaType) return null
-  try {
-    if (statSync(absolute).size > MAX_INLINE_IMAGE_BYTES) return null
-    return { mediaType, data: readFileSync(absolute).toString('base64') }
-  } catch {
-    return null
   }
 }
 

@@ -55,6 +55,7 @@ const relays: { [K in Method]-?: { args: Required<Parameters<Fn<K>>>; answer: An
     args: ['Why?', { history: [{ question: 'What?', answer: 'This.' }], signal: new AbortController().signal }],
     answer: 'Because.',
   },
+  threadGoal: { args: [{ action: 'get' }], answer: { threadId: 't', status: 'paused', objective: 'Review', tokenBudget: null, tokensUsed: 0, timeUsedSeconds: 0, createdAt: 1, updatedAt: 1 } },
   allowDeniedAction: { args: [{ threadId: 'thr-1', action: 'rm -rf build' }], answer: true },
   stop: { args: [], answer: undefined },
 }
@@ -84,6 +85,7 @@ const unstarted: { [K in Exclude<Method, 'start' | 'importHistory' | 'send'>]-?:
   stopBackgroundTask: false,
   readBackgroundTaskOutput: null,
   askSideQuestion: null,
+  threadGoal: null,
   allowDeniedAction: false,
   stop: undefined,
 }

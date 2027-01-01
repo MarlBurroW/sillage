@@ -1,0 +1,1 @@
+ALTER TABLE `turn_usage` ADD `ai_credits` real;

@@ -1,8 +1,8 @@
 import type { ConsumptionReport } from '@sillage/protocol'
 import { useId } from 'react'
 import { agentLabel } from '../../lib/agent-identities'
-import { chartOf, formatBucket, type ChartMetric, type ConsumptionSeries } from '../../lib/consumption'
-import { formatCompactCount, formatUsd } from '../../lib/format'
+import { chartOf, formatBucket, formatConsumption, type ChartMetric, type ConsumptionSeries } from '../../lib/consumption'
+import { formatUsd } from '../../lib/format'
 import { locale, useTranslate } from '../../lib/i18n'
 import { useReading } from '../../lib/reading'
 import { SurveyCard, Swatch } from '../supervision/Survey'
@@ -23,8 +23,8 @@ export function ConsumptionBars({ series, bucket, metric }: { series: Consumptio
   const { buckets, totals, ceiling } = chartOf(series, metric)
   const count = buckets.length
   const { at, area, reading } = useReading<HTMLDivElement>(count, 'bars')
-  const format = (value: number) => (metric === 'cost' ? formatUsd(value, lang) : formatCompactCount(value, lang))
-  const axis = (value: number) => (value === 0 ? '0' : metric === 'cost' ? formatUsd(value, lang).replace(/[.,]00(?=\D|$)/, '') : formatCompactCount(value, lang))
+  const format = (value: number) => formatConsumption(value, metric, lang)
+  const axis = (value: number) => (value === 0 ? '0' : metric === 'cost' ? formatUsd(value, lang).replace(/[.,]00(?=\D|$)/, '') : format(value))
   const nameOf = (key: ConsumptionSeries) => (key === 'other' ? t('acp.agents.others') : agentLabel(key))
   const highest = buckets.reduce((best, entry, index) => (entry.total > (buckets[best]?.total ?? 0) ? index : best), 0)
   // A label per bar would collide: a handful, evenly spread, the last one included.

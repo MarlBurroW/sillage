@@ -44,6 +44,7 @@ export const queryKeys = {
     detail: (conversationId: string | undefined) => [...root, conversationId] as const,
     /** Nested under `detail`: invalidating the row also rereads the handoff context. */
     handoff: (conversationId: string | undefined) => [...root, conversationId, 'handoff'] as const,
+    goal: (conversationId: string, threadId: string) => [...root, conversationId, 'goal', threadId] as const,
   })),
   conversationStats: family('conversation-stats', (root) => ({
     ofConversation: (conversationId: string) => [...root, conversationId] as const,

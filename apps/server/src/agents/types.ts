@@ -6,6 +6,8 @@ import type {
   ElicitationAction,
   ElicitationValue,
   SideExchange,
+  ThreadGoalBody,
+  ThreadGoalDto,
   SillageEvent,
 } from '@sillage/protocol'
 import type { ResolvedMcpServers } from './mcp-registry.js'
@@ -247,6 +249,9 @@ export interface AgentRunner {
    * context to answer from yet.
    */
   askSideQuestion?(question: string, options: SideQuestionOptions): Promise<string | null>
+
+  /** User-authorized goal actions on the current thread. */
+  threadGoal?(body: ThreadGoalBody): Promise<ThreadGoalDto | null>
   /**
    * Allows once an action the CLI's automatic review denied, from the denial notice's journaled
    * details. Optional: only Codex has the call (`thread/approveGuardianDeniedAction`). False when

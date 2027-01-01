@@ -11,6 +11,7 @@ import { consumedUsageOf, turnUsageOf, type ClaudeModelUsage, type ModelTurnUsag
 /** Bumped when the journals must be read again; the rows already there are kept. */
 const HISTORY_VERSION = 1
 const HISTORY_KEY = 'turnUsageHistory'
+const COPILOT_CREDITS_KEY = 'copilotCreditHistory'
 /** Codex sub-agents read back from the CLI's rollouts, apart: the journals are not read again for it. */
 const SUB_AGENT_HISTORY_KEY = 'codexSubAgentUsageHistory'
 /** Antigravity turns journaled with the cache read inside their input, corrected once. */
@@ -71,6 +72,7 @@ export class TurnUsageRecorder {
 
   historyReady(): boolean {
     return this.readHistoryVersion() >= HISTORY_VERSION && this.setting(SUB_AGENT_HISTORY_KEY) >= 1
+      && this.setting(COPILOT_CREDITS_KEY) >= 1
       && this.setting(ANTIGRAVITY_REPAIR_KEY) >= 1 && this.setting(CLAUDE_TOKENS_KEY) >= 1 && this.setting(ANTIGRAVITY_SUB_AGENT_KEY) >= 1
   }
 
@@ -95,6 +97,11 @@ export class TurnUsageRecorder {
     }
     if (this.readHistoryVersion() < HISTORY_VERSION) await this.readJournals(signal)
     if (signal?.aborted) return
+    if (this.setting(COPILOT_CREDITS_KEY) < 1) {
+      await this.readCopilotCredits(signal)
+      if (signal?.aborted) return
+      this.saveSetting(COPILOT_CREDITS_KEY, 1)
+    }
     if (this.setting(SUB_AGENT_HISTORY_KEY) < 1) {
       await importCodexSubAgentUsage(this.db, this.codexHome, cutoff)
       this.saveSetting(SUB_AGENT_HISTORY_KEY, 1)
@@ -124,6 +131,28 @@ export class TurnUsageRecorder {
       // History and live recording may meet on a turn completed while the journals are read.
       .onConflictDoNothing()
       .run()
+  }
+
+  /**
+   * Only repair rows the recorder already attributed. A fork can carry a copy of the exact
+   * same journal, and a conversation may have moved projects since. Neither should add usage.
+   * Look up each retained event by its key, never scan the full events table.
+   */
+  private async readCopilotCredits(signal?: AbortSignal): Promise<void> {
+    const ids = this.db.selectDistinct({ id: turnUsage.conversationId }).from(turnUsage)
+      .where(eq(turnUsage.agent, 'copilot')).all()
+    for (const { id } of ids) {
+      if (signal?.aborted) return
+      this.db.run(sql`
+        update turn_usage as u set ai_credits = json_extract(e.payload, '$.aiCredits')
+        from events as e
+        where u.conversation_id = ${id} and u.agent = 'copilot' and u.ai_credits is null
+          and e.conversation_id = u.conversation_id and e.seq = u.seq and e.ts = u.ts
+          and e.type in ('turn.completed', 'usage.consumed')
+          and case when json_valid(e.payload) then json_type(e.payload, '$.aiCredits') in ('real', 'integer')
+            and json_extract(e.payload, '$.aiCredits') >= 0 end`)
+      await new Promise((resolve) => setImmediate(resolve))
+    }
   }
 
   private async readJournals(signal?: AbortSignal): Promise<void> {

@@ -17,7 +17,7 @@ const everywhere = () => true
 test('the default toolbar keeps what is used mid-conversation in view, the occasional dialogs in More', () => {
   const { shown, more } = splitToolbar(toolbar(), everywhere)
   assert.deepEqual(shown, ['find', 'side-question', 'card', 'actions', 'create-project', 'concentration'])
-  assert.deepEqual(more, ['turns', 'details', 'usage', 'instructions', 'compact', 'export', 'handoff', 'move'])
+  assert.deepEqual(more, ['turns', 'details', 'usage', 'instructions', 'compact', 'export', 'handoff', 'move', 'goal'])
 })
 
 test('the default rail keeps discussions and pull requests, and puts the occasional entries in More', () => {

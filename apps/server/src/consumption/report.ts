@@ -13,15 +13,17 @@ const TOP_CONVERSATIONS = 50
 
 const empty = (): ConsumptionAmount => ({ inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0 })
 
-function add(into: ConsumptionAmount, tokens: TokenCounts, costUsd: number): void {
+function add(into: ConsumptionAmount, tokens: TokenCounts & { aiCredits: number | null }, costUsd: number): void {
   into.inputTokens += tokens.inputTokens
   into.outputTokens += tokens.outputTokens
   into.cacheReadTokens += tokens.cacheReadTokens
   into.cacheWriteTokens += tokens.cacheWriteTokens + tokens.cacheWrite1hTokens
   into.costUsd += costUsd
+  if (tokens.aiCredits !== null) into.aiCredits = (into.aiCredits ?? 0) + tokens.aiCredits
 }
 
 const sums = {
+  aiCredits: sql<number | null>`sum(${turnUsage.aiCredits})`,
   inputTokens: sql<number>`sum(${turnUsage.inputTokens})`,
   outputTokens: sql<number>`sum(${turnUsage.outputTokens})`,
   cacheReadTokens: sql<number>`sum(${turnUsage.cacheReadTokens})`,
@@ -54,7 +56,7 @@ function addedAgentsAtWork(db: Db, from: number, to: number): AgentKind[] {
  * Consumption between two instants, priced with the catalog as it stands now. Prices are linear
  * in tokens, so groups are summed in SQLite first and priced once per model.
  */
-export function consumptionReport(db: Db, prices: PriceCatalog, range: { from: number | null; to: number; timeZone: string }, historyReady: boolean): ConsumptionReport {
+export function consumptionReport(db: Db, prices: PriceCatalog, range: { from: number | null; to: number; timeZone: string; rankBy?: 'cost' | 'credits' }, historyReady: boolean): ConsumptionReport {
   const first = range.from ?? db.select({ ts: min(turnUsage.ts) }).from(turnUsage).get()?.ts ?? range.to
   const from = Math.min(first, range.to)
   const bucket: ConsumptionBucket = range.to - from > DAILY_LIMIT ? 'month' : 'day'
@@ -108,7 +110,10 @@ export function consumptionReport(db: Db, prices: PriceCatalog, range: { from: n
   for (const turn of turns) {
     add(slotOf(perConversation, turn.conversationId, () => ({ ...empty(), conversationId: turn.conversationId, projectId: turn.projectId, agent: turn.agent })), turn, priced(turn.model, turn))
   }
-  const top = [...perConversation.values()].sort(byCost).slice(0, TOP_CONVERSATIONS)
+  // A session with a high credit spend may have no public price and miss the top fifty by cost.
+  const top = [...perConversation.values()].sort(range.rankBy === 'credits' && total.aiCredits !== undefined
+    ? (a, b) => (b.aiCredits ?? -1) - (a.aiCredits ?? -1) || byCost(a, b)
+    : byCost).slice(0, TOP_CONVERSATIONS)
 
   const projectIds = [...byProject.keys()].filter((id): id is string => id !== null)
   const projectNames = new Map(projectIds.length ? db.select({ id: projects.id, name: projects.name }).from(projects).where(inArray(projects.id, projectIds)).all().map((row) => [row.id, row.name]) : [])

@@ -2,6 +2,7 @@ import {
   AGENT_CAPABILITIES,
   type AgentCapabilities,
   CLI_DEFAULT,
+  compareCliVersions,
   type AgentConfig,
   type AgentModelDto,
   type AgentModelsDto,
@@ -64,8 +65,10 @@ export class CodexAdapter implements AgentAdapter {
   readonly kind = 'codex' as const
   readonly label = 'Codex'
   readonly binary: string
-  /** The same row for every release: no difference between versions is known for these behaviours. */
-  capabilities(): AgentCapabilities { return AGENT_CAPABILITIES.codex }
+  capabilities(version: string | null): AgentCapabilities {
+    const row = AGENT_CAPABILITIES.codex
+    return version && (compareCliVersions(version, '0.172.0') ?? -1) >= 0 ? row : { ...row, threadGoal: false }
+  }
   readonly rawFormat = 'codex-app-server@v2'
 
   private readonly catalog: CodexModelCatalog

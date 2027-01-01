@@ -17,7 +17,7 @@ import { ThreadStrip } from '../components/chat/StepLine'
 import { ConversationStatusBar } from '../components/chat/status-bar/ConversationStatusBar'
 import { ThreadSearch } from '../components/chat/ThreadSearch'
 import { lazyPage, Nothing } from '../components/LazyPage'
-import { SideQuestionPanel } from '../components/windows'
+import { SideQuestionPanel, ThreadGoalDialog } from '../components/windows'
 import { useAgentCapabilities, useAgentModels, useConversationAgent, useMentionableAgents } from '../lib/agents'
 import { syncClaudeConversation } from '../lib/claude-sessions'
 import { Banner, cx } from '../components/ui'
@@ -190,9 +190,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     conversation, config, catalog, stream, runningSubAgents, background, loops, now,
   })
   const dialogs = useConversationDialogs()
-  const { findOpen, setFindOpen, turnsOpen, setTurnsOpen, setSideQuestionOpen } = dialogs
-  // A side question belongs to one session: the next one opens without the panel.
-  useEffect(() => setSideQuestionOpen(false), [conversationId, setSideQuestionOpen])
+  const { findOpen, setFindOpen, turnsOpen, setTurnsOpen, setSideQuestionOpen, setGoalOpen } = dialogs
+  // The next session opens without the previous one's side question or goal editor.
+  useEffect(() => {
+    setSideQuestionOpen(false)
+    setGoalOpen(false)
+  }, [conversationId, setSideQuestionOpen, setGoalOpen])
   const actions = useConversationActions({ conversationId, projectId: conversation?.projectId, stream, knownSeq, flushConfig })
   const voice = useVoiceTarget(conversationId)
 
@@ -427,9 +430,12 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // Spends the owner's quota and may resume their CLI, like a message.
   // The installed release decides: OpenCode 1.x has no side questions, so none is offered.
   const canAskAside = isOwner && capabilities.sideQuestion && features('sideQuestion')
+  const goalThread = stream.state.agentSessionId
+  const canManageGoal = isOwner && !!goalThread && !conversation.welcome && !conversation.scheduleId && !conversation.benchmarkId
+    && capabilities.threadGoal && features('threadGoals')
   /** What the toolbar's buttons need, wherever they stand. */
   const tools = {
-    conversation, isOwner, canCompact, compactBusy, canMove, canAskAside, idle: stream.status === 'idle',
+    conversation, isOwner, canCompact, compactBusy, canMove, canAskAside, canManageGoal, idle: stream.status === 'idle',
     cardShown, showCard, compact: actions.compact, dialogs, windowed: inForeground,
   }
 
@@ -489,6 +495,9 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           </div>
         ) : null}
 
+        {canManageGoal && goalThread && dialogs.goalOpen ? (
+          <ThreadGoalDialog key={conversationId} conversationId={conversationId} threadId={goalThread} onClose={() => setGoalOpen(false)} />
+        ) : null}
         <ConversationCommands
           conversationId={conversationId}
           conversation={conversation}
@@ -498,6 +507,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
           compactBusy={compactBusy}
           canMove={canMove}
           canAskAside={canAskAside}
+          canManageGoal={canManageGoal}
           turnOpen={turnOpen}
           lastChangeKey={stream.state.checkpoints.findLast(hasChanges)?.key ?? null}
           compact={actions.compact}

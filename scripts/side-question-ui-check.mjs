@@ -171,6 +171,27 @@ try {
     await toggle.click()
     assert.equal(await panel.getByText('answer to Tu en es où ?').count(), 0, 'Closing discards the exchanges')
 
+    // A long answer and more than twenty follow-ups stay readable, even after the request
+    // history rolls over. The CLI receives a bounded excerpt including the conclusion.
+    const followups = []
+    await page.route('**/side-question', (route) => {
+      const body = route.request().postDataJSON()
+      followups.push(body)
+      const answer = body.question === 'No 20' ? 'Start ' + 'x'.repeat(21000) + ' End' : 'OK ' + body.question
+      return route.fulfill({ json: { answer } })
+    })
+    for (let i = 0; i < 22; i++) {
+      await field.fill('No ' + i)
+      await panel.getByRole('button', { name: 'Demander', exact: true }).click()
+      await panel.getByRole('button', { name: 'Demander', exact: true }).waitFor()
+    }
+    await panel.getByText('OK No 21', { exact: true }).waitFor()
+    assert.equal(followups.at(-1).history.length, 20)
+    assert.equal(followups.at(-1).history[0].question, 'No 1')
+    assert.match(followups.at(-1).history.at(-1).answer, /^Start x+…x+ End$/)
+    assert.equal((await panel.getByText(/^Start x+ End$/).last().textContent()).length, 21010)
+    await page.unroute('**/side-question')
+
     // 7. Phone, loaded at its size: the panel fits above the composer.
     await page.setViewportSize({ width: 390, height: 844 })
     await page.reload()

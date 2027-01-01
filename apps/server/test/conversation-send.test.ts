@@ -223,3 +223,21 @@ test('an owner write ranks and unarchives the conversation as the send left it',
   assert.equal(h.row('other').archivedAt, null, 'a turn starting must not stay filed')
   assert.equal(h.lists(), 1)
 })
+
+test('goal controls are owner-only and activation cannot be smuggled into creation', async t => {
+  const { sessions, db, app } = await harness(t)
+  const calls: unknown[] = []
+  sessions.threadGoal = async (id, body) => { calls.push([id, body]); return null }
+  const goal = (payload: object) => app.inject({ method: 'POST', url: '/api/conversations/current/goal', payload })
+  const create = { action: 'create', threadId: 'root', objective: ' Test this ', tokenBudget: 500 }
+  for (const bad of [{ status: 'active' }, { origin: 'agent' }, { objective: '   ' }, { objective: 'a'.repeat(4001) },
+    { tokenBudget: -10 }, { tokenBudget: 1.5 }, { tokenBudget: 2 ** 60 }, { action: 'resume' }]) {
+    assert.equal((await goal({ ...create, ...bad })).statusCode, 400)
+  }
+  assert.equal((await goal(create)).statusCode, 200)
+  db.insert(users).values({ id: 'other', username: 'other', displayName: 'Other', passwordHash: '', createdAt: 1 }).run()
+  db.update(conversations).set({ userId: 'other' }).where(eq(conversations.id, 'current')).run()
+  assert.equal((await goal({ action: 'get' })).statusCode, 403)
+  assert.equal((await goal(create)).statusCode, 403)
+  assert.deepEqual(calls, [['current', { ...create, objective: 'Test this' }]])
+})

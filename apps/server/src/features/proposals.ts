@@ -41,6 +41,7 @@ export const FEATURE_PURPOSES: Record<FeatureId, string> = {
   news: 'AI headlines while an agent works',
   sharing: 'exporting a conversation or sharing it as a link',
   sideQuestion: 'asking the agent something without interrupting it',
+  threadGoals: 'setting and pausing an objective for Codex with an optional token budget',
   handoff: 'continuing a conversation in another CLI',
   compact: "compacting a long conversation's context",
   mcp: "the conversation's MCP servers, in the composer and panel",

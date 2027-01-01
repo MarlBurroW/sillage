@@ -66,9 +66,11 @@ try {
       const { TooltipProvider } = await import('/src/components/ui/Tooltip.tsx')
       const { TurnActivity } = await import('/src/components/chat/TurnActivity.tsx')
       const { applyEvent, emptyChatState } = await import('/src/lib/chat-fold.ts')
+      const { buildSubAgents } = await import('/src/lib/subagents.ts')
       const { buildRows } = await import('/src/lib/tool-rows.ts')
       const root = createRoot(document.getElementById('check'))
       let state = emptyChatState()
+      window.apiAgent = () => buildSubAgents(state.items, state.tasks).find((agent) => agent.id === 'api')
       let seq = 0
       window.appendEvent = (event) => {
         state = applyEvent(state, ++seq, Date.now(), event)
@@ -137,13 +139,37 @@ try {
     assert.deepEqual(submissions.at(-1), { status: 'answered', answers: { '0': ['Majuscules'] } })
     await page.evaluate(() => {
       window.appendEvent({ type: 'question.resolved', requestId: 'question', status: 'answered', answers: { '0': ['Majuscules'] }, decidedBy: 'test' })
+      window.appendEvent({ type: 'tool.started', toolCallId: 'api', name: 'Agent', input: { description: 'Relire la note' }, parentToolCallId: null })
+      window.appendEvent({ type: 'task.started', taskId: 'api', kind: 'local_agent', toolCallId: 'api', description: 'Relire la note', workflowName: null })
+      window.appendEvent({ type: 'tool.completed', toolCallId: 'api', output: '', isError: false, durationMs: 0 })
+      window.appendEvent({ type: 'background.updated', tasks: [{ id: 'api', kind: 'local_agent', description: 'Relire la note' }] })
       window.appendEvent({ type: 'message.completed', messageId: 'final', role: 'assistant', blocks: [{ type: 'text', text: 'NOTE.TXT' }], parentToolCallId: null })
       window.appendEvent({ type: 'turn.completed', stopReason: 'completed', costUsd: 0, inputTokens: 10, outputTokens: 2 })
     })
     await page.getByText('NOTE.TXT', { exact: true }).last().waitFor()
     assert.equal(await page.getByText('Travail en cours', { exact: true }).count(), 0)
+    assert.equal(await page.evaluate(() => window.apiAgent().detached), true)
+    await page.evaluate(() => {
+      window.appendEvent({ type: 'message.completed', messageId: 'nested', role: 'assistant', blocks: [{ type: 'text', text: 'Contenu secondaire' }], parentToolCallId: 'api' })
+      window.appendEvent({ type: 'task.completed', taskId: 'api', status: 'failed', summary: 'Relecture impossible', durationMs: 80, ambient: false })
+      window.appendEvent({ type: 'background.updated', tasks: [] })
+    })
+    await page.getByRole('button', { name: /Relire la note/ }).last().click()
+    await page.getByText('Relecture impossible', { exact: false }).first().waitFor()
+    assert.equal(await page.getByText('Contenu secondaire', { exact: true }).count(), 0)
+    assert.equal(await page.evaluate(() => window.apiAgent().status), 'failed')
+    await page.evaluate(() => {
+      const pixel = { type: 'image', mimeType: 'image/png', url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' }
+      window.appendEvent({ type: 'message.completed', messageId: 'image-render', role: 'assistant', parentToolCallId: null, blocks: [pixel, pixel] })
+    })
+    const renders = page.locator('img[src^="data:image/png;base64,"]')
+    await renders.nth(1).waitFor()
+    assert.deepEqual(await renders.evaluateAll(async images => Promise.all(images.map(async image => {
+      await image.decode()
+      return image.naturalWidth
+    }))), [1, 1])
     assert.deepEqual(errors, [])
-    console.log(`OK : outils opencode, sous-agent, permission et question (${viewport.width}px).`)
+    console.log(`OK : outils opencode, sous-agent, permission, question et images (${viewport.width}px).`)
     await page.close()
   }
 } finally {

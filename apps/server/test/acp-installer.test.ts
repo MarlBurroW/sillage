@@ -164,7 +164,7 @@ const failure = ({ installState }: AcpAgentDto) => {
 
 const ownOf = (folder: string) => ['--prefix', folder, '--cache', join(folder, 'cache'), '--no-progress', '--loglevel=http']
 /** How npm puts a package in its folder, in the second try as in the first. */
-const installing = (folder: string, spec: string) => ['install', ...ownOf(folder), '--ignore-scripts', `--script-shell=${folder}`, `--git=${folder}`, '--no-fund', '--no-audit', spec]
+const installing = (folder: string, spec: string) => ['install', ...ownOf(folder), '--ignore-scripts', '--allow-git=none', `--script-shell=${folder}`, `--git=${folder}`, '--no-fund', '--no-audit', spec]
 
 /** Starts the scripted agent from an npm package. */
 const LAUNCHER = `#!/usr/bin/env -S node --no-warnings\nimport(${JSON.stringify(`file://${FIXTURE}`)})\n`

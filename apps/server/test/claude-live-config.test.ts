@@ -56,6 +56,14 @@ async function setup(
   return { runner, config, events, trace, setServers: (next: McpServer[]) => { servers = next } }
 }
 
+test('stopping an idle Claude session lets the SDK wait for its process before installation', async (t) => {
+  const f = await setup(t, [], null, [], {}, { CLAUDE_FIXTURE_SLOW_EXIT: '1' })
+  const pid = (await f.trace()).find((entry) => entry.type === 'pid')?.pid
+  assert.ok(Number.isInteger(pid) && pid > 0)
+  await f.runner.stop()
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+})
+
 for (const resume of [null, '00000000-0000-4000-8000-000000000001']) {
   test(`removing a launch MCP requires restart before any live mutation (resume=${Boolean(resume)})`, async (t) => {
     const f = await setup(t, [server], resume)

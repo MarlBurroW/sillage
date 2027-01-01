@@ -32,6 +32,8 @@ Four tiles open the page:
 
 A chart below shows the period {{ui:consumption.chart.byDay}}, or {{ui:consumption.chart.byMonth}} when it spans more than about three months, one colour per CLI. Switch its {{ui:consumption.metric.label}} between {{ui:consumption.metric.cost}} and {{ui:consumption.metric.tokens}}. The arrow keys move from bar to bar, and the tables below hold the same figures.
 
+If Copilot reported AI credits during the period, select {{ui:consumption.metric.credits}}. The first figure, chart and last column now show the credits Copilot reported for model calls and sub-agents. The session ranking follows credits too. A dash means no amount was reported, while zero means Copilot reported a free call. The other figures still cover all agents. This view does not change your spending limits.
+
 Under the chart, one table at a time, chosen by the {{ui:consumption.by.label}} tabs:
 
 | Tab | Rows |

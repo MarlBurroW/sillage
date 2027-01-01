@@ -12,7 +12,7 @@ import { useLineSetting, type LineItem, type LineItemSpec } from './status-bar'
 
 export const CONVERSATION_TOOL_KEYS = [
   'find', 'side-question', 'card', 'actions', 'create-project', 'concentration',
-  'turns', 'details', 'usage', 'instructions', 'compact', 'export', 'handoff', 'move',
+  'turns', 'details', 'usage', 'instructions', 'compact', 'export', 'handoff', 'move', 'goal',
 ] as const
 export type ConversationToolKey = (typeof CONVERSATION_TOOL_KEYS)[number]
 

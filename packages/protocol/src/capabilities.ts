@@ -58,6 +58,8 @@ export interface AgentCapabilities {
    * for it.
    */
   sideQuestion: boolean
+  /** Manage a native thread objective with an optional token budget. */
+  threadGoal: boolean
   /**
    * The CLI publishes its skills among its slash commands: one `/` reaches both, and its command
    * list is the inventory of the skills its session loaded.
@@ -95,6 +97,7 @@ export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    threadGoal: false,
     skillsAsCommands: true,
     accounts: true,
     budgetCap: true,
@@ -111,6 +114,7 @@ export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    threadGoal: true,
     skillsAsCommands: false,
     accounts: true,
     budgetCap: false,
@@ -136,6 +140,7 @@ export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    threadGoal: false,
     skillsAsCommands: false,
     accounts: false,
     budgetCap: false,
@@ -154,6 +159,7 @@ export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: false,
     sideQuestion: false,
+    threadGoal: false,
     skillsAsCommands: false,
     accounts: true,
     budgetCap: false,
@@ -176,6 +182,7 @@ export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: true,
     sideQuestion: true,
+    threadGoal: false,
     skillsAsCommands: true,
     accounts: true,
     budgetCap: false,
@@ -204,6 +211,7 @@ export const AGENT_CAPABILITIES: Record<BuiltinAgent, AgentCapabilities> = {
     draftCommands: true,
     nativeFork: false,
     sideQuestion: false,
+    threadGoal: false,
     skillsAsCommands: true,
     accounts: true,
     budgetCap: false,
@@ -226,6 +234,7 @@ export const NO_CAPABILITIES: AgentCapabilities = {
   draftCommands: false,
   nativeFork: false,
   sideQuestion: false,
+  threadGoal: false,
   skillsAsCommands: false,
   accounts: false,
   budgetCap: false,

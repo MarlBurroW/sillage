@@ -142,6 +142,11 @@ async function play(id, scenario) {
   await playSteps(scenario.later ?? [])
 }
 
+if (process.env.FIXTURE_EXIT_MARKER === '1') {
+  // Native history can still be flushed after the client sends EOF.
+  process.stdin.once('end', () => setTimeout(() => writeFileSync(join(here, 'stopped'), 'ok'), 60))
+}
+
 createInterface({ input: process.stdin }).on('line', (line) => {
   const message = JSON.parse(line)
   if (message.method === undefined) {

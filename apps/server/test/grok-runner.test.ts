@@ -67,6 +67,13 @@ async function until(check: () => boolean, label = 'condition'): Promise<void> {
 const update = (value: Record<string, unknown>, meta?: Record<string, unknown>) => ({ update: value, ...(meta ? { meta } : {}) })
 const tool = (name: string, kind: string) => ({ 'x.ai/tool': { version: 1, name, kind, namespace: 'grok_build' } })
 
+test('Grok finishes closing its native history before stop resolves', async (t) => {
+  const f = await runnerFixture(t, { processEnv: { FIXTURE_EXIT_MARKER: '1' } })
+  assert.equal(f.runner.requiresConfirmedExit, true)
+  await f.runner.stop()
+  assert.equal(await readFile(join(f.cwd, 'stopped'), 'utf8'), 'ok')
+})
+
 test('un tour : réflexion, texte, outils normalisés, sortie en flux, édition, consommation', async (t) => {
   const f = await runnerFixture(t)
   await f.turn({

@@ -31,6 +31,12 @@ export function formatCount(count: number, lang: string = locale()): string {
   return numbers(lang).format(count)
 }
 
+/** A small charge must not look like a free request. Copilot reports billionths of a credit. */
+export function formatCredits(count: number, lang: string = locale()): string {
+  if (count > 0 && count < 0.001) return '<' + numbers(lang, { maximumFractionDigits: 3 }).format(0.001)
+  return numbers(lang, { maximumFractionDigits: 3 }).format(count)
+}
+
 /**
  * Billions of cached tokens are routine in totals across sessions: compact notation names them in
  * the reader's language (“1.2B”, “1,2 Md”), where `formatTokens` would write “1,200.0 M”.

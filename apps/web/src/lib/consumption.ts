@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from './api'
 import { homeTimeZone } from './dates'
+import { formatCompactCount, formatCredits, formatUsd } from './format'
 import type { Locale, MessageKey } from './i18n'
 
 export const CONSUMPTION_PERIODS = ['7d', '30d', '90d', '12m', 'all'] as const
@@ -42,11 +43,13 @@ export function periodStart(period: ConsumptionPeriod, now = new Date()): number
 
 const CONSUMPTION_KEY = ['consumption'] as const
 
-export function useConsumption(period: ConsumptionPeriod) {
+export function useConsumption(period: ConsumptionPeriod, credits = false) {
   return useQuery({
-    queryKey: [...CONSUMPTION_KEY, period, homeTimeZone()],
+    queryKey: [...CONSUMPTION_KEY, period, homeTimeZone(), ...(credits ? ['credits'] : [])],
+    placeholderData: (previous, query) => query?.queryKey[1] === period && query.queryKey[2] === homeTimeZone() ? previous : undefined,
     queryFn: () => {
       const query = new URLSearchParams({ tz: homeTimeZone() })
+      if (credits) query.set('rankBy', 'credits')
       const from = periodStart(period)
       if (from !== null) query.set('from', String(from))
       return api.get<ConsumptionReport>(`/api/consumption?${query}`)
@@ -95,7 +98,17 @@ export function formatBucket(date: string, locale: Locale, long = false): string
 
 // ── The page ──────────────────────────────────────────────────────────────────────────────────
 
-export type ChartMetric = 'cost' | 'tokens'
+export type ChartMetric = 'cost' | 'tokens' | 'credits'
+
+export function consumptionValue(amount: ConsumptionAmount, metric: ChartMetric): number {
+  return metric === 'credits' ? amount.aiCredits ?? 0 : metric === 'cost' ? amount.costUsd : totalTokens(amount)
+}
+
+export function formatConsumption(value: number, metric: ChartMetric, lang: string): string {
+  return metric === 'credits' ? formatCredits(value, lang) : metric === 'cost' ? formatUsd(value, lang) : formatCompactCount(value, lang)
+}
+
+export const hasConsumption = (amount: ConsumptionAmount) => totalTokens(amount) > 0 || amount.aiCredits !== undefined
 
 export type Breakdown = 'agents' | 'models' | 'projects' | 'accounts' | 'conversations'
 
@@ -114,15 +127,16 @@ export function useConsumptionPage() {
   const period = asked && CONSUMPTION_PERIODS.includes(asked) ? asked : '30d'
   const [metric, setMetric] = useState<ChartMetric>('cost')
   const [breakdown, setBreakdown] = useState<Breakdown>('agents')
-  const query = useConsumption(period)
+  const query = useConsumption(period, metric === 'credits')
   const refresh = useRefreshPrices()
   const report = query.data
+  const metrics: ChartMetric[] = report?.total.aiCredits === undefined ? ['cost', 'tokens'] : ['cost', 'tokens', 'credits']
   // One account, as on a desktop install, has nothing to compare.
   const breakdowns = (Object.keys(BREAKDOWN_LABELS) as Breakdown[]).filter((key) => key !== 'accounts' || (report?.accounts.length ?? 0) > 1)
   return {
     period,
     setPeriod: (value: ConsumptionPeriod) => setParams(value === '30d' ? {} : { period: value }, { replace: true }),
-    metric, setMetric,
+    metrics, metric: metrics.includes(metric) ? metric : 'cost' as const, setMetric,
     breakdowns, breakdown: breakdowns.includes(breakdown) ? breakdown : 'agents' as const, setBreakdown,
     query, report, refresh,
     prices: refresh.data ?? report?.prices,
@@ -139,10 +153,9 @@ export function niceCeiling(max: number): number {
 
 /** The stacks of the chart, bucket by bucket, and what each series adds up to. */
 export function chartOf(series: ConsumptionReport['series'], metric: ChartMetric) {
-  const valueOf = (amount: ConsumptionAmount) => (metric === 'cost' ? amount.costUsd : totalTokens(amount))
   const buckets = series.map((entry) => {
     const parts = CONSUMPTION_SERIES.flatMap((key) => {
-      const value = entry.agents.filter((amount) => seriesOf(amount.agent) === key).reduce((sum, amount) => sum + valueOf(amount), 0)
+      const value = entry.agents.filter((amount) => seriesOf(amount.agent) === key).reduce((sum, amount) => sum + consumptionValue(amount, metric), 0)
       return value > 0 ? [{ series: key, value }] : []
     })
     return { date: entry.date, parts, total: parts.reduce((sum, part) => sum + part.value, 0) }
@@ -189,11 +202,12 @@ export type BreakdownSort = 'part' | 'inputTokens' | 'outputTokens' | 'cacheRead
 
 /** Sorted, each with its share of the whole; what reports nothing always comes last. */
 export function shareRows(rows: readonly BreakdownRow[], metric: ChartMetric, by: BreakdownSort, up: boolean) {
-  const size = (row: BreakdownRow) => (!row.amount ? 0 : metric === 'cost' ? row.amount.costUsd : totalTokens(row.amount))
+  const size = (row: BreakdownRow) => row.amount ? consumptionValue(row.amount, metric) : 0
+  const missing = (row: BreakdownRow) => row.amount === null || (metric === 'credits' && row.amount.aiCredits === undefined)
   const total = rows.reduce((sum, row) => sum + size(row), 0)
   const most = Math.max(0, ...rows.map(size))
-  const value = (row: BreakdownRow) => (by === 'part' ? size(row) : row.amount?.[by] ?? 0)
+  const value = (row: BreakdownRow) => (by === 'part' || (by === 'costUsd' && metric === 'credits') ? size(row) : row.amount?.[by] ?? 0)
   return rows
     .map((row) => ({ ...row, share: total > 0 ? size(row) / total : 0, bar: most > 0 ? size(row) / most : 0 }))
-    .sort((a, b) => Number(a.amount === null) - Number(b.amount === null) || (value(a) - value(b)) * (up ? 1 : -1))
+    .sort((a, b) => Number(missing(a)) - Number(missing(b)) || (value(a) - value(b)) * (up ? 1 : -1))
 }

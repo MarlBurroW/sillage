@@ -86,6 +86,9 @@ try {
   insert.run(conversation.id, 2000, 'house-model', daysAgo(0), admin.id, project.id, 'opencode', 5_000, 5_000, 0, 0, 0)
   // Outside the default thirty days.
   insert.run(conversation.id, 3000, 'claude-opus-5-5', daysAgo(200), admin.id, project.id, 'claude', 1_000_000, 0, 0, 0, 0)
+  // Only the all-time range has a credit measurement. No public price for this model.
+  insert.run('copilot-session', 1, 'credit-model', daysAgo(190), admin.id, project.id, 'copilot', 45, 50, 0, 0, 0)
+  db.prepare("UPDATE turn_usage SET ai_credits = 1.375 WHERE conversation_id = 'copilot-session'").run()
   db.close()
 
   const server = run(['--import', 'tsx', 'src/main.ts'], serverDir, env)
@@ -133,6 +136,7 @@ try {
   assert.match(await tile('Sessions').innerText(), /\n2\n/)
   await tile('Coût équivalent API').getByText(/house-model/).waitFor()
 
+  assert.equal(await view.getByRole('radio', { name: 'Crédits IA' }).count(), 0)
   // One bar per day of the period, today last; the chart details a bar on hover and by keyboard.
   const chart = view.locator('[data-consumption-chart="cost"]')
   assert.equal(await chart.locator('[data-bucket]').count(), 30)
@@ -190,6 +194,17 @@ try {
   await page.reload()
   await tile('Coût équivalent API').filter({ hasText: '28,60' }).waitFor()
 
+  await by('Crédits IA')
+  await tile('Crédits IA Copilot').filter({ hasText: '1,375' }).waitFor()
+  await view.locator('[data-consumption-chart="credits"]').getByRole('listitem').filter({ hasText: '1,375' }).waitFor()
+  await row('Copilot').getByText('1,375', { exact: true }).waitFor()
+  await row('Claude Code').getByText('—', { exact: true }).waitFor()
+  await by('Modèle')
+  await row('credit-model').getByText('1,375', { exact: true }).waitFor()
+  if (shots) await delay(300)
+  if (shots) await page.screenshot({ path: join(shots, 'consumption-credits.png'), fullPage: true })
+  await by('Coût')
+
   // Prices: where they come from, and the admin's way to ask for them again.
   await view.locator('[data-consumption-prices]').waitFor()
   // Listening before the click: a fast answer would otherwise come and go unseen.
@@ -210,6 +225,14 @@ try {
   await view.getByRole('columnheader', { name: 'Tokens' }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'the page does not scroll sideways on a phone')
   if (shots) await page.screenshot({ path: join(shots, 'consumption-mobile.png'), fullPage: true })
+
+  await view.getByRole('tablist', { name: 'Période' }).getByRole('tab', { name: 'Tout' }).click()
+  await by('Crédits IA')
+  await phoneTile('Crédits IA Copilot').filter({ hasText: '1,375' }).waitFor()
+  await view.getByRole('row').filter({ hasText: 'Copilot' }).getByText('1,375').waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'the credit view fits on a phone')
+  if (shots) await delay(300)
+  if (shots) await page.screenshot({ path: join(shots, 'consumption-credits-phone.png'), fullPage: true })
 
   // The command palette reaches it too.
   await page.setViewportSize({ width: 1440, height: 900 })

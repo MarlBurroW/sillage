@@ -7,10 +7,13 @@ let initialized = false
 let turn = null
 let lastTurnId = null
 let nextTurn = 1
+let goal
 const goalOf = (threadId, objective, status) =>
   ({ threadId, objective, status, tokenBudget: 50000, tokensUsed: 1200, timeUsedSeconds: 30, createdAt: 1, updatedAt: 2 })
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const notify = (method, params) => {
+  if (params.threadId === 'root' && method === 'thread/goal/updated') goal = params.goal
+  if (params.threadId === 'root' && method === 'thread/goal/cleared') goal = null
   if (method === 'turn/completed' && params.threadId === 'root') { lastTurnId = params.turn.id; turn = null }
   send({ method, params })
 }
@@ -93,8 +96,21 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     } }); break
     case 'account/rateLimitResetCredit/consume': send({ id, result: { outcome: process.env.FIXTURE_RESET_OUTCOME ?? 'reset' } }); break
     // Thread goal: `FIXTURE_GOAL` is the objective a resumed thread already carries.
-    case 'thread/goal/get': send({ id, result: { goal: process.env.FIXTURE_GOAL ? goalOf(params.threadId, process.env.FIXTURE_GOAL, 'active') : null } }); break
-    case 'thread/goal/set': send({ id, result: { goal: goalOf(params.threadId, params.objective ?? 'Ship it', params.status ?? 'active') } }); break
+    case 'thread/goal/get':
+      if (goal === undefined) goal = process.env.FIXTURE_GOAL ? goalOf(params.threadId, process.env.FIXTURE_GOAL, 'active') : null
+      send({ id, result: { goal } })
+      break
+    case 'thread/goal/set':
+      goal = { ...(goal ?? { ...goalOf(params.threadId, params.objective, params.status), tokensUsed: 0 }),
+        status: params.status, tokenBudget: 'tokenBudget' in params ? params.tokenBudget : goal?.tokenBudget ?? null }
+      notify('thread/goal/updated', { threadId: params.threadId, goal })
+      send({ id, result: { goal } })
+      break
+    case 'thread/goal/clear':
+      goal = null
+      send({ id, result: { cleared: true } })
+      notify('thread/goal/cleared', { threadId: params.threadId })
+      break
     // Shape probed on 0.172.0: the response carries the root turn, the CLI announces another turn
     // id rooted on it, and completes under the root id.
     case 'review/start': {

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { eq } from 'drizzle-orm'
-import { benchmarkRuns, benchmarks, conversations, events, openDatabase, projects, runMigrations, turnUsage, users } from '@sillage/db'
+import { appSettings, benchmarkRuns, benchmarks, conversations, events, openDatabase, projects, runMigrations, turnUsage, users } from '@sillage/db'
 import type { AgentKind, ConsumptionReport, ConversationStatsDto, SillageEvent } from '@sillage/protocol'
 import { antigravityTurnTokens } from '../src/agents/antigravity/usage.js'
 import { runCostUsd } from '../src/benchmarks/cost.js'
@@ -617,4 +617,72 @@ test('list rows and status pushes price a conversation like its details', (t) =>
   assert.deepEqual(listed.get('unpriced'), { costUsd: null, tokens: 20 })
   assert.equal(listed.has('quiet'), false)
   assert.equal(usageSummary(db, prices, 'quiet'), null)
+})
+
+test('Copilot credits cover main and auxiliary usage, distinguishing unknown charges from zero', async t => {
+  const db = database(t)
+  conversation(db, 'cp', 'copilot', { model: 'auto' })
+  const recorder = new TurnUsageRecorder(db)
+  const rows: { seq: number; ts: number; event: SillageEvent }[] = [
+    { seq: 1, ts: 1, event: { ...completed(7, 3), model: 'main-cp', aiCredits: 1.25 } },
+    { seq: 2, ts: 2, event: { type: 'usage.consumed', model: 'assistant-cp', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, costUsd: 0, aiCredits: 0.125 } },
+    { seq: 3, ts: 3, event: { ...completed(3, 5), model: 'free-cp', aiCredits: 0 } },
+    { seq: 4, ts: 4, event: { ...completed(1, 2), model: 'unreported-cp' } },
+  ]
+  for (const entry of rows) recorder.observe('cp', entry, undefined)
+  const report = consumptionReport(db, catalog(db), { from: 0, to: 5, timeZone: 'UTC' }, false)
+  assert.equal(report.total.costUsd, 0)
+  assert.equal(report.total.inputTokens, 11)
+  assert.equal(report.total.aiCredits, 1.375)
+  for (const group of [report.agents, report.accounts, report.projects, report.conversations, report.series[0]!.agents]) {
+    assert.equal(group[0]?.aiCredits, 1.375)
+  }
+  assert.deepEqual(Object.fromEntries(report.models.map(row => [row.model, row.aiCredits])),
+    { 'main-cp': 1.25, 'assistant-cp': 0.125, 'free-cp': 0, 'unreported-cp': undefined })
+})
+
+test('the top fifty sessions by credits include a billed model with no public price', t => {
+  const db = database(t)
+  const prices = catalog(db)
+  const base = { seq: 1, ts: 1, userId: 'alice', projectId: 'p' }
+  for (let i = 0; i < 50; i++) {
+    conversation(db, 'priced-' + i, 'claude')
+    db.insert(turnUsage).values({ ...base, conversationId: 'priced-' + i, model: 'claude-opus-5-5', agent: 'claude', inputTokens: 1000 }).run()
+  }
+  conversation(db, 'cp', 'copilot')
+  db.insert(turnUsage).values({ ...base, conversationId: 'cp', model: 'unpriced-cp', agent: 'copilot', aiCredits: 1.25 }).run()
+  const range = { from: 0, to: 5, timeZone: 'UTC' }
+  const byCost = consumptionReport(db, prices, range, true)
+  assert.equal(byCost.conversations.length, 50)
+  assert.ok(byCost.conversations.every(row => row.agent !== 'copilot'))
+  const byCredits = consumptionReport(db, prices, { ...range, rankBy: 'credits' }, true)
+  assert.deepEqual(byCredits.total, byCost.total)
+  assert.equal(byCredits.conversations[0]?.aiCredits, 1.25)
+})
+
+test('the Copilot credit repair fills stored usage only once, skipping forks and rows with no surviving journal', async t => {
+  const db = database(t)
+  const log = new EventLog(db)
+  conversation(db, 'cp', 'copilot', { model: 'auto' })
+  conversation(db, 'fork', 'copilot', { createdAt: 2 })
+  const main = { ...completed(12, 4), model: 'main', aiCredits: 0.625 }
+  const other = { type: 'usage.consumed', inputTokens: 7, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0,
+    costUsd: 0, model: 'small', aiCredits: 0.25 } as const
+  log.appendBatch('cp', [{ ts: 10, event: main }, { ts: 20, event: other }])
+  await log.copyThrough('cp', 'fork', 2)
+  await new TurnUsageRecorder(db).importHistory()
+  db.update(turnUsage).set({ aiCredits: null, projectId: null }).run()
+  db.delete(appSettings).where(eq(appSettings.key, 'copilotCreditHistory')).run()
+  const recorder = new TurnUsageRecorder(db)
+  recorder.observe('cp', { ts: 30, seq: 3, event: completed(4, 8) }, undefined)
+  assert.equal(recorder.historyReady(), false)
+  await recorder.importHistory(AbortSignal.abort())
+  assert.equal(recorder.historyReady(), false)
+  await recorder.importHistory()
+  assert.equal(recorder.historyReady(), true)
+  const credits = () => db.select().from(turnUsage).orderBy(turnUsage.seq).all().map(row => [row.conversationId, row.projectId, row.aiCredits])
+  assert.deepEqual(credits(), [['cp', null, 0.625], ['cp', null, 0.25], ['cp', 'p', null]])
+  db.update(turnUsage).set({ aiCredits: null }).run()
+  await new TurnUsageRecorder(db).importHistory()
+  assert.ok(credits().every(([, , amount]) => amount === null))
 })

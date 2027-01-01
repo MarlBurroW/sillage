@@ -5,7 +5,7 @@ import { resolveBinary } from './cli-binary.js'
 import { launchOf, type Launch } from './launch.js'
 
 /** Timeout after which installation is considered lost rather than slow. */
-const INSTALL_TIMEOUT_MS = 15 * 60 * 1000
+export const INSTALL_TIMEOUT_MS = 15 * 60 * 1000
 
 /** Failure stderr retained: enough for diagnosis, bounded so verbose npm cannot fill daemon memory. */
 export const MAX_ERROR_CHARS = 4_000

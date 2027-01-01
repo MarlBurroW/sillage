@@ -67,7 +67,12 @@ async function mount(page) {
     const agents = buildSubAgents(state.items, state.tasks)
     const background = buildBackground(state)
     const wide = window.innerWidth >= 600
-    createRoot(document.getElementById('check')).render(React.createElement(QueryClientProvider, { client: new QueryClient() },
+    const root = createRoot(document.getElementById('check'))
+    const { ThreadGoalDialog } = await import('/src/components/chat/ThreadGoalDialog.tsx')
+    window.showEditor = () => root.render(React.createElement(QueryClientProvider, { client: new QueryClient() },
+      React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null,
+        React.createElement(ThreadGoalDialog, { conversationId: 'fixture', threadId: 'root', onClose: () => root.render(null) })))))
+    root.render(React.createElement(QueryClientProvider, { client: new QueryClient() },
       React.createElement(MemoryRouter, null, React.createElement(TooltipProvider, null,
         React.createElement('aside', { id: 'pane', className: `flex min-h-0 flex-col border border-line${window.innerWidth >= 600 ? ' tool-panel' : ''}`, style: { height: '100dvh', width: wide ? 420 : '100%' } },
           framed(React.createElement(AgentsPane, { conversationId: 'fixture', agent: 'codex', agents, background, workflows: new Map(), selectedId: null })))))))
@@ -77,7 +82,7 @@ async function mount(page) {
 
 try {
   for (let i = 0; i < 150; i++) { if (await fetch(origin).then((r) => r.ok).catch(() => false)) break; await delay(100) }
-  browser = await chromium.launch()
+  browser = await chromium.launch({ channel: 'chromium', chromiumSandbox: true })
   for (const [name, width, height] of [['desktop', 1280, 800], ['phone', 390, 844]]) {
     const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', hasTouch: width < 600 })
     const page = await context.newPage()
@@ -85,9 +90,23 @@ try {
     await page.addInitScript((path) => { window.protocolEvents = path }, fileURLToPath(new URL('../packages/protocol/src/events.ts', import.meta.url)))
     await page.route('**/__codex_goal_check', (route) => route.fulfill({ contentType: 'text/html', body: '<html><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="check"></div></body></html>' }))
     const stops = []
+    const requests = []
+    let goal = null
     await page.route('**/api/**', (route) => {
       const path = new URL(route.request().url()).pathname
       if (route.request().method() === 'POST' && path.endsWith('/stop')) { stops.push(path); return route.fulfill({ status: 202, json: { accepted: true } }) }
+      if (path === '/api/conversations/fixture/goal') {
+        const input = route.request().postDataJSON()
+        requests.push(input)
+        if (input.action === 'create') {
+          goal = { threadId: 'root', objective: input.objective, status: 'paused', tokenBudget: input.tokenBudget,
+            tokensUsed: 0, timeUsedSeconds: 0, createdAt: 1, updatedAt: 1 }
+        } else if (input.action === 'resume') {
+          goal = { ...goal, status: 'active', tokenBudget: input.tokenBudget, tokensUsed: 125 }
+        } else if (input.action === 'pause') goal = { ...goal, status: 'paused' }
+        else if (input.action === 'clear') goal = null
+        return route.fulfill({ json: { goal } })
+      }
       return route.fulfill({ json: {} })
     })
     await mount(page)
@@ -108,6 +127,47 @@ try {
     const overflow = await pane.evaluate((node) => node.scrollWidth - node.clientWidth)
     assert.ok(overflow <= 0, `pane overflows by ${overflow}px`)
     await page.screenshot({ path: `${output}/${name}.png`, fullPage: true })
+    await page.evaluate(() => window.showEditor())
+    const dialog = page.getByRole('dialog', { name: 'Objectif Codex' })
+    const button = name => dialog.getByRole('button', { name, exact: true })
+    const budget = dialog.getByRole('textbox', { name: /Budget total en tokens/ })
+    await dialog.getByRole('textbox', { name: 'Objectif', exact: true }).fill('Relire les notes de version')
+    if (name === 'desktop') {
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Continuer à écrire' }).click()
+      assert.equal(await dialog.locator('textarea').inputValue(), 'Relire les notes de version')
+    }
+    await budget.fill('0')
+    assert.ok(await button('Créer en pause').isDisabled())
+    await budget.fill('5000')
+    await button('Créer en pause').click()
+    await button('Démarrer').waitFor()
+    assert.deepEqual(requests.at(-1), { action: 'create', threadId: 'root', objective: 'Relire les notes de version', tokenBudget: 5000 })
+    assert.equal(goal.status, 'paused')
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth))
+    await page.screenshot({ path: `${output}/${name}-editor.png` })
+    // A saved objective is no longer a draft. Closing must not ask to throw it away.
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden', timeout: 3000 })
+    await page.evaluate(() => window.showEditor())
+    await button('Démarrer').click()
+    await button('Mettre en pause').click()
+    await budget.fill('125')
+    assert.ok(await button('Reprendre').isDisabled())
+    await budget.fill('')
+    await button('Reprendre').click()
+    const unlimited = page.getByRole('dialog', { name: 'Démarrer sans budget ?' })
+    await unlimited.waitFor()
+    assert.equal(goal.status, 'paused')
+    await unlimited.getByRole('button', { name: 'Reprendre' }).click()
+    await button('Mettre en pause').click()
+    assert.equal(goal.tokenBudget, null)
+    await button('Effacer').click()
+    const clear = page.getByRole('dialog', { name: 'Effacer cet objectif ?' })
+    await clear.getByRole('button', { name: 'Effacer' }).click()
+    await button('Créer en pause').waitFor()
+    assert.deepEqual(requests.map(r => r.action), ['get', 'create', 'get', 'resume', 'pause', 'resume', 'pause', 'clear'])
+    assert.equal(goal, null)
     await context.close()
   }
   assert.deepEqual(errors, [])

@@ -43,7 +43,7 @@ Agents keep their tools when you hide a feature. Five switches also stop work on
 | **Radio** | Its button leaves the rail (or its **More** menu) and the music stops. |
 | **Voice** | The composer loses dictation and voice mode. |
 | **AI news** | No more headlines while an agent works. |
-| **Export and share**, **Continue in another CLI**, **Side questions**, **Compact the context** | The conversation header, its **More** menu included, and the palette no longer offer them. |
+| **Export and share**, **Continue in another CLI**, **Side questions**, **Codex goals**, **Compact the context** | The conversation header, its **More** menu included, and the palette no longer offer them. |
 | **MCP servers**, **Skills** | Their controls leave the composer, the panel and the palette. |
 | **Board** | The board leaves the project column, and cards leave conversations and the palette. |
 | **Automations**, **Worktrees** | Their view leaves the project column. A new conversation no longer offers a worktree. |

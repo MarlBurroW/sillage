@@ -55,6 +55,7 @@ export const FEATURES = {
   news: { group: 'conversation', preset: NOBODY },
   sharing: { group: 'conversation', preset: EVERYONE },
   sideQuestion: { group: 'conversation', preset: TECHNICAL },
+  threadGoals: { group: 'conversation', preset: TECHNICAL },
   handoff: { group: 'conversation', preset: TECHNICAL },
   compact: { group: 'conversation', preset: DEVELOPER },
   mcp: { group: 'conversation', preset: TECHNICAL },

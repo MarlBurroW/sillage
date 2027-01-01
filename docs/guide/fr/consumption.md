@@ -1,5 +1,5 @@
 ---
-source: f81d43294268
+source: 84ec38592e13
 title: Comprendre la consommation de tokens et le coût
 nav: Consommation
 summary: Vois les tokens et le coût équivalent API de tes agents par période, CLI, modèle, projet, compte Sillage et session, et ce qu’une session a utilisé.
@@ -32,6 +32,8 @@ Quatre tuiles ouvrent la page :
 - {{ui:consumption.tile.sessions}} : le nombre de sessions, avec le coût moyen.
 
 Un graphique en dessous montre la période {{ui:consumption.chart.byDay}}, ou {{ui:consumption.chart.byMonth}} quand elle dépasse environ trois mois, une couleur par CLI. Fais basculer sa {{ui:consumption.metric.label}} entre {{ui:consumption.metric.cost}} et {{ui:consumption.metric.tokens}}. Les flèches du clavier passent d’une barre à l’autre, et les tableaux dessous reprennent les mêmes chiffres.
+
+Si Copilot a signalé des crédits IA sur la période, choisis {{ui:consumption.metric.credits}}. Le premier chiffre, le graphique et la dernière colonne indiquent alors les crédits signalés pour les appels aux modèles et aux sous-agents. Les sessions sont aussi classées par crédits. Un tiret indique un montant inconnu et zéro un appel que Copilot déclare gratuit. Les autres chiffres couvrent toujours tous les agents. Cette vue ne modifie aucun plafond de dépense.
 
 Sous le graphique, un tableau à la fois, choisi avec les onglets {{ui:consumption.by.label}} :
 

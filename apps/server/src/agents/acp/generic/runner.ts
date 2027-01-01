@@ -74,7 +74,6 @@ function readableOptions(options: unknown): PermissionOption[] {
  * (docs/ACP-AGENTS.md, « Runner »). One process per conversation, one turn per `session/prompt`.
  */
 export class GenericAcpRunner extends AcpSessionRunner<AcpAgentConfig> implements AgentRunner {
-  readonly requiresConfirmedExit = true
   /** kimi lists the same commands several times. */
   protected override readonly repeatsCommands = true
   private readonly log: Logger

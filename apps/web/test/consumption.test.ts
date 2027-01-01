@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ConsumptionReport } from '@sillage/protocol'
-import { breakdownRows, chartOf, formatBucket, niceCeiling, periodStart, shareRows, totalTokens } from '../src/lib/consumption'
+import { breakdownRows, chartOf, formatBucket, formatConsumption, niceCeiling, periodStart, shareRows, totalTokens } from '../src/lib/consumption'
 
 test('periods start at local midnight and include today', () => {
   const now = new Date(2026, 10, 26, 15, 30)
@@ -61,4 +61,16 @@ test('a project or a session that is gone has its figures, and leads nowhere', (
   } as unknown as ConsumptionReport
   assert.deepEqual(breakdownRows(report, 'projects').map(({ to }) => to), ['/p/p1', null, null])
   assert.equal(breakdownRows(report, 'conversations')[0]!.to, null)
+})
+
+test('the credit measure ignores dollar prices and distinguishes a free call from missing data', () => {
+  const agents = [{ agent: 'claude', ...amount(900) }, { agent: 'copilot', ...amount(0), aiCredits: 1.275 }] as const
+  const chart = chartOf([{ date: '2026-12-03', agents: [...agents] }], 'credits')
+  assert.deepEqual(chart.totals, [{ series: 'copilot', value: 1.275 }])
+  const rows = breakdownRows({ agents } as unknown as ConsumptionReport, 'agents')
+  const ordered = shareRows(rows, 'credits', 'costUsd', false)
+  assert.deepEqual(ordered.map(({ key, bar }) => [key, bar]), [['copilot', 1], ['claude', 0]])
+  assert.equal(formatConsumption(1.275, 'credits', 'fr'), '1,275')
+  assert.equal(formatConsumption(0.000002, 'credits', 'en'), '<0.001')
+  assert.equal(formatConsumption(0, 'credits', 'en'), '0')
 })

@@ -3,11 +3,11 @@ import { ChartColumn, Coins, Layers, LoaderCircle, MessageSquare, PenLine, Refre
 import { useState, type ReactNode } from 'react'
 import { agentLabel } from '../../lib/agent-identities'
 import {
-  BREAKDOWN_LABELS, CONSUMPTION_PERIODS, PERIOD_LABELS, breakdownRows, seriesOf, shareRows, totalTokens, useConsumptionPage,
+  BREAKDOWN_LABELS, CONSUMPTION_PERIODS, PERIOD_LABELS, breakdownRows, hasConsumption, seriesOf, shareRows, totalTokens, useConsumptionPage,
   type Breakdown, type BreakdownRow, type BreakdownSort,
 } from '../../lib/consumption'
 import { formatDate, formatDateTime } from '../../lib/dates'
-import { formatCompactCount, formatCount, formatUsd } from '../../lib/format'
+import { formatCompactCount, formatCount, formatCredits, formatUsd } from '../../lib/format'
 import { locale, useTranslate } from '../../lib/i18n'
 import { useProjects } from '../../lib/projects'
 import { useCurrentUser } from '../../lib/session'
@@ -34,8 +34,8 @@ const AMOUNTS: { id: Exclude<BreakdownSort, 'part' | 'costUsd'>; label: 'consump
 export function ConsumptionDesk() {
   const t = useTranslate()
   const page = useConsumptionPage()
-  const { period, setPeriod, metric, setMetric, report } = page
-  const silent = report && totalTokens(report.total) === 0
+  const { period, setPeriod, metric, metrics, setMetric, report } = page
+  const silent = report && !hasConsumption(report.total)
   // The year only where the period is not within one.
   const day = (at: number, otherYear: boolean) => formatDate(at, { day: 'numeric', month: 'long', ...(otherYear ? { year: 'numeric' as const } : {}) })
   const crosses = report ? new Date(report.from).getFullYear() !== new Date(report.to).getFullYear() : false
@@ -50,7 +50,7 @@ export function ConsumptionDesk() {
       ) : null}
       <StripSpace />
       <span aria-hidden="true" className="desk-strip-say">{t('consumption.metric.label')}</span>
-      <Segmented low label={t('consumption.metric.label')} value={metric} onChange={setMetric} options={[{ value: 'cost', label: t('consumption.metric.cost') }, { value: 'tokens', label: t('consumption.metric.tokens') }]} />
+      <Segmented low label={t('consumption.metric.label')} value={metric} onChange={setMetric} options={metrics.map(value => ({ value, label: t(`consumption.metric.${value}`) }))} />
     </>}>
       <ConsumptionReading page={page} />
     </SupervisionDesk>
@@ -61,14 +61,14 @@ export function ConsumptionDesk() {
 export function ConsumptionReading({ page }: { page: ReturnType<typeof useConsumptionPage> }) {
   const t = useTranslate()
   const { metric, query, report } = page
-  const silent = report && totalTokens(report.total) === 0
+  const silent = report && !hasConsumption(report.total)
   return (
     <PageState query={query} bones={<SurveyBones rows={6} />} failed={t('consumption.loadFailed')} icon={<ChartColumn size={22} />}
       empty={silent && !report.unreported?.length ? { title: t('consumption.empty'), text: t('consumption.emptyHint') } : null}>
       {report ? <div className="survey-page consumption-viz">
         {/* Agents that report nothing did work: they are named, without a page of zeros over them. */}
         {silent ? null : <>
-          <Figures report={report} unpriced={page.unpriced.map((row) => row.model || t('consumption.model.unknown'))} lang={locale()} />
+          <Figures report={report} credits={metric === 'credits'} unpriced={page.unpriced.map((row) => row.model || t('consumption.model.unknown'))} lang={locale()} />
           <ConsumptionBars series={report.series} bucket={report.bucket} metric={metric} />
         </>}
         <Shares page={page} report={report} silent={Boolean(silent)} />
@@ -77,18 +77,21 @@ export function ConsumptionReading({ page }: { page: ReturnType<typeof useConsum
   )
 }
 
-function Figures({ report, unpriced, lang }: { report: ConsumptionReport; unpriced: string[]; lang: ReturnType<typeof locale> }) {
+function Figures({ report, credits, unpriced, lang }: { report: ConsumptionReport; credits: boolean; unpriced: string[]; lang: ReturnType<typeof locale> }) {
   const t = useTranslate()
   const { total, sessions } = report
   const tokens = totalTokens(total)
   const [cost, unit] = splitUnit(formatUsd(total.costUsd, lang))
   return (
     <div className="survey-figures">
-      <SurveyFigure icon={<Coins size={16} aria-hidden="true" />} label={t('consumption.tile.cost')} value={cost} unit={unit}
+      {credits && total.aiCredits !== undefined ? (
+        <SurveyFigure icon={<Coins size={16} aria-hidden="true" />} label={t('consumption.tile.credits')}
+          value={formatCredits(total.aiCredits, lang)} foot={t('consumption.tile.credits.detail')} hint={t('consumption.credits.hint')} />
+      ) : <SurveyFigure icon={<Coins size={16} aria-hidden="true" />} label={t('consumption.tile.cost')} value={cost} unit={unit}
         hint={unpriced.length > 0 ? t('consumption.unpriced', { models: unpriced.join(', ') }) : undefined}
-        foot={<span className="truncate">{unpriced.length === 0 ? t('consumption.tile.cost.detail') : unpriced.length === 1 ? t('consumption.tile.cost.without', { model: unpriced[0]! }) : t('consumption.tile.cost.withoutMany', { count: unpriced.length })}</span>} />
+        foot={<span className="truncate">{unpriced.length === 0 ? t('consumption.tile.cost.detail') : unpriced.length === 1 ? t('consumption.tile.cost.without', { model: unpriced[0]! }) : t('consumption.tile.cost.withoutMany', { count: unpriced.length })}</span>} />}
       <SurveyFigure icon={<Layers size={16} aria-hidden="true" />} label={t('consumption.tile.tokens')} value={formatCompactCount(tokens, lang)}
-        foot={<span className="truncate">{t('consumption.tile.tokens.detail', { percent: Math.round((total.cacheReadTokens / tokens) * 100) })}</span>} />
+        foot={<span className="truncate">{t('consumption.tile.tokens.detail', { percent: Math.round((total.cacheReadTokens / Math.max(1, tokens)) * 100) })}</span>} />
       <SurveyFigure icon={<PenLine size={16} aria-hidden="true" />} label={t('consumption.tile.output')} value={formatCompactCount(total.outputTokens, lang)}
         foot={<span className="truncate">{t('consumption.tile.output.detail', { input: formatCompactCount(total.inputTokens, lang) })}</span>} />
       <SurveyFigure icon={<MessageSquare size={16} aria-hidden="true" />} label={t('consumption.tile.sessions')} value={formatCount(sessions, lang)}
@@ -132,8 +135,10 @@ function Shares({ page, report, silent }: { page: ReturnType<typeof useConsumpti
       cell: (row) => (row.amount ? formatCompactCount(row.amount[amount.id], lang) : null),
     })),
     {
-      id: 'costUsd', label: t('consumption.col.cost'), width: 'minmax(5.5rem, 0.5fr)', sorts: true, align: 'end', figures: true,
-      cell: (row) => (!row.amount ? null : free(row, row.amount)
+      id: 'costUsd', label: t(metric === 'credits' ? 'consumption.metric.credits' : 'consumption.col.cost'), width: 'minmax(5.5rem, 0.5fr)', sorts: true, align: 'end', figures: true,
+      cell: (row) => (!row.amount ? null : metric === 'credits'
+        ? row.amount.aiCredits === undefined ? <span className="text-ink-faint">—</span> : <b className="text-13 font-medium text-ink">{formatCredits(row.amount.aiCredits, lang)}</b>
+        : free(row, row.amount)
         ? <Tooltip label={t('consumption.model.unpricedHint')}><span className="text-ink-faint">{t('consumption.noPrice')}</span></Tooltip>
         : <b className="text-13 font-medium text-ink">{formatUsd(row.amount.costUsd, lang)}</b>),
     },

@@ -688,6 +688,7 @@ test('a configuration restart cannot replace a runner with an unconfirmed exit',
     assert.rejects(concurrentSend, RunnerExitTimeout),
   ])
   await assert.rejects(pool.ensure(h.row('c')), RunnerExitTimeout)
+  await assert.rejects(h.sessions.prepareCliUpdate('codex'), RunnerExitTimeout)
   assert.equal(pool.runners.get('c')?.runner, original)
   allowExit = true
   assert.notEqual(await pool.ensure(h.row('c')), original)

@@ -104,8 +104,10 @@ Some of what holds the rest together was found by experiment, and is easy to und
   runs the packages listed in `allowScripts` of the folder's own `package.json`, which npm 10
   ignores. Both write `hasInstallScript` in `node_modules/.package-lock.json`.
 - npm 10.9 runs code of a dependency in a git repository **whatever `--ignore-scripts` says**: its
-  `prepare`, and the `git` its own `.npmrc` names. `--allow-git=none` only exists in npm 12, which
-  refuses such a dependency by itself.
+  `prepare`, and the `git` its own `.npmrc` names. Keep the directory guards on both executables.
+  With npm 11.19.0, a GitHub dependency can be fetched as a tarball without invoking git.
+  Passing `--allow-git=none` makes npm 11.19.0 reject required git dependencies at resolution
+  and omit optional ones. npm 10.9.8 accepts the flag but still relies on the guards.
 - uv 0.13 with `UV_TOOL_DIR`, `UV_TOOL_BIN_DIR`, `UV_PYTHON_INSTALL_DIR` and `UV_CACHE_DIR` inside
   one folder writes nothing in the home folder, interpreter (105 MB) included, and the tool still
   runs once the cache is deleted. Without them it leaves the interpreter in the home folder.

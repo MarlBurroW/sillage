@@ -8,6 +8,7 @@ import {
   ListChecks,
   ListTree,
   MessageCircleQuestion,
+  Target,
   Search,
   Share2,
   Shrink,
@@ -39,6 +40,7 @@ export function ConversationCommands({
   compactBusy,
   canMove,
   canAskAside,
+  canManageGoal,
   turnOpen,
   lastChangeKey,
   compact,
@@ -53,6 +55,7 @@ export function ConversationCommands({
   compactBusy: boolean
   canMove: boolean
   canAskAside: boolean
+  canManageGoal: boolean
   turnOpen: boolean
   /** Latest turn that changed files, null when none is loaded. */
   lastChangeKey: string | null
@@ -70,6 +73,9 @@ export function ConversationCommands({
     : lastChangeKey ? reviewOf({ scope: 'turn', turnKey: lastChangeKey }) : null
   usePublishSessionCommands([
     { key: 'find', label: t('conversation.search'), icon: <Search size={15} className="roomy:size-4" />, run: () => dialogs.setFindOpen(true) },
+    ...(canManageGoal
+      ? [{ key: 'goal', label: t('goal.title'), icon: <Target size={15} className="roomy:size-4" />, run: () => dialogs.setGoalOpen(true) }]
+      : []),
     ...(canAskAside
       ? [{ key: 'side-question', label: t('conversation.aside.open'), icon: <MessageCircleQuestion size={15} className="roomy:size-4" />, run: () => dialogs.setSideQuestionOpen(true) }]
       : []),

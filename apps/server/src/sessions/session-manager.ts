@@ -16,6 +16,8 @@ import {
   type ConversationStatus,
   type RestartResumeReason,
   type SideExchange,
+  type ThreadGoalBody,
+  type ThreadGoalDto,
   type SillageEvent,
 } from '@sillage/protocol'
 import { installedCapabilities, installedModels, type AgentRegistry } from '../agents/registry.js'
@@ -827,6 +829,27 @@ export class SessionManager {
       const answer = await runner.askSideQuestion?.(question, { history, signal })
       if (answer === null || answer === undefined) throw noSideContext()
       return answer
+    } finally {
+      release()
+    }
+  }
+
+  /** An active goal can start turns without another message. Only an explicit user action can resume it. */
+  async threadGoal(conversationId: string, body: ThreadGoalBody): Promise<ThreadGoalDto | null> {
+    this.assertOpen()
+    const conversation = this.loadConversation(conversationId)
+    if (!conversation.agentSessionId) throw badRequest('goal_no_thread', 'Start the conversation before setting a goal.')
+    const release = this.useCli(conversation.agent)
+    try {
+      const unsupported = () => badRequest('goal_unsupported', 'This session does not support goal controls.')
+      if (conversation.welcome || conversation.benchmarkId || conversation.scheduleId ||
+          !(await installedCapabilities(this.registry.adapter(conversation.agent))).threadGoal) throw unsupported()
+      const restore = this.waitingForRestore(conversation)
+      if (restore) await restore
+      const runner = await this.pool.ensure(conversation)
+      this.pool.touch(conversationId)
+      if (!runner.threadGoal) throw unsupported()
+      return await runner.threadGoal(body)
     } finally {
       release()
     }

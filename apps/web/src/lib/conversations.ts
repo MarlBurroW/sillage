@@ -8,6 +8,8 @@ import type {
   JournalPageDto,
   SideExchange,
   SideQuestionAnswerDto,
+  ThreadGoalBody,
+  ThreadGoalDto,
   SillageEvent,
 } from '@sillage/protocol'
 import { api } from './api'
@@ -315,6 +317,32 @@ export function steerConversation(
 export async function askSideQuestion(conversationId: string, question: string, history: SideExchange[], signal: AbortSignal): Promise<string> {
   const { answer } = await api.post<SideQuestionAnswerDto>(`/api/conversations/${conversationId}/side-question`, { question, history }, signal)
   return answer
+}
+
+// The editor lives only as long as its dialog. Never replay a command after a failed connection.
+export function useThreadGoal(conversationId: string, threadId: string) {
+  const client = useQueryClient()
+  const queryKey = queryKeys.conversation.goal(conversationId, threadId)
+  const request = async (body: ThreadGoalBody) => {
+    const { goal } = await api.post<{ goal: ThreadGoalDto | null }>(`/api/conversations/${conversationId}/goal`, body)
+    return goal
+  }
+  const query = useQuery({
+    queryKey,
+    queryFn: () => request({ action: 'get' }),
+    retry: false,
+    gcTime: 0,
+    // A turn may finish while the dialog is open. Paused goals do no work.
+    refetchInterval: (q) => q.state.data?.status === 'active' ? 5000 : false,
+  })
+  const change = useMutation({
+    mutationFn: (body: Exclude<ThreadGoalBody, { action: 'get' }>) => request(body),
+    retry: false,
+    networkMode: 'always',
+    onMutate: () => client.cancelQueries({ queryKey }),
+    onSuccess: (goal) => { client.setQueryData(queryKey, goal) },
+  })
+  return { query, change }
 }
 
 /** Ask the agent to summarize the conversation to free context. */

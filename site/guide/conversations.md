@@ -63,12 +63,23 @@ Press <kbd>↑</kbd> in an empty composer to recall your earlier messages, <kbd>
 
 ## Ask a side question
 
-To ask « where are you at? » or « why this choice? » without interrupting the agent or adding to its conversation, click **Ask a side question** in the header. A small panel opens above the composer: type the question and press <kbd>Enter</kbd>. The agent's CLI answers from what the session already knows, while a turn runs or between turns, and the answer stays in the panel: it never enters the thread, the CLI's own history or the context of the next turn. Ask follow-ups in the same panel. **Quote in the message** puts a question and its answer in the composer, as a quote you complete before sending. Closing the panel discards the exchanges.
+To ask « where are you at? » or « why this choice? » without interrupting the agent or adding to its conversation, click **Ask a side question** in the header. A small panel opens above the composer: type the question and press <kbd>Enter</kbd>. The agent's CLI answers from what the session already knows, while a turn runs or between turns, and the answer stays in the panel: it never enters the thread, the CLI's own history or the context of the next turn. Ask follow-ups in the same panel. Each follow-up sends the last 20 answered exchanges, with excerpts of answers over 20,000 characters. You can still read and quote every answer in full. **Quote in the message** puts a question and its answer in the composer, as a quote you complete before sending. Closing the panel discards the exchanges.
 
 - The question uses the session's model and quota, with the whole context as input. Codex and OpenCode count its tokens in the conversation's consumption; Claude Code counts them with the next turn; Grok Build does not report them.
 - A session whose CLI is stopped is resumed to answer. One that has never run a turn has nothing to answer from yet.
 - Claude Code, Codex, OpenCode (2.x) and Grok Build answer side questions. OpenCode 1.x, Google Antigravity and GitHub Copilot CLI offer no way to do it outside the thread, so the button is not shown for them.
 - Only the conversation's owner can ask: the question spends their quota.
+
+## Set a Codex goal
+
+In your own Codex conversation, send a first message, then open **More** and choose **Codex goal**. You can also find it in the command palette. This requires Codex 0.172.0 or later and the **Codex goals** switch. The switch starts on for developer and technical profiles.
+
+1. Describe the result and set a total token budget if you want one. **Create paused** saves the objective without starting any work.
+2. Choose **Start**. Without a budget, confirm that you want to proceed. Codex can now take turns without a new message, even if you leave the conversation. The current effort stays selected.
+3. Follow the goal and its token count in the thread. **Pause** prevents further autonomous turns. You can also pause it in the [Agents tab](tool-activity.md).
+4. Open **Codex goal** again to resume, change the budget when resuming or clear an inactive goal. Clearing keeps the conversation and the usage history.
+
+Codex checks the budget **after** each turn, so the last turn can exceed it. To continue, set a total higher than the tokens already spent or leave the field empty to remove the limit.
 
 ## Answer the agent
 

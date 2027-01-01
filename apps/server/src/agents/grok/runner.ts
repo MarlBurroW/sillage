@@ -1120,10 +1120,8 @@ export class GrokRunner extends AcpSessionRunner<GrokConfig> implements AgentRun
   async stop(): Promise<void> {
     this.stopped = true
     this.turn.dispose()
-    const client = this.client
-    this.client = null
     this.interactions.expireAll()
-    client?.close()
+    await this.closeClient()
   }
 }
 

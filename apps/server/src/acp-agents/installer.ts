@@ -235,12 +235,12 @@ async function placeNpm(spec: string, { scripts }: InstallOrder, run: OwnedRun, 
   const own = ['--prefix', folder, '--cache', join(folder, 'cache'), '--no-progress', '--loglevel=http']
   await runNpm([
     'install', ...own,
-    // `--ignore-scripts` does not hold for a dependency in a git repository: npm runs its `prepare`, and the
-    // `git` its `.npmrc` names. Neither can start when both are a folder. An optional one is then left out.
-    '--ignore-scripts', `--script-shell=${folder}`, `--git=${folder}`,
+    // npm 11.19 can fetch a GitHub tarball without git. Reject git dependencies at resolution
+    // so optional ones are left out. npm 10 ignores that flag and needs both the prepare shell
+    // and git pointed at a directory, even with --ignore-scripts.
+    '--ignore-scripts', '--allow-git=none', `--script-shell=${folder}`, `--git=${folder}`,
     '--no-fund', '--no-audit', spec,
   ], (url) => progress(url.slice(url.lastIndexOf('/') + 1)), run).catch((err: Error) => {
-    // npm 12 refuses them itself.
     throw err.message.includes(`spawn ${folder}`) || err.message.includes('EALLOWGIT') ? gitRefused() : err
   })
 

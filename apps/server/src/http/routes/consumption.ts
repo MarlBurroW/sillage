@@ -14,6 +14,7 @@ const rangeSchema = z.object({
   from: z.coerce.number().int().nonnegative().optional(),
   to: z.coerce.number().int().nonnegative().optional(),
   tz: z.string().max(64).default('UTC'),
+  rankBy: z.enum(['cost', 'credits']).default('cost'),
 })
 
 export function registerConsumptionRoutes(app: FastifyInstance, ctx: AppContext, prices: PriceCatalog, usage: TurnUsageRecorder): void {
@@ -23,7 +24,7 @@ export function registerConsumptionRoutes(app: FastifyInstance, ctx: AppContext,
     requireUser(request)
     const query = parseQuery(rangeSchema, request)
     try { new Intl.DateTimeFormat('en-CA', { timeZone: query.tz }) } catch { throw badRequest('time_zone', 'Unknown time zone.') }
-    return consumptionReport(ctx.db, prices, { from: query.from ?? null, to: query.to ?? Date.now(), timeZone: query.tz }, usage.historyReady())
+    return consumptionReport(ctx.db, prices, { from: query.from ?? null, to: query.to ?? Date.now(), timeZone: query.tz, rankBy: query.rankBy }, usage.historyReady())
   })
 
   // Here rather than with the conversation routes because pricing lives here; the conversation

@@ -398,10 +398,43 @@ export const sendMessageBodySchema = messagePayloadSchema
  */
 export const steerBodySchema = messagePayloadSchema
 
+// An old dialog must not replace another goal or discard a budget set in another tab.
+const goalBudget = z.number().int().positive().safe().nullable()
+const goalIdentity = z.object({
+  threadId: z.string().min(1),
+  objective: z.string().min(1),
+  status: z.enum(['active', 'paused', 'blocked', 'usageLimited', 'budgetLimited', 'complete']),
+  tokenBudget: goalBudget,
+  createdAt: z.number(),
+})
+
+export interface ThreadGoalDto extends z.infer<typeof goalIdentity> {
+  tokensUsed: number
+  timeUsedSeconds: number
+  updatedAt: number
+}
+
+export const GOAL_OBJECTIVE_LIMIT = 4000
+
+/** Only an explicit resume can spend quota. Creating a goal always leaves it paused. */
+export const threadGoalBodySchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('get') }).strict(),
+  z.object({
+    action: z.literal('create'), threadId: z.string().min(1),
+    objective: z.string().trim().min(1).max(GOAL_OBJECTIVE_LIMIT), tokenBudget: goalBudget,
+  }).strict(),
+  z.object({ action: z.literal('resume'), expected: goalIdentity, tokenBudget: goalBudget }).strict(),
+  z.object({ action: z.literal('pause'), expected: goalIdentity }).strict(),
+  z.object({ action: z.literal('clear'), expected: goalIdentity }).strict(),
+])
+export type ThreadGoalBody = z.infer<typeof threadGoalBodySchema>
+
+export const SIDE_QUESTION_LIMITS = { question: 4000, answer: 20000, exchanges: 20 } as const
+
 /** One earlier exchange of a side-question panel, sent back so a follow-up (« and why? ») has its context. */
 export const sideExchangeSchema = z.object({
-  question: z.string().min(1).max(4000),
-  answer: z.string().max(20000),
+  question: z.string().min(1).max(SIDE_QUESTION_LIMITS.question),
+  answer: z.string().max(SIDE_QUESTION_LIMITS.answer),
 })
 export type SideExchange = z.infer<typeof sideExchangeSchema>
 
@@ -411,8 +444,8 @@ export type SideExchange = z.infer<typeof sideExchangeSchema>
  * exchanges, oldest first; the server keeps none of them.
  */
 export const sideQuestionBodySchema = z.object({
-  question: z.string().trim().min(1).max(4000),
-  history: z.array(sideExchangeSchema).max(20).default([]),
+  question: z.string().trim().min(1).max(SIDE_QUESTION_LIMITS.question),
+  history: z.array(sideExchangeSchema).max(SIDE_QUESTION_LIMITS.exchanges).default([]),
 })
 
 export interface SideQuestionAnswerDto {

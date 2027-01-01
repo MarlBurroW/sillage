@@ -6,6 +6,7 @@ export interface ModelTurnUsage extends TokenCounts {
   model: string
   /** API-equivalent cost the CLI announced for it; null when it announced none. */
   reportedCostUsd: number | null
+  aiCredits?: number
 }
 
 type TurnCompleted = Extract<SillageEvent, { type: 'turn.completed' }>
@@ -124,7 +125,12 @@ export function claudeTurnTokens(result: {
   }
 }
 
-const consumed = (row: TokenCounts): boolean => row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens + row.cacheWrite1hTokens > 0
+function creditsOf(event: TurnCompleted | UsageConsumed): { aiCredits?: number } {
+  const { aiCredits } = event
+  return aiCredits !== undefined && Number.isFinite(aiCredits) && aiCredits >= 0 ? { aiCredits } : {}
+}
+
+const consumed = (row: ModelTurnUsage): boolean => row.aiCredits !== undefined || row.inputTokens + row.outputTokens + row.cacheReadTokens + row.cacheWriteTokens + row.cacheWrite1hTokens > 0
 
 /**
  * Per-model consumption of a completed turn. Every CLI but Claude reports one total, for the
@@ -142,6 +148,7 @@ export function turnUsageOf(
   const row: ModelTurnUsage = {
     // Copilot's Auto names the model it routed the turn to; the session only says `auto`.
     model: event.model ?? state.model ?? '',
+    ...creditsOf(event),
     inputTokens: event.inputTokens,
     outputTokens: event.outputTokens,
     cacheReadTokens: event.cacheReadTokens,
@@ -158,6 +165,7 @@ export function turnUsageOf(
 export function consumedUsageOf(event: UsageConsumed, sessionModel: string | null): ModelTurnUsage[] {
   const row: ModelTurnUsage = {
     model: event.model ?? sessionModel ?? '',
+    ...creditsOf(event),
     inputTokens: event.inputTokens,
     outputTokens: event.outputTokens,
     cacheReadTokens: event.cacheReadTokens,

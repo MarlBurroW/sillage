@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,7 @@ import Fastify from 'fastify'
 import { conversations, openDatabase, runMigrations, users } from '@sillage/db'
 import { defaultConfigFor, PREFERRED_CLI_RELEASES, type AgentKind } from '@sillage/protocol'
 import { CachedProbe, CachedProbeMap } from '../src/agents/cached-probe.js'
+import { alignInstalledClis, needsCliUpgrade } from '../src/agents/cli-alignment.js'
 import { CliInstaller } from '../src/agents/cli-install.js'
 import { CliBinary } from '../src/agents/cli-binary.js'
 import { AgentRegistry, type AgentAdapter } from '../src/agents/registry.js'
@@ -249,4 +250,136 @@ test('Disabled CLIs are refused before anything is journaled or spawned', async 
   await assert.rejects((adapter.cli as CliBinary).executable(), { code: 'cli_disabled' })
   assert.equal(log.read('conversation', 0, 100).length, 0, 'the refused message must not be journaled')
   assert.equal(db.select().from(conversations).all().length, 1, 'no conversation row for a disabled CLI')
+})
+
+test('deployment upgrades only present, older, installable CLIs of the same generation', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'sillage-alignment-'))
+  const release = join(root, 'current')
+  await mkdir(release)
+  const modulePath = join(release, 'main.js')
+  await writeFile(modulePath, '')
+  const marker = join(root, 'align-installed-clis')
+  const installer = new TestInstaller('/unused')
+  t.after(async () => { installer.close(); await rm(root, { recursive: true, force: true }) })
+  const cli = new CliBinary('codex', 'Codex', 'codex', true, root)
+  const current = { agent: 'codex' as const, enabled: true, binary: 'codex', path: 'codex', reason: null,
+    managed: true, installable: true, installed: true, version: '0.1.0' }
+  let probes = 0
+  cli.describe = async () => { probes++; return current }
+  const registry = new AgentRegistry([{ kind: 'codex', cli } as AgentAdapter])
+  const run = (entry = modulePath) => alignInstalledClis(root, root, registry, installer, Fastify().log, entry)
+  await run()
+  await writeFile(marker, root + '-different')
+  await run()
+  await writeFile(marker, root + '\n')
+  await run(marker)
+  assert.equal(probes, 0)
+  await run()
+  await run()
+  assert.equal(probes, 1)
+  assert.deepEqual(installer.installCalls, ['codex'])
+  for (const change of [
+    { enabled: false }, { installed: false }, { installable: false }, { version: null }, { version: 'unknown' },
+    { version: PREFERRED_CLI_RELEASES.codex.version }, { version: '0.99999.0' },
+    { agent: 'opencode' as const, version: '1.19.5' },
+  ]) assert.equal(needsCliUpgrade({ ...current, ...change }), false)
+})
+
+test('a queued deployment stands down when the operator opts out or another release takes over', async t => {
+  for (const change of ['opt-out', 'switch']) {
+    const root = await mkdtemp(join(tmpdir(), 'sillage-deployment-'))
+    const current = join(root, 'current')
+    const release = join(root, 'r1')
+    const marker = join(root, 'align-installed-clis')
+    const entry = join(release, 'main.js')
+    let released = false
+    const installer = new TestInstaller('/unused', {
+      acquire: async () => {
+        if (change === 'opt-out') await rm(marker)
+        else {
+          await rm(current)
+          await symlink(join(root, 'r2'), current, 'junction')
+        }
+        return () => { released = true }
+      },
+    })
+    t.after(async () => { installer.close(); await rm(root, { recursive: true, force: true }) })
+    await mkdir(release)
+    await mkdir(join(root, 'r2'))
+    await symlink(release, current, 'junction')
+    await writeFile(marker, root)
+    await writeFile(entry, '')
+    const cli = new CliBinary('codex', 'Codex', 'codex', true, root)
+    cli.describe = async () => ({ agent: 'codex', enabled: true, binary: 'codex', path: 'codex', reason: null,
+      managed: true, installable: true, installed: true, version: '0.1.0' })
+    const registry = new AgentRegistry([{ kind: 'codex', cli } as AgentAdapter])
+    await alignInstalledClis(root, root, registry, installer, Fastify().log, entry)
+    assert.equal(released, true)
+    assert.deepEqual(installer.installCalls, [])
+    assert.deepEqual(installer.state('codex'), { status: 'idle' })
+    await assert.rejects(readFile(join(root, 'last-cli-alignment')), { code: 'ENOENT' })
+  }
+})
+
+test('an automatic upgrade rechecks the CLI after waiting and releases a stale request', async t => {
+  const calls: string[] = []
+  const installer = new TestInstaller('/unused', {
+    acquire: async (_, source) => {
+      calls.push(source)
+      if (calls.length === 1) return null
+      return source === 'deployment' ? 'skip' : () => {}
+    },
+  })
+  t.after(() => installer.close())
+  const done = installer.deploy('codex')
+  await until(() => installer.state('codex').status === 'idle')
+  assert.equal(await done, true)
+  assert.deepEqual(calls, ['deployment', 'deployment'])
+  assert.deepEqual(installer.installCalls, [])
+  installer.start('codex')
+  await until(() => installer.state('codex').status === 'idle')
+  assert.equal(installer.installCalls.length, 1)
+})
+
+test('a busy CLI can be checked again after shutdown but an explicit cancel is final', async () => {
+  for (const cancel of [true, false]) {
+    const installer = new TestInstaller('/unused', { acquire: async () => null })
+    const pending = installer.deploy('claude')
+    await delay(0)
+    assert.equal(installer.state('claude').status, 'queued')
+    if (cancel) assert.equal(installer.cancel('claude'), true)
+    installer.close()
+    assert.equal(await pending, cancel)
+    assert.deepEqual(installer.installCalls, [])
+  }
+})
+
+test('a deployment keeps the global Grok postinstall out of the signed-in account', { skip: process.platform === 'win32' }, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'sillage-grok-install-'))
+  const prefix = join(root, 'agents')
+  const home = join(root, 'account')
+  await mkdir(home)
+  await writeFile(join(home, 'config.toml'), 'channel = "unified"')
+  await writeFile(join(root, 'npm'), `#!/usr/bin/env node
+const fs = require('node:fs')
+fs.writeFileSync(process.env.GROK_HOME + '/config.toml', 'installer = "npm"')
+fs.writeFileSync(process.argv[process.argv.indexOf('--prefix') + 1] + '/called', process.env.GROK_HOME)`, { mode: 0o700 })
+  const before = { PATH: process.env.PATH, GROK_HOME: process.env.GROK_HOME }
+  const installer = new CliInstaller(prefix)
+  t.after(async () => {
+    installer.close()
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await rm(root, { recursive: true, force: true })
+  })
+  process.env.PATH = root + ':' + process.env.PATH
+  process.env.GROK_HOME = home
+  await installer.deploy('grok')
+  assert.equal(installer.state('grok').status, 'idle')
+  assert.equal(await readFile(join(home, 'config.toml'), 'utf8'), 'channel = "unified"')
+  const scratch = await readFile(join(prefix, 'called'), 'utf8')
+  assert.ok(scratch.startsWith(join(prefix, '.grok-')))
+  await assert.rejects(readFile(join(scratch, 'config.toml')), { code: 'ENOENT' })
 })

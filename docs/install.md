@@ -260,3 +260,22 @@ To restore, stop the server, put the files back in place (remove any
 `sillage.db-wal` and `sillage.db-shm` left next to the restored database), then
 start it. Restore onto the release that made the backup, or a newer one: an
 older release reports the database as migrated by a newer version.
+
+## Align installed CLIs on deployment
+
+On an installer-managed Server, the operator can put the absolute Sillage data directory
+on one line in `$SILLAGE_INSTALL_DIR/align-installed-clis`. Remove that file to opt out.
+After the new release starts listening, it checks the built-in CLIs once for that release
+directory. Only an installed CLI with its standard executable name and a known older version
+on the same major is eligible. A different major can require a data migration. Disabled,
+custom and missing CLIs are skipped. The package goes into Sillage's managed directory.
+
+During unattended Grok upgrades on Unix, the npm postinstall receives a temporary
+`GROK_HOME` so its launcher and channel changes stay out of the signed-in account.
+
+The same queue as Settings waits for each CLI to be idle and verifies the installed version.
+Pending installs stand down if the operator switches releases or removes the opt-in file.
+Check the service log for the result. `last-cli-alignment` records the release after the
+queue settles, so a restart while a CLI is busy repeats the check. Cancelling a queued
+job ends its wait. Retry a failed installation in Settings. Desktop, Docker and
+source checkouts ignore this file.

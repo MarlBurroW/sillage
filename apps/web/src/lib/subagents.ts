@@ -91,7 +91,7 @@ export function buildSubAgents(items: ChatItem[], tasks: ChatState['tasks'], run
       description: field(item.input, 'description'),
       model: field(item.input, 'model') || null,
       effort: field(item.input, 'effort') || null,
-      status: backgrounded ? 'running' : cutShort ? 'interrupted' : item.status,
+      status: backgrounded ? 'running' : cutShort ? 'interrupted' : task?.outcome === 'failed' ? 'failed' : item.status,
       startedAt: item.ts,
       // Call duration equals task duration only while the call is waiting for it.
       durationMs: task && task.durationMs > 0 ? task.durationMs : item.durationMs,

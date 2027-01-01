@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowUp, Check, Copy, Loader2, MessageCircleQuestion, Quote, Square, X } from 'lucide-react'
-import type { SideExchange } from '@sillage/protocol'
+import { SIDE_QUESTION_LIMITS } from '@sillage/protocol'
+import { sideQuestionHistory } from '../../lib/side-question'
 import { askSideQuestion } from '../../lib/conversations'
 import { useCopy } from '../../lib/clipboard'
 import { prefillComposer } from '../../lib/composer-ref'
@@ -51,9 +52,7 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
     event?.preventDefault()
     const question = draft.trim()
     if (!question || asking) return
-    const history: SideExchange[] = exchanges
-      .filter((exchange) => exchange.answer)
-      .map((exchange) => ({ question: exchange.question, answer: exchange.answer! }))
+    const history = sideQuestionHistory(exchanges)
     const id = nextId.current++
     const controller = new AbortController()
     pending.current = controller
@@ -104,7 +103,7 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
           </div>
         ) : null}
         <form onSubmit={ask}>
-          <textarea ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} rows={1} maxLength={4000}
+          <textarea ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} rows={1} maxLength={SIDE_QUESTION_LIMITS.question}
             placeholder={t('conversation.aside.placeholder')} aria-label={t('conversation.aside.placeholder')} />
           {/* Distinct keys, as below. */}
           {asking ? <Button key="stop" size="sm" onMouseDown={keepTyping} onClick={() => pending.current?.abort()}>{t('conversation.aside.stop')}</Button>
@@ -146,7 +145,7 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
           onKeyDown={onKeyDown}
           rows={1}
           enterKeyHint="enter"
-          maxLength={4000}
+          maxLength={SIDE_QUESTION_LIMITS.question}
           placeholder={t('conversation.aside.placeholder')}
           aria-label={t('conversation.aside.placeholder')}
           className={cx(

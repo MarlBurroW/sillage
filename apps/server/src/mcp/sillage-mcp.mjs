@@ -126,7 +126,7 @@ const CARD_EXCERPT_CHARS = 160
 const MAX_PEER_MESSAGE_CHARS = 4000
 
 /** Feature ids and the offer's sentence limit, matching protocol `FEATURE_IDS` and `MAX_FEATURE_PROPOSAL_REASON_CHARS` (`packages/protocol/src/features.ts`). The daemon revalidates. */
-const FEATURE_IDS = ['pullRequests', 'benchmarks', 'radio', 'consumption', 'services', 'resources', 'voice', 'news', 'sharing', 'sideQuestion', 'handoff', 'compact', 'mcp', 'skills', 'board', 'schedules', 'previews', 'agentBrowser', 'git', 'backgroundAgents', 'terminals', 'worktrees', 'usageResume', 'restartResume', 'pullRequestWatch', 'phoneNotifications', 'userBrowser']
+const FEATURE_IDS = ['pullRequests', 'benchmarks', 'radio', 'consumption', 'services', 'resources', 'voice', 'news', 'sharing', 'sideQuestion', 'threadGoals', 'handoff', 'compact', 'mcp', 'skills', 'board', 'schedules', 'previews', 'agentBrowser', 'git', 'backgroundAgents', 'terminals', 'worktrees', 'usageResume', 'restartResume', 'pullRequestWatch', 'phoneNotifications', 'userBrowser']
 const MAX_FEATURE_PROPOSAL_REASON_CHARS = 300
 
 /** Keep these options in sync with packages/protocol/src/pull-request-watch.ts. */

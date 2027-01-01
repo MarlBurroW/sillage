@@ -1,5 +1,5 @@
 ---
-source: 302de8be38cd
+source: 820c7440425c
 title: Lire ce que fait l'agent
 nav: Activité des outils
 summary: Choisis comment les appels d'outils et la réflexion s'affichent dans une conversation, et suis les sous-agents, les workflows et les shells de fond depuis le panneau.
@@ -49,6 +49,8 @@ Avec les modèles Claude récents, ce que l'agent écrit entre deux appels d'out
 Quand un agent lance des sous-agents, un workflow ou une commande en arrière-plan, ouvre l'onglet {{ui:panel.tab.agents}} du panneau. L'onglet indique combien tournent. Vois [fichiers, éditeur et Git](files-editor-git.md) pour les autres onglets.
 
 - **Sous-agents** : chacun a une ligne avec un résumé de progression, son nombre d'outils et ses tokens, et, quand le CLI les rapporte, le modèle et l'effort avec lesquels il tourne. Clique sur une ligne pour lire son propre fil, présenté comme le fil principal. {{ui:subagent.pane.back}} revient à la liste.
+- **Sessions lancées par OpenCode** (à partir de la version 2.6) : quand un agent crée une session par script, chacune de ses exécutions apparaît comme un sous-agent. Il peut continuer après la réponse principale. Tu peux suivre ses outils, répondre à ses demandes et l'arrêter séparément.
+- **Les images générées par OpenCode** apparaissent dans le fil quand OpenCode confirme leur enregistrement. Sillage affiche jusqu’à 4 Mio par rendu depuis le projet, les fichiers de sortie de la conversation ou le dossier temporaire de la session OpenCode. Le compte rendu garde les chemins des autres fichiers.
 - **Workflows** (Claude Code) : le workflow liste ses phases et ses agents. Clique sur un agent pour lire son fil ; {{ui:panel.workflow.back}} revient en arrière.
 - **Travail de fond** : les commandes shell, moniteurs, objectifs et sous-agents passés en arrière-plan sont listés sous {{ui:panel.background.title}}, chacun avec ses enfants en dessous. Une ligne de shell se déplie pour montrer ce qu'il affiche, avec ses couleurs, rafraîchi tant qu'elle est ouverte ; son rapport final arrive dans le fil de l'agent qui l'a lancé. La sortie est disponible pour Claude Code, OpenCode et Grok Build.
 - **Arrêter** : {{ui:panel.background.stop}} termine une tâche de fond, et {{ui:subagent.pane.stop}} termine un sous-agent qui tourne en arrière-plan, pour Claude Code et OpenCode. Un objectif Codex peut être mis en pause avec {{ui:panel.background.pauseGoal}}. Avec Copilot, Antigravity et Grok Build, seul le modèle arrête son propre travail de fond. Arrêter revient au propriétaire de la conversation ; les autres membres suivent sans pouvoir arrêter.

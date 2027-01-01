@@ -126,8 +126,23 @@ Sillage shows the goal as a thread line that each `thread/goal/updated` replaces
 in the Agents pane whose stop button pauses it (`thread/goal/set`, `status:
 paused`, `origin: user`). A resumed thread reads its goal with `thread/goal/get`.
 `thread/goal/cleared` speaks only for a goal the session knew: Codex sends it on
-every resume. Resuming or clearing a goal, or setting one from the composer, is
-left to the agent.
+every resume.
+
+The owner of an existing interactive conversation can manage its goal on
+Codex 0.172.0 and later. The conversation toolbar and command palette open
+an editor that reads the native goal on demand. The `threadGoals` switch
+controls the editor. The notice and pause button remain available without it.
+`POST /api/conversations/:id/goal` accepts `get`, `create`, `resume`, `pause`
+and `clear`. Only the owner's explicit resume sets `active`. The client sends
+the goal it saw so a stale tab cannot clear a replacement or restore an old
+budget. The server checks again before writing and refuses concurrent changes.
+Only user actions carry `origin: user` to Codex.
+
+Probed on 0.180.0 against a local model fixture: a paused goal (up to 4,000
+characters) sends no model request. Resuming can start turns at the existing
+effort. A one-token budget stopped at two tokens. Raising the total to five
+and resuming stopped at six. A null budget removes the limit. Clearing the
+goal leaves the thread intact.
 
 ## Code review
 
@@ -247,8 +262,7 @@ these replace anything it records.
 
 Persistent mode (`/persistent`, and `/goal` alone enabling it, #67312 to #67315) is the
 TUI's name for the `persistent` reasoning effort the catalog has listed since 0.177.1.
-Sillage already offers that effort from `model/list`; setting a goal from Sillage is
-card #205. `codex features list` only promotes two TUI flags (`tui_extensions_statusline`,
+Sillage offers that effort from `model/list`. The [goal editor](#thread-goals) leaves it unchanged. `codex features list` only promotes two TUI flags (`tui_extensions_statusline`,
 `tui_multi_backend`) to stable and adds five flags under development. The request the
 model receives is the same apart from the code mode tool description (#67010).
 

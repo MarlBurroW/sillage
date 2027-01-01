@@ -2610,6 +2610,8 @@ export const turnUsage = sqliteTable('turn_usage', {
   cacheWrite1hTokens: integer('cache_write_1h_tokens').notNull().default(0),
   /** API-equivalent cost announced by the CLI for this turn and model; null when it gave none. */
   reportedCostUsd: real('reported_cost_usd'),
+  /** AI credits reported by Copilot. Null means no measurement, distinct from a free call. */
+  aiCredits: real('ai_credits'),
 }, (t) => [
   primaryKey({ columns: [t.conversationId, t.seq, t.model] }),
   index('idx_turn_usage_ts').on(t.ts),

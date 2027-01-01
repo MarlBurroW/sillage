@@ -87,9 +87,17 @@ test('Copilot steers from 1.0.125; an unreadable version keeps the row', async (
   assert.equal(copilot.capabilities('unknown').steer, true)
 })
 
+test('only Codex with a known goal protocol offers goal controls', async (t) => {
+  const all = await registry(t)
+  const codex = all.adapter('codex')
+  for (const version of [null, 'unknown', '0.171.0']) assert.equal(codex.capabilities(version).threadGoal, false)
+  assert.equal(codex.capabilities('0.172.0').threadGoal, true)
+  for (const { kind } of all.all()) assert.equal(staticCapabilities(kind).threadGoal, kind === 'codex')
+})
+
 test('the other CLIs keep their row whatever the version', async (t) => {
   const all = await registry(t)
-  for (const kind of ['claude', 'codex', 'grok', 'antigravity'] as const) {
+  for (const kind of ['claude', 'grok', 'antigravity'] as const) {
     for (const version of [null, '0.1.0', '99.0.0']) {
       assert.deepEqual(all.adapter(kind).capabilities(version), AGENT_CAPABILITIES[kind], `${kind} ${version}`)
     }

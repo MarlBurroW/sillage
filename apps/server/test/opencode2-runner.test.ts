@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { DEFAULT_OPENCODE_CONFIG, sillageEventSchema, type McpServer } from '@sillage/protocol'
 import { toOpencode2Config } from '../src/agents/opencode/v2/config.js'
@@ -373,11 +376,11 @@ test('OpenCode 2 : « pour la session » reste dans la conversation, jamais une 
   await until(() => f.count('permission.requested') === 5)
 })
 
+const totals = (event: { costUsd: number; inputTokens: number; outputTokens: number; cacheReadTokens: number }) =>
+  [Number(event.costUsd.toFixed(6)), event.inputTokens, event.outputTokens, event.cacheReadTokens]
+
 test('OpenCode 2 : compaction et titre comptés, sans doubler les étapes', async (t) => {
   const f = await runner2Fixture(t)
-  const totals = (event: { costUsd: number; inputTokens: number; outputTokens: number; cacheReadTokens: number }) =>
-    [Number(event.costUsd.toFixed(6)), event.inputTokens, event.outputTokens, event.cacheReadTokens]
-
   // Each step is reported again in the running total: counted once. A title generated during
   // the turn has no step: its share joins the turn.
   await f.turn([
@@ -626,4 +629,195 @@ test('a side question goes to session.generate framed, and adds nothing to the t
   // Startup publications (MCP, commands, skills) may land meanwhile: only thread content matters.
   const content = f.events.slice(before).filter((event) => /^(message|turn|thinking|tool|usage)\./.test(event.type))
   assert.deepEqual(content, [])
+})
+test('OpenCode 2 tracks each execution of an API session as a distinct background agent', async t => {
+  const f = await runner2Fixture(t)
+  const id = 'ses_api'
+  await f.turn([
+    started(),
+    { type: 'session.created', data: { sessionID: id, title: 'Review notes' } },
+    started('ses_unknown'), started(id), started(id),
+    step('msg_1', id), ...text('text', 'msg_1', ['Reading'], undefined, id),
+    stepEnded('msg_1', { input: 7, output: 1 }, 0.1, id),
+    usage({ input: 7, output: 1 }, 0.1, id), succeeded(),
+  ])
+  const agent = f.of('tool.started')[0]!
+  assert.equal(agent?.name, 'Agent')
+  assert.equal(f.count('task.started'), 1)
+  assert.equal(f.of('task.started')[0]?.toolCallId, agent.toolCallId)
+  assert.equal(f.of('message.completed')[0]?.parentToolCallId, agent.toolCallId)
+  assert.equal(f.of('turn.completed')[0]?.inputTokens, 7)
+  const task = f.of('background.updated').at(-1)?.tasks[0]
+  assert.equal(task?.description, 'Review notes')
+  await f.play([
+    step('msg_2', id), ...toolCall('read_2', 'read', { path: 'a' }, 'msg_2', id),
+    toolSuccess('read_2', 'hello', {}, 'msg_2', id), ...text('text', 'msg_2', ['Done'], undefined, id),
+    stepEnded('msg_2', { input: 3, output: 4, read: 8 }, 0.2, id),
+    usage({ input: 10, output: 5, read: 8 }, 0.3, id), succeeded(id), succeeded(id),
+  ])
+  await until(() => f.count('task.completed') === 1)
+  assert.equal(f.of('tool.started')[1]?.parentToolCallId, agent.toolCallId)
+  assert.equal(f.of('task.completed')[0]?.status, 'completed')
+  assert.equal(f.of('tool.completed')[0]?.toolCallId, agent.toolCallId)
+  assert.equal(f.of('task.completed')[0]?.summary, 'Done')
+  assert.equal(f.of('task.progress').at(-1)?.totalTokens, 23)
+  assert.equal(f.of('task.progress').at(-1)?.toolUses, 1)
+  assert.deepEqual(f.of('background.updated').at(-1)?.tasks, [])
+  assert.equal(f.count('usage.consumed'), 1)
+  assert.deepEqual(totals(f.of('usage.consumed')[0]!), [0.2, 3, 4, 8])
+  await f.turn([started(), started(id), succeeded()])
+  assert.equal(f.of('turn.completed')[1]?.inputTokens, 0)
+  const next = f.of('task.started')[1]!
+  assert.notEqual(next.toolCallId, agent.toolCallId)
+  assert.notEqual(next.taskId, task?.id)
+  assert.equal(await f.runner.stopBackgroundTask(task!.id), false)
+  assert.equal(await f.runner.stopBackgroundTask(next.taskId), true)
+  await until(() => f.count('task.completed') === 2)
+  assert.equal(f.of('task.completed')[1]?.status, 'stopped')
+  assert.ok((await f.records()).some(r => r.path === '/api/session/ses_api/interrupt'))
+  assert.equal(f.count('turn.completed'), 2)
+  for (const e of f.events) sillageEventSchema.parse(e)
+})
+
+test('OpenCode 2 closes a failed API session without failing its parent or its sibling', async t => {
+  const f = await runner2Fixture(t)
+  await f.turn([
+    started(),
+    ...['ses_a', 'ses_b'].flatMap(sessionID => [
+      { type: 'session.created', data: { sessionID } }, started(sessionID),
+    ]),
+    ...toolCall('unfinished', 'read', { path: 'a' }, 'msg_a', 'ses_a'),
+    { type: 'session.execution.failed', data: { sessionID: 'ses_a', error: { type: 'unknown', message: 'oops' } } },
+    succeeded(),
+  ])
+  assert.equal(f.of('task.completed')[0]?.status, 'failed')
+  assert.equal(f.of('task.completed')[0]?.summary, 'oops')
+  assert.equal(f.of('turn.completed')[0]?.outcome, 'completed')
+  assert.ok(f.of('tool.completed').some(e => e.toolCallId === 'unfinished' && e.isError))
+  assert.equal(f.of('background.updated').at(-1)?.tasks.length, 1)
+  await f.play([{ type: 'session.deleted', data: { sessionID: 'ses_b' } }])
+  await until(() => f.count('task.completed') === 2)
+  assert.deepEqual(f.of('background.updated').at(-1)?.tasks, [])
+})
+
+test('OpenCode 2.7 announces forks without a creation event and counts only the new execution', async t => {
+  const f = await runner2Fixture(t)
+  const id = 'ses_fork'
+  await f.turn([started(), step('original'), stepEnded('original', { input: 20, output: 10 }), succeeded()])
+  const fork = (sessionID: string, parentID: string) => ({
+    type: 'session.forked', data: { sessionID, parentID, boundary: { type: 'through', messageID: 'original' } },
+  })
+  await f.play([
+    fork('ses_other', 'unknown'), started('ses_other'),
+    fork(id, ROOT), { type: 'session.renamed', data: { sessionID: id, title: 'Review note' } },
+    started(id), step('review', id), stepEnded('review', { input: 20, output: 10 }, 0.1, id),
+    usage({ input: 20, output: 10 }, 0.1, id), succeeded(id),
+  ])
+  await until(() => f.count('task.completed') === 1)
+  assert.equal(f.count('task.started'), 1)
+  assert.equal(f.of('task.started')[0]?.description, 'Review note')
+  assert.equal(f.count('usage.consumed'), 1)
+  assert.equal(f.of('usage.consumed')[0]?.inputTokens, 20)
+})
+
+test('shutting down OpenCode ends a running API session', async t => {
+  const f = await runner2Fixture(t)
+  await f.turn([started(), { type: 'session.created', data: { sessionID: 'ses_api' } }, started('ses_api'), succeeded()])
+  await f.runner.stop()
+  assert.equal(f.of('task.completed')[0]?.status, 'stopped')
+  assert.deepEqual(f.of('background.updated').at(-1)?.tasks, [])
+})
+
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')
+
+// 2.7.0 reports the extensionless stem on the job and the actual files in a synthetic inbox item.
+function renderImage(id: string, path: string, files: string[], status = 'completed') {
+  const update = (state: string) => ({ type: 'experimental.job.updated', data: { info: {
+    kind: 'image', id, sessionID: ROOT, status: state, title: 'Two views', path, model: 'local/image',
+    time: { started: 1000, ...(state === 'running' ? {} : { completed: 1100 }) },
+  } } })
+  const saved = files.length > 1 ? `${files.length} images` : 'image'
+  const text = `<background-result kind="image" id="${id}" state="completed">\nImage request finished. Saved ${saved}: ${files.join(', ')} (local/image).\nUse the read tool on these paths to view the images.\n</background-result>`
+  return [
+    update('running'),
+    { type: 'session.inbox.enqueued', data: { sessionID: ROOT, inboxID: 'msg_' + id, item: { type: 'synthetic', payload: { text } } } },
+    update(status), update(status),
+  ]
+}
+
+test('OpenCode 2 shows completed generated images once, including multiple outputs and spaces in paths', async t => {
+  const f = await runner2Fixture(t)
+  const stem = join(f.cwd, 'a, b')
+  const files = [stem + '.png', stem + '-1.png']
+  for (const file of files) await writeFile(file, pixel)
+  await f.turn([started(), ...toolCall('art', 'generate_image', { prompt: 'Two views' }),
+    toolSuccess('art', 'Image job started'), ...renderImage('image_1', stem, files), succeeded()])
+  assert.equal(f.of('tool.started')[0]?.name, 'ImageGeneration')
+  const messages = f.of('message.completed').filter(e => e.role === 'assistant')
+  assert.equal(messages.length, 1)
+  assert.equal(messages[0]?.parentToolCallId, null)
+  assert.deepEqual(messages[0]?.blocks, files.map(() => ({
+    type: 'image', mimeType: 'image/png', url: 'data:image/png;base64,' + pixel.toString('base64'),
+  })))
+  assert.match(f.of('task.completed')[0]!.summary, /Saved 2 images/)
+  for (const event of f.events) sillageEventSchema.parse(event)
+})
+
+test('OpenCode 2 pairs an image report with a completion that came first', async t => {
+  const f = await runner2Fixture(t)
+  const stem = join(f.cwd, 'late')
+  await writeFile(stem + '.png', pixel)
+  const [begin, report, end] = renderImage('late', stem, [stem + '.png'])
+  await f.turn([started(), begin, end, end, report, report, succeeded()])
+  assert.equal(f.count('task.completed'), 1)
+  assert.match(f.of('task.completed')[0]!.summary, /Saved image/)
+  assert.equal(f.count('message.completed'), 1)
+  assert.equal(f.of('message.completed')[0]!.blocks[0]?.type, 'image')
+  assert.deepEqual(f.of('background.updated').at(-1)?.tasks, [])
+})
+
+test('OpenCode 2 does not keep a finished render running if its report is lost', async t => {
+  const f = await runner2Fixture(t)
+  const stem = join(f.cwd, 'missing')
+  const [begin, , end] = renderImage('missing', stem, [stem + '.png'])
+  await f.turn([started(), begin, end, succeeded()])
+  await until(() => f.count('task.completed') === 1)
+  assert.equal(f.count('message.completed'), 0)
+  assert.deepEqual(f.of('background.updated').at(-1)?.tasks, [])
+})
+
+test('OpenCode 2 keeps paths only for failed, unconfirmed, missing, oversized or non-image files', async t => {
+  const f = await runner2Fixture(t)
+  const stem = join(f.cwd, 'art')
+  await writeFile(stem + '.png', pixel)
+  await writeFile(stem + '-1.png', pixel)
+  await writeFile(stem + 'fake.png', 'plain text')
+  await writeFile(stem + 'huge.png', Buffer.concat([pixel, Buffer.alloc(4 * 1024 * 1024)]))
+  await f.turn([started(),
+    ...renderImage('failed', stem, [stem + '.png'], 'error'),
+    ...renderImage('unrelated', stem, [stem + '-1.png']),
+    ...['gone', 'fake', 'huge'].flatMap(s => renderImage(s, stem + s, [stem + s + '.png'])),
+    succeeded()])
+  assert.equal(f.of('message.completed').length, 0)
+  assert.equal(f.of('task.completed').length, 5)
+})
+
+test('OpenCode 2 never inlines arbitrary external or linked images from a job report', { skip: process.platform === 'win32' }, async t => {
+  const f = await runner2Fixture(t)
+  const outside = await mkdtemp(join(tmpdir(), 'sillage-other-'))
+  t.after(() => rm(outside, { recursive: true, force: true }))
+  const file = join(outside, 'sample.png')
+  await writeFile(file, pixel)
+  const linked = join(f.cwd, 'link')
+  await symlink(outside, linked, 'dir')
+  // An extensionless stem equal to the project would point at its sibling on disk.
+  const sibling = f.cwd + '.png'
+  await writeFile(sibling, pixel, { flag: 'wx' })
+  t.after(() => rm(sibling))
+  await f.turn([started(),
+    ...renderImage('sibling', f.cwd, [sibling]),
+    ...renderImage('external', join(outside, 'sample'), [file]),
+    ...renderImage('link', join(linked, 'sample'), [join(linked, 'sample.png')]),
+    succeeded()])
+  assert.equal(f.of('message.completed').length, 0)
 })

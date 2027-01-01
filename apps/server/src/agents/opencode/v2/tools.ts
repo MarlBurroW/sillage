@@ -24,6 +24,7 @@ export const BUILTIN: Record<string, { name: CanonicalToolName; input: (input: F
   webfetch: { name: 'WebFetch', input: (input) => input },
   websearch: { name: 'WebSearch', input: (input) => input },
   subagent: { name: 'Agent', input: (input) => rename(input, { agent: 'subagent_type' }) },
+  generate_image: { name: 'ImageGeneration', input: (input) => input },
   skill: { name: 'Skill', input: (input) => rename(input, { name: 'skill' }) },
   apply_patch: { name: 'ApplyPatch', input: (input) => rename(input, { patchText: 'patch' }) },
 }

@@ -94,6 +94,13 @@ export function activityOf(items: ChatItem[], thread: string | null, runningTool
 }
 
 
+export function goalUsage(tokensUsed: number, tokenBudget: number | null): string {
+  const used = formatCount(tokensUsed)
+  return tokenBudget !== null
+    ? translate('codex.goal.budget', { used, budget: formatCount(tokenBudget) })
+    : translate('codex.goal.tokens', { used })
+}
+
 const GOAL_STATUS: Record<string, MessageKey> = {
   active: 'codex.goal.status.active',
   paused: 'codex.goal.status.paused',
@@ -132,10 +139,8 @@ function codexNoticeText(item: NoticeItem): string | null {
     case 'codex_auto_review_denied': return text('rationale') || translate('codex.notice.autoReviewDenied')
     case 'codex_goal': {
       const status = text('status')
-      const used = typeof details.tokensUsed === 'number' ? formatCount(details.tokensUsed) : '0'
-      const usage = typeof details.tokenBudget === 'number'
-        ? translate('codex.goal.budget', { used, budget: formatCount(details.tokenBudget) })
-        : translate('codex.goal.tokens', { used })
+      const usage = goalUsage(typeof details.tokensUsed === 'number' ? details.tokensUsed : 0,
+        typeof details.tokenBudget === 'number' ? details.tokenBudget : null)
       return status === 'cleared'
         ? translate('codex.notice.goalCleared', { objective: text('objective') })
         : translate('codex.notice.goal', { status: translate(GOAL_STATUS[status] ?? 'codex.goal.status.active'), objective: text('objective'), usage })

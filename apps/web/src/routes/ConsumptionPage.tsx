@@ -9,8 +9,8 @@ import { ConsumptionDesk } from '../components/consumption/ConsumptionDesk'
 import { SupervisionPage } from '../components/supervision/SupervisionPage'
 import { Banner, Button, Card, EmptyState, Segmented, Tabs, TabStrip, cx } from '../components/ui'
 import { agentLabel } from '../lib/agent-identities'
-import { BREAKDOWN_LABELS, CONSUMPTION_PERIODS, PERIOD_LABELS, seriesOf, totalTokens, useConsumptionPage, type Breakdown } from '../lib/consumption'
-import { formatCompactCount, formatCount, formatUsd } from '../lib/format'
+import { BREAKDOWN_LABELS, CONSUMPTION_PERIODS, PERIOD_LABELS, consumptionValue, hasConsumption, seriesOf, totalTokens, useConsumptionPage, type Breakdown, type ChartMetric } from '../lib/consumption'
+import { formatCompactCount, formatCount, formatCredits, formatUsd } from '../lib/format'
 import { formatDate, formatDateTime } from '../lib/dates'
 import { locale, useTranslate } from '../lib/i18n'
 import { useCurrentUser } from '../lib/session'
@@ -30,7 +30,7 @@ function PhoneConsumption() {
   const t = useTranslate()
   const lang = locale()
   const { data: user } = useCurrentUser()
-  const { period, setPeriod, metric, setMetric, breakdowns, breakdown: current, setBreakdown, query, report, refresh, prices, unpriced } = useConsumptionPage()
+  const { period, setPeriod, metric, metrics, setMetric, breakdowns, breakdown: current, setBreakdown, query, report, refresh, prices, unpriced } = useConsumptionPage()
 
   const source = prices ? <>
     {t(prices.origin === 'bundled' ? 'consumption.prices.bundled' : 'consumption.prices.online', { date: formatDate(prices.updatedAt, { dateStyle: 'long' }) })}
@@ -48,36 +48,38 @@ function PhoneConsumption() {
           {query.error ? <Banner>{t('consumption.loadError')} {query.error.message}</Banner> : null}
           {report && !report.historyReady ? <Banner tone="info">{t('consumption.history.reading')}</Banner> : null}
           {query.isPending ? <p role="status" className="text-sm text-ink-faint">{t('consumption.loading')}</p>
-            : report && totalTokens(report.total) === 0
+            : report && !hasConsumption(report.total)
               // Agents that report nothing did work: they are named, without a page of zeros around them.
               ? report.unreported?.length ? <BreakdownTable report={report} breakdown="agents" />
                 : <EmptyState icon={<ChartColumn size={22} />} title={t('consumption.empty')} description={t('consumption.emptyHint')} />
               : report ? (
                 <>
                   <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <Tile label={t('consumption.tile.cost')} value={formatUsd(report.total.costUsd, lang)} detail={t('consumption.tile.cost.detail')} hero />
+                    {metric === 'credits' && report.total.aiCredits !== undefined
+                      ? <Tile label={t('consumption.tile.credits')} value={formatCredits(report.total.aiCredits, lang)} detail={t('consumption.tile.credits.detail')} hero />
+                      : <Tile label={t('consumption.tile.cost')} value={formatUsd(report.total.costUsd, lang)} detail={t('consumption.tile.cost.detail')} hero />}
                     <Tile label={t('consumption.tile.tokens')} value={formatCompactCount(totalTokens(report.total), lang)}
-                      detail={t('consumption.tile.tokens.detail', { percent: Math.round((report.total.cacheReadTokens / totalTokens(report.total)) * 100) })} />
+                      detail={t('consumption.tile.tokens.detail', { percent: Math.round((report.total.cacheReadTokens / Math.max(1, totalTokens(report.total))) * 100) })} />
                     <Tile label={t('consumption.tile.output')} value={formatCompactCount(report.total.outputTokens, lang)} detail={t('consumption.tile.output.detail', { input: formatCompactCount(report.total.inputTokens, lang) })} />
                     <Tile label={t('consumption.tile.sessions')} value={formatCount(report.sessions, lang)}
                       detail={report.sessions ? t('consumption.tile.sessions.detail', { cost: formatUsd(report.total.costUsd / report.sessions, lang) }) : ''} />
                   </dl>
 
                   <Card className="p-4 md:p-5">
-                    <div className="mb-4 flex items-center gap-3">
+                    <div className="mb-4 flex flex-wrap items-center gap-3">
                       <h2 className="text-sm font-semibold">{t(report.bucket === 'month' ? 'consumption.chart.byMonth' : 'consumption.chart.byDay')}</h2>
                       <Segmented className="ml-auto" label={t('consumption.metric.label')} value={metric} onChange={setMetric}
-                        options={[{ value: 'cost', label: t('consumption.metric.cost'), text: t('consumption.metric.cost') }, { value: 'tokens', label: t('consumption.metric.tokens'), text: t('consumption.metric.tokens') }]} />
+                        options={metrics.map(value => ({ value, label: t(`consumption.metric.${value}`), text: t(`consumption.metric.${value}`) }))} />
                     </div>
                     <ConsumptionChart series={report.series} metric={metric} />
                   </Card>
 
-                  {unpriced.length ? (
+                  {unpriced.length && metric !== 'credits' ? (
                     <Banner tone="info">{t('consumption.unpriced', { models: unpriced.map((row) => row.model || t('consumption.model.unknown')).join(', ') })}</Banner>
                   ) : null}
 
                   <Tabs label={t('consumption.by.label')} value={current} onChange={setBreakdown} tabs={breakdowns.map((value) => ({ value, label: t(BREAKDOWN_LABELS[value]) }))}>
-                    <BreakdownTable report={report} breakdown={current} />
+                    <BreakdownTable report={report} breakdown={current} metric={metric} />
                   </Tabs>
                 </>
               ) : null}
@@ -114,7 +116,7 @@ interface Row {
   unpriced?: boolean
 }
 
-function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; breakdown: Breakdown }) {
+function BreakdownTable({ report, breakdown, metric = 'cost' }: { report: ConsumptionReport; breakdown: Breakdown; metric?: ChartMetric }) {
   const t = useTranslate()
   const lang = locale()
   const rate = (value: number) => formatUsd(value, lang)
@@ -152,7 +154,9 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
               </span>,
             }))
 
-  const top = Math.max(0, ...rows.map((row) => row.amount?.costUsd ?? 0))
+  const value = (row: Row) => row.amount ? consumptionValue(row.amount, metric) : 0
+  if (metric === 'credits') rows.sort((a, b) => (b.amount?.aiCredits ?? -1) - (a.amount?.aiCredits ?? -1))
+  const top = Math.max(0, ...rows.map(value))
   const unknown = <span className="font-normal text-ink-faint">—</span>
   const count = (value: number | undefined) => (value === undefined ? unknown : formatCompactCount(value, lang))
   const numeric = 'px-2 py-2.5 text-right tabular-nums whitespace-nowrap'
@@ -169,7 +173,7 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
             <th scope="col" className={`${detail} w-24 font-normal`}>{t('consumption.col.cacheRead')}</th>
             <th scope="col" className={`${detail} w-24 font-normal`}>{t('consumption.col.cacheWrite')}</th>
             <th scope="col" className={`${numeric} w-20 font-normal md:hidden`}>{t('consumption.col.tokens')}</th>
-            <th scope="col" className={`${numeric} w-24 font-normal`}>{t('consumption.col.cost')}</th>
+            <th scope="col" className={`${numeric} w-24 font-normal`}>{t(metric === 'credits' ? 'consumption.metric.credits' : 'consumption.col.cost')}</th>
           </tr>
         </thead>
         <tbody>
@@ -178,15 +182,17 @@ function BreakdownTable({ report, breakdown }: { report: ConsumptionReport; brea
               <th scope="row" className="min-w-0 py-2.5 pr-2 text-left font-normal">
                 <div className="truncate text-ink">{row.name}</div>
                 {row.detail ? <div className="mt-0.5 truncate text-xs text-ink-faint">{row.detail}</div> : null}
-                {/* Share of the costliest row: where the money goes, at a glance down the column. */}
-                <div aria-hidden className="mt-1.5 h-1 rounded-full bg-accent/70" style={{ width: top > 0 && row.amount ? `max(2px, ${(row.amount.costUsd / top) * 100}%)` : 0 }} />
+                {/* The bar follows the same measure as the chart. */}
+                <div aria-hidden className="mt-1.5 h-1 rounded-full bg-accent/70" style={{ width: top > 0 && value(row) > 0 ? `max(2px, ${(value(row) / top) * 100}%)` : 0 }} />
               </th>
               <td className={detail}>{count(row.amount?.inputTokens)}</td>
               <td className={detail}>{count(row.amount?.outputTokens)}</td>
               <td className={detail}>{count(row.amount?.cacheReadTokens)}</td>
               <td className={detail}>{count(row.amount?.cacheWriteTokens)}</td>
               <td className={`${numeric} text-ink-soft md:hidden`}>{count(row.amount ? totalTokens(row.amount) : undefined)}</td>
-              <td className={`${numeric} font-medium text-ink`}>{row.unpriced || !row.amount ? unknown : formatUsd(row.amount.costUsd, lang)}</td>
+              <td className={`${numeric} font-medium text-ink`}>{metric === 'credits'
+                ? row.amount?.aiCredits === undefined ? unknown : formatCredits(row.amount.aiCredits, lang)
+                : row.unpriced || !row.amount ? unknown : formatUsd(row.amount.costUsd, lang)}</td>
             </tr>
           ))}
         </tbody>

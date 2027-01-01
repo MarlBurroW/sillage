@@ -107,7 +107,6 @@ function mirrorRead(raw: unknown): string | null {
 
 /** Standard ACP with Google's system-prompt and tool metadata extensions. */
 export class AntigravityRunner extends AcpSessionRunner<AntigravityConfig> implements AgentRunner {
-  readonly requiresConfirmedExit = true
   protected readonly label = 'Antigravity'
   /** Antigravity's titles stay in the legacy channel, and an empty `oldText` was an existing file. */
   private readonly tools = new AcpToolTracker<{ settle: NodeJS.Timeout | null }>(this.ctx, { titles: 'legacy', emptyOldTextCreates: false })

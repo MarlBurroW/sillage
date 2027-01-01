@@ -10,6 +10,7 @@ import multipart from '@fastify/multipart'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance } from 'fastify'
 import type { OpencodeAdapter } from '../agents/opencode/adapter.js'
+import { alignInstalledClis, needsCliUpgrade } from '../agents/cli-alignment.js'
 import { CliInstaller } from '../agents/cli-install.js'
 import { registerListenHub } from '../ws/listen-hub.js'
 import { registerTerminalHub } from '../ws/terminal-hub.js'
@@ -97,7 +98,7 @@ import { registerSettingsRoutes } from './routes/settings.js'
 import { registerSttRoutes } from './routes/stt.js'
 import { registerVoiceRoutes } from './routes/voice.js'
 import { registerSystemRoutes } from './routes/system.js'
-import { detectChannel } from '../update/channel.js'
+import { detectChannel, installDir } from '../update/channel.js'
 import { UpdateNotices } from '../update/notices.js'
 import { ReleaseChecker } from '../update/release-checker.js'
 import { registerServiceRoutes } from './routes/services.js'
@@ -235,7 +236,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerNativeSessionImportRoutes(app, ctx, services)
   registerFsRoutes(app, ctx)
   const cliInstaller = new CliInstaller(ctx.config.paths.agents, {
-    acquire: async (kind) => {
+    acquire: async (kind, source) => {
       const release = await sessions.prepareCliUpdate(kind)
       if (!release) return null
       // The providers page keeps an OpenCode server for a moment: it must not hold the binary.
@@ -243,6 +244,10 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
       try {
         // A queued update may wait for hours; a manual upgrade meanwhile must not be undone.
         const installed = await registry.adapter(kind).cli.describe(true)
+        if (source === 'deployment' && !needsCliUpgrade(installed)) {
+          release()
+          return 'skip'
+        }
         if (installed.version && (compareCliVersions(installed.version, PREFERRED_CLI_RELEASES[kind].version) ?? 0) > 0) {
           throw conflict('cli_newer_version', 'A newer version is already installed. Sillage will not downgrade it.')
         }
@@ -252,6 +257,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
         throw err
       }
     },
+    onFailure: (kind, err) => app.log.warn({ kind, err }, 'CLI installation failed'),
     onInstalled: async (kind) => {
       const adapter = registry.adapter(kind)
       adapter.cli.invalidate()
@@ -262,8 +268,14 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
       if (managedVersion !== PREFERRED_CLI_RELEASES[kind].version) {
         throw new DomainError('cli_install_verification', 'Could not verify {label} {version} after installation (found: {found}).', { status: 502, params: { label: adapter.label, version: PREFERRED_CLI_RELEASES[kind].version, found: installed.version ?? '?' } })
       }
+      app.log.info({ kind, version: managedVersion }, 'CLI installation verified')
     },
   })
+  if (detectChannel() === 'installer') {
+    app.addHook('onListen', async () => {
+      detach(alignInstalledClis(installDir(), ctx.config.paths.data, registry, cliInstaller, child('cli-updates')), 'CLI deployment check')
+    })
+  }
   lifecycle.add({ name: 'cliInstaller', stop: () => cliInstaller.close() })
   const quotas = new QuotaBoard(ctx.db, log)
   lifecycle.add({ name: 'quotas', start: () => quotas.start(), stop: () => quotas.stop() })

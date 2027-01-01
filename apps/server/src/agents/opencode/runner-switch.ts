@@ -1,4 +1,4 @@
-import type { AgentConfig, BackgroundTaskOutput } from '@sillage/protocol'
+import type { AgentConfig, BackgroundTaskOutput, ThreadGoalDto } from '@sillage/protocol'
 import type { AgentRunner, RunnerContext } from '../types.js'
 import { OpencodeRunner } from './runner.js'
 import { Opencode2Runner, OPENCODE2_RAW_FORMAT } from './v2/runner.js'
@@ -150,6 +150,10 @@ export class OpencodeRunnerSwitch implements AgentRunner {
   /** 2.x only: the 1.x server has no `generate` route, and its runner offers none. */
   async askSideQuestion(...args: Args<'askSideQuestion'>): Promise<string | null> {
     return this.inner?.askSideQuestion ? this.inner.askSideQuestion(...args) : null
+  }
+
+  async threadGoal(...args: Args<'threadGoal'>): Promise<ThreadGoalDto | null> {
+    return this.inner?.threadGoal ? this.inner.threadGoal(...args) : null
   }
 
   /** Codex only so far: neither OpenCode major has an automatic review to overrule. */

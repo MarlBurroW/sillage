@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { agentProcessEnv } from '../process-env.js'
 import { denialOf, guardianAssessmentEvent, readDenial } from './guardian-denial.js'
 import {
@@ -12,6 +13,7 @@ import {
   type McpServer,
   type McpServerStatus,
   type SlashCommandDto,
+  type ThreadGoalBody,
   type TurnOutcome,
 } from '@sillage/protocol'
 import { autoReviewNoticeId } from '@sillage/protocol/chat-state'
@@ -29,6 +31,7 @@ import type {
   ReviewTarget,
   ThreadGoal,
   ThreadGoalClearedNotification,
+  ThreadGoalClearResponse,
   ThreadGoalGetResponse,
   ThreadGoalSetResponse,
   ThreadGoalUpdatedNotification,
@@ -86,7 +89,7 @@ import { describeOutgoingMessage } from '../outgoing.js'
 import { journalDeath } from '../session-close.js'
 import { TurnLifecycle } from '../turn-lifecycle.js'
 import { failedStatuses } from '../mcp-registry.js'
-import { badRequest } from '../../errors.js'
+import { badRequest, conflict } from '../../errors.js'
 import { CodexAppServerClient, CodexRpcError } from './app-server-client.js'
 import { CodexAsyncQuestions } from './async-questions.js'
 import { CodexItemStream } from './item-stream.js'
@@ -291,6 +294,8 @@ export class CodexRunner implements AgentRunner {
   private account: string | null = null
   /** The thread's goal as Codex last reported it; null without one. */
   private goal: ThreadGoal | null = null
+  private goalRevision = 0
+  private changingGoal = false
   /**
    * config.toml values as the CLI resolves them for this cwd and home, read once per process: what
    * the `CLI_DEFAULT` network access, service tier and approvals reviewer apply. A promise so the
@@ -561,8 +566,56 @@ export class CodexRunner implements AgentRunner {
 
   private async readGoal(): Promise<void> {
     if (!this.client || !this.threadId) return
+    const revision = this.goalRevision
     const { goal } = await this.client.call<ThreadGoalGetResponse, 'thread/goal/get'>('thread/goal/get', { threadId: this.threadId })
-    if (goal) this.updateGoal(goal)
+    // A notification or a user action can overtake the read made at resume.
+    if (revision === this.goalRevision) this.updateGoal(goal)
+  }
+
+  async threadGoal(body: ThreadGoalBody): Promise<ThreadGoal | null> {
+    const client = this.client
+    const threadId = this.threadId
+    if (!client || !threadId) throw badRequest('goal_no_thread', 'Start the conversation before setting a goal.')
+    const changed = () => conflict('goal_changed', 'The goal has changed. Reload it before continuing.')
+    if (this.changingGoal) throw changed()
+    this.changingGoal = true
+    try {
+      await this.readGoal()
+      const current = this.goal
+      if (body.action === 'get') return current
+      if (body.action === 'create') {
+        if (current || body.threadId !== threadId) throw changed()
+      } else {
+        const { expected } = body
+        if (!current || expected.threadId !== threadId || current.createdAt !== expected.createdAt ||
+            current.objective !== expected.objective || current.status !== expected.status ||
+            current.tokenBudget !== expected.tokenBudget) throw changed()
+        if (body.action === 'pause' ? current.status !== 'active' : current.status === 'active') throw changed()
+        if (body.action === 'resume') {
+          if (current.status === 'complete') throw changed()
+          if (body.tokenBudget !== null && body.tokenBudget <= current.tokensUsed) {
+            throw badRequest('goal_budget_spent', 'Set a total budget above the tokens already used.')
+          }
+        }
+      }
+
+      const revision = this.goalRevision
+      if (body.action === 'clear') {
+        const { cleared } = await client.call<ThreadGoalClearResponse, 'thread/goal/clear'>('thread/goal/clear', { threadId, origin: 'user' })
+        if (!cleared) throw changed()
+        if (this.goalRevision === revision) this.updateGoal(null)
+      } else {
+        const { goal } = await client.call<ThreadGoalSetResponse, 'thread/goal/set'>('thread/goal/set', {
+          threadId, origin: 'user', status: body.action === 'resume' ? 'active' : 'paused',
+          ...(body.action === 'create' ? { objective: body.objective } : {}),
+          ...(body.action === 'pause' ? {} : { tokenBudget: body.tokenBudget }),
+        })
+        if (this.goalRevision === revision) this.updateGoal(goal)
+      }
+      return this.goal
+    } finally {
+      this.changingGoal = false
+    }
   }
 
   /**
@@ -573,6 +626,8 @@ export class CodexRunner implements AgentRunner {
    */
   private updateGoal(goal: ThreadGoal | null): void {
     const previous = this.goal
+    if (isDeepStrictEqual(goal, previous)) return
+    this.goalRevision++
     this.goal = goal
     const shown = goal ?? previous
     if (!shown) return
@@ -1403,10 +1458,7 @@ export class CodexRunner implements AgentRunner {
    */
   async stopBackgroundTask(taskId: string): Promise<boolean> {
     if (taskId !== GOAL_TASK_ID || !this.client || !this.threadId || this.goal?.status !== 'active') return false
-    const { goal } = await this.client.call<ThreadGoalSetResponse, 'thread/goal/set'>('thread/goal/set', {
-      threadId: this.threadId, status: 'paused', origin: 'user',
-    })
-    this.updateGoal(goal)
+    await this.threadGoal({ action: 'pause', expected: this.goal })
     return true
   }
 

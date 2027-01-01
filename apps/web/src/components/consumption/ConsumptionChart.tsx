@@ -1,8 +1,7 @@
 import type { ConsumptionReport } from '@sillage/protocol'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { agentLabel } from '../../lib/agent-identities'
-import { chartOf, formatBucket, type ChartMetric, type ConsumptionSeries } from '../../lib/consumption'
-import { formatCompactCount, formatUsd } from '../../lib/format'
+import { chartOf, formatBucket, formatConsumption, type ChartMetric, type ConsumptionSeries } from '../../lib/consumption'
 import { locale, useTranslate } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from '../ui'
@@ -21,7 +20,7 @@ export function ConsumptionChart({ series, metric }: { series: ConsumptionReport
   const [active, setActive] = useState<number | null>(null)
   const plot = useRef<HTMLDivElement>(null)
 
-  const format = (value: number) => (metric === 'cost' ? formatUsd(value, lang) : formatCompactCount(value, lang))
+  const format = (value: number) => formatConsumption(value, metric, lang)
   const { buckets, totals, ceiling } = chartOf(series, metric)
   const present = totals.map((entry) => entry.series)
   const nameOf = (key: ConsumptionSeries) => (key === 'other' ? t('acp.agents.others') : agentLabel(key))
