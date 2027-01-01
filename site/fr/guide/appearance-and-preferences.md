@@ -78,6 +78,8 @@ L’actualité est désactivée tant que tu ne l’actives pas. Ouvre **Réglage
 2. Clique sur **Ajouter une source**, colle l’adresse publique d’un flux RSS ou Atom, vérifie-la avec **Tester le flux**, puis ajoute-la avec **Ajouter la source**. Tu peux avoir jusqu’à 20 sources, sur n’importe quel sujet.
 3. Active ou désactive une source avec son interrupteur, ou retire-la, dans le même onglet.
 
+Sur téléphone, si tu choisis **Annuler** après avoir saisi une adresse, choisis **Continuer à écrire** pour la corriger ou **Abandonner** pour fermer sans ajouter la source.
+
 Les sources actives sont relevées toutes les heures tant que l’actualité est active, et **Articles récents** liste les articles des 30 derniers jours. Sur un titre, **Mettre la veille en pause** et **Article suivant** pilotent la rotation, et **Masquer pour ce tour** masque l’actualité pour le tour en cours.
 
 ## Voix et dictée

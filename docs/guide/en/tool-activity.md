@@ -31,6 +31,8 @@ Completed sequences fold when the agent speaks again, and failures stay visible.
 
 The setting follows your account on every device.
 
+With OpenCode 2.7, a script’s tool call shows the pages and tools it used. Expand it to see the code. For requests that change data through OpenCode’s own API, Sillage applies the stricter of your command and file editing permissions. A script that reads a web page still follows your web access setting.
+
 ## Choose how thinking appears
 
 Under {{ui:thinkingDisplay.title}}, in the same category:

@@ -32,6 +32,8 @@ Sillage vérifie ensuite l’agent : il le démarre et ouvre une session, sans e
 | **Échec de la vérification** | Lis la raison sous l’état. Certains agents disent ici qu’il manque une clé ou un réglage. |
 | **Introuvable** | La commande de l’agent n’est pas sur cette machine : corrige-la. |
 
+Avec npm 11.19, l’installateur du registre refuse les paquets qui exigent des dépendances Git et ignore les dépendances Git facultatives. Si un agent en a besoin, vérifie le paquet avec ton administrateur avant de choisir un autre mode d’installation.
+
 ## Ajouter un agent par sa commande
 
 À faire quand l’agent est déjà installé sur la machine, ou n’est pas dans le registre.

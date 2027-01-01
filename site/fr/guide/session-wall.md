@@ -38,6 +38,8 @@ rien n’attend ni ne tourne.
 
 Les sessions actives des [machines liées](remote-access.md) apparaissent sur le même mur. Repère le petit écran et le nom de l’ordinateur. Lire la tuile laisse la session en non-lu. Ouvre-la pour travailler sur cette machine. Avec le droit d’écriture, tu retrouves aussi les non-lus et les favoris du compte distant. Tu peux épingler une session distante dans une vue enregistrée.
 
+Activité affiche les sessions sans attendre que Git vérifie chaque projet. Si tu filtres par état des worktrees, Sillage demande les états nécessaires. Pour un projet distant, la machine qui l’héberge fournit cet état.
+
 ## Garder un œil sur tes quotas
 
 Un bandeau sous les onglets montre les quotas de tes abonnements pendant que les sessions

@@ -1,5 +1,5 @@
 ---
-source: 2a36eb8a13a2
+source: d643f5c45975
 title: Ajouter d’autres agents
 nav: Autres agents
 summary: Ajoute un agent de code en plus des six CLI intégrés, depuis une liste publique ou par sa commande, donne-lui une clé ou connecte-le, et sache ce qu’il ne fait pas.
@@ -36,6 +36,8 @@ Sillage vérifie ensuite l’agent : il le démarre et ouvre une session, sans e
 | {{ui:acp.state.signIn}} | [Donne-lui une clé](#lui-donner-une-cle) ou [connecte-le](#le-connecter). |
 | {{ui:acp.state.failed}} | Lis la raison sous l’état. Certains agents disent ici qu’il manque une clé ou un réglage. |
 | {{ui:acp.state.notFound}} | La commande de l’agent n’est pas sur cette machine : corrige-la. |
+
+Avec npm 11.19, l’installateur du registre refuse les paquets qui exigent des dépendances Git et ignore les dépendances Git facultatives. Si un agent en a besoin, vérifie le paquet avec ton administrateur avant de choisir un autre mode d’installation.
 
 ## Ajouter un agent par sa commande
 

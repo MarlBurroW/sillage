@@ -124,6 +124,7 @@
 </tr>
 </tbody>
 </table></div>
+<p>With npm 11.19, the registry installer rejects packages that require Git dependencies and skips optional Git dependencies. If an agent needs one, check the package with your administrator before choosing another installation method.</p>
 <h2 id="add-an-agent-with-its-command" data-alternate="ajouter-un-agent-par-sa-commande">Add an agent with its command<a class="anchor" href="#add-an-agent-with-its-command" aria-label="Link to this section">#</a></h2>
 <p>Use this when the agent is already installed on the machine, or is not in the registry.</p>
 <ol>
@@ -248,7 +249,7 @@
 <h2 id="keep-its-sign-in-with-docker" data-alternate="garder-sa-connexion-avec-docker">Keep its sign-in with Docker<a class="anchor" href="#keep-its-sign-in-with-docker" aria-label="Link to this section">#</a></h2>
 <p>What Sillage stores is in its data volume: the installed agent, its settings in Sillage, and the keys saved as secrets. What the agent writes itself is not: its sign-in, its own settings and its sessions go in its own folder of <code>/home/node</code>. They are lost when the container is replaced.</p>
 <p>A key saved as a secret needs nothing more. To keep the rest, mount the agent's folder, next to those of the built-in CLIs in <code>docker-compose.yml</code>:</p>
-<div class="guide-snippet"><div><span>yaml</span><button class="copy-button" type="button" data-copy="#guide-snippet-435" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-435"><code class="language-yaml">    volumes:
+<div class="guide-snippet"><div><span>yaml</span><button class="copy-button" type="button" data-copy="#guide-snippet-438" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copy</span></button></div><pre id="guide-snippet-438"><code class="language-yaml">    volumes:
       - ~/.config/goose:/home/node/.config/goose
 </code></pre>
 </div>
@@ -305,7 +306,7 @@
         <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.64.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.64.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-30">30 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.65.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.65.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2027-01-02">2 January 2027</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

@@ -5,7 +5,14 @@
   <author><name>MarlBurroW</name></author>
   <link href="https://usesillage.dev/devblog.html"/>
   <link rel="self" href="https://usesillage.dev/devblog.atom"/>
-  <updated>2026-12-30T00:00:00Z</updated>
+  <updated>2027-01-02T00:00:00Z</updated>
+  <entry>
+    <id>https://usesillage.dev/devblog-v0-65-0.html</id>
+    <title>Two computers and the midnight ferry · Sillage v0.65.0</title>
+    <link href="https://usesillage.dev/devblog-v0-65-0.html"/>
+    <updated>2027-01-02T00:00:00Z</updated>
+    <summary>The Sunday ferry has slipped into Saturday’s export. The project is on your studio computer and you have your laptop. In Sillage 0.65.0 you can open the same session, answer the agent and leave the work where it started.</summary>
+  </entry>
   <entry>
     <id>https://usesillage.dev/devblog-v0-64-0.html</id>
     <title>One pull request, from phone to desk · Sillage v0.64.0</title>

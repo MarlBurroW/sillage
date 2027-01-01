@@ -46,6 +46,7 @@ const releases = 'https://github.com/MarlBurroW/sillage/releases/'
 const packages = ['win-x64.exe', 'mac-arm64.dmg', 'linux-amd64.deb', 'linux-arm64.deb', 'linux-x86_64.AppImage', 'linux-arm64.AppImage']
 const release = { tag_name: 'v99.1.0', html_url: `${releases}tag/v99.1.0`, assets: packages.map((suffix) => ({ name: `Sillage-v99.1.0-${suffix}`, size: 99 * 1048576, browser_download_url: `${releases}download/v99.1.0/Sillage-v99.1.0-${suffix}` })) }
 const posts = await articleFiles()
+const capabilityCount = 13
 const pages = ['index.html', 'features.html', 'agents.html', 'download.html', 'docs.html', 'changelog.html', 'security.html', 'extension-privacy.html', 'devblog.html', ...posts.map(({ page }) => page)]
 const diagnostics = []
 const assets = new Set()
@@ -328,8 +329,8 @@ async function checkHome(page) {
   }
   // The capabilities: illustrated tiles whose links lead to the catalog, and the catalog's names drifting above them.
   const tiles = page.locator('.bento .tile')
-  assert.equal(await tiles.count(), 11, 'Ten capabilities and the way to the catalog')
-  assert.equal(await page.locator('.bento .tile-art svg').count(), 10, 'Each capability has its drawing')
+  assert.equal(await tiles.count(), capabilityCount + 1, 'Capabilities and the way to the catalog')
+  assert.equal(await page.locator('.bento .tile-art svg').count(), capabilityCount, 'Each capability has its drawing')
   assert.equal(await page.locator('.tile-art [data-zoom], .tile-art img').count(), 0, 'The drawings are diagrams, not captures or interface mock-ups')
   const featureLinks = await page.locator('.tile-links a').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
   assert.equal(new Set(featureLinks).size, featureLinks.length, 'Each tile link names a different feature')
@@ -347,7 +348,7 @@ async function checkHome(page) {
   assert.deepEqual(names.sort(), [...catalog].sort(), 'The currents name each feature once: run node scripts/site-currents.mjs')
   assert.ok(await page.locator('.currents').evaluate((el) => el.getAnimations({ subtree: true })
     .every((a) => a.effect.getTiming().iterations !== Infinity)), 'The catalog stays still at rest')
-  assert.equal(await page.locator('.tile-open').count(), 10)
+  assert.equal(await page.locator('.tile-open').count(), capabilityCount)
   // The closing tile counts what the tiles leave out, and names the catalog's size.
   const closing = await page.locator('.tile-catalog').textContent()
   assert.ok(closing.includes(String(catalog.length)), 'The closing tile names the number of features')
@@ -369,7 +370,7 @@ async function checkHome(page) {
   for (const [selector, pseudo, asset, positions] of [
     ['.flow a', '::before', `art/route-${themeName}.svg`, 4],
     ['.tile-figure i', null, `art/kit-${themeName}.svg`, 4],
-    ['.bento .tile-art:not(.tile-figure)', '::after', 'art/work.svg' + (themeName === 'dark' ? '#night' : '') + '")', 10],
+    ['.bento .tile-art:not(.tile-figure)', '::after', 'art/work.svg' + (themeName === 'dark' ? '#night' : '') + '")', capabilityCount],
   ]) {
     // Each sheet loads as the reader nears it. On a phone the column of drawings is longer
     // than the preload margin, so visit every one of them as a reader would.
@@ -2648,7 +2649,7 @@ try {
     if (file === 'index.html') {
       await checkStudio(page, colorScheme)
       assert.equal(await page.locator('.finder-open').getAttribute('href'), 'features.html#catalog')
-      assert.equal(await page.locator('.tile-tools summary:visible').count(), 10)
+      assert.equal(await page.locator('.tile-tools summary:visible').count(), capabilityCount)
       await page.locator('.tile:has(.branches) .tile-tools summary').click()
       assert.ok(await page.locator('.tile-links a[href="features.html#worktrees"]').isVisible())
       assert.ok(await page.locator('.gallery .explore').isHidden())

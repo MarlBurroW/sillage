@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { t } from './checks/harness.mjs'
 
 // The window shown after an update, on disposable Server and Desktop instances, at desktop and
 // phone sizes: highlights then notes, notes alone, the patch toast, switched off, a tour under way,
@@ -172,6 +173,31 @@ try {
       await dialog.waitFor({ state: 'detached' })
       await seen('0.64.0')
       await page.setViewportSize(viewport)
+
+      // These views share a release, even when upgrading straight from the last patch.
+      await stubVersion(context, '0.65.0')
+      await reset('0.64.0')
+      await page.goto(origin)
+      await dialog.waitFor()
+      for (const [index, id] of ['machines', 'oauth', 'goal'].entries()) {
+        await settled(async () => (await shown()) === index, tag + ': ' + id)
+        const region = slide((index + 1) + ' sur 4')
+        const key = 'whatsNew.highlight.' + id
+        await region.getByRole('heading', { name: t(key + '.title'), exact: true }).waitFor()
+        const shot = region.getByRole('img', { name: t(key + '.alt'), exact: true })
+        await shot.waitFor()
+        await settled(() => shot.evaluate(node => node.complete && node.naturalWidth > 0), tag + ': ' + id + ' capture')
+        assert.match(await shot.getAttribute('src'), new RegExp('/0[.]65[.]0/' + id + '-(light|dark)-fr[.]webp$'))
+        if (!index) await region.getByRole('button', { name: t(key + '.action') }).waitFor()
+        await keysFit()
+        await page.screenshot({ path: join(shots, id + '-' + tag + '.png') })
+        await next.click()
+      }
+      await settled(async () => (await shown()) === 3, tag + ': release notes')
+      await slide('4 sur 4').getByRole('heading', { name: 'Sillage 0.65.0', exact: true }).waitFor()
+      await dialog.getByRole('button', { name: 'Fermer' }).click()
+      await dialog.waitFor({ state: 'detached' })
+      await seen('0.65.0')
 
       // Highlights first, then the notes; closing records the release.
       await stubVersion(context, '0.63.0')

@@ -1,5 +1,5 @@
 ---
-source: 8b01c0cb4fc8
+source: 03dd7ac372c2
 title: Régler ton apparence et tes préférences personnelles
 nav: Apparence et préférences
 summary: Change la langue de l’interface, le fuseau horaire, le thème, les polices, la largeur des conversations, la liste des sessions et l’affichage des outils, les sons, la radio et les flux d’actualités.
@@ -78,6 +78,8 @@ L’actualité est désactivée tant que tu ne l’actives pas. Ouvre {{ui:setti
 1. Dans l’onglet {{ui:news.sources}}, active {{ui:news.enabled.short}}. Un titre s’affiche toutes les 12 secondes pendant un tour, et s’arrête quand tu le survoles ou le sélectionnes au clavier.
 2. Clique sur {{ui:news.sources.add}}, colle l’adresse publique d’un flux RSS ou Atom, vérifie-la avec {{ui:news.test}}, puis ajoute-la avec {{ui:news.addSource}}. Tu peux avoir jusqu’à 20 sources, sur n’importe quel sujet.
 3. Active ou désactive une source avec son interrupteur, ou retire-la, dans le même onglet.
+
+Sur téléphone, si tu choisis {{ui:common.cancel}} après avoir saisi une adresse, choisis {{ui:sheet.discard.keep}} pour la corriger ou {{ui:sheet.discard.confirm}} pour fermer sans ajouter la source.
 
 Les sources actives sont relevées toutes les heures tant que l’actualité est active, et {{ui:news.recent}} liste les articles des 30 derniers jours. Sur un titre, {{ui:news.pause}} et {{ui:news.next}} pilotent la rotation, et {{ui:news.hide}} masque l’actualité pour le tour en cours.
 

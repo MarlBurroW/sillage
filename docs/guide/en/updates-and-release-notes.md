@@ -32,6 +32,8 @@ Accounts that are not administrators see {{ui:about.update.askAdmin}}.
 > [!TIP]
 > Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release opens a database a newer one migrated, but may not read everything in it. See [storage-and-backup](storage-and-backup.md).
 
+On Server managed by the installer, an operator can opt in to [updating the installed CLIs on deployment](https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#align-installed-clis-on-deployment). Sillage waits until each CLI is idle. It only upgrades enabled, built-in CLIs with a standard installation and an older version in the same major series. For example, OpenCode 2.6 can move to 2.7. OpenCode 1 stays on version 1.
+
 ## Update Desktop
 
 The app checks for updates when it starts and then every four hours, and downloads a new version in the background. {{ui:settings.title > settings.section.about}} shows the download, then the version that is ready. If a newer release comes out while a version waits, the app downloads it in its place: it keeps checking every four hours, and right away when {{ui:settings.title > settings.section.about}} lists a newer release. Click {{ui:about.desktop.install}} and confirm: Sillage closes, installs and reopens. Running conversations are interrupted, and Sillage [offers to resume them](#after-a-restart-or-a-crash); your data stays where it is.

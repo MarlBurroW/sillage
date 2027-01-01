@@ -21,6 +21,7 @@ const TOOL_LABELS = {
   'turns': 'toolbar.tool.turns',
   'details': 'conversation.meta.details',
   'usage': 'conversation.usage.title',
+  'goal': 'goal.title',
   'instructions': 'conversation.instructions',
   'compact': 'conversation.compact.action',
   'export': 'export.title',

@@ -1,5 +1,5 @@
 ---
-source: 8732f35204a0
+source: 7b71a117880f
 title: Atteindre Sillage depuis un téléphone ou un autre ordinateur
 nav: Accès distant
 summary: Relie tes installations de Sillage, ouvre une instance depuis tes autres appareils et configure les notifications push.
@@ -7,7 +7,7 @@ who: Chaque compte gère ses liaisons. La détection et le partage sur le résea
 editions: [desktop, server]
 where: ["{{ui:settings.title > features.machines}} | /settings/machines", "{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.welcome}} | /settings/a-propos"]
 keywords: [machines liées, plusieurs instances, réseau local, association, CLI distant, activité distante, actions distantes, dictée à distance, recherche de sessions distantes, quotas distants, worktree distant, fichiers distants, éditeur distant, pièces jointes distantes, Git distant, terminal distant, aperçu distant, mentions, mDNS, ouvrir en déplacement, utiliser le téléphone, reprendre sur téléphone, téléphone, tablette, mobile, tailscale, serve, vpn, https, pwa, installer l’app, écran d’accueil, push, notifications, qr code, cloudflare tunnel, wireguard, adresse publique]
-features: [remote-access, notifications]
+features: [remote-access, notifications, linked-machines]
 related: [getting-started, desktop-or-server, install-server, install-desktop, activity-and-notifications, users-and-permissions]
 ---
 

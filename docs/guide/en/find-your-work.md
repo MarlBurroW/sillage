@@ -6,7 +6,7 @@ who: Everyone, within the projects they can open. Appearance of the session list
 editions: [desktop, server]
 where: ["{{ui:shell.search}}", "{{ui:shortcuts.title}}", "{{ui:settings.title > settings.section.appearance > appearance.category.interface}} | /settings/apparence"]
 keywords: [search, full-text, palette, command palette, ctrl k, cmd k, shortcuts, hotkeys, filter, archived, favorites, presets, session list, find]
-features: [search, command-palette, keyboard-shortcuts]
+features: [search, command-palette, keyboard-shortcuts, session-origins]
 related: [conversations, projects, board, session-wall, appearance-and-preferences, activity-and-notifications]
 ---
 

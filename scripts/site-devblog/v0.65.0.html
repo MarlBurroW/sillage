@@ -1,0 +1,97 @@
+<header>
+  <time datetime="2027-01-02">2 January 2027</time>
+  <h1>Two computers and the midnight ferry</h1>
+  <p class="lede">The Sunday ferry has slipped into Saturday’s export. The project is on your studio computer and you have your laptop. In Sillage 0.65.0 you can open the same session, answer the agent and leave the work where it started.</p>
+  <picture class="devblog-cover">
+    <source media="(prefers-color-scheme: dark)" srcset="art/devblog-crossing-dark.svg">
+    <img src="art/devblog-crossing-light.svg" width="1000" height="600" alt="Two lighthouses exchange a signal across a mountain lake as a passenger ferry crosses between them.">
+  </picture>
+</header>
+<p>In our demo project, the timetable on the pier in Brest says Sunday at 00:15. So does the booking page. Only the CSV says Saturday. The laptop has a copy of that file, but the code that produced it and the conversation about the last export are both on a computer called Studio.</p>
+<section id="link">
+  <h2>Bring one project to the laptop</h2>
+  <p>Update both installations, then open <strong>Settings → Linked machines</strong> on each. Desktop can talk directly to another Desktop or to Server. Either can host the project. In this example both computers are on the same local network.</p>
+  <p>On Studio, open <strong>Access granted</strong>, switch on <strong>Local network sharing</strong> and choose its private address. On the laptop, open <strong>My machines → Link a machine → Local network</strong>. Pick Studio or enter its address, then choose <strong>Request access</strong>.</p>
+  <p>On Studio, choose <strong>Check the code</strong>. Compare all three groups on the two screens. If they match, select just Crossings and allow starting and controlling sessions. Read access alone would let you see what Codex wrote, but the question would still be waiting for an answer.</p>
+  <figure class="guide-shot">
+    <button class="shot" style="max-width:26rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the access request on Studio"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-065/pairing-dark.webp">
+      <img src="screenshots/devblog-065/pairing-light.webp" width="960" height="1620" alt="The codes match. Only Crossings is selected. Session control is on and the file, Git and terminal options are off." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Studio decides what the laptop can do. Enabling the terminal lets someone run commands with the host’s system account. Leave it off for this question.</figcaption>
+  </figure>
+  <p>Click <strong>Grant access</strong> on Studio. Confirm the match and choose <strong>Finish linking</strong> on the laptop within three minutes. The link goes one way. Studio has gained no access to the laptop’s projects.</p>
+  <p>Sharing every project also includes future projects and personal discussions. You can <a href="guide/remote-access.html#change-what-a-machine-can-do">adjust access on the host</a> later. Away from the local network, use a <a href="guide/remote-access.html#with-an-invitation">single-use invitation over HTTPS</a>.</p>
+</section>
+<section id="answer">
+  <h2>Answer the agent on Studio</h2>
+  <p>Look for the little screen on the Crossings icon in the rail. Open Midnight sailings. Codex has found the discrepancy. In January, Sunday at 00:15 in Brest is still Saturday at 23:15 UTC. Which date should go into the file?</p>
+  <figure class="guide-shot">
+    <button class="shot crop" data-narrow style="--a:0.625;--ratio:2560/1070;--w:1;--x:0;--y:0;--nratio:634/610;--nw:0.24766;--nx:0;--ny:0" type="button" data-zoom disabled aria-label="Enlarge the session on the laptop"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-065/machines-dark.webp">
+      <img src="screenshots/devblog-065/machines-light.webp" width="2560" height="1600" alt="Crossings and Midnight sailings both identify Studio. Codex asks whether to export departure port time or UTC." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The screen on the project icon and the name above the thread tell you where your reply will go. Enlarge the view to see the question and the composer together.</figcaption>
+  </figure>
+  <p>Choose <strong>Departure port time</strong> and send the answer. Studio’s Codex continues in the same folder, with its own account. The laptop needs neither a checkout nor a second sign-in to Codex. Both installations need to stay running.</p>
+  <p>If your phone can already reach the Sillage you used on the laptop, open it there. Activity shows which computer needs you. You can answer there too.</p>
+  <figure class="guide-shot">
+    <button class="shot" style="max-width:19rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the question on a phone"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-065/machines-phone-dark.webp">
+      <img src="screenshots/devblog-065/machines-phone-light.webp" width="780" height="1688" alt="The Midnight sailings conversation on a phone shows Studio, two time choices and a Send button." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The same question fits on a phone. Under the title, Studio still tells you which computer is waiting.</figcaption>
+  </figure>
+  <p>For a longer review, grant the relevant <a href="guide/remote-access.html#follow-a-remote-session">workspace permissions</a>. You can inspect a diff, edit a file or open a preview. On a Mac or Windows host, start the development server from the linked terminal for the preview. Linux can also find a server started by the session.</p>
+</section>
+<section id="activity">
+  <h2>See the session before Git finishes</h2>
+  <p>A new conversation sometimes seemed to vanish. The server had created it, but the sidebar was waiting for a fresh list while Git checked worktrees across many projects. Creating it a second time could leave you with two conversations.</p>
+  <p>The sidebar now uses the server’s first confirmation to put the row in place. A row already in the list can open the conversation while its details arrive. Opening <a href="guide/session-wall.html#open-the-wall">Activity</a> no longer triggers a worktree scan of every project. A filter that needs those states can still request them.</p>
+  <figure class="guide-shot opening-times">
+    <h3>Time until all six conversations show content</h3>
+    <div><strong>First visit</strong>
+      <div><span>Before</span><i style="--ms:7580"></i><b>7.58 s</b></div>
+      <div><span>After</span><i style="--ms:2295"></i><b>2.30 s</b></div>
+    </div>
+    <div><strong>Reload</strong>
+      <div><span>Before</span><i style="--ms:4544"></i><b>4.54 s</b></div>
+      <div><span>After</span><i style="--ms:1376"></i><b>1.38 s</b></div>
+    </div>
+    <figcaption>Median of three Chromium runs per build on the same machine, with 42 test projects and 1,865 conversations. The first visit made 3 worktree status requests, down from 42. The comparison isolates the loading changes. Your repositories and network will affect the result.</figcaption>
+  </figure>
+</section>
+<section id="client">
+  <h2>Let the planning app read one project</h2>
+  <p>The planning team keeps the published timetable in a separate project, Timetables. Its MCP client needs to look through earlier conversations about dates. On Server, open <strong>Settings → API &amp; MCP → Connect a client</strong>. Copy the MCP address into the client and choose OAuth. You need a public HTTPS address and a client that supports dynamic registration and PKCE with S256.</p>
+  <p>When the browser returns to Sillage, check the account and destination. In this example the recipient is <strong>planning.example</strong>. Choose Timetables. Observer can read the board, but it cannot search earlier conversations. Developer can, and also grants broader rights. Use Custom to keep only the permissions the app needs.</p>
+  <figure class="guide-shot">
+    <button class="shot" style="max-width:28rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the OAuth permission choices"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-065/oauth-dark.webp">
+      <img src="screenshots/devblog-065/oauth-light.webp" width="992" height="1526" alt="The consent form shows planning.example, Timetables, the Developer preset and Codex as the only allowed CLI. Run without approval is unchecked." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>With Developer selected, the app can also start sessions. Here it can use only Codex. No preset enables Run without approval.</figcaption>
+  </figure>
+  <p>After you allow access, sessions started from the client carry an <strong>MCP</strong> badge. REST calls get <strong>API</strong>. If a tool needs extra permission, Sillage declines the action unless you explicitly grant <strong>Run without approval</strong>. Questions, plan reviews and sign-in still come to you.</p>
+  <p>In <strong>API &amp; MCP</strong>, edit permissions for the next call or revoke access. To change the projects, revoke and reconnect. Revocation leaves existing sessions and schedules in place. Desktop users can still connect through a local key or stdio. <a href="guide/api-and-external-mcp.html#connect-an-mcp-client-with-oauth">Compare the permission presets</a>.</p>
+</section>
+<section id="goal">
+  <h2>Make Sunday a test Codex can finish</h2>
+  <p>There’s still a job for the Timetables project. The next export must keep that sailing on Sunday. In a <strong>local</strong> Codex conversation of your own, send the first message, then open <strong>More → Codex goal</strong>. This requires Codex 0.172.0 or later. Developer and technical profiles have goals on by default.</p>
+  <figure class="guide-shot">
+    <button class="shot" style="max-width:30rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the new Codex goal"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-065/goal-dark.webp">
+      <img src="screenshots/devblog-065/goal-light.webp" width="960" height="708" alt="A goal asks Codex to export port time and test the Sunday 00:15 sailing. The total budget is 50,000 tokens." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>Give Codex a result you can verify. Here the test has to check the day as well as the time.</figcaption>
+  </figure>
+  <p>Choose <strong>Create paused</strong>. Nothing runs yet. Check the objective and the budget, then choose <strong>Start</strong>. Codex can take another turn without waiting for a new prompt. You can leave the conversation and come back to see its progress.</p>
+  <figure class="guide-shot">
+    <button class="shot" style="max-width:30rem;margin-inline:auto" type="button" data-zoom disabled aria-label="Enlarge the saved goal"><picture>
+      <source media="(prefers-color-scheme: dark)" srcset="screenshots/devblog-065/goal-ready-dark.webp">
+      <img src="screenshots/devblog-065/goal-ready-light.webp" width="960" height="580" alt="The saved goal is paused with zero tokens spent out of 50,000. Clear and Start are available." loading="lazy" decoding="async">
+    </picture></button>
+    <figcaption>The saved goal shows usage against the total. Change the budget before starting or when you resume.</figcaption>
+  </figure>
+  <p>Codex checks the budget at the end of each turn, so the final turn can go over. Pause the goal if you want to inspect the CSV first. Clearing an inactive goal keeps the thread and usage history. <a href="guide/conversations.html#set-a-codex-goal">Follow or pause a goal</a>.</p>
+</section>

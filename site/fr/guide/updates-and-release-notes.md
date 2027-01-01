@@ -29,6 +29,8 @@ Les comptes qui ne sont pas administrateurs voient **Demande à un administrateu
 > [!TIP]
 > Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne ouvre une base migrée par une plus récente, mais peut ne pas tout y lire. Voir [storage-and-backup](storage-and-backup.md).
 
+Sur Server géré par l’installateur, la personne qui déploie Sillage peut activer [la mise à niveau des CLI déjà installés](https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#align-installed-clis-on-deployment). Sillage attend que chaque CLI soit au repos. Seuls les CLI intégrés, activés et installés de façon standard passent à une version plus récente de la même série majeure. Par exemple, OpenCode 2.6 peut passer en 2.7. OpenCode 1 reste en version 1.
+
 ## Mettre Desktop à jour
 
 L’app cherche des mises à jour au démarrage puis toutes les quatre heures, et télécharge une nouvelle version en arrière-plan. **Réglages › À propos** montre le téléchargement, puis la version prête. Si une version plus récente sort pendant qu’une autre attend, l’app la télécharge à sa place : elle continue de vérifier toutes les quatre heures, et tout de suite quand **Réglages › À propos** affiche une version plus récente. Clique sur **Redémarrer et mettre à jour** et confirme : Sillage se ferme, installe et se rouvre. Les conversations en cours sont interrompues, et Sillage [propose de les reprendre](#apres-un-redemarrage-ou-un-crash) ; tes données restent où elles sont.

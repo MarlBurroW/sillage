@@ -99,6 +99,7 @@
 <aside class="callout callout-tip" data-label="Tip">
 <p>Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release opens a database a newer one migrated, but may not read everything in it. See <a href="storage-and-backup.html">Storage and backups</a>.</p>
 </aside>
+<p>On Server managed by the installer, an operator can opt in to <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#align-installed-clis-on-deployment">updating the installed CLIs on deployment</a>. Sillage waits until each CLI is idle. It only upgrades enabled, built-in CLIs with a standard installation and an older version in the same major series. For example, OpenCode 2.6 can move to 2.7. OpenCode 1 stays on version 1.</p>
 <h2 id="update-desktop" data-alternate="mettre-desktop-a-jour">Update Desktop<a class="anchor" href="#update-desktop" aria-label="Link to this section">#</a></h2>
 <p>The app checks for updates when it starts and then every four hours, and downloads a new version in the background. <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span></span> shows the download, then the version that is ready. If a newer release comes out while a version waits, the app downloads it in its place: it keeps checking every four hours, and right away when <span class="ui-path"><span class="ui">Settings</span><span class="ui-sep" aria-hidden="true">›</span><span class="ui">About</span></span> lists a newer release. Click <span class="ui-path"><span class="ui">Restart and update</span></span> and confirm: Sillage closes, installs and reopens. Running conversations are interrupted, and Sillage <a href="#after-a-restart-or-a-crash">offers to resume them</a>; your data stays where it is.</p>
 <ul>
@@ -166,7 +167,7 @@
         <a class="brand" href="../index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.64.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.64.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-30">30 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="../changelog.html#v0.65.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.65.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2027-01-02">2 January 2027</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

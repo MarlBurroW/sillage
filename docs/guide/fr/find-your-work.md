@@ -1,5 +1,5 @@
 ---
-source: 14f620fdf4c4
+source: 45c4092e6757
 title: Retrouver conversations, fichiers et commandes
 nav: Recherche et palette
 summary: Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.
@@ -7,7 +7,7 @@ who: Tout le monde, dans les projets qu'il peut ouvrir. L'apparence de la liste 
 editions: [desktop, server]
 where: ["{{ui:shell.search}}", "{{ui:shortcuts.title}}", "{{ui:settings.title > settings.section.appearance > appearance.category.interface}} | /settings/apparence"]
 keywords: [recherche, texte intégral, palette, palette de commandes, ctrl k, cmd k, raccourcis, clavier, filtre, archivées, favoris, préréglages, liste des sessions, retrouver]
-features: [search, command-palette, keyboard-shortcuts]
+features: [search, command-palette, keyboard-shortcuts, session-origins]
 related: [conversations, projects, board, session-wall, appearance-and-preferences, activity-and-notifications]
 ---
 

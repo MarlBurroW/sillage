@@ -1,6 +1,6 @@
 // The stationary part of each home drawing. The SVG in the page carries
 // its moving parts in the same coordinates, including the agents' marks.
-// The four narrow drawings have extra water on each side for wide phones.
+// The narrow drawings have extra water on each side for wide phones.
 export function capabilityDrawings(
   { bg, blue, indigo, ink, warm, shade, edge, ice, bright },
   { many, round, group, line, seg, shape, box, dot, symbol, mountain, pineAt, steady },
@@ -313,8 +313,59 @@ export function capabilityDrawings(
     knot(52, 188, 5.5) + knot(140, 188, 7) + knot(300, 188, 5) + knot(436, 188, 5) +
     dot(552, 188, 9, bg, indigo, 1.4) + dot(552, 188, 13, 'none', edge, 1, .6)
 
-  return [channel, graph, devices, book, clock, plot, welcome, aside, mast, lock].map((drawing, i) => {
-    const inset = [1, 2, 3, 4, 7, 8].includes(i) ? 160 : 0
+  // Matching lights stand on separate headlands. Everything important stays
+  // inside the middle 320 units when the illustration loses its outer shores.
+  const tower = (x, y) => group(
+    shape('M-16 0L-9 -69H9L16 0Z', bg, indigo, 1.65) +
+    shape('M-13 -32L-12 -43H12L13 -32Z', shade, blue, 1.1) +
+    shape('M-15 -11L-13.8 -22H13.8L15 -11Z', blue) +
+    box(-4, -12, 8, 12, 1.5, bg, indigo, 1.2) + box(-2.2, -57, 4.4, 8, 2, indigo) +
+    line('M-16 -75V-66H16V-75M-17 -73H17M0 -87V-99', indigo, 1.45) +
+    glow(0, -80, 31) + box(-9, -87, 18, 15, 2, bg, indigo, 1.5) +
+    shape('M-13 -87L0 -96L13 -87Z', blue, indigo, 1.25) + dot(0, -80, 5.3, warm) +
+    line('M-19 0H19', indigo, 2), `translate(${x} ${y})`)
+  const bank = shape('M-8 83Q70 98 137 129L222 139L254 157L271 168L276 185H-8Z', ice, indigo, 1.5) +
+    shape('M-8 123L86 148H175L218 139L195 155L240 166L258 185H-8Z', shade, edge, 1.2) +
+    line('M202 158L229 173L238 185M248 154L243 165M262 164L270 184', blue, 1.1, .7)
+  const strait =
+    sun(320, 95, 29) +
+    line('M126 65H160m12 0h9M380 43H421m6 0h9M88 98H170M310 21H332M72 150H567', edge, 1.1, .75, dash) +
+    shape('M36 147L109 82L140 107L178 73L265 127L281 112L325 139L380 99L420 132L481 86L529 114L571 64L648 128V149H36Z', shade, blue, 1.35) +
+    line('M142 107L178 73L155 117L173 112L156 132M265 127L281 112L287 128L294 125M350 121L380 99L367 125L379 119L365 139M466 97L481 86L498 111', edge, 1.15) +
+    bank + group(bank, 'translate(640 0) scale(-1 1)') +
+    line('M0 185H640M209 197H249m7 0h31M376 197H458', blue, 1.3, .7) +
+    line('M217 58H423', indigo, 1.55, .8, 'stroke-dasharray="4 5"') +
+    tower(217, 138) + tower(423, 138) +
+    ripples(316, 200, 21) + ripples(264, 208, 19) + ripples(438, 211, 27) + ripples(121, 204, 48) +
+    cross(181, 27) + cross(313, 22) + cross(467, 78)
+  // Two wards on the bit of the key, one open route on the chart.
+  const keyring =
+    shore('translate(-155 7) scale(.98 .83)') + shore('translate(463 218) scale(-.95 -.84)') +
+    line('M-154 113H480M98 10V219M260 15V222', edge, 1.05, .6, dash) +
+    cross(260, 41) + cross(260, 182) + cross(98, 202) + cross(47, 42) +
+    many(3, i => dot(98, 113, 56 + 8 * i, 'none', edge, 1.2, .8 - i * .23)) +
+    group(
+      shape('M138 102H260L272 113L262 124H251V142H233V124H223V135H207V124H138A42 42 0 1 1 138 102Z', ice, indigo, 2) +
+      line('M141 112H257', blue, 1.8) + line('M148 117H201', edge, 1.2) +
+      dot(98, 113, 27, bg, indigo, 1.5) + dot(98, 113, 22, 'none', blue, 1.2, .6) +
+      shape('M98 98L104 110L113 113L101 119L98 128L92 116L83 113L95 107Z', warm),
+      'rotate(-18 152 108)') +
+    ripples(179, 175, 36) + ripples(270, 119, 18) + ripples(53, 26, 23)
+  const summit =
+    sun(171, 90, 34) + line('M19 48H101M-76 147H403M88 30V212M210 155H340', edge, 1, .7, dash) +
+    shape('M-154 138L-12 101L40 138L102 61L168 121L203 108L247 152L313 88L396 134L477 78V227H-154Z', ice, edge, 1.35) +
+    line('M39 138L102 61L80 108L92 104L61 146M134 104H155m7 0h12M82 34H115m8 0h20', edge, 1.3) +
+    shape('M-150 213L37 171L94 156L146 115L182 111L227 74L264 132L290 145L345 179L487 207V231H-150Z', shade, indigo, 1.65) +
+    shape('M227 74L246 104L233 100L227 107L215 102L198 108L182 111Z', bg, blue, 1.25) +
+    line('M227 106L236 128L259 138L264 158L309 180M187 124L161 135L138 163M272 162L299 177', edge, 1.3) +
+    line('M227 75V22', indigo, 2) + dot(227, 22, 2.8, indigo) +
+    shape('M228 26Q238 22 248 27T277 27L265 37L274 47Q261 52 248 46T228 46Z', warm, indigo, 1.3) +
+    line('M42 201C57 178 140 203 139 175S92 168 115 148S242 146 199 119Q181 107 227 74', indigo, 1.8, .88, 'stroke-dasharray="3 5"') +
+    knot(42, 201, 5) + knot(139, 175, 5) + knot(115, 148, 5) + knot(199, 119, 5) + knot(227, 74, 5) +
+    cross(41, 96) + cross(152, 40) + cross(290, 69)
+
+  return [channel, graph, devices, book, clock, plot, welcome, aside, mast, lock, strait, keyring, summit].map((drawing, i) => {
+    const inset = [1, 2, 3, 4, 7, 8, 11, 12].includes(i) ? 160 : 0
     return group(`<g clip-path="url(#plate)">${group(drawing, `translate(${inset} 0)`)}</g>`,
       `translate(0 ${i * 224})`)
   }).join('')

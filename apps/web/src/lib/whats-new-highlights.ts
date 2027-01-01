@@ -25,6 +25,28 @@ export interface Highlight {
 
 export const HIGHLIGHTS: readonly Highlight[] = [
   {
+    id: 'machines',
+    version: '0.65.0',
+    title: 'whatsNew.highlight.machines.title',
+    body: 'whatsNew.highlight.machines.body',
+    alt: 'whatsNew.highlight.machines.alt',
+    action: { label: 'whatsNew.highlight.machines.action', to: '/settings/machines' },
+  },
+  {
+    id: 'oauth',
+    version: '0.65.0',
+    title: 'whatsNew.highlight.oauth.title',
+    body: 'whatsNew.highlight.oauth.body',
+    alt: 'whatsNew.highlight.oauth.alt',
+  },
+  {
+    id: 'goal',
+    version: '0.65.0',
+    title: 'whatsNew.highlight.goal.title',
+    body: 'whatsNew.highlight.goal.body',
+    alt: 'whatsNew.highlight.goal.alt',
+  },
+  {
     id: 'phone',
     version: '0.64.0',
     title: 'whatsNew.highlight.phone.title',

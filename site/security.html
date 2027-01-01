@@ -57,7 +57,7 @@
     <section class="page-intro wrap" aria-labelledby="security-title">
       <h1 id="security-title">Security and privacy</h1>
       <p class="lede">Sillage runs coding agents that read and change files on a machine you own. Here is what it keeps, what it sends, who can reach it, and where its protection stops.</p>
-      <p class="security-checked">For Sillage <a href="changelog.html#v0.64.0">v0.64.0</a>, updated <time datetime="2026-12-29">29 December 2026</time>.</p>
+      <p class="security-checked">For Sillage <a href="changelog.html#v0.65.0">v0.65.0</a>, updated <time datetime="2027-01-02">2 January 2027</time>.</p>
     </section>
     <nav class="chapter-nav" aria-label="On this page">
       <div class="wrap">
@@ -123,7 +123,7 @@
         </table>
         <div class="leaves-notes">
           <p>Grok Build and GitHub Copilot CLI run with their client telemetry switched off, and OpenCode with sharing off. Claude Code, Codex and Antigravity keep their own settings.</p>
-          <p>Your browser loads external images in messages from their original addresses. Sillage bundles its interface fonts. HTML mockups in a conversation run in a sandbox and can load scripts, styles, images and fonts from <a class="link" href="https://github.com/MarlBurroW/sillage/blob/v0.64.0/packages/protocol/src/mockups.ts">approved hosts</a>, including Google Fonts.</p>
+          <p>Your browser loads external images in messages from their original addresses. Sillage bundles its interface fonts. HTML mockups in a conversation run in a sandbox and can load scripts, styles, images and fonts from <a class="link" href="https://github.com/MarlBurroW/sillage/blob/v0.65.0/packages/protocol/src/mockups.ts">approved hosts</a>, including Google Fonts.</p>
         </div>
       </div>
     </section>
@@ -139,7 +139,9 @@
             <div><h3>Accounts on Server</h3><p>Passwords are hashed with Argon2id. A session is a random token, stored hashed, in an HttpOnly cookie that is Secure over HTTPS, valid 30 days. Changing a password signs out the account’s other sessions. There is no two-factor authentication yet.</p></div>
             <div><h3>Requests</h3><p>Five sign-in attempts per minute per address, then a pause. A request that changes something, or opens a live connection, must come from Sillage’s own origin. Responses tell the browser not to guess content types, to keep the referrer inside Sillage, and to refuse being framed by another site.</p></div>
             <div><h3>API keys</h3><p>Scoped to projects, tasks, autonomous tasks or MCP. A key can also be limited to some projects, models or a budget, and given an expiry date. Shown once, stored hashed, revocable. A task API token works only under <code>/api/v1</code>. A key cannot create another key.</p></div>
-            <div><h3>Desktop</h3><p>Listens on <code>127.0.0.1</code> only and opens its window with a session handed over at launch: no password exists. Remote access is off by default; through Tailscale, it admits only the devices of the account that owns the machine.</p></div>
+            <div><h3>Desktop</h3><p>The app opens its window on <code>127.0.0.1</code> with a session handed over at launch. It has no password. Remote access is off by default. The Tailscale option admits devices signed in to the machine owner’s account.</p></div>
+            <div><h3>Linked machines</h3><p>Local sharing on either edition advertises the computer’s name over mDNS and opens a separate listener for machine requests on TCP port 17319 at the chosen private address. Compare the code on both screens. Only link trusted computers. Read access reveals conversation text. Allowing sessions or a terminal lets the other computer act with the host’s accounts. Sharing all projects includes future projects and personal discussions. <a class="link" href="guide/remote-access.html#link-two-sillage-installations">Review or revoke access on the host</a>.</p></div>
+            <div><h3>External MCP clients</h3><p>On Server, check the destination shown during OAuth sign-in before choosing projects, permissions and CLIs. Running without approval is a separate permission. Revoking a connection stops further access. Sessions and scheduled tasks it already started can keep running. <a class="link" href="guide/api-and-external-mcp.html#connect-an-mcp-client-with-oauth">Check what each preset allows</a>.</p></div>
             <div><h3>Who decides</h3><p>Administrators own the instance-wide configuration, a project’s owner owns that project’s, and members work in a shared project without changing it.</p></div>
         </div>
       </div>
@@ -216,7 +218,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.64.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.64.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-30">30 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.65.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.65.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2027-01-02">2 January 2027</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>

@@ -1,5 +1,5 @@
 ---
-source: 667d826c5527
+source: 4f2ef094ae09
 title: Suivre plusieurs sessions côte à côte
 nav: Mur de sessions
 summary: Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
@@ -41,6 +41,8 @@ onglets, propose sous {{ui:wall.layout.label}} {{ui:wall.layout.auto}}, 2, 3 ou 
 rien n’attend ni ne tourne.
 
 Les sessions actives des [machines liées](remote-access.md) apparaissent sur le même mur. Repère le petit écran et le nom de l’ordinateur. Lire la tuile laisse la session en non-lu. Ouvre-la pour travailler sur cette machine. Avec le droit d’écriture, tu retrouves aussi les non-lus et les favoris du compte distant. Tu peux épingler une session distante dans une vue enregistrée.
+
+Activité affiche les sessions sans attendre que Git vérifie chaque projet. Si tu filtres par état des worktrees, Sillage demande les états nécessaires. Pour un projet distant, la machine qui l’héberge fournit cet état.
 
 ## Garder un œil sur tes quotas
 

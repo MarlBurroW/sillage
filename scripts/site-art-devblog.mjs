@@ -369,3 +369,88 @@ export function chartCover(
     dot(696, 183, 12, paper, rim, 2) + line('M689 188L703 178', rim, 3)
   return sky + chart + divider
 }
+
+
+// From the headland you can ask for a signal from the smaller light on
+// the far shore. The timetable in the story belongs to the boat between them.
+export function crossingCover(
+  { dark, paper, blue, indigo, warm, edge, bright, shade },
+  { many, group, line, seg, shape, box, dot, cross },
+  { sun, constellation, ranges, lake, forest },
+) {
+  const rim = dark ? '#9ebcff' : '#183883'
+  const navy = dark ? '#152c59' : '#1c3894'
+  const wall = dark ? '#233f73' : '#fafaff'
+  const lit = dark ? '#ffb35a' : '#ff7928'
+  const shadow = dark ? '#142a52' : '#b5cafa'
+  const mist = dark ? '#88b2ff' : '#fff'
+  const dash = 'stroke-dasharray="6 8"'
+  const sky =
+    box(0, 0, 1000, 600, 0, paper) +
+    box(0, 0, 1000, 380, 0, 'url(#glow)') +
+    group(box(0, 0, 1000, 380, 0, 'url(#grid)'), '', .21) +
+    group(sun, 'translate(550 214) scale(1.33) translate(-364 -206)') +
+    group(constellation, 'translate(52 7) scale(.8)') +
+    line('M-3 91H118m13 0h26M268 174H374m13 0h40M615 163H740m-39 9h75M774 97H1021M82 34V552M918 37V570', edge, 1.4, .75, dash) +
+    many(7, i => cross(82 + i * 139.33, 54, 4.5, blue, .5)) +
+    group(ranges, 'translate(0 42) scale(1 .89)', .89) + lake + forest
+
+  const headland = (x, y, s, flip) => group(
+    shape('M-338 -61L-187 -24L-139 -30L-52 -7L75 -4L122 16L152 19L183 44L223 73H-339Z', shadow, rim, 2.4) +
+    shape('M-276 -41L-124 0L-56 -8L58 -3L107 14L66 8L87 41L105 50L61 43L20 12L-16 9L-104 22L-194 0Z', wall, rim, 1.8) +
+    shape('M-297 18L-145 5L-82 21L-9 12L8 16L-28 37L21 48L42 73H-297Z', navy, rim, 2) +
+    line('M-60 61L-24 47L-50 37L-93 34M19 48L89 57L107 73M102 39L130 43L159 64M142 20L160 44M125 54L140 73', rim, 2, .8) +
+    line('M-200 72H225M-70 80H18m39 0h97m20 0h67M106 89h62', blue, 2.8) +
+    many(9, i => seg(-152 + i * 34, 96 + (i % 3) * 11, -68 + i * 34, 96 + (i % 3) * 11, edge, 2, .65)),
+    `translate(${x} ${y}) scale(${flip ? -s : s} ${s})`)
+
+  const light = (x, y, s) => group(
+    shape('M-54 0L-29 -196H29L54 0Z', wall, rim, 3.2) +
+    shape('M13 -196H29L54 0H19Z', shadow) +
+    shape('M-36 -141H36L40 -108H-40ZM-46 -64H46L50 -31H-50Z', navy, rim, 2.4) +
+    line('M-51 -31L-30 -196M30 -196L54 0M-55 -4H55', rim, 2.8) +
+    box(-11, -35, 22, 32, 3, shadow, rim, 2.5) +
+    box(-6, -175, 12, 21, 5, navy, rim, 2.3) + box(-6, -94, 12, 21, 5, navy, rim, 2.3) +
+    seg(0, -89, 0, -78, lit, 4) + seg(0, -169, 0, -158, mist, 4, .8) +
+    box(-52, -205, 104, 10, 2, navy, rim, 2.7) +
+    many(9, i => seg(-48 + 12 * i, -205, -48 + 12 * i, -225, rim, 1.8)) +
+    line('M-51 -224H51M-49 -216H49M0 -268V-308', rim, 2.3) +
+    dot(0, -308, 4, lit, rim, 2) +
+    box(-29, -256, 58, 50, 2, shadow, rim, 2.8) +
+    shape('M-40 -255L0 -288L40 -255Z', navy, rim, 3) +
+    shape('M-33 -258L-1 -284L-10 -258Z', edge) +
+    line('M-30 -246H30M-31 -213H31M-17 -248V-211M17 -248V-211', rim, 2.6) +
+    dot(0, -230, 72, 'url(#sunlight)') +
+    dot(0, -230, 28, 'none', lit, 2.4, .63) +
+    dot(0, -230, 18, lit, rim, 2) + dot(0, -230, 9.5, '#fff2c9') +
+    line('M-50 -251Q-62 -231 -50 -211M50 -251Q62 -231 50 -211', warm, 2.8),
+    `translate(${x} ${y}) scale(${s})`)
+
+  const crossing =
+    shape('M-135 2L-85 -10L-7 -4L46 -12L95 -9L114 -14L84 15L-117 15Z', navy, rim, 2.7) +
+    box(-95, -44, 168, 30, 2, wall, rim, 2.8) +
+    box(-18, -72, 78, 28, 2, wall, rim, 2.4) +
+    shape('M-116 -12V-27H92L97 -15Z', wall, rim, 2.4) +
+    box(-73, -71, 22, 25, 2, lit, rim, 2.4) + box(-73, -72, 22, 8, 1, navy, rim, 2) +
+    line('M-101 -46H80M-27 -73H66M16 -74V-104M0 -88H34', rim, 3) +
+    shape('M17 -102L52 -97L17 -91Z', lit) +
+    many(4, i => box(-11 + i * 17, -66, 12, 14, 1.5, navy, rim, 1.4)) +
+    many(11, i => box(-88 + i * 14.6, -40, 9, 9, 1.4, i % 4 === 1 ? lit : navy)) +
+    line('M-117 -10H104L98 -4H-114Z', lit, 3.4) +
+    many(6, i => dot(-75 + i * 24, 6, 2.8, bright)) +
+    line('M-244 13H129M-175 22H37m26 0h62M-64 34H67', blue, 3.2) +
+    line('M80 14Q105 -2 125 2M91 15Q135 7 162 12M-143 13Q-171 2 -186 7Q-220 -2 -238 5', mist, 3.8) +
+    many(4, i => seg(-65 + i * 27, 44 + (i % 2) * 12, -38 + i * 23, 44 + (i % 2) * 12, lit, 3, .72))
+
+  const signal =
+    line('M222 154C365 6 668 12 818 203', paper, 7, .82) +
+    line('M222 154C365 6 668 12 818 203', blue, 2.6, 1, dash) +
+    group(dot(0, 0, 25, paper, blue, 2.7) + dot(0, 0, 17, shade, rim, 1.5) +
+      shape('M-10 -4H1L-2 -12L13 0L-2 12L1 4H-10Z', warm), 'translate(506 49) rotate(4)')
+  return sky + signal +
+    headland(818, 341, .6, true) + light(818, 341, .6) +
+    headland(222, 384, 1, false) + light(222, 384, 1) +
+    line('M-3 530C178 508 336 562 583 506S767 410 1012 435', rim, 1.7, .72, dash) +
+    group(crossing, 'translate(581 489) scale(1.08)') +
+    cross(82, 530, 7, blue, .9) + cross(918, 431, 7, blue, .9)
+}

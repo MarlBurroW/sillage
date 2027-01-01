@@ -78,6 +78,8 @@ News is off until you turn it on. Open {{ui:settings.title > news.title}}:
 2. Click {{ui:news.sources.add}}, paste the public address of an RSS or Atom feed, check it with {{ui:news.test}}, then add it with {{ui:news.addSource}}. You can have up to 20 sources, on any topic.
 3. Turn a source on or off with its switch, or remove it, in the same tab.
 
+If you choose {{ui:common.cancel}} after typing a feed address on your phone, choose {{ui:sheet.discard.keep}} to keep editing it or {{ui:sheet.discard.confirm}} to close without adding the source.
+
 Enabled sources are checked hourly while news is on, and {{ui:news.recent}} lists articles from the last 30 days. On a headline, {{ui:news.pause}} and {{ui:news.next}} control the rotation, and {{ui:news.hide}} hides the news for the current turn.
 
 ## Voice and dictation

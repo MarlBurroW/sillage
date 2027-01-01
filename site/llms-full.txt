@@ -884,6 +884,8 @@ Sillage then checks the agent: it starts it and opens a session, without sending
 | **Check failed** | Read the reason under the state. Some agents say here that a key or a setting is missing. |
 | **Not found** | The command of the agent is not on this machine: correct it. |
 
+With npm 11.19, the registry installer rejects packages that require Git dependencies and skips optional Git dependencies. If an agent needs one, check the package with your administrator before choosing another installation method.
+
 ### Add an agent with its command
 
 Use this when the agent is already installed on the machine, or is not in the registry.
@@ -1631,6 +1633,8 @@ The styles:
 Completed sequences fold when the agent speaks again, and failures stay visible. Click a call to open its details: the **Input** and **Output**, a **Readable** or **Raw** view, and for edits a diff with the number of lines added and removed. Long outputs load in full when you open them; on a touch screen they are cut, and **Show all** opens the rest. While a command runs, its output fills in as it arrives (with Claude Code, from a few seconds in). A call made by an MCP server shows an MCP mark, and one made by Sillage's own tools the Sillage logo, in place of the tool icon; a folded sequence counts them in its heading. A browser call offers **Watch the browser**; a sub-agent call offers **View the sub-agent's thread**.
 
 The setting follows your account on every device.
+
+With OpenCode 2.7, a script’s tool call shows the pages and tools it used. Expand it to see the code. For requests that change data through OpenCode’s own API, Sillage applies the stricter of your command and file editing permissions. A script that reads a web page still follows your web access setting.
 
 ### Choose how thinking appears
 
@@ -4547,6 +4551,8 @@ waiting or running.
 
 A [linked machine](remote-access.md) adds its active sessions to the same wall. Look for the monitor and computer name. A preview keeps the session unread. Open the tile to work on that machine. With write access, you also see the host account's unread and favorite sessions. You can pin a remote session in a saved view.
 
+Activity shows sessions without waiting for Git to check every project. If you filter by worktree state, Sillage fetches the status it needs. For a linked project, the computer that hosts it supplies that status.
+
 ### Keep an eye on your quotas
 
 A band under the tabs shows your subscription quotas while the sessions work: one gauge per
@@ -5083,6 +5089,8 @@ News is off until you turn it on. Open **Settings › News**:
 2. Click **Add a source**, paste the public address of an RSS or Atom feed, check it with **Test feed**, then add it with **Add source**. You can have up to 20 sources, on any topic.
 3. Turn a source on or off with its switch, or remove it, in the same tab.
 
+If you choose **Cancel** after typing a feed address on your phone, choose **Keep editing** to keep editing it or **Discard** to close without adding the source.
+
 Enabled sources are checked hourly while news is on, and **Recent articles** lists articles from the last 30 days. On a headline, **Pause news** and **Next article** control the rotation, and **Hide for this turn** hides the news for the current turn.
 
 ### Voice and dictation
@@ -5252,6 +5260,8 @@ Accounts that are not administrators see **Ask an administrator to perform the u
 
 > [!TIP]
 > Back up the data directory before a big jump, and restore onto the same release or a newer one: an older release opens a database a newer one migrated, but may not read everything in it. See [storage-and-backup](storage-and-backup.md).
+
+On Server managed by the installer, an operator can opt in to [updating the installed CLIs on deployment](https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#align-installed-clis-on-deployment). Sillage waits until each CLI is idle. It only upgrades enabled, built-in CLIs with a standard installation and an older version in the same major series. For example, OpenCode 2.6 can move to 2.7. OpenCode 1 stays on version 1.
 
 ### Update Desktop
 

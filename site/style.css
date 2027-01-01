@@ -5176,6 +5176,24 @@ html:not(.js) .first-step { scroll-margin-top: 0; }
 .devblog-list .devblog-feature:not(:first-child) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); padding-block: 2rem; }
 .devblog-feature:not(:first-child) h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
 .devblog-article .devblog-meta { margin-top: 2.25rem; }
+/* The four medians share the same eight-second scale, including on a phone. */
+.opening-times > div { margin-block: 1.15rem; }
+.opening-times > div > div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem;
+  gap: .6rem;
+  align-items: center;
+  font-size: .95rem;
+}
+.opening-times i {
+  display: block;
+  width: calc(100% * var(--ms) / 8000);
+  height: .7rem;
+  background: var(--muted);
+}
+.opening-times div:last-child > i { background: var(--wake); }
+.opening-times b { font: 560 .9rem var(--mono); text-align: right; }
+
 .devblog-reading {
   display: grid;
   grid-template-columns: minmax(0, 16rem) minmax(0, 44rem);
@@ -5197,7 +5215,7 @@ html:not(.js) .first-step { scroll-margin-top: 0; }
 .devblog-prose { font-size: 1.125rem; line-height: 1.72; }
 .devblog-prose > p:first-child { font-size: 1.23rem; line-height: 1.62; }
 .devblog-prose p + p { margin-top: 1rem; }
-.devblog-prose p a { color: var(--wake); }
+.devblog-prose p a, .devblog-prose .anchor { color: var(--wake); }
 .devblog-prose h2 { font-size: clamp(1.6rem, 1.3rem + 1vw, 2.2rem); margin-block: 2.5rem 1rem; }
 .devblog-prose video { width: 100%; border-radius: .75rem; }
 .devblog-end { display: flex; flex-wrap: wrap; gap: 1rem 2rem; padding-top: 1.75rem; margin-top: 3rem; border-top: 1px solid var(--line); }

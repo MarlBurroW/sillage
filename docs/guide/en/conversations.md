@@ -6,7 +6,7 @@ who: Anyone who can open the project starts conversations in it. Only a conversa
 editions: [desktop, server]
 where: ["{{ui:shell.project.sessions}} | /p/:project/c/new", "{{ui:discussions.title}} | /discussions/new", "{{ui:composer.settings.title}}", "{{ui:settings.title > settings.section.files > files.outside.title}} | /settings/fichiers"]
 keywords: [message queue, stop an agent, cancel, session, thread, chat, prompt, queue, steer, interrupt, side question, btw, aside, permissions, attachments, images, outputs, file links, archive, delete, rename, resume, journal]
-features: [native-agents, persistent-sessions, queue-and-steer, media, side-question, open-with]
+features: [native-agents, persistent-sessions, queue-and-steer, media, side-question, open-with, codex-goals]
 related: [composer-and-status-line, tool-activity, switch-agents, find-your-work, worktrees, personal-discussions]
 ---
 

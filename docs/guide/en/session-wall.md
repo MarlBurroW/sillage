@@ -40,6 +40,8 @@ waiting or running.
 
 A [linked machine](remote-access.md) adds its active sessions to the same wall. Look for the monitor and computer name. A preview keeps the session unread. Open the tile to work on that machine. With write access, you also see the host account's unread and favorite sessions. You can pin a remote session in a saved view.
 
+Activity shows sessions without waiting for Git to check every project. If you filter by worktree state, Sillage fetches the status it needs. For a linked project, the computer that hosts it supplies that status.
+
 ## Keep an eye on your quotas
 
 A band under the tabs shows your subscription quotas while the sessions work: one gauge per

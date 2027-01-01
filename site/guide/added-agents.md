@@ -32,6 +32,8 @@ Sillage then checks the agent: it starts it and opens a session, without sending
 | **Check failed** | Read the reason under the state. Some agents say here that a key or a setting is missing. |
 | **Not found** | The command of the agent is not on this machine: correct it. |
 
+With npm 11.19, the registry installer rejects packages that require Git dependencies and skips optional Git dependencies. If an agent needs one, check the package with your administrator before choosing another installation method.
+
 ## Add an agent with its command
 
 Use this when the agent is already installed on the machine, or is not in the registry.

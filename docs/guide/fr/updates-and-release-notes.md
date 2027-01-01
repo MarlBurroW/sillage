@@ -1,5 +1,5 @@
 ---
-source: 5b2536ef4a12
+source: 85da7a403df9
 title: Garder Sillage à jour et lire ce qui change
 nav: Mises à jour et notes de version
 summary: Comment Server et Desktop apprennent qu’une mise à jour existe et l’appliquent, et où lire ce qu’apporte chaque version.
@@ -32,6 +32,8 @@ Les comptes qui ne sont pas administrateurs voient {{ui:about.update.askAdmin}}.
 
 > [!TIP]
 > Sauvegarde le dossier de données avant un grand saut, et restaure sur la même version ou une plus récente : une version plus ancienne ouvre une base migrée par une plus récente, mais peut ne pas tout y lire. Voir [storage-and-backup](storage-and-backup.md).
+
+Sur Server géré par l’installateur, la personne qui déploie Sillage peut activer [la mise à niveau des CLI déjà installés](https://github.com/MarlBurroW/sillage/blob/main/docs/install.md#align-installed-clis-on-deployment). Sillage attend que chaque CLI soit au repos. Seuls les CLI intégrés, activés et installés de façon standard passent à une version plus récente de la même série majeure. Par exemple, OpenCode 2.6 peut passer en 2.7. OpenCode 1 reste en version 1.
 
 ## Mettre Desktop à jour
 

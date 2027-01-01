@@ -28,6 +28,8 @@ Les séquences terminées se replient quand l'agent reprend la parole, et les é
 
 Ce réglage suit ton compte sur tous tes appareils.
 
+Avec OpenCode 2.7, l’appel d’un script indique les pages et les outils consultés. Déplie-le pour voir son code. Pour les requêtes qui modifient des données via l’API d’OpenCode, Sillage applique le réglage le plus strict entre les commandes et la modification de fichiers. La lecture d’une page web reste soumise à ton réglage d’accès au Web.
+
 ## Choisir l'affichage de la réflexion
 
 Sous **Réflexion**, dans la même catégorie :

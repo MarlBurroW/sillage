@@ -50,7 +50,7 @@
     <section class="page-intro wrap" aria-labelledby="security-title">
       <h1 id="security-title">Sécurité et confidentialité</h1>
       <p class="lede">Sillage fait tourner des agents de code qui lisent et modifient des fichiers sur une machine qui t’appartient. Voici ce qu’il garde, ce qu’il envoie, qui peut y accéder, et où s’arrête sa protection.</p>
-      <p class="security-checked">Pour Sillage <a href="changelog.html#v0.64.0">v0.64.0</a>, mise à jour le <time datetime="2026-12-29">29 décembre 2026</time>.</p>
+      <p class="security-checked">Pour Sillage <a href="changelog.html#v0.65.0">v0.65.0</a>, mise à jour le <time datetime="2027-01-02">2 janvier 2027</time>.</p>
     </section>
     <nav class="chapter-nav" aria-label="Sur cette page">
       <div class="wrap">
@@ -108,7 +108,7 @@
         </table>
         <div class="leaves-notes">
           <p>Grok Build et GitHub Copilot CLI tournent avec leur télémétrie client désactivée, et OpenCode avec le partage désactivé. Claude Code, Codex et Antigravity gardent leurs propres réglages.</p>
-          <p>Ton navigateur charge les images externes des messages à leur adresse d’origine. Sillage intègre les polices de son interface. Les maquettes HTML d’une conversation s’exécutent dans un bac à sable et peuvent charger des scripts, des styles, des images et des polices depuis des <a class="link" href="https://github.com/MarlBurroW/sillage/blob/v0.64.0/packages/protocol/src/mockups.ts">sites autorisés</a>, dont Google Fonts.</p>
+          <p>Ton navigateur charge les images externes des messages à leur adresse d’origine. Sillage intègre les polices de son interface. Les maquettes HTML d’une conversation s’exécutent dans un bac à sable et peuvent charger des scripts, des styles, des images et des polices depuis des <a class="link" href="https://github.com/MarlBurroW/sillage/blob/v0.65.0/packages/protocol/src/mockups.ts">sites autorisés</a>, dont Google Fonts.</p>
         </div>
       </div>
     </section>
@@ -124,7 +124,9 @@
             <div><h3>Comptes sur Server</h3><p>Les mots de passe sont hachés avec Argon2id. Une session est un jeton aléatoire, stocké sous forme hachée, dans un cookie HttpOnly qui est Secure en HTTPS, valable 30 jours. Changer un mot de passe déconnecte les autres sessions du compte. Il n’y a pas encore d’authentification à deux facteurs.</p></div>
             <div><h3>Requêtes</h3><p>Cinq tentatives de connexion par minute et par adresse, puis une pause. Une requête qui modifie quelque chose, ou qui ouvre une connexion en direct, doit provenir de l’origine même de Sillage. Les réponses demandent au navigateur de ne pas deviner les types de contenu, de garder le référent à l’intérieur de Sillage, et de refuser qu’un autre site affiche Sillage dans un cadre.</p></div>
             <div><h3>Clés API</h3><p>Portée limitée aux projets, aux tâches, aux tâches autonomes ou à MCP. Tu peux aussi limiter une clé à certains projets, à des modèles ou à un budget, et lui donner une date d’expiration. Elle n’est affichée qu’une fois, est stockée sous forme de condensat et peut être révoquée. Un jeton de l’API de tâches fonctionne uniquement sous <code>/api/v1</code>. Une clé ne peut pas en créer une autre.</p></div>
-            <div><h3>Desktop</h3><p>N’écoute que sur <code>127.0.0.1</code> et ouvre sa fenêtre avec une session transmise au lancement : il n’existe aucun mot de passe. L’accès distant est désactivé par défaut ; par Tailscale, il n’admet que les appareils du compte propriétaire de la machine.</p></div>
+            <div><h3>Desktop</h3><p>L’application ouvre sa fenêtre sur <code>127.0.0.1</code> avec la session qu’elle reçoit au démarrage. Elle n’a pas de mot de passe. L’accès distant est désactivé par défaut. L’option Tailscale accepte les appareils connectés au compte de la personne qui possède la machine.</p></div>
+            <div><h3>Machines liées</h3><p>Dans les deux éditions, le partage local annonce le nom de l’ordinateur par mDNS et ouvre le port TCP 17319 à l’adresse privée choisie pour les requêtes des machines. Compare le code sur les deux écrans. Ne relie que des ordinateurs de confiance. La lecture donne accès au texte des conversations. Autoriser les sessions ou le terminal permet à l’autre ordinateur d’agir avec les comptes de l’hôte. Partager tous les projets inclut les futurs projets et les discussions personnelles. <a class="link" href="guide/remote-access.html#relier-deux-installations-de-sillage">Vérifie ou révoque l’accès sur l’hôte</a>.</p></div>
+            <div><h3>Clients MCP externes</h3><p>Sur Server, vérifie la destination affichée pendant la connexion OAuth avant de choisir les projets, les permissions et les CLI. L’exécution sans validation demande une autorisation distincte. La révocation coupe l’accès. Les sessions et les tâches planifiées déjà lancées peuvent continuer. <a class="link" href="guide/api-and-external-mcp.html#connecter-un-client-mcp-avec-oauth">Compare les droits de chaque préréglage</a>.</p></div>
             <div><h3>Qui décide</h3><p>Les administrateurs ont la main sur la configuration de toute l’instance, le propriétaire d’un projet sur celle de ce projet, et les membres travaillent dans un projet partagé sans le modifier.</p></div>
         </div>
       </div>
@@ -198,7 +200,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.64.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.64.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-30">30 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.65.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.65.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2027-01-02">2 janvier 2027</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

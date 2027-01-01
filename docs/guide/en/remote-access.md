@@ -6,7 +6,7 @@ who: Administrators manage local discovery, network sharing, the public address 
 editions: [desktop, server]
 where: ["{{ui:settings.title > features.machines}} | /settings/machines", "{{ui:settings.title > settings.section.remoteAccess}} | /settings/acces-distant", "{{ui:settings.title > settings.section.notifications}} | /settings/notifications", "{{ui:settings.title > settings.section.about > about.tour.welcome}} | /settings/a-propos"]
 keywords: [linked machines, multiple instances, local network, pairing, remote CLI, remote activity, remote actions, remote dictation, remote session search, remote quotas, remote worktree, remote files, remote editor, remote attachments, remote Git, remote terminal, remote preview, mentions, mDNS, open on the go, use phone, resume on phone, phone, tablet, mobile, tailscale, serve, vpn, https, pwa, install app, home screen, push, notifications, qr code, cloudflare tunnel, wireguard, public address]
-features: [remote-access, notifications]
+features: [remote-access, notifications, linked-machines]
 related: [getting-started, desktop-or-server, install-server, install-desktop, activity-and-notifications, users-and-permissions]
 ---
 

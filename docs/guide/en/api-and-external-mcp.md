@@ -6,7 +6,7 @@ who: Each account creates and revokes its own tokens. A token acts as its owner,
 editions: [desktop, server]
 where: ["{{ui:settings.title > settings.section.api}} | /settings/api"]
 keywords: [ChatGPT, OAuth, public API, rest, bearer, token, key, scopes, automation, script, integration, ci, endpoint, stdio, ssh, streamable http, webhook, mcp client]
-features: [task-api, external-mcp]
+features: [task-api, external-mcp, mcp-authorization]
 related: [mcp-servers, agent-tools, webhooks-and-issues, scheduled-tasks, remote-access, users-and-permissions]
 ---
 

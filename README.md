@@ -62,6 +62,29 @@ there for all of them.
 
 ## What you can do
 
+### Work on another computer from this one
+
+Open **Settings → Linked machines** on both computers. Compare the code
+and share just the projects you need. A small screen marks the remote
+projects in the rail. Open one to answer a question or review a diff, with
+the files and CLI still on the other computer. Desktop and Server can
+connect directly. [Link two installations](https://usesillage.dev/guide/remote-access.html#link-two-sillage-installations)
+
+### Give an MCP client access to one project
+
+On Server, paste the MCP address into a compatible app and sign in through
+your browser. Check the destination, choose a project and decide which CLIs
+the app can start. You can change or revoke its access later.
+[Connect with OAuth](https://usesillage.dev/guide/api-and-external-mcp.html#connect-an-mcp-client-with-oauth)
+
+### Set a goal for Codex
+
+After your first message in a local Codex conversation, describe a result
+and set an optional token budget. The goal starts paused. Start it when
+ready and follow each turn in the thread. Codex checks the budget at
+the end of each turn, so the final turn can go over.
+[Set a goal](https://usesillage.dev/guide/conversations.html#set-a-codex-goal)
+
 ### Move between your phone and computer
 
 Choose the places in the bottom bar on your phone. Open a list, tap a row and
@@ -284,7 +307,7 @@ reorder them: the layout belongs to your account and follows you to every device
 
 ### And the rest
 
-The website lists 96 features, each one written down, with what works in Desktop,
+The website lists 100 features, each one written down, with what works in Desktop,
 in Server or in both.
 
 | Chapter | What it covers |
@@ -406,10 +429,12 @@ the host's system account and can access its files; Sillage accounts do not isol
 users at the operating-system level. Extra agent accounts are selectable only by
 the Sillage user who added them, but their files share that same host account.
 
-Desktop stays on your computer, listens on the loopback interface and needs no
-Sillage password. Server also listens on loopback by default: use a VPN or a
-protected HTTPS reverse proxy for remote access. Do not expose its port directly
-to the Internet. [Set up remote access](docs/remote-access.md)
+Desktop opens its interface on loopback without a Sillage password. Server
+also listens on loopback by default. Use a VPN or a protected HTTPS reverse
+proxy for remote access. Local sharing in Linked machines opens a separate
+listener for machine requests on the private address you choose. Only link
+computers you trust. Do not expose either port directly to the Internet.
+[Set up remote access](docs/remote-access.md)
 
 [Security and privacy](https://usesillage.dev/security.html) lists what
 stays on your machine, what Sillage contacts, and how to report a vulnerability

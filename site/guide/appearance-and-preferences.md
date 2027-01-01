@@ -78,6 +78,8 @@ News is off until you turn it on. Open **Settings › News**:
 2. Click **Add a source**, paste the public address of an RSS or Atom feed, check it with **Test feed**, then add it with **Add source**. You can have up to 20 sources, on any topic.
 3. Turn a source on or off with its switch, or remove it, in the same tab.
 
+If you choose **Cancel** after typing a feed address on your phone, choose **Keep editing** to keep editing it or **Discard** to close without adding the source.
+
 Enabled sources are checked hourly while news is on, and **Recent articles** lists articles from the last 30 days. On a headline, **Pause news** and **Next article** control the rotation, and **Hide for this turn** hides the news for the current turn.
 
 ## Voice and dictation

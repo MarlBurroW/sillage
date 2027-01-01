@@ -52,7 +52,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Nouveautés</h1>
       <p class="lede">Découvre ce qui a changé dans Desktop et Server depuis ta dernière mise à jour.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->74 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.64.0, est sortie le <time datetime="2026-12-30">30 décembre 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->75 versions depuis le <time datetime="2026-07-28">28 juillet 2026</time>. La dernière, v0.65.0, est sortie le <time datetime="2027-01-02">2 janvier 2027</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta"><a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Flux Atom</a> <a class="link" href="https://github.com/MarlBurroW/sillage/releases">Tous les téléchargements</a></div>
     </section>
     <div class="catalog-container" id="releases">
@@ -63,15 +63,42 @@
           <p id="release-search-status" class="changelog-results" role="status" aria-live="polite"></p>
         </div>
       </div>
-      <nav class="changelog-jump wrap" aria-label="Versions par mois"><!-- changelog:months --><a href="#month-2026-12">Décembre 2026</a><a href="#month-2026-11">Novembre 2026</a><a href="#month-2026-10">Octobre 2026</a><a href="#month-2026-09">Septembre 2026</a><a href="#month-2026-08">Août 2026</a><a href="#month-2026-07">Juillet 2026</a><!-- /changelog:months --></nav>
+      <nav class="changelog-jump wrap" aria-label="Versions par mois"><!-- changelog:months --><a href="#month-2027-01">Janvier 2027</a><a href="#month-2026-12">Décembre 2026</a><a href="#month-2026-11">Novembre 2026</a><a href="#month-2026-10">Octobre 2026</a><a href="#month-2026-09">Septembre 2026</a><a href="#month-2026-08">Août 2026</a><a href="#month-2026-07">Juillet 2026</a><!-- /changelog:months --></nav>
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
+        <section class="release-month" id="month-2027-01" aria-labelledby="month-2027-01-title">
+          <h2 class="month-heading" id="month-2027-01-title">Janvier 2027 <span>1 version</span></h2>
+          <article class="release-entry" id="v0.65.0" aria-labelledby="v0.65.0-title">
+            <header class="release-meta">
+              <h3 id="v0.65.0-title"><a href="#v0.65.0">Version 0.65.0</a></h3>
+              <time datetime="2027-01-02">2 janvier 2027</time><span class="release-latest">Dernière</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Ouvre un projet de ton autre ordinateur, réponds à son agent et vérifie le résultat depuis le Sillage que tu as sous les yeux. Les listes de sessions et Activité s’ouvrent aussi pendant que Git vérifie encore les worktrees.</p>
+              <div class="release-notes">
+                <h4>Avant la mise à jour</h4>
+                <ul><li>Mets à jour les deux installations pour les relier. Desktop et Server peuvent communiquer directement, sans serveur central. Laisse les deux Sillage ouverts tant que tu t’en sers.</li><li>Sauvegarde tes données avant la mise à jour. Cette version ajoute quatre migrations pour les connexions MCP, les crédits Copilot, l’origine des sessions et les machines liées.</li></ul>
+                <h4>Machines liées</h4>
+                <ul><li>Ouvre Réglages → Machines liées sur les deux ordinateurs. Active le partage local sur l’hôte, demande l’accès depuis l’autre machine et compare le code. Accorde l’accès sur l’hôte puis termine l’association sur l’autre ordinateur. Tu peux aussi utiliser une invitation à usage unique en HTTPS.</li><li>Un petit écran identifie les projets distants. Retrouve les sessions de tes machines dans Activité, la recherche et les notifications. Selon tes droits, lance une session, choisis un modèle, consulte les quotas, réponds aux questions, joins des fichiers et arrête le tour. Le CLI, les comptes et les fichiers restent sur l’hôte.</li><li>Le lien fonctionne dans un sens et commence en lecture seule. Partage certains projets ou tous, y compris les futurs projets et les discussions personnelles. Accorde séparément l’accès aux fichiers, à Git, aux worktrees, à l’organisation, aux actions, aux terminaux et aux aperçus. Ne relie que des ordinateurs de confiance. Tu peux révoquer l’accès sur l’hôte.</li><li>L’aperçu peut suivre un serveur lancé dans le terminal distant. Sous Linux, Sillage sait aussi retrouver un serveur démarré par la session.</li></ul>
+                <h4>Connecte une application à Sillage</h4>
+                <ul><li>Sur Server avec une adresse HTTPS publique, passe par API et MCP pour connecter un client MCP compatible avec OAuth, l’inscription dynamique et PKCE S256. Vérifie la destination, sélectionne les projets, choisis les permissions et limite les CLI autorisés. Tu peux modifier les droits ou révoquer la connexion. Desktop conserve les clés locales et le mode stdio.</li><li>Pour les sessions lancées par API ou MCP, Sillage refuse par défaut les permissions supplémentaires demandées par les outils. Exécuter sans validation les accorde automatiquement. Les questions, les validations de plan et les connexions aux comptes ont toujours besoin de toi. Une connexion peut reprendre le modèle de chaque projet.</li><li>Les badges MCP et API indiquent l’origine d’une session, même en affichage minimal, sur téléphone ou à distance. Un éclair signale une ancienne session externe dont l’origine précise manque.</li><li>La version 0.8.0 de l’extension Chrome permet de relier plusieurs adresses Sillage à un même profil, avec un interrupteur par adresse. Sa publication sur le Chrome Web Store suit son propre calendrier.</li></ul>
+                <h4>Objectifs Codex</h4>
+                <ul><li>Dans ta propre conversation Codex locale, envoie un premier message puis ouvre Plus → Objectif Codex. Enregistre ton objectif en pause, fixe si tu veux un budget en tokens, puis démarre, suspends ou reprends le travail. Codex vérifie le budget après chaque tour. Le dernier peut donc le dépasser. Il faut Codex 0.172.0 ou plus récent. La fonction est activée au départ pour les profils développeur et technique.</li></ul>
+                <h4>Agents et installation</h4>
+                <ul><li>Sillage cible désormais OpenCode 2.7.0. Les appels de scripts montrent les pages et outils consultés, les sessions de fond ont leur propre activité et les images enregistrées apparaissent dans le fil. Les modifications via l’API d’OpenCode suivent le réglage le plus strict entre les commandes et la modification de fichiers.</li><li>Le composeur affiche le modèle qui prend le relais. Avec Claude Code, tu peux le garder ou revenir au précédent. Avec Codex, la bascule vaut pour un tour.</li><li>Consommation distingue les crédits IA de Copilot, les appels gratuits et les valeurs manquantes. Les questions à part reprennent les 20 derniers échanges avec réponse, avec des extraits au-delà de 20 000 caractères par réponse.</li><li>Sur Server géré par l’installateur, le déploiement peut mettre à niveau les CLI compatibles déjà installés, au repos, sur activation explicite. L’installateur du registre ACP limite les dépendances Git avec npm 11.19.</li></ul>
+                <h4>Rapidité et correctifs</h4>
+                <ul><li>Une nouvelle session apparaît dans la colonne dès que le serveur confirme sa création. La liste et le fil peuvent s’ouvrir avant la fin des vérifications des worktrees. Ouvrir Activité évite une analyse de tous les projets. Les filtres sur les worktrees peuvent encore demander les états dont ils ont besoin.</li><li>Après une longue coupure, le journal revient par lots. Une demande d’arrêt reçue par Sillage reste prise en compte après un redémarrage.</li><li>Sur un téléphone étroit, le bouton d’envoi reste à droite même avec un nom de modèle long. Les discussions sans projet ouvrent les aperçus dans le bon panneau.</li><li>Sur téléphone, le bouton Annuler et la touche Échap demandent confirmation avant de perdre le texte saisi dans un formulaire.</li></ul>
+              </div>
+              <p class="release-links"><a href="devblog-v0-65-0.html">Lire le billet</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.65.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.64.0...v0.65.0">Changements depuis la v0.64.0</a></p>
+            </div>
+          </article>
+        </section>
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
           <h2 class="month-heading" id="month-2026-12-title">Décembre 2026 <span>17 versions</span></h2>
           <article class="release-entry" id="v0.64.0" aria-labelledby="v0.64.0-title">
             <header class="release-meta">
               <h3 id="v0.64.0-title"><a href="#v0.64.0">Version 0.64.0</a></h3>
-              <time datetime="2026-12-30">30 décembre 2026</time><span class="release-latest">Dernière</span>
+              <time datetime="2026-12-30">30 décembre 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Relis une pull request sur ton téléphone, parcours les changements étape par étape sur ordinateur et transforme une discussion personnelle en projet sans recommencer la conversation.</p>
@@ -115,7 +142,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Laisse la session qui a ouvert une pull request la mener jusqu’à la fusion, retrouve les réglages de chaque CLI sur une seule page, et dis au composeur si un message part maintenant ou après le tour.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>Toutes les notes de la v0.63.0</summary><div class="release-notes">
                 <h4>Pull requests</h4>
                 <ul><li>Quand un agent ouvre une pull request GitHub, Sillage la suit. Un échec de CI, un conflit de fusion ou une demande de changements réveille la session qui l’a ouverte : elle corrige, teste et pousse sur la branche de la PR. Par défaut, la fusion reste entre tes mains.</li><li>Le propriétaire du projet choisit une réaction pour chacun des dix événements (ignorer, notifier ou réveiller l’agent) et l’autonomie des agents, du simple diagnostic jusqu’à la remise des PR éligibles à la fusion de GitHub. Les deux se règlent dans la section Pull requests du projet.</li><li>Automatisations › PR suivies liste tes suivis dans tous les projets avec leur historique, et les met en pause, les reprend ou les arrête. Rattache une PR plus ancienne par son adresse depuis le panneau Git. Les agents disposent de cinq outils pour suivre des PR et gérer les suivis.</li><li>Server continue de suivre navigateur fermé, Desktop tant qu’il tourne. Les six CLI en profitent, avec un jeton GitHub sur ton compte.</li></ul>
                 <h4>Réglages</h4>
@@ -126,7 +153,7 @@
                 <ul><li>L’extension navigateur 0.7.2, sur le Chrome Web Store, garde son débogueur sur un onglet pendant une minute après la dernière évaluation d’un agent. Le bandeau de débogage de Chrome ne redimensionne plus toutes les pages de ton navigateur à chaque appel, ce qui faisait sauter les Shorts YouTube d’une vidéo à l’autre. Les agents sont désormais invités à lire les pages avec browser_snapshot.</li><li>Une configuration qui désigne un compte supprimé ou jamais connecté liste les modèles de la connexion propre du CLI au lieu d’un sélecteur vide. Antigravity, qui ne peut pas se replier sur cette connexion, garde la liste de son compte. Merci @GitHubLoic (#32).</li><li>L’option de connexion du CLI nomme le CLI auquel elle appartient.</li></ul>
                 <h4>CLI</h4>
                 <ul><li>Cible OpenCode 2.6.6.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="devblog-v0-63-0.html">Lire le billet</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.63.0">Publication sur GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.62.0...v0.63.0">Changements depuis la v0.62.0</a></p>
             </div>
           </article>
@@ -1528,7 +1555,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">Un espace de travail pour tes agents de code.</p>
         <p>Gratuit et open source, sous licence MIT. Indépendant, et sans lien avec les fournisseurs des agents.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.64.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.64.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-30">30 décembre 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.65.0"><span class="release-dot" aria-hidden="true"></span><span>Dernière version</span> <strong>v0.65.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2027-01-02">2 janvier 2027</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Pied de page">
         <div>

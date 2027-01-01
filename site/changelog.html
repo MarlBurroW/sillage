@@ -59,7 +59,7 @@
     <section class="page-intro wrap" aria-labelledby="changelog-title">
       <h1 id="changelog-title">Changelog</h1>
       <p class="lede">See what’s new in Desktop and Server since your last update.</p>
-      <p class="changelog-stats"><!-- changelog:stats -->74 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.64.0, came out on <time datetime="2026-12-30">30 December 2026</time>.<!-- /changelog:stats --></p>
+      <p class="changelog-stats"><!-- changelog:stats -->75 releases since <time datetime="2026-07-28">28 July 2026</time>. The latest, v0.65.0, came out on <time datetime="2027-01-02">2 January 2027</time>.<!-- /changelog:stats --></p>
       <div class="page-intro-meta">
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases.atom">Atom feed</a>
         <a class="link" href="https://github.com/MarlBurroW/sillage/releases">All downloads</a>
@@ -73,15 +73,42 @@
           <p id="release-search-status" class="changelog-results" role="status" aria-live="polite"></p>
         </div>
       </div>
-      <nav class="changelog-jump wrap" aria-label="Releases by month"><!-- changelog:months --><a href="#month-2026-12">December 2026</a><a href="#month-2026-11">November 2026</a><a href="#month-2026-10">October 2026</a><a href="#month-2026-09">September 2026</a><a href="#month-2026-08">August 2026</a><a href="#month-2026-07">July 2026</a><!-- /changelog:months --></nav>
+      <nav class="changelog-jump wrap" aria-label="Releases by month"><!-- changelog:months --><a href="#month-2027-01">January 2027</a><a href="#month-2026-12">December 2026</a><a href="#month-2026-11">November 2026</a><a href="#month-2026-10">October 2026</a><a href="#month-2026-09">September 2026</a><a href="#month-2026-08">August 2026</a><a href="#month-2026-07">July 2026</a><!-- /changelog:months --></nav>
       <div class="changelog-list wrap" id="changelog-list">
         <!-- changelog:releases -->
+        <section class="release-month" id="month-2027-01" aria-labelledby="month-2027-01-title">
+          <h2 class="month-heading" id="month-2027-01-title">January 2027 <span>1 release</span></h2>
+          <article class="release-entry" id="v0.65.0" aria-labelledby="v0.65.0-title">
+            <header class="release-meta">
+              <h3 id="v0.65.0-title"><a href="#v0.65.0">Version 0.65.0</a></h3>
+              <time datetime="2027-01-02">2 January 2027</time><span class="release-latest">Latest</span>
+            </header>
+            <div class="release-body">
+              <p class="release-summary">Open a project on your other computer, answer its agent and check the result from the Sillage in front of you. Session lists and Activity also open while Git is still checking worktrees.</p>
+              <div class="release-notes">
+                <h4>Before you update</h4>
+                <ul><li>Update both installations to link them. Desktop and Server can connect directly, without a central server. Keep each installation running while you use it.</li><li>Back up your data before upgrading. This release adds database migrations for MCP connections, Copilot credits, session origins and linked machines.</li></ul>
+                <h4>Linked machines</h4>
+                <ul><li>Open Settings → Linked machines on both computers. Enable local sharing on the host, request access from the other computer and compare the code. Grant access on the host and finish linking on the other computer. You can also use a single-use invitation over HTTPS.</li><li>A screen icon marks remote projects. Follow sessions across machines in Activity, search and notifications. When allowed, start a session, choose a model, check quotas, answer questions, send attachments and stop the turn. The host supplies the CLI, accounts and files.</li><li>Access starts read-only and goes one way. Share selected projects or all of them, including future projects and personal discussions. Grant files, Git, worktrees, organization, actions, terminals and previews separately. Only link trusted computers. Revoke access on the host.</li><li>A remote preview can follow a server started from the remote terminal. On Linux, Sillage can also find a server started by the session.</li></ul>
+                <h4>Connect an app to Sillage</h4>
+                <ul><li>On Server with a public HTTPS address, use API &amp; MCP to connect an MCP client with OAuth, dynamic registration and PKCE S256. Check the destination, choose projects, pick permissions and limit the CLIs it can start. Change permissions later or revoke the connection. Desktop keeps local keys and stdio.</li><li>For API and MCP sessions, requests for extra tool permissions are declined by default. Run without approval grants them automatically. Questions, plan reviews and sign-in still need you. A connection can use each project’s model.</li><li>MCP and API badges identify externally started sessions, even in the minimal list, on a phone or on another computer. A lightning bolt marks an older session of unknown external origin.</li><li>Separately, version 0.8.0 of the Chrome extension supports several Sillage addresses in one profile, with a switch for each. The extension ships through the Chrome Web Store on its own schedule.</li></ul>
+                <h4>Codex goals</h4>
+                <ul><li>In your own local Codex conversation, send a first message and choose More → Codex goal. Save a goal paused, give it an optional token budget, then start, pause or resume it. Codex checks the budget after each turn, so the last turn can go over. Requires Codex 0.172.0 or later. Enabled initially for developer and technical profiles.</li></ul>
+                <h4>Agents and installation</h4>
+                <ul><li>Sillage now targets OpenCode 2.7.0. Script calls show pages and tools, background sessions have their own activity and saved images appear in the thread. Changes made through OpenCode’s API follow the stricter of your command and editing permissions.</li><li>The composer shows the replacement model after a switch. Keep it or switch back with Claude Code. With Codex it applies for one turn.</li><li>Consumption distinguishes Copilot AI credits, free calls and missing figures. Side questions carry the last 20 answered exchanges, with excerpts of answers over 20,000 characters.</li><li>Installer-managed Server deployments can opt in to upgrading eligible installed CLIs when idle. The ACP registry installer restricts Git dependencies with npm 11.19.</li></ul>
+                <h4>Speed and fixes</h4>
+                <ul><li>New sessions appear in the sidebar as soon as the server confirms creation. The list and the thread can open before worktree checks finish. Opening Activity skips a full scan of all projects. Worktree filters can still request the status they need.</li><li>After a long disconnection, the journal comes back in batches. A stop request received by Sillage survives a restart.</li><li>On a narrow phone, Send stays on the right even with a long model name. Discussions without a project open previews in the correct panel.</li><li>On a phone, Cancel and the Escape key now ask before discarding text you typed in a sheet.</li></ul>
+              </div>
+              <p class="release-links"><a href="devblog-v0-65-0.html">Read the devblog</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.65.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.64.0...v0.65.0">Changes since v0.64.0</a></p>
+            </div>
+          </article>
+        </section>
         <section class="release-month" id="month-2026-12" aria-labelledby="month-2026-12-title">
           <h2 class="month-heading" id="month-2026-12-title">December 2026 <span>17 releases</span></h2>
           <article class="release-entry" id="v0.64.0" aria-labelledby="v0.64.0-title">
             <header class="release-meta">
               <h3 id="v0.64.0-title"><a href="#v0.64.0">Version 0.64.0</a></h3>
-              <time datetime="2026-12-30">30 December 2026</time><span class="release-latest">Latest</span>
+              <time datetime="2026-12-30">30 December 2026</time>
             </header>
             <div class="release-body">
               <p class="release-summary">Review a pull request from your phone, follow a change step by step on a computer and turn a personal discussion into a project without starting the conversation over.</p>
@@ -125,7 +152,7 @@
             </header>
             <div class="release-body">
               <p class="release-summary">Let the session that opened a pull request see it through to the merge, find each CLI’s settings on one page, and tell the composer whether a message goes now or after the turn.</p>
-              <div class="release-notes">
+              <details class="release-more"><summary>All notes for v0.63.0</summary><div class="release-notes">
                 <h4>Pull requests</h4>
                 <ul><li>When an agent opens a GitHub pull request, Sillage watches it. A failed CI check, a merge conflict or a request for changes wakes the session that opened it, which fixes, tests and pushes to the PR branch. You keep the merge by default.</li><li>The project owner chooses a reaction for each of ten events (ignore, notify or wake the agent) and the agents’ autonomy, from a diagnosis to handing eligible PRs to GitHub’s merge. Find both in the project’s Pull requests settings.</li><li>Automations › Watched PRs lists your watches across projects with their history, and pauses, resumes or stops them. Attach an older PR by its URL from the Git panel. Agents get five tools to watch PRs and manage watches.</li><li>Server keeps watching with your browser closed, Desktop while it runs. All six CLIs can use it, with a GitHub token on your account.</li></ul>
                 <h4>Settings</h4>
@@ -136,7 +163,7 @@
                 <ul><li>The browser extension 0.7.2, on the Chrome Web Store, keeps its debugger on a tab for a minute after an agent’s last evaluation. Chrome’s debugging banner no longer resizes every page of your browser at each call, which made YouTube Shorts jump to another video. Agents are now told to read pages with browser_snapshot.</li><li>A configuration that names a deleted or signed-out account lists the models of the CLI’s own sign-in instead of an empty picker. Antigravity, which cannot fall back, keeps its account’s list. Thanks @GitHubLoic (#32).</li><li>The CLI sign-in option names the CLI it belongs to.</li></ul>
                 <h4>CLIs</h4>
                 <ul><li>Targets OpenCode 2.6.6.</li></ul>
-              </div>
+              </div></details>
               <p class="release-links"><a href="devblog-v0-63-0.html">Read the devblog</a><a href="https://github.com/MarlBurroW/sillage/releases/tag/v0.63.0">Release on GitHub</a><a href="https://github.com/MarlBurroW/sillage/compare/v0.62.0...v0.63.0">Changes since v0.62.0</a></p>
             </div>
           </article>
@@ -1536,7 +1563,7 @@
         <a class="brand" href="index.html"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path d="M4 79C28 79 20 21 46 21H59C35 21 43 79 17 79Z"/><path d="M23 79C47 79 39 21 65 21H78C54 21 62 79 36 79Z"/><path d="M42 79C66 79 58 21 84 21H97C73 21 81 79 55 79Z"/></svg><span>Sillage</span></a>
         <p class="footer-tagline">One workspace for your coding agents.</p>
         <p>Free and open source under the MIT license. Independent, and not affiliated with the agent providers.</p>
-        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.64.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.64.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2026-12-30">30 December 2026</time></a><!-- /release-badge --></p>
+        <p class="footer-release"><!-- release-badge --><a class="release-badge" href="changelog.html#v0.65.0"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span> <strong>v0.65.0</strong><span class="release-sep" aria-hidden="true">·</span><time datetime="2027-01-02">2 January 2027</time></a><!-- /release-badge --></p>
       </div>
       <nav class="footer-nav" aria-label="Footer">
         <div>
