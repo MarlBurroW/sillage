@@ -356,6 +356,12 @@
     transform: translateX(-50%);
     animation: draft-glance-in 0.2s ease-out;
   }
+  /* Quota percentages, suggestions and Git counts are small type even on touch screens. */
+  :root[data-theme='light'] :is(.account-glance, .account-card, [data-draft-sheet='account'], [data-draft-sheet='agent'], [data-remote-files]) {
+    --sg-positive-text: var(--sg-positive-readable);
+    --sg-caution-text: var(--sg-caution-readable);
+    --sg-critical-text: var(--sg-critical-readable);
+  }
   .account-glance:active {
     background: var(--sg-surface-high);
   }

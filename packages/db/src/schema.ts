@@ -1,4 +1,5 @@
 import type {
+  MachineAccess,
   AcpAgentKey,
   AgentKind,
   BrowserSiteStatus,
@@ -2863,3 +2864,39 @@ export const acpAgents = sqliteTable('acp_agents', {
   removedAt: timestamp('removed_at'),
 })
 export type AcpAgentRow = typeof acpAgents.$inferSelect
+
+// An invitation becomes an incoming grant when claimed. Only its digest lives on the host.
+export const machineGrants = sqliteTable('machine_grants', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // Only an explicit null includes future projects and personal discussions.
+  // Removing a selected project must never broaden the remaining list.
+  projectIds: text('project_ids', { mode: 'json' }).$type<string[]>(),
+  label: text('label').notNull(),
+  local: integer('local', { mode: 'boolean' }).notNull(),
+  writable: integer('writable', { mode: 'boolean' }).notNull().default(false),
+  files: integer('files', { mode: 'boolean' }).notNull().default(false),
+  access: text('access', { mode: 'json' }).$type<MachineAccess>().notNull().default([]),
+  accessVersion: integer('access_version').notNull().default(0),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at'),
+})
+
+// Each outgoing link is personal. Its credential never enters the shared MCP secret store.
+export const machineLinks = sqliteTable('machine_links', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  origin: text('origin').notNull(),
+  name: text('name').notNull(),
+  writable: integer('writable', { mode: 'boolean' }).notNull(),
+  files: integer('files', { mode: 'boolean' }).notNull().default(false),
+  access: text('access', { mode: 'json' }).$type<MachineAccess>().notNull().default([]),
+  accessVersion: integer('access_version').notNull().default(0),
+  project: text('project'),
+  projectCount: integer('project_count'),
+  // Null follows the default selection. An empty list deliberately keeps none.
+  pins: text('pins', { mode: 'json' }).$type<string[]>(),
+  ciphertext: text('ciphertext').notNull(),
+  iv: text('iv').notNull(),
+  authTag: text('auth_tag').notNull(),
+})

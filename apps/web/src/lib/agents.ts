@@ -1,3 +1,4 @@
+import { catalogModel } from '@sillage/protocol'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   NO_CAPABILITIES,
@@ -371,24 +372,7 @@ export function useRefreshAgentModels(agent: AgentKind, account: string | null =
   }, [queryClient, agent, account])
 }
 
-/**
- * Catalog entry matching a saved model. Try the exact value first, then models still accepted under
- * former names: `opus[1m]`, removed from the Claude Code 2.1.282 selector once Opus gained a
- * default million-token context, or `claude-fable-5-1`, listed as `fable` in 2.1.291. Without this
- * fallback, older conversations lost effort, speed, and Ultracode settings. Exclude the default
- * entry from the last-resort match: it points to the same model as an alias but follows future CLI
- * default changes.
- */
-export function catalogModel(models: AgentModelDto[] | undefined, value: string): AgentModelDto | undefined {
-  if (!models) return undefined
-  const exact = models.find((model) => model.value === value)
-  if (exact) return exact
-  const bare = value.replace(/\[1m\]$/i, '')
-  return (
-    models.find((model) => model.value === bare) ??
-    models.find((model) => !model.isDefault && model.hint === bare)
-  )
-}
+export { catalogModel }
 
 /**
  * Effort levels of the selected model. Some models, such as Haiku, have none: offering a setting

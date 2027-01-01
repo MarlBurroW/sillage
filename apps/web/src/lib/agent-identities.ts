@@ -36,34 +36,36 @@ interface AgentMeta {
  *
  * Kept private: JSX renders `undefined` as nothing, so a screen reading a row by index would show
  * no name at all for an agent without one. `agentMeta` and `agentLabel` always answer.
+ * The account's language loads after this module, so read each translation
+ * when it is displayed, even for an identity cached by the CLI picker.
  */
 const BUILTIN_META: Record<BuiltinAgent, AgentMeta> = {
   claude: {
     label: 'Claude Code',
     vendor: 'Anthropic',
     brand: '#D97757',
-    blurb: translate('agent.blurb.claude'),
+    get blurb() { return translate('agent.blurb.claude') },
     mark: AGENT_MARKS.claude,
   },
   codex: {
     label: 'Codex',
     vendor: 'OpenAI',
     brand: '#10A37F',
-    blurb: translate('agent.blurb.codex'),
+    get blurb() { return translate('agent.blurb.codex') },
     mark: AGENT_MARKS.codex,
   },
   opencode: {
     label: 'OpenCode',
     vendor: 'Anomaly',
-    blurb: translate('agent.blurb.opencode'),
+    get blurb() { return translate('agent.blurb.opencode') },
     mark: AGENT_MARKS.opencode,
   },
-  antigravity: { label: 'Google Antigravity', short: 'Antigravity', vendor: 'Google', brand: '#4285F4', blurb: translate('agent.blurb.antigravity'), mark: AGENT_MARKS.antigravity },
-  copilot: { label: 'GitHub Copilot', short: 'Copilot', vendor: 'GitHub', brand: '#A371F7', blurb: translate('agent.blurb.copilot'), mark: AGENT_MARKS.copilot },
+  antigravity: { label: 'Google Antigravity', short: 'Antigravity', vendor: 'Google', brand: '#4285F4', get blurb() { return translate('agent.blurb.antigravity') }, mark: AGENT_MARKS.antigravity },
+  copilot: { label: 'GitHub Copilot', short: 'Copilot', vendor: 'GitHub', brand: '#A371F7', get blurb() { return translate('agent.blurb.copilot') }, mark: AGENT_MARKS.copilot },
   grok: {
     label: 'Grok Build',
     vendor: 'xAI',
-    blurb: translate('agent.blurb.grok'),
+    get blurb() { return translate('agent.blurb.grok') },
     mark: AGENT_MARKS.grok,
   },
 }
@@ -100,8 +102,15 @@ export function rememberAgents({ agents, retired = [] }: AgentAvailabilityListDt
  * Identity of any agent. One nobody described, which a newer server or a database a newer version
  * wrote may name, shows its key and a neutral mark: session lists show every agent.
  */
-export function agentMeta(agent: AgentKind): AgentMeta {
-  return builtinRow(BUILTIN_META, agent) ?? added.get(agent) ?? { label: agent }
+export function agentMeta(agent: AgentKind, remote?: readonly { agent: AgentKind; label: string }[]): AgentMeta {
+  const builtIn = builtinRow(BUILTIN_META, agent)
+  if (builtIn) return builtIn
+  // The key of an added agent belongs to one installation. Do not mix the two registries.
+  if (remote) {
+    const label = remote.find(row => row.agent === agent)?.label || agent
+    return { label, initials: agentInitials(label) }
+  }
+  return added.get(agent) ?? { label: agent }
 }
 
 /** Name of any agent, outside React too. */

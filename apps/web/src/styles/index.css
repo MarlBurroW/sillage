@@ -904,11 +904,9 @@ input:-webkit-autofill {
     color: var(--sg-critical-text);
   }
   /* On the sunken ground of a request, or on the tinted lines of a diff, the two lightest inks go a step darker. */
-  @variant roomy {
-    :root[data-theme='light'] :is(.sg-request-well, .sg-tinted-code) {
-      :is(.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-meta) { color: color-mix(in oklch, var(--sg-syn-number) 82%, black); }
-      :is(.hljs-type, .hljs-built_in, .hljs-selector-class) { color: color-mix(in oklch, var(--sg-syn-type) 82%, black); }
-    }
+  :root[data-theme='light'] :is(.sg-request-well, .sg-tinted-code) {
+    :is(.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-meta) { color: color-mix(in oklch, var(--sg-syn-number) 82%, black); }
+    :is(.hljs-type, .hljs-built_in, .hljs-selector-class) { color: color-mix(in oklch, var(--sg-syn-type) 82%, black); }
   }
   .hljs-emphasis {
     font-style: italic;

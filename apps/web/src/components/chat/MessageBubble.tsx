@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { conversationPath, isAcpAgent, isAudioType, isPlayableMediaType, parsePullRequestWake, parseSessionMessage, type ContentBlock, type SessionMessageEnvelope } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
 import { formatBytes } from '../../lib/format'
+import { RemoteMessageFiles } from '../machines/RemoteAttachments'
 import { renderableBlocks, type MessageItem } from '../../lib/chat-fold'
 import type { MessageResources } from '../../lib/markdown'
 import { MessageMenuContext, useHeldMessage, type HeldMessage } from '../../lib/message-menu'
@@ -13,6 +14,7 @@ import { isOutgoing } from '../../lib/outbox'
 import { formatDateTime, formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { sessionHref, useSessionReferences } from '../../lib/session-references'
+import { useLinkedThread } from '../../lib/thread-host'
 import { usePlainThread } from '../../lib/plain-thread'
 import { thinkingDisplay as thinkingDisplayPreference, thinkingDuration, type ThinkingDisplay } from '../../lib/thinking-display'
 import { Tooltip, cx } from '../ui'
@@ -138,13 +140,14 @@ export const MessageBubble = memo(function MessageBubble({
     onFork: onFork ? () => onFork(message) : undefined,
   }
   const held = useHeldMessage(heldMessage)
+  const linked = useLinkedThread()
 
   const hasAttachments = images.length > 0 || files.length > 0
   if (!shown && !reasoningShown && !hasAttachments) return null
 
   // Other-session messages use the CLI's user-message channel; specialized rendering prevents
   // mistaking them for typed instructions.
-  const peer = message.role === 'user' && text ? parseSessionMessage(text) : null
+  const peer = !linked && message.role === 'user' && text ? parseSessionMessage(text) : null
   if (peer) {
     return (
       <PeerMessage
@@ -156,7 +159,7 @@ export const MessageBubble = memo(function MessageBubble({
   }
 
   if (message.role === 'user') {
-    const wake = !hasAttachments && parsePullRequestWake(text)
+    const wake = !linked && !hasAttachments && parsePullRequestWake(text)
     if (wake) {
       if (!phone) return <WakeLine wake={wake} text={text} held={heldMessage} />
       return <div className="group flex flex-col gap-1">
@@ -316,6 +319,8 @@ function Attachments({
   files: Extract<ContentBlock, { type: 'file' }>[]
 }) {
   const t = useTranslate()
+  const linked = useLinkedThread()
+  if (linked) return <RemoteMessageFiles files={files} />
   if (images.length === 0 && files.length === 0) return null
 
   return (

@@ -27,6 +27,7 @@ import { modPressed } from '../../lib/keys'
 import { capOf } from '../../lib/shortcuts'
 import { ProjectAvatar } from '../ProjectAvatar'
 import { Caps, KeyTip } from '../ui'
+import { MachineSearch, MachineSearchStatus } from './MachineSearch'
 import * as Sheet from '../ui/Sheet'
 import { Tooltip } from '../ui/Tooltip'
 import { DeskHit, DeskLine } from './desk-rows'
@@ -91,7 +92,7 @@ export function DeskPalette({ open, onOpenChange, palette }: {
       onHover: () => setActiveKey(row.key),
     }
     return row.type === 'hit'
-      ? <DeskHit key={row.key} {...common} hit={row.hit} place={placeOf(row, group)} hot={row.hit.item.group === ATTENTION_GROUP} narrows={row.hit.item.kind === 'project' && row.hit.item.projectId !== scopeProject?.id} onSelect={(aside) => choose(row, aside)} />
+      ? <DeskHit key={row.key} {...common} hit={row.hit} place={placeOf(row, group)} hot={row.hit.item.group === ATTENTION_GROUP} narrows={row.hit.item.kind === 'project' && row.hit.item.projectId !== null && row.hit.item.projectId !== scopeProject?.id} onSelect={(aside) => choose(row, aside)} />
       : row.type === 'more' ? null
         : <DeskLine key={row.key} {...common} row={row} onSelect={() => choose(row)} />
   }
@@ -131,9 +132,11 @@ export function DeskPalette({ open, onOpenChange, palette }: {
             {...fieldAttributes('search')}
             placeholder={placeholder}
           />
+          <MachineSearch palette={palette} />
           {pending && typed ? <Loader size={16} aria-hidden className="shrink-0 animate-spin text-ink-faint" /> : null}
         </div>
 
+        <MachineSearchStatus machines={palette.machines} />
         <div ref={list} id={listId} role="listbox" aria-label={t('search.results')} onMouseDown={keepCaret} className="desk-palette-list scroll-y">
           {notice ? <p role="status" className="desk-palette-says" data-tone={notice.error ? 'critical' : 'positive'}>{notice.text}</p> : null}
           {view.fallback && scopeProject ? <p role="status" className="desk-palette-says">{t('search.away', { name: scopeProject.name, query: said })}</p> : null}
@@ -152,7 +155,7 @@ export function DeskPalette({ open, onOpenChange, palette }: {
             return (
               <section key={block.key} role="group" aria-label={name} data-palette-group={group.key}>
                 {bare ? null : (
-                  <h3>
+                  <h3 role="presentation">
                     {project && project.id !== scopeProject?.id ? (
                       <Tooltip label={t('search.group.narrow', { name })}>
                         <button type="button" tabIndex={-1} onClick={() => enterScope(project.id, false)} className="desk-palette-into">{name}</button>

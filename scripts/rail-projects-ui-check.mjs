@@ -128,7 +128,7 @@ try {
   const before = await picker.boundingBox()
   await picker.getByRole('button', { name: `Ajouter ${outside} au rail`, exact: true }).click()
   await shown(7)
-  await picker.getByRole('button', { name: `Retirer ${outside} du rail`, exact: true }).waitFor()
+  await picker.getByRole('button', { name: `Dans le rail · Retirer ${outside} du rail`, exact: true }).waitFor()
   assert.ok(await picker.isVisible(), 'Adding keeps the panel open for the next one')
   // The entry moved down with the new mark; the panel and the row under the pointer did not.
   assert.deepEqual(await picker.boundingBox(), before)
@@ -136,7 +136,7 @@ try {
   assert.deepEqual(await pinned(), [...implicit, outside].sort())
   await page.screenshot({ path: join(shots, 'picker-added.png') })
   // The same button takes it off again.
-  await picker.getByRole('button', { name: `Retirer ${outside} du rail`, exact: true }).click()
+  await picker.getByRole('button', { name: `Dans le rail · Retirer ${outside} du rail`, exact: true }).click()
   await shown(6)
   await picker.getByRole('searchbox', { name: 'Rechercher un projet…' }).fill('')
 
@@ -197,7 +197,7 @@ try {
   await dialog.getByRole('radio', { name: 'Autres', exact: true }).click()
   await dialog.getByText('Tous tes projets sont dans le rail.').waitFor()
   await dialog.getByRole('radio', { name: 'Tous', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Retirer Onyx du rail', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Dans le rail · Retirer Onyx du rail', exact: true }).click()
   await dialog.getByRole('button', { name: 'Ajouter Onyx au rail', exact: true }).waitFor()
   await dialog.getByRole('radio', { name: 'Autres', exact: true }).click()
   assert.equal(await dialog.locator('[data-project-choice]').count(), 1)
@@ -236,8 +236,8 @@ try {
   await assertInside(phoneDialog, 390, 844)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await phone.screenshot({ path: join(shots, 'mobile-dialog.png') })
-  await phoneDialog.getByRole('button', { name: 'Garder Onyx dans la rangée', exact: true }).tap()
-  await phoneDialog.getByRole('button', { name: 'Retirer Onyx de la rangée', exact: true }).waitFor()
+  await phoneDialog.getByRole('button', { name: 'Ajouter · Garder Onyx dans la rangée', exact: true }).tap()
+  await phoneDialog.getByRole('button', { name: 'Dans la rangée · Retirer Onyx de la rangée', exact: true }).waitFor()
   await phoneDialog.getByRole('button', { name: 'Fermer', exact: true }).tap()
   await strip.nth(kept).waitFor()
   assert.equal(await strip.count(), kept + 1, 'The project kept joins the row')

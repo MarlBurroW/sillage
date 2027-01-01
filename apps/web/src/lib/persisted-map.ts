@@ -25,7 +25,21 @@ export function attempt<T>(run: () => T): T | undefined {
 }
 
 let account: string | null = attempt(() => localStorage.getItem(ACCOUNT_KEY)) ?? null
-const maps = new Set<{ reload: () => void; flush: () => void }>()
+const maps = new Set<{ reload: () => void; flush: () => void; tab: boolean }>()
+
+/** Also drop in-tab copies when the server ends the session while it is open. */
+export function forgetTabData(): void {
+  if (!account) return
+  clearKept(attempt(() => sessionStorage), ':' + account)
+  for (const map of maps) if (map.tab) map.reload()
+}
+
+function clearKept(store: Storage | undefined, mine: string) {
+  if (!store) return
+  for (const key of attempt(() => Array.from({ length: store.length }, (_, index) => store.key(index) ?? '')) ?? []) {
+    if (key.startsWith(PREFIX) && key.endsWith(mine)) attempt(() => store.removeItem(key))
+  }
+}
 
 /** The account this browser last opened, known before the server confirms the session. */
 export function currentAccount(): string | null {
@@ -47,9 +61,8 @@ export function forgetAccount(): void {
   account = null
   attempt(() => localStorage.removeItem(ACCOUNT_KEY))
   if (mine) {
-    for (const key of attempt(() => Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '')) ?? []) {
-      if (key.startsWith(PREFIX) && key.endsWith(mine)) attempt(() => localStorage.removeItem(key))
-    }
+    clearKept(attempt(() => localStorage), mine)
+    clearKept(attempt(() => sessionStorage), mine)
   }
   for (const map of maps) map.reload()
 }
@@ -68,7 +81,9 @@ export interface PersistedMap<T> {
 
 type Entry<T> = { at: number; value: T }
 
-export function persistedMap<T>(name: string, { maxEntries, maxAge = Infinity, validate }: {
+export function persistedMap<T>(name: string, { maxEntries, maxAge = Infinity, tab = false, validate }: {
+  /** Keep independent work in each tab, surviving a reload but not a new sign-in. */
+  tab?: boolean
   /** The least recently written go first. */
   maxEntries: number
   /** Milliseconds after which a value no longer means anything. */
@@ -83,11 +98,12 @@ export function persistedMap<T>(name: string, { maxEntries, maxAge = Infinity, v
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | null = null
 
+  const storage = () => tab ? sessionStorage : localStorage
   const storageKey = () => account === null ? null : `${PREFIX}${name}:${account}`
 
   const read = (): Map<string, Entry<T>> => {
     const key = storageKey()
-    const stored = key && attempt(() => JSON.parse(localStorage.getItem(key) ?? '[]') as unknown)
+    const stored = key && attempt(() => JSON.parse(storage().getItem(key) ?? '[]') as unknown)
     const found = new Map<string, Entry<T>>()
     if (!Array.isArray(stored)) return found
     for (const row of stored) {
@@ -121,8 +137,8 @@ export function persistedMap<T>(name: string, { maxEntries, maxAge = Infinity, v
     while (true) {
       const rows = [...stored].map(([id, { at, value }]) => [id, at, value])
       const written = attempt(() => {
-        if (rows.length) localStorage.setItem(key, JSON.stringify(rows))
-        else localStorage.removeItem(key)
+        if (rows.length) storage().setItem(key, JSON.stringify(rows))
+        else storage().removeItem(key)
         return true
       })
       // Out of room: the oldest half goes, rather than the text being typed now.
@@ -148,7 +164,7 @@ export function persistedMap<T>(name: string, { maxEntries, maxAge = Infinity, v
   }
 
   reload()
-  maps.add({ reload, flush })
+  maps.add({ reload, flush, tab })
   if (typeof document !== 'undefined') {
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush() })

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createPersonalWorkspace, personalWorkspace } from './personal-workspaces.js'
 import { and, eq, isNull, min } from 'drizzle-orm'
 import { conversationHandoffs, conversations, type ConversationRow, type Db } from '@sillage/db'
@@ -7,6 +7,16 @@ import type { OutgoingAttachment } from '../agents/types.js'
 import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
 import { assertTopicInProject } from '../topics/topics.js'
+
+/** A draft's first send has no server-side conversation ID yet. Scope its UUID to this account and original location. */
+export function draftConversationId(userId: string, projectId: string | null, clientMessageId: string): string {
+  const digest = createHash('sha256').update(JSON.stringify([userId, projectId, clientMessageId])).digest()
+  // RFC 9562 UUIDv8 allows application-defined bits and retains normal session links.
+  digest[6] = (digest[6]! & 0x0f) | 0x80
+  digest[8] = (digest[8]! & 0x3f) | 0x80
+  const hex = digest.subarray(0, 16).toString('hex')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
 
 const PROVISIONAL_TITLE_MAX = 60
 

@@ -72,6 +72,8 @@ const AboutSection = settingsPage(() => import('./routes/AboutSection').then((mo
 const AccountSection = settingsPage(() => import('./routes/AccountSection').then((module) => ({ default: module.AccountSection })), { ready: true })
 const StorageSettingsPage = settingsPage(() => import('./routes/StorageSettingsPage').then((module) => ({ default: module.StorageSettingsPage })))
 const ArchivingSettingsPage = settingsPage(() => import('./routes/ArchivingSettingsPage').then((module) => ({ default: module.ArchivingSettingsPage })))
+const RemoteProjectPage = lazyPage(() => import('./routes/RemoteProjectPage').then(module => ({ default: module.RemoteProjectPage })))
+const MachinesSettingsPage = settingsPage(() => import('./routes/MachinesSettingsPage').then((module) => ({ default: module.MachinesSettingsPage })))
 const RemoteAccessSettingsPage = settingsPage(() => import('./routes/RemoteAccessSettingsPage').then((module) => ({ default: module.RemoteAccessSettingsPage })))
 const GeneralSection = settingsPage(() => import('./routes/GeneralSection').then((module) => ({ default: module.GeneralSection })), { ready: true })
 const AppearanceSection = settingsPage(() => import('./routes/AppearanceSection').then((module) => ({ default: module.AppearanceSection })), { ready: true })
@@ -265,6 +267,8 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path={HOME_PATH} element={<StartPage />} />
           {/* The lists of a phone: they stand beside the page on a larger screen, which goes on from there. */}
+          <Route path="/machines/:linkId/p/:projectId/*" element={<RemoteProjectPage />} />
+          <Route path="/machines/:linkId/discussions/*" element={<RemoteProjectPage />} />
           <Route path="/projects" element={<PhoneList><ProjectsScreen /></PhoneList>} />
           <Route path="/p/:projectId/sessions" element={<PhoneList><ProjectsScreen /></PhoneList>} />
           <Route path="/p/:projectId/files" element={<PhoneList><ProjectFilesScreen /></PhoneList>} />
@@ -337,6 +341,7 @@ export function App() {
             <Route path="dictee" element={<Navigate to="/settings/voix?section=providers" replace />} />
             <Route path="archivage" element={<Suspense fallback={null}><ArchivingSettingsPage /></Suspense>} />
             <Route path="stockage" element={<Suspense fallback={null}><StorageSettingsPage /></Suspense>} />
+            <Route path="machines" element={<Suspense fallback={null}><MachinesSettingsPage /></Suspense>} />
             <Route path="acces-distant" element={<Suspense fallback={null}><RemoteAccessSettingsPage /></Suspense>} />
             <Route path="sessions" element={<Suspense fallback={null}><SessionsSettingsPage /></Suspense>} />
             <Route path="fichiers" element={<Suspense fallback={null}><FilesSettingsPage /></Suspense>} />

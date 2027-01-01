@@ -1,13 +1,17 @@
 import { conversationPath, newConversationPath } from '@sillage/protocol'
-import { createContext, useContext, type ReactNode } from 'react'
-import { useMatch } from 'react-router-dom'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { useLocation, useMatch } from 'react-router-dom'
 import { useFollowedActivity, type ActivityCounts } from '../../lib/activity'
 import { usePublishAwaiting } from '../../lib/awaiting'
 import { benchmarkState, useBenchmarks } from '../../lib/benchmarks'
 import { useAllConversations } from '../../lib/conversations'
 import { useStatusFeed } from '../../lib/conversation-status'
 import { useFeature } from '../../lib/features'
+import { useRemoteProjects } from '../../lib/machines'
 import { projectOfSpace, type NavSpace } from '../../lib/nav-space'
+import { useMachineFollows } from '../../lib/machine-follow'
+import { remoteState } from '../../lib/machine-activity'
+import { remoteLocation, remoteSessionKey } from '../../lib/remote-path'
 import { useNotificationInbox } from '../../lib/notifications'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
 import { useProjectVisits } from '../../lib/project-visits'
@@ -32,6 +36,14 @@ function useModel() {
   const { data: schedules } = useSchedules()
   const { data: benchmarks } = useBenchmarks()
   const { data: pulls } = usePullRequestInbox(useFeature('pullRequests'))
+  const directory = useRemoteProjects()
+  const { pathname, search } = useLocation()
+  const here = remoteLocation(pathname)
+  // The phone's Projects tab goes back to the last list, without introducing remote ids in local visits.
+  const [lastRemote, setLastRemote] = useState<string | null>(null)
+  if (here?.projectId && here.root !== lastRemote) setLastRemote(here.root)
+  if (lastRemote && pathname.startsWith('/p/')) setLastRemote(null)
+  const remoteTab = directory.projects.find(p => p.root === lastRemote)?.root
   const reorderProjects = useReorderProjects()
   const visits = useProjectVisits(user?.id ?? '')
   useStatusFeed(prepareThreadReturn)
@@ -39,8 +51,21 @@ function useModel() {
 
   const openProjectThread = useMatch('/p/:projectId/c/:conversationId')?.params.conversationId
   const openDiscussion = useMatch('/discussions/:conversationId')?.params.conversationId
-  const openId = openProjectThread ?? openDiscussion
-  const activity = useFollowedActivity(openId)
+  const openId = openProjectThread ?? openDiscussion ?? remoteSessionKey(here)
+    ?? (pathname === '/wall' ? new URLSearchParams(search).get('tile') ?? undefined : undefined)
+  const feeds = useMachineFollows(directory.sources, directory.watchIds, openId)
+  const linked = useMemo(() => feeds.flatMap(feed => feed.rows).sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)), [feeds])
+  const activity = useFollowedActivity(openId, linked)
+  const linkedCounts = new Map<string, ActivityCounts>()
+  for (const session of linked) {
+    const state = remoteState(session, openId)
+    const counts = linkedCounts.get(session.remote.root) ?? { awaiting: 0, running: 0, unread: 0 }
+    for (const key of ['awaiting', 'running', 'unread'] as const) if (state[key]) counts[key]++
+    linkedCounts.set(session.remote.root, counts)
+  }
+  const remote = { ...directory, loadingActivity: directory.pending || feeds.some(feed => feed.pending), projects: directory.projects.map(project => ({
+    ...project, counts: linkedCounts.get(project.root) ?? project.counts,
+  })) }
 
   const pending = activity.decisions
   const countsOf = (projectId: string): ActivityCounts => {
@@ -60,6 +85,7 @@ function useModel() {
 
   /** Where a space opens beside its list: the place last left there, so switching never loses one's position. */
   const pathOf = (target: NavSpace): string => {
+    if (target.startsWith('remote:')) return target.slice('remote:'.length)
     const projectId = projectOfSpace(target)
     if (projectId) {
       const visit = visits.find((entry) => entry.projectId === projectId)
@@ -85,7 +111,7 @@ function useModel() {
   }
 
   return {
-    user, projects, projectsPending, reloadProjects, conversations, visits, activity, countsOf, total, cutSessions, runningBenchmarks, waitingRuns, pathOf, reorder,
+    user, projects, remote, linked, feeds, remoteTab, projectsPending, reloadProjects, conversations, visits, activity, countsOf, total, cutSessions, runningBenchmarks, waitingRuns, pathOf, reorder,
     /** Unread messages, up to the server's cap; questions count in `total` instead. */
     notifications: messages.length,
     /** Runs waiting for the user, and benchmarks still running. */

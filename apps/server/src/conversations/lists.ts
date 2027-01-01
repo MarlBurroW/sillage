@@ -1,7 +1,7 @@
-import { and, eq, isNull } from 'drizzle-orm'
-import { conversationFavorites, conversations, writeTransaction, type Db } from '@sillage/db'
+import { and, eq, isNull, sql } from 'drizzle-orm'
+import { conversationReads, conversationFavorites, conversations, writeTransaction, type Db } from '@sillage/db'
 import { badRequest } from '../errors.js'
-import type { ListEvents } from '../events/app-events.js'
+import type { AppEvents, ListEvents } from '../events/app-events.js'
 
 /**
  * Manual order of a project's conversations, or of an account's personal discussions. Clients
@@ -57,4 +57,33 @@ export function setFavorite(db: Db, events: ListEvents, conversationId: string, 
       .run()
   }
   events.listsChanged({ reach: 'personal', userId, kinds: ['conversations'] })
+}
+
+/** Only tell linked views when the marker advances. Reading changes no conversation metadata. */
+export function markConversationRead(db: Db, events: Pick<AppEvents, 'read'>, id: string, userId: string, conversation: { lastSeq: number; lastNotableSeq: number }, through: number) {
+  // Bound to this conversation's journal: clients following several conversations
+  // will eventually send the previous one's `seq`; a cursor beyond existing entries
+  // would prematurely mark all future output as read.
+  const seq = Math.min(through, conversation.lastSeq)
+  const { lastNotableSeq } = conversation
+  const mayClear = lastNotableSeq > 0 && seq >= lastNotableSeq && !db.select({ id: conversationReads.conversationId }).from(conversationReads)
+    .where(and(eq(conversationReads.conversationId, id), eq(conversationReads.userId, userId), sql`${conversationReads.lastReadSeq} >= ${lastNotableSeq}`)).get()
+  const now = Date.now()
+  const result = db
+    .insert(conversationReads)
+    .values({ conversationId: id, userId, lastReadSeq: seq, updatedAt: now })
+    .onConflictDoUpdate({
+      setWhere: sql`excluded.last_read_seq > ${conversationReads.lastReadSeq}`,
+      target: [conversationReads.conversationId, conversationReads.userId],
+      // Let the database calculate `max` rather than preread it: concurrent tabs cannot
+      // move each other's cursor backward,
+      // regardless of arrival order.
+      set: {
+        lastReadSeq: sql`max(excluded.last_read_seq, ${conversationReads.lastReadSeq})`,
+        updatedAt: now,
+      },
+    })
+    .run()
+
+  if (mayClear && result.changes) events.read(id, userId)
 }

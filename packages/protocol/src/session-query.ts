@@ -244,7 +244,10 @@ export const sessionViewSchema = z.object({
   query: z.string().max(500),
   layout: z.enum(SESSION_WALL_LAYOUTS),
   /** Sessions kept on this view whatever the query says. */
-  pinned: z.array(z.string().max(64)).max(32),
+  pinned: z.array(z.union([
+    z.string().max(64),
+    z.string().regex(/^remote:\/machines\/[\w-]{1,100}\/(?:p\/[\w-]{1,100}|discussions)\/c\/[\w-]{1,100}$/),
+  ])).max(32),
 })
 export type SessionView = z.infer<typeof sessionViewSchema>
 export const MAX_SESSION_VIEWS = 30

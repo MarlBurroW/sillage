@@ -11,7 +11,7 @@ The user guide below explains what Sillage can do and where each setting lives i
 - [Choose between Desktop and Server](https://usesillage.dev/guide/desktop-or-server.md): Sillage comes in two editions with the same agents and project tools; this page says what differs, so you can pick one.
 - [Install Sillage Desktop](https://usesillage.dev/guide/install-desktop.md): Download the app for your system, get past the first-launch warning, and know where its data lives.
 - [Install Sillage Server](https://usesillage.dev/guide/install-server.md): Put Sillage on a host you control with the one-line script, Docker, Kubernetes or WSL2, create the first administrator, and keep the service running.
-- [Reach Sillage from a phone or another computer](https://usesillage.dev/guide/remote-access.md): Give Sillage a private HTTPS address, open it from your other devices, install it as an app and turn on push notifications.
+- [Reach Sillage from a phone or another computer](https://usesillage.dev/guide/remote-access.md): Link Sillage installations, reach one from another device and set up push notifications.
 
 ## Agents and accounts
 

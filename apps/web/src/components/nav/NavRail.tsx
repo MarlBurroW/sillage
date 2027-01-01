@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { activityTone, type ActivityCounts } from '../../lib/activity'
 import { dragSurface } from '../../lib/drag-sensors'
 import { useTranslate } from '../../lib/i18n'
-import type { NavSpace } from '../../lib/nav-space'
+import { isDiscussionSpace, type NavSpace } from '../../lib/nav-space'
 import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
 import { useFeatures } from '../../lib/features'
 import type { RailProjects } from '../../lib/rail-projects'
@@ -14,7 +14,9 @@ import { useRovingFocus } from '../../lib/roving-focus'
 import { ariaKeys, setShortcutHelpOpen, shortcutKeys, type ShortcutId } from '../../lib/shortcuts'
 import { Logo } from '../Logo'
 import { QuickAppearance } from '../QuickAppearance'
-import { ProjectMark } from '../ProjectMark'
+import { RemoteProjectMark } from '../machines/RemoteProjectMark'
+import { useNavModel } from './nav-model'
+import { ProjectMark, projectInitials } from '../ProjectMark'
 import { UpdateDot } from '../UpdateDot'
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator, KeyTip, Menu, MenuItem, MenuLabel, MenuSeparator, Tooltip, cx } from '../ui'
 import { Carried, LandingContext, landingBeside, orderAfter, useLanding, type Landing } from './landing'
@@ -80,7 +82,9 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   const entries = useRovingFocus({ items: '.nav-rail-item' })
   const totalLabel = countsLabel(total, t)
   const hiddenTone = activityTone(hidden)
-  const [list, ends] = useHiddenEnds(rail.kept.length, space)
+  const { remote } = useNavModel()
+  const distant = remote.projects.filter(p => p.kept || space === p.space)
+  const [list, ends] = useHiddenEnds(rail.kept.length + distant.length, space)
   const radio = useRadio()
   const { data: station } = useRadioStation()
   const features = useFeatures()
@@ -128,16 +132,17 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
   const movable = new Map<RailEntryKey, { entry: ToolbarEntry<RailEntryKey>; tone: ReturnType<typeof activityTone>; current?: boolean; pinned: ReactElement }>()
   const dot = (tone: ReturnType<typeof activityTone>) => (tone ? <span className={cx('nav-inline-dot', `nav-tone-${tone}`)} /> : undefined)
   const personalTone = activityTone(personal)
+  const discussing = isDiscussionSpace(space)
   movable.set('discussions', {
     entry: {
       key: 'discussions', label: t('discussions.title'), icon: <MessageSquare size={16} />, run: () => onSpace('discussions'),
-      pressed: space === 'discussions', indicator: dot(personalTone),
+      pressed: discussing, indicator: dot(personalTone),
       indicatorLabel: personalTone ? `${t('discussions.title')} · ${countsLabel(personal, t)}` : undefined,
     },
     tone: personalTone,
-    current: space === 'discussions',
+    current: discussing,
     pinned: (
-      <RailEntry data-rail-entry="discussions" label={t('discussions.title')} detail={countsLabel(personal, t) || t('shell.rail.discussionsHint')} current={space === 'discussions'} onClick={() => onSpace('discussions')} data-nav-space="discussions">
+      <RailEntry data-rail-entry="discussions" label={t('discussions.title')} detail={countsLabel(personal, t) || t('shell.rail.discussionsHint')} current={discussing} onClick={() => onSpace('discussions')} data-nav-space="discussions">
         <MessageSquare size={18} />
         {personalTone ? <span className={cx('nav-rail-dot', `nav-tone-${personalTone}`)} /> : null}
       </RailEntry>
@@ -283,6 +288,23 @@ export function NavRail({ space, total, notifications, benchmarks, automations, 
                   <Carried>{carried ? <span className="nav-rail-item nav-carried"><ProjectMark project={carried} /></span> : null}</Carried>
                 </DndContext>
               </LandingContext>
+              {distant.length && rail.kept.length ? <span className="nav-rail-rule" aria-hidden /> : null}
+              {distant.map(project => {
+                const tone = activityTone(project.counts)
+                const machine = t('machines.on', { machine: project.link.name })
+                return <ContextMenu key={project.root} title={t('machines.projectOn', { name: project.name, machine: project.link.name })} trigger={
+                  <RailEntry label={project.name} initials detail={[machine, countsLabel(project.counts, t)].filter(Boolean).join(' · ')}
+                    current={space === project.space} data-nav-space={project.space} data-nav-visiting={!project.kept || undefined}
+                    onClick={() => onSpace(project.space)}>
+                    <RemoteProjectMark project={project} />
+                    {tone ? <span className={cx('nav-rail-dot', `nav-tone-${tone}`)} /> : null}
+                  </RailEntry>
+                }>
+                  <ContextMenuItem icon={project.kept ? <Minus size={14} /> : <Plus size={14} />} onSelect={project.toggle}>
+                    {t(project.kept ? 'shell.rail.remove' : 'shell.rail.add')}
+                  </ContextMenuItem>
+                </ContextMenu>
+              })}
             </div>
             {rail.visiting ? <ProjectEntry key={rail.visiting.id} {...entryOf(rail.visiting)} visiting /> : null}
             {entry}
@@ -366,6 +388,8 @@ function useHiddenEnds(count: number, space: NavSpace | null) {
 
 type RailEntryProps = ComponentPropsWithRef<'button'> & {
   label: string
+  /** Voice control can also target the letters shown in place of a project logo. */
+  initials?: boolean
   /** Second tooltip line, also read out: the entry's state or what it leads to. */
   detail?: string
   /** The keys that do the same, beside its name. */
@@ -375,12 +399,14 @@ type RailEntryProps = ComponentPropsWithRef<'button'> & {
   current?: boolean
 }
 
-function RailEntry({ label, detail, keys, hint, current, className, children, ...props }: RailEntryProps) {
+function RailEntry({ label, initials, detail, keys, hint, current, className, children, ...props }: RailEntryProps) {
+  const mark = initials ? projectInitials(label) : null
+  const spoken = mark && !label.toLocaleUpperCase().includes(mark) ? [mark, detail].filter(Boolean).join(' · ') : detail
   // A menu or panel opened from the entry sets its state on it: the tooltip would cover what just opened.
   const open = (props as { 'data-state'?: string })['data-state'] === 'open'
   return (
     <Tooltip side="right" sideOffset={8} disabled={open || undefined} label={<><span className="block font-medium"><KeyTip label={label} shortcut={keys && shortcutKeys(keys)} /></span>{detail ? <span className="block text-ink-faint first-letter:uppercase">{detail}</span> : null}{hint ? <span className="block text-ink-faint">{hint}</span> : null}</>}>
-      <button type="button" aria-keyshortcuts={keys && ariaKeys(keys)} {...props} aria-label={detail ? `${label} — ${detail}` : label} aria-current={current ? 'page' : undefined} className={cx('nav-rail-item', className)}>
+      <button type="button" aria-keyshortcuts={keys && ariaKeys(keys)} {...props} aria-label={spoken ? `${label} — ${spoken}` : label} aria-current={current ? 'page' : undefined} className={cx('nav-rail-item', className)}>
         {children}
       </button>
     </Tooltip>
@@ -411,6 +437,7 @@ function ProjectEntry({ project, counts, current, visiting = false, canRemove, u
       <RailEntry
         {...props}
         label={project.name}
+        initials={!project.image}
         detail={[countsLabel(counts, t), visiting ? t('shell.rail.visiting') : null].filter(Boolean).join(' · ') || undefined}
         hint={visiting ? t('shell.rail.visitingHint') : undefined}
         current={current}

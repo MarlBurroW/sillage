@@ -1,6 +1,8 @@
 import { AppWindow, Globe, KeyRound } from 'lucide-react'
 import { useState, type ButtonHTMLAttributes } from 'react'
 import { AGENT_TOOL_DEFAULTS, VOICE_JOBS, featureExists, featureSpec, resolveAgentTools, type FeatureId, type FeatureSetup } from '@sillage/protocol'
+import { Link } from 'react-router-dom'
+import { useMachines } from '../../lib/machines'
 import { useAppSettings } from '../../lib/app-settings'
 import { useFeatures } from '../../lib/features'
 import { useGitCredentials } from '../../lib/git-credentials'
@@ -25,12 +27,14 @@ import { ConnectWindow } from '../voice/use-talk'
  * unknown. Only the queries of `setup` run.
  */
 export function useSetupDone(setup: FeatureSetup | undefined): boolean | undefined {
+  const { data: machines } = useMachines(setup === 'machines')
   const voiceReady = useVoiceReady()
   const { data: credentials } = useGitCredentials(setup === 'git')
   const { data: devices } = usePushDevices(setup === 'push')
   const { data: browsers } = useUserBrowsers(false, setup === 'extension')
   const { data: app } = useAppSettings()
   switch (setup) {
+    case 'machines': return machines ? machines.links.length > 0 : undefined
     case undefined: return true
     case 'voice': return voiceReady
     case 'git': return credentials ? credentials.credentials.length > 0 : undefined
@@ -61,6 +65,7 @@ export function useFeaturesToSetUp(ids: readonly FeatureId[]): FeatureId[] {
   const on = ids.filter((id) => featureExists(id, instance?.capabilities) && features(id))
   const wanted = (setup: FeatureSetup) => (on.some((id) => featureSpec(id).setup === setup) ? setup : undefined)
   const done: Record<FeatureSetup, boolean | undefined> = {
+    machines: useSetupDone(wanted('machines')),
     voice: useSetupDone(wanted('voice')),
     git: useSetupDone(wanted('git')),
     push: useSetupDone(wanted('push')),
@@ -80,6 +85,7 @@ export function useFeaturesToSetUp(ids: readonly FeatureId[]): FeatureId[] {
  */
 function FeatureSetupBody({ setup }: { setup: Exclude<FeatureSetup, 'voice'> }) {
   switch (setup) {
+    case 'machines': return <MachineSetup />
     case 'git': return <GitSetup />
     case 'push': return <PushEnrol />
     case 'extension': return <ExtensionSetup />
@@ -108,6 +114,11 @@ function Ready({ done }: { done: boolean | undefined }) {
   const t = useTranslate()
   if (done === undefined) return null
   return <Badge tone={done ? 'positive' : 'neutral'}>{t(done ? 'features.setup.ready' : 'features.setup.missing')}</Badge>
+}
+
+function MachineSetup() {
+  const t = useTranslate()
+  return <Sheet.Close asChild><Link className="text-accent hover:underline" to="/settings/machines" data-feature-setup-action>{t('machines.manage')}</Link></Sheet.Close>
 }
 
 function GitSetup() {

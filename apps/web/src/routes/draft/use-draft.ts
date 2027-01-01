@@ -36,7 +36,7 @@ import { useCliSessions, useImportCliSession } from '../../lib/claude-sessions'
 import { useProjectCommands } from '../../lib/commands'
 import { useAllConversations, useCreateConversation } from '../../lib/conversations'
 import { newDraftKey, readDraft, saveDraft } from '../../lib/composer-drafts'
-import { carryChoices, useDraftChoices, type DraftTree } from '../../lib/draft-choices'
+import { carryChoices, DEFAULT_DRAFT_AGENT, useDraftChoices, type DraftTree } from '../../lib/draft-choices'
 import { useFeatures } from '../../lib/features'
 import { useFileDrop } from '../../lib/file-drop'
 import { useTranslate } from '../../lib/i18n'
@@ -124,7 +124,7 @@ export function useDraft({ projectId, place, leave, handOver }: DraftOptions) {
   const requested = agentKindSchema.safeParse(params.get('agent'))
   const suggested: AgentKind = requested.success
     ? requested.data
-    : (conversations?.find((c) => c.projectId === projectId)?.agent ?? (novice ? lastAgent : undefined) ?? 'claude')
+    : (conversations?.find((c) => c.projectId === projectId)?.agent ?? (novice ? lastAgent : undefined) ?? DEFAULT_DRAFT_AGENT)
 
   const agents = useAgentList()
   const [chosenAgent, setChosenAgent] = useState<AgentKind | null>(null)

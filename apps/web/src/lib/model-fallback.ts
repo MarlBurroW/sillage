@@ -12,8 +12,9 @@ export interface ModelStandIn {
 }
 
 /** The way back is a request to the session: the new state arrives through `model.fallback`. */
-export function useModelStandIn(conversationId: string | undefined, fallback: ModelFallback | null | undefined): ModelStandIn | null {
-  const { mutate, isPending, error } = useMutation({ mutationFn: (id: string) => leaveModelFallback(id) })
+export function useModelStandIn(conversationId: string | undefined, fallback: ModelFallback | null | undefined,
+  leave: (id: string) => Promise<unknown> = leaveModelFallback): ModelStandIn | null {
+  const { mutate, isPending, error } = useMutation({ mutationFn: leave, networkMode: 'always', retry: false })
   return useMemo(() => fallback && conversationId
     ? { fallback, leave: () => mutate(conversationId), leaving: isPending, error: error?.message ?? null }
     : null, [fallback, conversationId, mutate, isPending, error])

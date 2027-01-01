@@ -6,7 +6,7 @@ import { agentLabel } from '../lib/agent-identities'
 import { focusComposer } from '../lib/composer-focus'
 import { useConcentration, useConcentrationEscape } from '../lib/concentration'
 import { ThreadLoading } from '../components/ThreadLoading'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiRequestError, outOfReach } from '../lib/api'
@@ -46,7 +46,6 @@ import { uuidv4 } from '../lib/uuid'
 import { wsClient } from '../lib/ws-client'
 import { useVoiceTarget } from '../lib/voice/target'
 import { useWorktrees } from '../lib/worktrees'
-import { answers } from '../lib/shortcuts'
 import { togetherSignals, TurnNowContext, useTurnStep } from '../lib/turn-now'
 import { useStatusBar } from '../lib/status-bar'
 import { useStatusStream } from '../lib/status-data'
@@ -66,7 +65,8 @@ import { useCaretOnOpening, useConversationKeys } from './conversation/use-conve
 import { useConversationSignals, useThreadModel } from './conversation/use-thread-model'
 import { PlainThreadProvider } from '../lib/plain-thread'
 import { useThreadPlacement } from './conversation/use-thread-placement'
-import { messageInView, useThreadPositioning } from './conversation/use-thread-positioning'
+import { useThreadSearch } from './conversation/use-thread-search'
+import { useThreadPositioning } from './conversation/use-thread-positioning'
 import { useThreadWindow } from './conversation/use-thread-window'
 import { useReadingBars } from './conversation/use-reading-bars'
 import { useTurnNavigation } from './conversation/use-turn-navigation'
@@ -78,7 +78,7 @@ import { ConversationBar } from '../components/phone/ConversationBar'
 import { RenameSession } from '../components/phone/RenameSession'
 import { SessionLine } from '../components/phone/SessionLine'
 import { SessionSheet } from '../components/phone/SessionSheet'
-import { clearBars, ThreadDock } from './conversation/ThreadDock'
+import { ThreadDock } from './conversation/ThreadDock'
 
 /** All it opens over itself, right behind its first picture. */
 const ConversationDialogs = lazyPage(() => import('./conversation/ConversationDialogs').then((module) => ({ default: module.ConversationDialogs })), { frame: Nothing, ready: true })
@@ -190,7 +190,7 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
     conversation, config, catalog, stream, runningSubAgents, background, loops, now,
   })
   const dialogs = useConversationDialogs()
-  const { findOpen, setFindOpen, turnsOpen, setTurnsOpen, setSideQuestionOpen, setGoalOpen } = dialogs
+  const { findOpen, turnsOpen, setTurnsOpen, setSideQuestionOpen, setGoalOpen } = dialogs
   // The next session opens without the previous one's side question or goal editor.
   useEffect(() => {
     setSideQuestionOpen(false)
@@ -227,58 +227,8 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // with either touch or a mouse.
   const drop = useFileDrop(conversation !== undefined && conversation.userId === user?.id)
 
-  /** The message being read as the search closes, and its place on the screen. */
-  const found = useRef<{ element: Element; top: number } | null>(null)
-  const closeSearch = () => {
-    const read = messageInView(thread)
-    // The search had every row mounted: those above the message found leave, not that one.
-    if (read) growWindowTo(read.seq)
-    found.current = read && { element: read.element, top: read.element.getBoundingClientRect().top }
-    // Before its field goes, and the focus with it.
-    if (!phone) focusComposer(page.current)
-    setFindOpen(false)
-  }
-  const searching = useRef({ findOpen, closeSearch })
-  searching.current = { findOpen, closeSearch }
-  /** The key of the bar, which is memoized: the same function whatever is open. */
-  const toggleSearch = useCallback(() => {
-    if (searching.current.findOpen) searching.current.closeSearch()
-    else setFindOpen(true)
-  }, [setFindOpen])
-  // The header and the composer come back: the lines being read stay where they were between them.
-  useLayoutEffect(() => {
-    const read = found.current
-    found.current = null
-    const box = scroller.current
-    if (findOpen || !box || !read?.element.isConnected) return
-    clearBars(box)
-    thread.toScreen(read.element, read.top)
-  }, [findOpen, scroller, thread])
-
-  /**
-   * Thread search takes over the browser's search shortcut.
-   *
-   * Expected app behavior: native search cannot count or navigate occurrences within an
-   * independently scrolling container. Browser search remains accessible through its menu.
-   */
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!answers(event, 'find')) return
-
-      // Within the panel, the editor should search its file: without this division,
-      // the shortcut opened both searches simultaneously.
-      // Use `data-panel`, not translated `aria-label`: changing language must not
-      // break detection.
-      const target = event.target
-      if (target instanceof Element && target.closest('[data-panel="workspace"]')) return
-
-      event.preventDefault()
-      setFindOpen(true)
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [setFindOpen])
+  const page = useRef<HTMLDivElement>(null)
+  const { closeSearch, toggleSearch } = useThreadSearch({ page, scroller, thread, growWindowTo, dialogs })
 
   /**
    * Catch up on turns performed in the Claude Code CLI outside Sillage.
@@ -325,7 +275,6 @@ export function ConversationPage({ foreground }: { foreground?: ConversationFore
   // What the memoized composer and side panel receive, stable across a streamed reply's beats: a
   // new function or footer element at each render would redraw them with every one.
   const { setUsageOpen, setMetaOpen, setCardLinkOpen } = dialogs
-  const page = useRef<HTMLDivElement>(null)
   const closeAside = useCallback(() => {
     // Its field has the focus, which would fall on whatever comes first in the page.
     if (page.current?.querySelector('[data-side-question]')?.contains(document.activeElement)) focusComposer(page.current)

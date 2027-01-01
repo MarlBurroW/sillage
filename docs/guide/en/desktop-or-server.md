@@ -24,7 +24,8 @@ Both editions run the same Sillage: the same agents, conversations, projects, bo
 | Sign-in | None. No password and no sign-in page: the launcher opens the single account | Password accounts. The first account is the administrator |
 | Accounts | One | Several, created by an administrator in {{ui:settings.title > settings.section.accounts}} |
 | Shared projects | No: nothing to share with | Yes: a project is {{ui:project.visibility.private}} or {{ui:project.visibility.shared}} |
-| Network | Listens on `127.0.0.1` only; other devices reach it only through remote access | Listens on the host's loopback by default; you add a VPN or HTTPS proxy to reach it |
+| Network | The web interface listens on `127.0.0.1`. Linked machines can use a separate local connection | Loopback by default. A VPN or HTTPS proxy can serve the interface |
+| Linked machines | Directly over the local network or Tailscale Serve | Directly over the local network, Tailscale Serve or public HTTPS |
 | Remote access | {{ui:settings.title > settings.section.remoteAccess}} switch, through Tailscale ([remote-access](remote-access.md)) | Your own route: Tailscale, a VPN, a tunnel |
 | Installable web app and push notifications | No | Yes, over HTTPS (see [remote-access](remote-access.md)) |
 | Webhooks from the Internet, public conversation links, demo links for dev servers | No (the webhook test bench still works) | Yes |

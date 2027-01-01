@@ -6,7 +6,9 @@ import { PREFERRED_CLI_RELEASES, agentKindSchema, cliRelease, compareCliVersions
 import type { AcpAgents } from '../../acp-agents/service.js'
 import type { CliDescription } from '../../agents/cli-binary.js'
 import type { CliInstaller } from '../../agents/cli-install.js'
-import { installedModels, type AgentAdapter } from '../../agents/registry.js'
+import { readAccountUsage } from '../../agents/account-usage.js'
+import { modelCatalog } from '../../agents/model-catalog.js'
+import type { AgentAdapter } from '../../agents/registry.js'
 import { AgentStartError } from '../../agents/start-error.js'
 import type { PriceCatalog } from '../../pricing/catalog.js'
 import type { QuotaBoard } from '../../quotas/board.js'
@@ -155,17 +157,8 @@ export function registerAgentRoutes(
     const { refresh: force, account } = parseQuery(accountQuerySchema, request)
 
     try {
-      if (!account) {
-        const usage = await adapter.usage(force)
-        quotas?.recordRead(adapter.kind, null, usage)
-        return usage
-      }
-      const credential = accountCredential(adapter.kind, user.id, account)
-      if (credential === null || !adapter.usageForAccount) {
-        throw notFound('agent_account_not_found', 'Unknown account for this CLI.')
-      }
-      const usage = await adapter.usageForAccount(account, credential, force)
-      quotas?.recordRead(adapter.kind, account, usage)
+      const usage = await readAccountUsage(adapter, accounts, user.id, account ?? null, force)
+      quotas?.recordRead(adapter.kind, account ?? null, usage)
       return usage
     } catch (err) {
       if (err instanceof DomainError) throw err
@@ -223,7 +216,7 @@ export function registerAgentRoutes(
 
     let listing: AgentModelsDto
     try {
-      listing = await installedModels(adapter, credential ?? undefined, refresh)
+      listing = await modelCatalog(adapter, prices, credential ?? undefined, refresh)
     } catch (err) {
       throw cliUnavailable(
         adapter,
@@ -232,19 +225,7 @@ export function registerAgentRoutes(
         err,
       )
     }
-    listing = { ...listing, recent: recentModels(ctx.db, user.id, adapter.kind) }
-    if (!prices) return listing
-    // An alias is priced and named as the model it resolves to (the hint): 'opus' itself is in no list.
-    return {
-      ...listing,
-      models: listing.models.map((model) => {
-        const listed = (model.hint ? prices.priceOf(model.hint) : null) ?? prices.priceOf(model.value)
-        const publicName = (model.hint ? prices.nameOf(model.hint) : null) ?? prices.nameOf(model.value)
-        // The CLI's own window first: a gateway may cap a model below its vendor's.
-        const contextWindow = model.contextWindow ?? (model.hint ? prices.contextOf(model.hint) : null) ?? prices.contextOf(model.value)
-        return { ...model, listPrice: listed, publicName, contextWindow }
-      }),
-    }
+    return { ...listing, recent: recentModels(ctx.db, user.id, adapter.kind) }
   })
 
   /** Slash commands offered in conversation drafts. Conversations receive their list from the runner on the first turn; before then only a directory and selected CLI exist. Project-scoped like `/files`, using the same directory because project commands live in the tree. `?refresh=1` bypasses the cache like `/usage`. */

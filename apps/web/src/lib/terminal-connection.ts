@@ -54,6 +54,7 @@ export class TerminalConnection {
     private readonly handlers: ConnectionHandlers,
     /** The theme, sent first on every connection (see `setColors`). */
     private colors: TerminalColorsDto,
+    private readonly linkId?: string,
   ) {
     window.addEventListener('online', this.checkNow)
     document.addEventListener('visibilitychange', this.checkNow)
@@ -70,7 +71,8 @@ export class TerminalConnection {
     this.retryTimer = null
     const socket = new WebSocket(
       `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` +
-        `/api/projects/${encodeURIComponent(this.projectId)}/terminal?terminalId=${encodeURIComponent(this.terminalId)}`,
+        (this.linkId ? '/api/machines/links/' + encodeURIComponent(this.linkId) : '/api/projects/' + encodeURIComponent(this.projectId)) +
+        '/terminal?terminalId=' + encodeURIComponent(this.terminalId),
     )
     this.socket = socket
 

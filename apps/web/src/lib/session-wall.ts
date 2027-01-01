@@ -1,6 +1,8 @@
 import { useQueries } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
 import { parseSessionQuery, worktreeDisplayState, type ConversationDto, type ConversationStatus, type ProjectDto, type SessionFacts, type SessionState, type WorktreeStatusListDto } from '@sillage/protocol'
+import { remoteState, type RemoteSession } from './machine-activity'
+import type { ActivitySession } from './activity'
 import { useAllConversations } from './conversations'
 import { liveActivityAt, liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
 import { useProjects } from './projects'
@@ -28,7 +30,7 @@ function sessionState(status: ConversationStatus, background: boolean): SessionS
 
 interface WallSources {
   facts: SessionFacts[]
-  conversations: Map<string, ConversationDto>
+  conversations: Map<string, ActivitySession>
   projects: Map<string, ProjectDto>
   /** The server has not told yet: a list kept on the device (lib/local-store.ts) has no session at work. */
   loading: boolean
@@ -39,7 +41,7 @@ interface WallSources {
  * cursors and worktree states. Archived sessions only count while they still work, as in the
  * activity overview.
  */
-export function useWallSources(now: number, queries: string[]): WallSources {
+export function useWallSources(now: number, linked: RemoteSession[], queries: string[]): WallSources {
   const { data: list } = useAllConversations()
   const loading = !useAnswered(queryKeys.conversations.visible())
   const { data: projectList } = useProjects()
@@ -80,8 +82,19 @@ export function useWallSources(now: number, queries: string[]): WallSources {
         createdAt: conversation.createdAt,
       })
     })
-    return { facts, conversations: new Map(conversations.map((entry) => [entry.id, entry])), projects, loading }
-  }, [conversations, projectList, live, now, loading])
+    const rows = new Map<string, ActivitySession>(conversations.map(entry => [entry.id, entry]))
+    for (const row of linked) {
+      rows.set(row.id, row)
+      const { awaiting, running, unread } = remoteState(row)
+      facts.push({
+        id: row.id, title: row.title, projectName: row.project?.name ?? null, agent: row.agent,
+        state: sessionState(row.status, row.background), unread, favorite: row.favorite,
+        worktree: row.tree?.state === 'unknown' ? undefined : row.tree?.state ?? null, activityAt: awaiting || running ? now : row.updatedAt,
+        createdAt: row.createdAt,
+      })
+    }
+    return { facts, conversations: rows, projects, loading }
+  }, [conversations, projectList, live, now, loading, linked])
   const facts = useWorktreeFacts(sources.facts, sources.conversations, queries)
   return { ...sources, facts }
 }
@@ -89,15 +102,16 @@ const EMPTY: ConversationDto[] = []
 
 /** A tile reads its own tree. Only worktree filters (including other tabs' counts
  * and a view being composed) need the rest of the projects on the wall. */
-export function useWorktreeFacts(facts: SessionFacts[], conversations: ReadonlyMap<string, ConversationDto>, queries: string[]): SessionFacts[] {
+export function useWorktreeFacts(facts: SessionFacts[], conversations: ReadonlyMap<string, ActivitySession>, queries: string[]): SessionFacts[] {
   const needed = queries.some((query) => parseSessionQuery(query).some((token) => token.key === 'worktree' && !token.problem))
   const projectIds = useMemo(() => {
     if (!needed) return []
     const ids = new Set<string>()
     for (const fact of facts) {
       if (fact.worktree !== undefined) continue
-      const projectId = conversations.get(fact.id)?.projectId
-      if (projectId) ids.add(projectId)
+      // A linked project's id can also exist here. Only its host knows its Git state.
+      const session = conversations.get(fact.id)
+      if (session?.projectId && !('remote' in session)) ids.add(session.projectId)
     }
     return [...ids]
   }, [needed, facts, conversations])
@@ -116,7 +130,7 @@ export function useWorktreeFacts(facts: SessionFacts[], conversations: ReadonlyM
     if (!treesByProject.size) return facts
     return facts.map((fact) => {
       const session = conversations.get(fact.id)
-      if (!session?.projectId) return fact
+      if (!session?.projectId || 'remote' in session) return fact
       const data = treesByProject.get(session.projectId)
       if (!data) return fact
       const tree = conversationWorktree(data, session.id, session.worktreeId)

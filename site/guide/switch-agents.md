@@ -25,6 +25,8 @@ For example, ask Codex to review a change Claude Code just made, or pick up the 
 
 The new conversation opens in the same worktree, on the same card and topic. It shows **Ready to continue** with the **Transferred context**: click **Continue with this context** to let the agent pick up from there, or write your next request in the composer. Your request is never shortened and becomes the first message of the thread.
 
+A linked machine needs write access for a handoff or a fork. Both conversations and both CLIs stay on that machine. In the remote view of an empty continuation, the budget and a link to the original conversation replace the full instruction block. You can only reopen the source while the link can still read it in the same project.
+
 ### What the next agent receives
 
 The agent does not get a summary. It receives a selection of the old thread, in full text, with roles, in this priority order:

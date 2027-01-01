@@ -8,7 +8,7 @@ import { VIEWS, genericView } from './views'
  * by registered names: Edit payload fields may differ across CLI versions. Unknown shapes return
  * null instead of guessing.
  */
-export function readableView(tool: ToolItem): ReactNode {
+export function readableView(tool: ToolItem, linked = false): ReactNode {
   const view = VIEWS[tool.name]
-  return view?.(tool) ?? genericView(tool)
+  return view?.(tool, linked) ?? genericView(tool, linked)
 }

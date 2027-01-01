@@ -3,7 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { ConversationDto, ConversationMetrics, ConversationStatus, SessionDoing } from '@sillage/protocol'
 import { wsClient, type StatusWatcher } from './ws-client'
 import { listFamilies } from './list-kinds'
-import { queryKeys } from './query-keys'
+import { machineListFilters, queryKeys } from './query-keys'
 
 /**
  * Socket-pushed statuses outside the REST cache. The conversation list is a snapshot taken at load
@@ -318,6 +318,7 @@ export function useRefreshLists(): { refreshing: boolean; refresh: () => void } 
       await Promise.all([
         queryClient.refetchQueries({ queryKey: queryKeys.conversations.root(), type: 'active' }, { cancelRefetch: false }),
         queryClient.refetchQueries({ queryKey: queryKeys.projects.root(), type: 'active' }, { cancelRefetch: false }),
+        queryClient.refetchQueries(machineListFilters(), { cancelRefetch: false }),
       ])
     }
 

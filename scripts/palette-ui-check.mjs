@@ -305,9 +305,10 @@ try {
   await page.keyboard.press('Control+k')
   await token.waitFor({ state: 'detached' })
   await search('')
+  // Clearing hides the spinner before React has replaced the previous file results.
+  await palette.getByRole('group', { name: 'Général', exact: true }).getByRole('button', { name: /de plus/ }).waitFor()
   const places = await inGroup('Général')
   await select(places.at(-1))
-  await palette.getByRole('group', { name: 'Général', exact: true }).getByRole('button', { name: /de plus/ }).waitFor()
   await page.keyboard.press('ArrowRight')
   await page.waitForFunction((count) => document.querySelectorAll('[data-palette-group="general"] [role=option]').length > count, places.length)
   assert.equal(await selected(), (await inGroup('Général'))[places.length])

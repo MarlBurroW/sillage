@@ -34,132 +34,142 @@ export function registerTerminalHub(
         return
       }
 
-      const send = (message: TerminalServerMessage) => {
-        if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
-      }
-
-      // REST opens terminals, never sockets: the route enforces limits and returns IDs;
-      // creating terminals on socket attachment would open another on every reconnect.
-      const terminalId = request.query.terminalId ?? ''
-
-      // A lagging viewer's output is dropped rather than buffered without end, and once the queue
-      // drains it redraws from a snapshot: it skips ahead instead of slowing the shell everyone uses.
-      let lagging = false
-      let lagTimer: NodeJS.Timeout | null = null
-      let watching = false
-      /** Settled by the first message: `colors` from current clients, anything else from older ones. */
-      let answersItself: boolean | null = null
-
-      const sendSnapshot = (replay: string, cols: number, rows: number, exited: boolean) =>
-        send({ t: 'ready', replay, cols, rows, exited, answers: true })
-
-      const catchUp = () => {
-        if (socket.readyState !== socket.OPEN) return
-        if (socket.bufferedAmount > LAG_LOW_WATER) {
-          lagTimer = setTimeout(catchUp, LAG_CHECK_MS)
-          return
-        }
-        lagTimer = null
-        try {
-          const state = terminals.resync(projectId, terminalId)
-          lagging = false
-          sendSnapshot(state.replay, state.cols, state.rows, state.exited)
-        } catch {
-          socket.close()
-        }
-      }
-
-      const subscriber: TerminalSubscriber = {
-        onOutput: (data) => {
-          if (lagging) return
-          if (socket.bufferedAmount > LAG_HIGH_WATER) {
-            lagging = true
-            lagTimer = setTimeout(catchUp, LAG_CHECK_MS)
-            return
-          }
-          send({ t: 'output', data })
-        },
-        // Keep sockets open so clients retain the final screen;
-        // closing the tab decides when to discard it.
-        onExit: (code) => send({ t: 'exit', code }),
-        onResize: (cols, rows) => send({ t: 'size', cols, rows }),
-        onSnapshot: (replay, cols, rows) => {
-          if (!lagging) sendSnapshot(replay, cols, rows, false)
-        },
-        isWatching: () => watching,
-        answersQueries: () => answersItself === true,
-      }
-
-      let attached
-      try {
-        attached = terminals.attach(projectId, terminalId, subscriber)
-      } catch (err) {
-        const code = err instanceof TerminalError ? err.code : 'terminal_unavailable'
-        send({ t: 'error', code, message: err instanceof Error ? err.message : String(err) })
-        socket.close()
-        return
-      }
-
-      sendSnapshot(attached.replay, attached.cols, attached.rows, attached.exited)
-
-      let alive = true
-      socket.on('pong', () => {
-        alive = true
-      })
-      const heartbeat = setInterval(() => {
-        if (!alive) {
-          socket.terminate()
-          return
-        }
-        alive = false
-        socket.ping()
-      }, HEARTBEAT_MS)
-      heartbeat.unref()
-
-      socket.on('message', (raw: Buffer) => {
-        let parsed
-        try {
-          parsed = terminalClientMessageSchema.parse(JSON.parse(raw.toString()))
-        } catch {
-          send({ t: 'error', code: 'bad_message', message: 'Unreadable message.' })
-          return
-        }
-
-        if (answersItself === null) answersItself = parsed.t !== 'colors'
-
-        switch (parsed.t) {
-          case 'colors':
-            terminals.setColors(projectId, terminalId, parsed.colors)
-            break
-          case 'input':
-            terminals.write(projectId, terminalId, parsed.data)
-            break
-          case 'resize':
-            terminals.resize(projectId, terminalId, parsed.cols, parsed.rows)
-            break
-          case 'ping':
-            send({ t: 'pong' })
-            break
-          case 'watching':
-            watching = parsed.watching
-            break
-          case 'resync':
-            // The client dropped output on its side: same redraw as a lag detected here.
-            if (!lagging) {
-              lagging = true
-              catchUp()
-            }
-            break
-        }
-      })
-
-      // Keep terminals running: closing tabs must not interrupt active commands.
-      // Extended inactivity eventually releases them.
-      socket.on('close', () => {
-        clearInterval(heartbeat)
-        if (lagTimer) clearTimeout(lagTimer)
-        attached.detach()
-      })
+      serveTerminal(socket, terminals, projectId, request.query.terminalId ?? '')
     },
   )
+}
+
+/** The transport may be a paired Sillage. Both viewers use the same PTY screen,
+ * query answers, backpressure and resynchronization protocol. */
+export function serveTerminal(socket: WebSocket, terminals: TerminalManager, projectId: string, terminalId: string,
+  allowed: () => boolean = () => true): void {
+  const send = (message: TerminalServerMessage) => {
+    if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
+  }
+
+  // REST opens terminals, never sockets: the route enforces limits and returns IDs;
+  // creating terminals on socket attachment would open another on every reconnect.
+
+  // A lagging viewer's output is dropped rather than buffered without end, and once the queue
+  // drains it redraws from a snapshot: it skips ahead instead of slowing the shell everyone uses.
+  let lagging = false
+  let lagTimer: NodeJS.Timeout | null = null
+  let watching = false
+  /** Settled by the first message: `colors` from current clients, anything else from older ones. */
+  let answersItself: boolean | null = null
+
+  const sendSnapshot = (replay: string, cols: number, rows: number, exited: boolean) =>
+    send({ t: 'ready', replay, cols, rows, exited, answers: true })
+
+  const catchUp = () => {
+    if (socket.readyState !== socket.OPEN) return
+    if (socket.bufferedAmount > LAG_LOW_WATER) {
+      lagTimer = setTimeout(catchUp, LAG_CHECK_MS)
+      return
+    }
+    lagTimer = null
+    try {
+      const state = terminals.resync(projectId, terminalId)
+      lagging = false
+      sendSnapshot(state.replay, state.cols, state.rows, state.exited)
+    } catch {
+      socket.close()
+    }
+  }
+
+  const subscriber: TerminalSubscriber = {
+    onOutput: (data) => {
+      if (lagging) return
+      if (socket.bufferedAmount > LAG_HIGH_WATER) {
+        lagging = true
+        lagTimer = setTimeout(catchUp, LAG_CHECK_MS)
+        return
+      }
+      send({ t: 'output', data })
+    },
+    // Keep sockets open so clients retain the final screen;
+    // closing the tab decides when to discard it.
+    onExit: (code) => send({ t: 'exit', code }),
+    onResize: (cols, rows) => send({ t: 'size', cols, rows }),
+    onSnapshot: (replay, cols, rows) => {
+      if (!lagging) sendSnapshot(replay, cols, rows, false)
+    },
+    isWatching: () => watching,
+    answersQueries: () => answersItself === true,
+  }
+
+  let attached
+  try {
+    attached = terminals.attach(projectId, terminalId, subscriber)
+  } catch (err) {
+    const code = err instanceof TerminalError ? err.code : 'terminal_unavailable'
+    send({ t: 'error', code, message: err instanceof Error ? err.message : String(err) })
+    socket.close()
+    return
+  }
+
+  sendSnapshot(attached.replay, attached.cols, attached.rows, attached.exited)
+
+  let alive = true
+  socket.on('pong', () => {
+    alive = true
+  })
+  const heartbeat = setInterval(() => {
+    if (!alive) {
+      socket.terminate()
+      return
+    }
+    alive = false
+    socket.ping()
+  }, HEARTBEAT_MS)
+  heartbeat.unref()
+
+  socket.on('message', (raw: Buffer) => {
+    if (!allowed()) {
+      socket.close(4401, 'unauthorized')
+      return
+    }
+    let parsed
+    try {
+      parsed = terminalClientMessageSchema.parse(JSON.parse(raw.toString()))
+    } catch {
+      send({ t: 'error', code: 'bad_message', message: 'Unreadable message.' })
+      return
+    }
+
+    if (answersItself === null) answersItself = parsed.t !== 'colors'
+
+    switch (parsed.t) {
+      case 'colors':
+        terminals.setColors(projectId, terminalId, parsed.colors)
+        break
+      case 'input':
+        terminals.write(projectId, terminalId, parsed.data)
+        break
+      case 'resize':
+        terminals.resize(projectId, terminalId, parsed.cols, parsed.rows)
+        break
+      case 'ping':
+        send({ t: 'pong' })
+        break
+      case 'watching':
+        watching = parsed.watching
+        break
+      case 'resync':
+        // The client dropped output on its side: same redraw as a lag detected here.
+        if (!lagging) {
+          lagging = true
+          catchUp()
+        }
+        break
+    }
+  })
+
+  // Keep terminals running: closing tabs must not interrupt active commands.
+  // Extended inactivity eventually releases them.
+  socket.on('close', () => {
+    clearInterval(heartbeat)
+    if (lagTimer) clearTimeout(lagTimer)
+    attached.detach()
+  })
 }

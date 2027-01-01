@@ -37,6 +37,8 @@ waiting, the column says so ({{ui:shell.activity.quiet}}).
 
 The rail's Activity entry shows a badge with the number of sessions and decisions waiting on you, so you see it from any project. The Notifications entry shows a dot while messages are unread.
 
+Activity also follows [linked computers](remote-access.md). A small monitor identifies each remote session. A question on another machine can alert you while Sillage is open. If a machine is missing, use {{ui:machines.incomplete}} to check the connection. Phone push notifications and notification history stay on their original Sillage.
+
 ## Answer a decision
 
 A scheduled task, a webhook automation or GitHub maintenance can ask you to decide while

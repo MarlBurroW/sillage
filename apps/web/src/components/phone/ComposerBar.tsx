@@ -26,7 +26,8 @@ function useStopping(turn: string, onStop: () => void | Promise<unknown>): [bool
  * turn, the room of the two ways of sending is kept from the start: Stop stays where it is when the
  * first letter brings them.
  */
-export function ComposerBar({ insert, mic, settings, strip, block, running, turn, canStop, canSend, dictating, departing, onStop, onSteer, talk }: {
+export function ComposerBar({ insert, mic, settings, strip, block, running, turn, canStop, canSend, dictating, departing, onStop, onSteer, talk, sendLabel }: {
+  sendLabel?: string
   insert: ReactNode
   mic: ReactNode
   settings: ReactNode
@@ -92,7 +93,7 @@ export function ComposerBar({ insert, mic, settings, strip, block, running, turn
       </div> : null) : talk && !ready ? (
         <TooltipButton type="button" disabled={talk.disabled} onClick={meant(talk.open)} aria-label={t('voice.open')} className="composer-end composer-tool"><AudioLines /></TooltipButton>
       ) : (
-        <TooltipButton type="submit" disabled={!ready} onClick={onSend} aria-label={t('composer.send.aria')} className="composer-end composer-send">
+        <TooltipButton type="submit" disabled={!ready} onClick={onSend} aria-label={sendLabel ?? t('composer.send.aria')} className="composer-end composer-send">
           <span>{departing ? <Loader2 className="animate-spin" /> : <ArrowUp strokeWidth={2.4} />}</span>
         </TooltipButton>
       )}

@@ -3,6 +3,24 @@ import { useQuery } from '@tanstack/react-query'
 import { keepPreviousSuggestions } from './suggestions'
 import { api } from './api'
 
+export interface MentionToken {
+  query: string
+  /** Position of the @ itself for replacing the whole token on selection. */
+  start: number
+  end: number
+}
+
+/**
+ * Mention containing the cursor, or null. Require @ at a word start or email addresses and pasted
+ * identifiers would open file suggestions mid-word.
+ */
+export function mentionAt(value: string, caret: number): MentionToken | null {
+  const match = /(?:^|\s)@([^\s@]*)$/.exec(value.slice(0, caret))
+  if (!match) return null
+  const query = match[1] ?? ''
+  return { query, start: caret - query.length - 1, end: caret }
+}
+
 export interface FileMatchDto {
   /** Working-directory-relative path as written after `@`. */
   path: string

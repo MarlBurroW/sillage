@@ -1,5 +1,6 @@
+import { useComposerSizing } from '../../lib/composer-sizing'
 import { TooltipButton } from '../ui/Tooltip'
-import { AudioLines, CircleX, Loader2, Mic, Paperclip, Square, TriangleAlert } from 'lucide-react'
+import { AudioLines, CircleX, Paperclip, TriangleAlert } from 'lucide-react'
 import {
   cloneElement,
   isValidElement,
@@ -41,27 +42,26 @@ import { useComposerDrops, useComposerPrefill, useComposerReferences } from '../
 import { formatCitations, useComposerCitations, type CodeCitation } from '../../lib/code-citations'
 import { useOpenPanelFile } from '../../lib/editor-focus'
 import { CitationTray } from './CitationTray'
-import { ComposerInsert, useComposerPlaceholder, type ComposerPrefix } from './ComposerInsert'
+import { ComposerInsert, prefixAtCaret, useComposerPlaceholder, type ComposerPrefix } from './ComposerInsert'
 import { discardAttachment, uploadAttachment } from '../../lib/attachments'
 import { useCards, useCardSuggestions } from '../../lib/cards'
-import { mentionPath, useFileSuggestions, type FileMatchDto } from '../../lib/files'
+import { mentionAt, mentionPath, useFileSuggestions, type FileMatchDto, type MentionToken } from '../../lib/files'
 import { fillSlot, openSlot } from '../../lib/dictation-slot'
 import { useTranslate } from '../../lib/i18n'
 import { modPressed } from '../../lib/keys'
 import { useReachable } from '../../lib/use-reachable'
 import { keepTyping, returnSends, usePhoneLayout } from '../../lib/viewport'
 import { useUpdateComposerLayout, useUserSettings } from '../../lib/user-settings'
-import { matchAgents, matchCommands, matchSkills, type PickerEntry } from '../../lib/composer-tokens'
+import { matchAgents, matchCommands, matchSkills, sigilAt, type PickerEntry, type SigilToken } from '../../lib/composer-tokens'
 import { Button, cx } from '../ui'
-import { useConnect, useTalk } from '../voice/use-talk'
+import { useTalk } from '../voice/use-talk'
 import { useFeatures } from '../../lib/features'
 import { useAgentCapabilities } from '../../lib/agents'
 import { AttachmentTray } from './AttachmentTray'
-import { DictationStrip } from './DictationStrip'
 import { ThreadStrip } from './StepLine'
 import type { ModelStandIn } from '../../lib/model-fallback'
 import { useAgentSettings } from './agent-settings'
-import { useComposerDictation } from './use-composer-dictation'
+import { useMessageDictation } from './use-message-dictation'
 import { TokenPicker } from './TokenPicker'
 import { ComposerLine } from './ComposerLine'
 import type { McpControlProps } from './McpControl'
@@ -71,7 +71,7 @@ import { SkillsControl } from './SkillsControl'
 import { CardPicker } from './CardPicker'
 import { MentionPicker } from './MentionPicker'
 import { SessionPicker } from './SessionPicker'
-import { SUGGESTIONS_ID, suggestionId } from './SuggestionList'
+import { suggestionField } from './SuggestionList'
 import { SessionPreviewAt } from './SessionReference'
 import { CardPreview } from '../board/CardRefPreview'
 import { matchSessions, useSessionReferences } from '../../lib/session-references'
@@ -81,7 +81,7 @@ import { tourAnchor } from '../tour/anchors'
 import { ComposerHighlights } from './ComposerHighlights'
 import { highlightRanges, mentionsIn, withoutOverlaps } from '../../lib/composer-highlights'
 import {
-  caretOutside, entityAtCaret, entityLabel, entityRanges, entityToDelete, remapSpans, toDisplay, toWire,
+  caretOutside, entityAtCaret, entityRanges, entityToDelete, remapSpans, replaceEntity, toDisplay, toWire,
   type EntityRange, type EntityReference, type EntitySpan, type KnownEntities,
 } from '../../lib/composer-references'
 import { recallStep, type Recall } from '../../lib/composer-history'
@@ -89,24 +89,6 @@ import { ComposerBar, useFormGlide, useWriting } from '../phone/ComposerBar'
 
 /** An added agent whose layout nobody changed. One array, because the toolbar is measured again when its pins change. */
 const NO_PINS: string[] = []
-
-interface MentionToken {
-  query: string
-  /** Position of the @ itself for replacing the whole token on selection. */
-  start: number
-  end: number
-}
-
-/**
- * Mention containing the cursor, or null. Require @ at a word start or email addresses and pasted
- * identifiers would open file suggestions mid-word.
- */
-function mentionAt(value: string, caret: number): MentionToken | null {
-  const match = /(?:^|\s)@([^\s@]*)$/.exec(value.slice(0, caret))
-  if (!match) return null
-  const query = match[1] ?? ''
-  return { query, start: caret - query.length - 1, end: caret }
-}
 
 /**
  * Card # mention being typed, or null. Same word-start rule as @ so hex colors and pasted URL
@@ -118,34 +100,6 @@ function cardAt(value: string, caret: number): MentionToken | null {
   if (!match) return null
   const query = match[1] ?? ''
   return { query, start: caret - query.length - 1, end: caret }
-}
-
-/** Slash command or dollar skill currently surrounding the cursor. */
-interface SigilToken {
-  sigil: '/' | '$'
-  query: string
-  /** Prefix position for replacing the whole token on selection. */
-  start: number
-  end: number
-}
-
-/**
- * Token containing the cursor, or null. Prefixes have different scopes: commands occupy the whole
- * message and match only at the field start so path slashes do not open suggestions. Skills occur
- * within sentences like mentions and match any word start.
- */
-function sigilAt(value: string, caret: number): SigilToken | null {
-  const before = value.slice(0, caret)
-
-  const command = /^\/([a-zA-Z0-9_:-]*)$/.exec(before)
-  if (command) return { sigil: '/', query: command[1] ?? '', start: 0, end: caret }
-
-  const skill = /(?:^|\s)\$([a-zA-Z0-9_:-]*)$/.exec(before)
-  if (skill) {
-    const query = skill[1] ?? ''
-    return { sigil: '$', query, start: caret - query.length - 1, end: caret }
-  }
-  return null
 }
 
 /** Fallback filename for nameless pasted files. */
@@ -399,14 +353,7 @@ export const Composer = memo(function Composer({
   const pinned = layout[config.agent] ?? NO_PINS
   const setPinned = (next: string[]) => updateLayout.mutate({ ...layout, [config.agent]: next })
 
-  // Older engines lack field-sizing. Their integer scrollHeight can round a line down at
-  // fractional zoom, so leave a pixel for the remainder. CSS caps both paths.
-  useLayoutEffect(() => {
-    const node = textarea.current
-    if (!node || CSS.supports('field-sizing', 'content')) return
-    node.style.height = 'auto'
-    node.style.height = `${node.scrollHeight + 1}px`
-  }, [text])
+  useComposerSizing(textarea, text)
 
   // Persist drafts during editing rather than unmounting: a component removed by routing can no
   // longer read its state while disappearing.
@@ -519,10 +466,9 @@ export const Composer = memo(function Composer({
 
   /** Put a picked card or session in place of the token typed to find it, as its label. */
   const placeEntity = (token: { start: number; end: number }, entity: EntityReference): number => {
-    const label = entityLabel(entity)
-    const next = `${text.slice(0, token.start)}${label} ${text.slice(token.end)}`
-    fill(next, [...remapSpans(text, next, spans), { start: token.start, end: token.start + label.length, entity }])
-    return token.start + label.length + 1
+    const next = replaceEntity(text, spans, token, entity)
+    fill(next.text, next.spans)
+    return next.caret
   }
 
   /**
@@ -610,25 +556,14 @@ export const Composer = memo(function Composer({
     })
   }, [])
 
-  /** Sending was asked for during a dictation: it leaves once the last words are in the field. */
-  const [departing, setDeparting] = useState<'send' | 'steer' | null>(null)
-  const dictation = useComposerDictation({ text, setText, textarea, caret: lastCaret }, {
-    projectId: projectId ?? undefined,
-    onError: (message) => {
-      setError(message)
-      setDeparting(null)
-    },
+  const { dictation, dictating, voiceOn, loadingVoice, departing, leave, escape, micAtEnd, button: microphone,
+    strip, start: startDictation, dialog: dictationSetup } = useMessageDictation({ text, setText, textarea, caret: lastCaret }, {
+    projectId: projectId ?? undefined, writing, onError: setError,
+    submit: how => { void (how === 'steer' && onSteer ? submit(onSteer) : send()) },
   })
-  /** The microphone has the toolbar. */
-  const dictating = dictation.state !== 'idle' && dictation.state !== 'starting'
-  // Keep the microphone visible when unconfigured: absence hides the feature; a window sets it up.
-  const { connect: connectDictation, dialog: dictationSetup } = useConnect(['listening'], { label: t('voice.connect.dictate'), run: () => dictation.start() })
   // The draft's key doubles as voice mode's: both name what this composer writes to.
   const { talk, talking, dialog: voiceSetup } = useTalk(draftKey)
   const features = useFeatures()
-  const voiceOn = features('voice')
-  // Both buttons need the same instance settings to decide whether to open setup or the microphone.
-  const loadingVoice = dictation.ready === undefined
 
   // Drops target the thread rather than the field: files land here with the same limits and errors
   // as paste or file selection.
@@ -765,14 +700,7 @@ export const Composer = memo(function Composer({
   const insertPrefix = (prefix: ComposerPrefix) => {
     const node = textarea.current
     if (!node || disabled) return
-    // Commands start the message; preserve the draft as arguments. Other references replace only
-    // the selection and retain the caret captured by the textarea while the help panel was open.
-    const start = prefix === '/' ? 0 : node.selectionStart
-    const end = prefix === '/' ? 0 : node.selectionEnd
-    const before = text.slice(0, start)
-    const inserted = `${before && !/\s$/.test(before) ? ' ' : ''}${prefix}`
-    const next = before + inserted + text.slice(end)
-    const caret = start + inserted.length
+    const { next, caret } = prefixAtCaret(node, text, prefix)
     setText(next)
     dismissedSessionToken.current = null
     requestAnimationFrame(() => {
@@ -829,9 +757,6 @@ export const Composer = memo(function Composer({
   // One capsule at rest, a block once there is something to write, or to read before it leaves.
   const block = writing || dictating || text.length > 0 || attachments.length > 0 || citations.length > 0 || uploading > 0
   const form = phone ? block ? 'block' : 'pill' : null
-  /** A dictation leaves the microphone where it was pressed, at the end of the capsule or under the text, until one writes. */
-  const [micAtEnd, setMicAtEnd] = useState(false)
-  if (micAtEnd && writing && !dictating) setMicAtEnd(false)
   const frame = useRef<HTMLDivElement>(null)
   useFormGlide(frame, form)
 
@@ -921,21 +846,6 @@ export const Composer = memo(function Composer({
     return submit(onSend)
   }
 
-  /** Send, or steer, now or as soon as the dictation is written. Asked again, without waiting for its correction. */
-  const leave = (how: 'send' | 'steer') => {
-    if (dictation.state === 'idle' || dictation.state === 'starting') void (how === 'steer' && onSteer ? submit(onSteer) : send())
-    else if (departing) dictation.hurry()
-    else {
-      setDeparting(how)
-      dictation.finish()
-    }
-  }
-  useEffect(() => {
-    if (!departing || dictation.state !== 'idle') return
-    setDeparting(null)
-    leave(departing)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the field as the last words left it
-  }, [departing, dictation.state])
 
   const addFiles = async (chosen: File[]): Promise<AttachmentDto[]> => {
     const added: AttachmentDto[] = []
@@ -1158,37 +1068,7 @@ export const Composer = memo(function Composer({
     inputRef: textarea,
   }
 
-  const startDictation = (options?: { focus: boolean }) => {
-    if (dictation.ready === false) connectDictation()
-    else dictation.start(options)
-  }
-  const recording = dictation.state === 'recording'
-  const dictateLabel = recording ? t('composer.dictate.stop') : t('composer.dictate.start')
-  // Switched off, voice leaves the composer: no microphone, no voice mode.
-  const dictate = !voiceOn ? null : (
-    <TooltipButton
-      type="button"
-      aria-label={dictateLabel}
-      title={dictateLabel}
-      // Never disabled while it works: a keyboard would lose its place, and stop with the key it started with.
-      aria-busy={dictation.state !== 'idle' && !recording}
-      disabled={disabled || talking || loadingVoice}
-      onMouseDown={keepTyping}
-      onClick={(event) => {
-        if (recording) dictation.finish()
-        else if (dictation.state === 'idle') {
-          setMicAtEnd(!block)
-          // A key press counts no click.
-          startDictation({ focus: event.detail > 0 })
-        }
-      }}
-      // From the press: a headset may take a second to open.
-      data-recording={recording || dictation.state === 'starting' || undefined}
-      className={phone ? 'composer-tool composer-mic' : 'composer-key'}
-    >
-      {recording ? <Square size={13} className="roomy:size-3.5" fill="currentColor" /> : dictating ? <Loader2 size={16} className="animate-spin" /> : <Mic size={16} />}
-    </TooltipButton>
-  )
+  const dictate = microphone(disabled || talking, block)
   const talkButton = !voiceOn ? null : (
     <TooltipButton
       type="button"
@@ -1219,7 +1099,6 @@ export const Composer = memo(function Composer({
   )
   /** Lines are under the caret's sign, and the arrows go through them. */
   const listing = (sessionToken ? sessionSuggestions.length : sigil ? entries.length : cardToken ? cardSuggestions.length : token ? agentSuggestions.length + suggestions.length : 0) > 0
-  const strip = dictating ? <DictationStrip state={dictation.state} metered={dictation.metered} takeLevel={dictation.takeLevel} className="min-w-16 flex-1" /> : null
   const textBox = phone ? 'composer-text' : 'composer-words'
   const tools = plain || phone ? null : <>
     {features('mcp') ? inSession(mcp) : null}
@@ -1234,12 +1113,7 @@ export const Composer = memo(function Composer({
           event.preventDefault()
           leave('send')
         }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented || dictation.state === 'idle') return
-          event.preventDefault()
-          setDeparting(null)
-          dictation.stop()
-        }}
+        onKeyDown={escape}
         // Container queries collapse settings according to composer width rather than window width,
         // which ignores the sidebar.
         className={phone ? '@container mx-auto sg-conversation-width' : variant === 'thread' ? 'composer-dock' : undefined}
@@ -1371,8 +1245,7 @@ export const Composer = memo(function Composer({
               onScroll={() => setEntityPreview(null)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
-              aria-controls={!listing ? undefined : phone ? sessionToken ? 'session-suggestions' : undefined : SUGGESTIONS_ID}
-              aria-activedescendant={!listing ? undefined : phone ? sessionToken ? `session-option-${active}` : undefined : suggestionId(active)}
+              {...suggestionField(listing ? active : null)}
               rows={1}
               enterKeyHint="enter"
               disabled={disabled}

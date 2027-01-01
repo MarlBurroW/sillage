@@ -1,13 +1,12 @@
-import { CalendarClock, FlaskConical, Folder, FolderKanban, Maximize2, SquareKanban, X } from 'lucide-react'
-import { memo, useState } from 'react'
+import { CalendarClock, FlaskConical, Folder, FolderKanban, SquareKanban } from 'lucide-react'
+import { memo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { benchmarkPath, conversationPath, schedulePath, type ConversationDto, type ProjectDto, type WorktreeDto } from '@sillage/protocol'
+import { WallKeys } from '../../components/wall/WallKeys'
 import { ActionsLauncher } from '../../components/actions/ActionsLauncher'
 import { AgentIcon } from '../../components/AgentIcon'
 import { columnLabel } from '../../components/board/columns'
-import { MoreItems, PinItems } from '../../components/toolbar/MoreMenu'
-import { ToolbarSettings } from '../../components/windows'
-import { BarPiece, Bone, CutText, MenuItem, PageBar, PageKey, type BarKey } from '../../components/ui'
+import { BarPiece, Bone, CutText, MenuItem, PageBar, type BarKey } from '../../components/ui'
 import { useActionsSummary } from '../../lib/actions'
 import { agentLabel } from '../../lib/agent-identities'
 import { useBenchmarks } from '../../lib/benchmarks'
@@ -16,8 +15,7 @@ import { formatMoment } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
 import { setPanelOpen, setPanelTab } from '../../lib/panel'
 import { useSchedules } from '../../lib/schedules'
-import { shortcutKeys } from '../../lib/shortcuts'
-import { setPinned, splitToolbar, useConversationToolbar } from '../../lib/toolbars'
+import { usePinnedConversationTools } from './use-pinned-conversation-tools'
 import { TOOL_ICONS, useConversationTools, type ConversationTool, type ConversationToolsProps } from './use-conversation-tools'
 import { useWorktreeKeys } from './use-worktree-keys'
 
@@ -47,34 +45,23 @@ export const ConversationHeader = memo(function ConversationHeader({ project, pr
   const { projectId, card } = conversation
   const focused = useConcentration() && !windowed
   useConcentrationFocus(focused)
-  const { items, save } = useConversationToolbar()
-  const [customizing, setCustomizing] = useState(false)
   const entries = useConversationTools({ ...tools, windowed })
+  const pinned = usePinnedConversationTools(entries, tools.dialogs.findOpen, onFind)
   const actions = useActionsSummary(projectId ?? '')
   const tree = useWorktreeKeys(conversation, { project, worktree, canClean })
 
   const key = (entry: ConversationTool): BarKey => {
-    const plain: BarKey = {
-      id: entry.key, icon: entry.icon, label: entry.name ?? entry.label, disabled: entry.disabled, onSelect: entry.run, pinned: true, afterClose: entry.afterClose,
-      contextMenu: <PinItems onUnpin={() => save(setPinned(items, entry.key, false))} onCustomize={() => setCustomizing(true)} />,
-    }
-    switch (entry.key) {
-      case 'find': return { ...plain, pressed: tools.dialogs.findOpen, onSelect: onFind, shortcut: shortcutKeys('find') }
-      case 'side-question': case 'card': return { ...plain, pressed: entry.pressed }
-      case 'concentration': return { ...plain, data: { 'data-concentration-toggle': '' } }
-      case 'actions': return {
-        ...plain, icon: TOOL_ICONS.actions, label: t('actions.launcher.label'),
-        count: actions.running || undefined, tone: actions.proposed ? 'caution' : actions.running > 0 ? 'positive' : undefined,
-        state: [actions.running > 0 ? t('actions.badge.running') : null, actions.proposed ? t('actions.badge.proposed') : null].filter(Boolean).join(', ') || undefined,
-        wrap: (trigger) => <ActionsLauncher projectId={projectId!} conversationId={conversation.id} trigger={trigger} />,
-      }
+    const plain = pinned.keyOf(entry)
+    if (entry.key === 'actions') return {
+      ...plain, icon: TOOL_ICONS.actions, label: t('actions.launcher.label'),
+      count: actions.running || undefined, tone: actions.proposed ? 'caution' : actions.running > 0 ? 'positive' : undefined,
+      state: [actions.running > 0 ? t('actions.badge.running') : null, actions.proposed ? t('actions.badge.proposed') : null].filter(Boolean).join(', ') || undefined,
+      wrap: (trigger) => <ActionsLauncher projectId={projectId!} conversationId={conversation.id} trigger={trigger} />,
     }
     return plain
   }
 
-  const { shown, more } = splitToolbar(items, (entry) => entries.has(entry))
-  const inside = more.map((entry) => entries.get(entry)!)
-  const signals = inside.flatMap((entry) => (entry.indicatorLabel ? [entry.indicatorLabel] : []))
+  const { signals } = pinned
   const place = conversation.projectId ? project?.name : t(conversation.benchmarkId ? 'benchmark.runOf' : conversation.scheduleId ? 'schedule.runOf' : 'discussions.personal')
   const linkedKey: BarKey = {
     id: 'linked', icon: <FolderKanban size={18} />, label: t('discussions.project.linked'), count: linked.length,
@@ -121,24 +108,18 @@ export const ConversationHeader = memo(function ConversationHeader({ project, pr
         </>}
         // Focus mode keeps its way out, even for an account that has it in « More » or entered it from the palette.
         keys={focused && exit ? [{ ...key(exit), pressed: true, pinned: false, contextMenu: undefined }]
-          : [...tree.keys, ...(linked.length > 0 ? [linkedKey] : []), ...shown.map((entry) => key(entries.get(entry)!))]}
+          : [...tree.keys, ...(linked.length > 0 ? [linkedKey] : []), ...pinned.shown.map(key)]}
         more={focused ? undefined : <>
           {tree.more}
-          <MoreItems entries={inside} nameOf={(entry) => t(`toolbar.tool.${entry}`)}
-            onPin={(entry) => save(setPinned(items, entry, true))} onCustomize={() => setCustomizing(true)} />
+          {pinned.more}
         </>}
         moreTone={signals.length > 0 ? 'caution' : undefined}
         moreState={signals.length > 0 ? t('toolbar.more.signals', { items: signals.join(', ') }) : undefined}
       >
-        {onClose ? <>
-          <PageKey icon={<Maximize2 size={18} />} label={t('wall.session.page')} to={conversationPath(conversation)} />
-          <PageKey icon={<X size={18} />} label={t('common.close')} onClick={onClose} />
-        </> : null}
+        {onClose ? <WallKeys path={conversationPath(conversation)} close={onClose} /> : null}
       </PageBar>
       {tree.windows}
-      <ToolbarSettings open={customizing} onOpenChange={setCustomizing}
-        title={t('toolbar.settings.title.conversation')} fixed={t('toolbar.settings.fixed.conversation')}
-        items={items} describe={(entry) => ({ name: t(`toolbar.tool.${entry}`), icon: TOOL_ICONS[entry] })} save={save} />
+      {pinned.settings}
     </>
   )
 })

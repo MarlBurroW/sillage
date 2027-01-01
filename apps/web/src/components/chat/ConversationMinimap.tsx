@@ -12,8 +12,8 @@ import { cx } from '../ui'
  * position rather than shrinking markers into unusable targets. Keep spacing constant and scroll
  * content instead.
  */
-/** Vertical marker spacing. */
-const TICK_PITCH_PX = 15
+/** Keep the tick narrow, but give each jump an entire 24 px pointer target. */
+const TICK_PITCH_PX = 24
 
 /** Below this capacity the window conveys no location; slight overflow is preferable. */
 const MIN_WINDOW = 8
@@ -107,7 +107,7 @@ export function ConversationMinimap({
                 type="button"
                 onClick={() => onJump(turn.id)}
                 aria-label={turn.user || t('minimap.turn.untitled')}
-                className="flex h-3 w-6 items-center justify-start"
+                className="flex size-6 items-center justify-start"
               >
                 <span
                   className={cx(

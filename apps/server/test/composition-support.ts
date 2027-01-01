@@ -123,12 +123,12 @@ function trackTimers(): Timers {
  * in reverse, the daemon's first. Compared whole, so a service added, dropped or moved shows here.
  */
 export const DAEMON_ORDER = [
-  ['previews'], ['memoryScopes'], ['terminals'], ['sessions', 'browsers', 'parakeet'], ['accountLogins'], ['acpAgents'],
+  ['previews'], ['memoryScopes'], ['terminals'], ['quotas'], ['sessions', 'browsers', 'parakeet'], ['accountLogins'], ['acpAgents'],
   ['webhooks', 'scheduler', 'relay', 'agentRequests', 'tasks', 'benchmarks', 'board', 'decisions', 'usageLimits', 'restartResumes', 'pullRequests', 'reviewGuides', 'prices', 'storage', 'background', 'journalCopies'],
 ]
 export const HTTP_ORDER = [
-  ['loopDelay'], ['exports'], ['cliInstaller'], ['quotas'], ['claudeHostStatus'], ['opencodeProviders'], ['mcpBridge'],
-  ['news'], ['updateNotices'], ['resources'], ['http'],
+  ['loopDelay'], ['exports'], ['cliInstaller'], ['claudeHostStatus'], ['opencodeProviders'], ['mcpBridge'],
+  ['news'], ['updateNotices'], ['machine-lan'], ['machine-channels'], ['resources'], ['http'],
 ]
 
 /** What `startServices` started through the registries: one loop of each kind, by the file that runs it. */

@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { AgentQuestion } from '@sillage/protocol'
 import type { Settled } from '../../lib/asked-step'
 import type { QuestionItem } from '../../lib/chat-fold'
-import { answerQuestion } from '../../lib/conversations'
+import { useThreadActions } from '../../lib/thread-host'
 import { fieldAttributes } from '../../lib/field-kind'
 import { giveFocus } from '../../lib/focus-ring'
 import { useTranslate } from '../../lib/i18n'
@@ -29,12 +29,13 @@ export function QuestionPrompt({
   canDecide,
 }: {
   conversationId: string
-  item: Settled<QuestionItem>
+  item: Settled<QuestionItem> & { position?: number }
   canDecide: boolean
 }) {
-  const written = `question:${conversationId}:${item.id}`
+  const written = `question:${conversationId}:${item.position ?? ''}:${item.id}`
   const [choices, setChoices] = useState(() => keptUnder<Written>(written)?.choices ?? {})
   const [other, setOther] = useState(() => keptUnder<Written>(written)?.other ?? {})
+  const { answerQuestion } = useThreadActions(item.position)
   const t = useTranslate()
   const { answer, busy, button, error, setError } = useRequestAnswer<'answered' | 'cancelled'>()
   const fields = useRef<HTMLDivElement>(null)
@@ -141,7 +142,7 @@ export function QuestionPrompt({
         </span>
         <span className="min-w-0">
           <span className="block text-sm phone:type-16">{option.label}</span>
-          {option.description ? <span className="block text-xs text-ink-faint phone:type-13">{option.description}</span> : null}
+          {option.description ? <span className={cx('block text-xs phone:type-13', selected ? 'text-ink-soft' : 'text-ink-faint')}>{option.description}</span> : null}
           {option.preview ? (
             // Whole on touch: inside a button, it could not be cut with one of its own to open it.
             <pre className="sg-request-well mt-1.5 max-h-40 overflow-auto p-2 font-mono pointer-coarse:max-h-none text-[0.6875rem] whitespace-pre">{option.preview}</pre>

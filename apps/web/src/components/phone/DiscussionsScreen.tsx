@@ -3,6 +3,7 @@ import { Archive, Brain, Files, MessagesSquare } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useToggleFavorite } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
+import { RemoteDiscussions } from '../machines/MachineProjects'
 import { useTranslate } from '../../lib/i18n'
 import { useUnreadableNotice } from '../../lib/unreadable'
 import { useViewMemory } from '../../lib/view-memory'
@@ -36,6 +37,7 @@ export function DiscussionsScreen() {
         <Link to="/discussions/memory" className="phone-view"><Brain aria-hidden />{t('project.section.memory')}</Link>
         <Link to="/discussions/files" className="phone-view"><Files aria-hidden />{t('phoneNav.files')}</Link>
       </nav>
+      <RemoteDiscussions phone />
       <section aria-label={t('discussions.title')} className="pt-1" {...tourAnchor('column')}>
         {!conversations ? <LinesLoading label={t('sessionRef.loading')} /> : active.length > 0 ? <ul>{active.map(row)}</ul> : (
           <EmptyState alone={archived.length === 0} icon={<MessagesSquare size={22} />} title={unreadable ?? t('discussions.empty')}

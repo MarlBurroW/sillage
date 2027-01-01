@@ -27,6 +27,8 @@ Type to filter; Sillage's pages also answer to everyday words, such as "options"
 
 Message search sees only what you may open: your personal discussions, and the conversations of your own projects and of shared projects.
 
+With [linked machines](remote-access.md), remove the project token to search across computers. Session titles appear as you type. To include remote messages, type at least three characters and choose **Search remote messages**. Select one computer or **All listed machines** to send that query. Editing it does not send the next one.
+
 ## Search inside one conversation
 
 Click **Search the conversation** in the header, or press <kbd>Ctrl</kbd> <kbd>F</kbd>. Type in **Search in the conversation...**, then use **Next match** and **Previous match**; the field shows which match you are on.
@@ -74,8 +76,8 @@ Point at a row to see a preview of the session's details, or open its `…` menu
 Every preset, including **Minimal**, shows a badge at the right of sessions started
 by an external client. **MCP** means the Sillage MCP server started it and
 **API** means a REST call did. A lightning bolt marks an older external session
-whose launch method is unknown. The phone list uses the same badges. Open the session details
-to see which connection started it.
+whose launch method is unknown. The same badges appear on phones and in remote projects.
+To see the connection name, open the session details on the machine that hosts it.
 
 1. Open **Settings › Appearance** and the **Interface** category.
 2. Under **Session list**, pick a preset. A preview below shows your latest sessions drawn with it.

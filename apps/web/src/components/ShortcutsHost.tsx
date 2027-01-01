@@ -1,4 +1,5 @@
-import { conversationPath, newConversationPath } from '@sillage/protocol'
+import { useQueryClient } from '@tanstack/react-query'
+import { conversationPath, newConversationPath, type MachineActivity } from '@sillage/protocol'
 import { useEffect, useMemo, useRef } from 'react'
 import { useMatch, useNavigate } from 'react-router-dom'
 import { activitySectionIds, showOverWall } from '../lib/activity'
@@ -6,6 +7,9 @@ import { showNavColumn } from '../lib/column-slide'
 import { focusComposer } from '../lib/composer-focus'
 import { useTranslate } from '../lib/i18n'
 import { APPLE_KEYS, ownsKeys, typing } from '../lib/keys'
+import { canStartRemote } from '../lib/machine-draft'
+import { machineSessionsKey } from '../lib/machines'
+import { remoteLocation } from '../lib/remote-path'
 import { isPanelOpen, setPanelOpen } from '../lib/panel'
 import { answers, isShortcutHelpOpen, layerOpen, pressed, setShortcutHelpOpen, useWaitingQueue, windowOpen } from '../lib/shortcuts'
 import { isNavColumnFolded } from '../lib/sidebar'
@@ -68,31 +72,33 @@ export function ShortcutsHost({ column, panel, searchOpen, onSearch }: {
 }) {
   const t = useTranslate()
   const navigate = useNavigate()
+  const client = useQueryClient()
   const projectId = useMatch('/p/:projectId/*')?.params.projectId
-  const { activity, conversations } = useNavModel()
+  const { activity, conversations, linked } = useNavModel()
   // Those whose question is on their page come first: a decision is answered in a window of its own, and
   // the session it came from shows nothing that waits. Then the order Activity lists them in. A run of an
   // automation may have no page: only what has one counts.
   const queue = useMemo(() => {
     const known = new Set(conversations?.map((entry) => entry.id))
+    for (const row of linked) known.add(row.id)
     const asking = activity.awaiting.map((entry) => entry.conversation.id)
     return [...new Set([...asking, ...activitySectionIds(activity, 'awaiting'), ...activitySectionIds(activity, 'unread')])].filter((id) => known.has(id))
-  }, [activity, conversations])
+  }, [activity, conversations, linked])
   const nextWaiting = useWaitingQueue(queue)
   // Read at key time: the listener stays attached across renders.
-  const state = { column, panel, searchOpen, onSearch, projectId, conversations, nextWaiting, navigate, t }
+  const state = { column, panel, searchOpen, onSearch, projectId, conversations, linked, nextWaiting, navigate, t }
   const latest = useRef(state)
   latest.current = state
 
   useEffect(() => {
     const goToWaiting = () => {
-      const { conversations, nextWaiting, navigate, t } = latest.current
+      const { conversations, linked, nextWaiting, navigate, t } = latest.current
       const id = nextWaiting(sessionOnScreen(location.pathname, location.search))
-      const conversation = conversations?.find((entry) => entry.id === id)
+      const conversation = conversations?.find((entry) => entry.id === id) ?? linked.find(row => row.id === id)
       if (!conversation) pushToast({ kind: 'said', about: 'waiting', text: t('shortcuts.nothingWaits') }, { ttlMs: SAID_MS })
       // Over the wall one stays on the wall, as its own cards do.
       else if (location.pathname === '/wall') showOverWall(conversation.id, navigate)
-      else void navigate(conversationPath(conversation))
+      else void navigate('remote' in conversation ? conversation.path : conversationPath(conversation))
     }
     /** Whether the key was for one of them. */
     const answer = (event: KeyboardEvent): boolean => {
@@ -111,11 +117,22 @@ export function ShortcutsHost({ column, panel, searchOpen, onSearch }: {
         goToWaiting()
         return true
       }
+      const remote = remoteLocation(location.pathname)
       if (answers(event, 'newConversation')) {
+        if (remote) {
+          const state = client.getQueryState<MachineActivity>(machineSessionsKey(remote.linkId, remote.projectId))
+          if (state?.status === 'success' && canStartRemote(state.data, remote.projectId)) void navigate(remote.root + '/new')
+          return true
+        }
         void navigate(newConversationPath(projectId ?? null))
         return true
       }
       if (answers(event, 'stepSession')) {
+        if (remote) {
+          const list = client.getQueryData<MachineActivity>(machineSessionsKey(remote.linkId, remote.projectId))
+          return stepSession(event.key === 'ArrowDown' ? 1 : -1,
+            (list?.sessions ?? []).map(row => remote.root + '/c/' + row.id), path => void navigate(path))
+        }
         const followed = (conversations ?? [])
           .filter((entry) => (entry.projectId ?? undefined) === projectId && !entry.archivedAt && !entry.scheduleId)
           .map((entry) => conversationPath(entry))
@@ -156,6 +173,6 @@ export function ShortcutsHost({ column, panel, searchOpen, onSearch }: {
       window.removeEventListener('keydown', beforeAll, { capture: true })
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [])
+  }, [client])
   return null
 }

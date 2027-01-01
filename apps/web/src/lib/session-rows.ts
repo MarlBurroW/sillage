@@ -2,7 +2,11 @@ import type { ConversationOrigin } from '@sillage/protocol'
 import type { MessageKey, translate } from './i18n'
 import { createPreference } from './preference'
 
-export function sessionOriginLabel(t: typeof translate, origin: ConversationOrigin): string {
+export function sessionOriginLabel(t: typeof translate, origin: ConversationOrigin | Pick<ConversationOrigin, 'transport'>): string {
+  if (!('label' in origin)) {
+    if (origin.transport === 'mcp') return t('sessionRows.launch.mcp')
+    return t(origin.transport === 'rest' ? 'sessionRows.launch.rest' : 'sessionRows.launch.unknown')
+  }
   // The local stdio label already names MCP. Older keys may have no transport on record.
   if (!origin.tokenId || !origin.transport) return t('shell.conversation.origin', { label: origin.label })
   return t(origin.transport === 'mcp' ? 'shell.conversation.origin.mcp' : 'shell.conversation.origin.api', { label: origin.label })

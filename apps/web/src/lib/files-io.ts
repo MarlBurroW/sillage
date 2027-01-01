@@ -67,7 +67,7 @@ export function downloadArchive(scope: WorkspaceScope, paths: string[]): void {
   startDownload(`${workspaceApiBase(scope)}/entries/archive?${query}`, '')
 }
 
-function startDownload(href: string, filename: string): void {
+export function startDownload(href: string, filename: string): void {
   const anchor = document.createElement('a')
   anchor.href = href
   anchor.download = filename

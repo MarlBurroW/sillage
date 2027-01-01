@@ -101,18 +101,18 @@ try {
     const input = page.locator('textarea:visible').last()
     await input.waitFor()
     const list = page.getByRole('listbox', { name: 'Fichiers et dossiers à mentionner' })
-    const options = () => list.getByRole('option').evaluateAll((nodes) => nodes.map((node) => node.querySelector('.font-mono')?.textContent))
+    const options = () => list.getByRole('option').locator('.font-mono').allTextContents()
 
     // Empty query: folders and files of the ignored folder, shortest first.
     await input.fill('voir @')
     await list.waitFor()
-    await page.waitForFunction(() => document.querySelectorAll('[role=listbox] [role=option]').length >= 4)
+    await page.waitForFunction(() => document.querySelectorAll('[role=listbox] [role=option] .font-mono').length >= 5)
     assert.deepEqual(await options(), ['src/', 'src/lib/', 'README.md', 'src/main.ts', 'src/lib/geo.ts'])
     if (!phone) await page.screenshot({ path: join(shots, 'mentions-folders-desktop.png') })
 
     if (phone) {
       // Touch: the chevron opens the folder, a tap on the row mentions it.
-      await list.getByRole('button', { name: 'Ouvrir le dossier (Tab)' }).first().tap()
+      await list.getByRole('option', { name: 'Ouvrir le dossier (Tab)' }).first().tap()
       await page.waitForFunction(() => document.querySelector('[role=listbox] [role=option] .font-mono')?.textContent === 'src/lib/')
       assert.equal(await input.inputValue(), 'voir @src/')
       await page.screenshot({ path: join(shots, 'mentions-folders-phone.png') })

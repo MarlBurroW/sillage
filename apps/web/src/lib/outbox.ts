@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import type { AttachmentDto, ContentBlock } from '@sillage/protocol'
+import { MACHINE_ATTACHMENT_PREFIX, type AttachmentDto, type ContentBlock } from '@sillage/protocol'
 import { ApiRequestError, outOfReach } from './api'
 import type { ChatState, MessageItem, QueuedMessage } from './chat-fold'
 import { sendMessage, steerConversation } from './conversations'
@@ -28,6 +28,8 @@ export interface OutgoingMessage {
   /** `sent`: the server has it, its event is on the way. `waiting`: out of the server's reach. */
   state: 'sending' | 'waiting' | 'sent' | 'failed'
   text: string
+  /** Remote rows stay in this tab. Their files never resolve against this Sillage's API. */
+  linked?: true
   attachments: AttachmentDto[]
   mentions: string[]
   skills: string[]
@@ -212,14 +214,14 @@ const textOf = (item: MessageItem) => item.blocks.find((block) => block.type ===
  * a steered one is announced by its CLI, under an ID of its own, and older servers give every
  * message another: those are known by their words, among what came after they were written.
  */
-export function landed(state: ChatState, rows: OutgoingMessage[]): Map<string, string> {
+export function landed(state: ChatState, rows: OutgoingMessage[], alreadyShown: ReadonlySet<string> = claimed): Map<string, string> {
   const found = new Map<string, string>()
   const taken = new Set<string>()
   const ids = new Set(rows.map((row) => row.id))
   for (const row of rows) {
     if (state.queued.some((entry) => entry.queueId === row.id) || state.items.some((item) => item.kind === 'message' && item.id === row.id)) found.set(row.id, row.id)
   }
-  const free = (id: string) => !ids.has(id) && !taken.has(id) && !claimed.has(id)
+  const free = (id: string) => !ids.has(id) && !taken.has(id) && !alreadyShown.has(id)
   for (const row of rows) {
     if (found.has(row.id) || row.state === 'failed') continue
     const words = row.text.trim()
@@ -234,16 +236,21 @@ export function landed(state: ChatState, rows: OutgoingMessage[]): Map<string, s
   return found
 }
 
-/** Forgets the messages the journal now holds, and those it must hold in other words. */
-export function settle(conversationId: string, found: Map<string, string>, now = Date.now()): void {
-  const rows = outgoing(conversationId)
-  const left = rows.filter((row) => {
+/** Linked messages have a separate store and share the same acknowledgement rules. */
+export function unconfirmed<T extends OutgoingMessage>(rows: T[], found: Map<string, string>, seen: Set<string>, now = Date.now()): T[] {
+  return rows.filter((row) => {
     const copy = found.get(row.id)
     // Found by its words alone, a message may still be another's: only the server's answer settles it.
     const settled = copy === row.id || (row.state === 'sent' && (copy !== undefined || now - row.at > UNSEEN_MS))
-    if (settled && copy) claimed.add(copy)
+    if (settled && copy) seen.add(copy)
     return !settled
   })
+}
+
+/** Forgets the messages the journal now holds, and those it must hold in other words. */
+export function settle(conversationId: string, found: Map<string, string>, now = Date.now()): void {
+  const rows = outgoing(conversationId)
+  const left = unconfirmed(rows, found, claimed, now)
   if (left.length !== rows.length) store(conversationId, left)
 }
 
@@ -258,10 +265,12 @@ export type OutgoingItem = MessageItem & { outgoing: true }
 export type OutgoingQueued = QueuedMessage & { outgoing: true }
 export const isOutgoing = (entry: object): boolean => 'outgoing' in entry
 
-function blocksOf({ text, mentions, skills, attachments }: OutgoingMessage): ContentBlock[] {
+function blocksOf({ text, mentions, skills, attachments, linked }: OutgoingMessage): ContentBlock[] {
   return [
     ...(text ? [{ type: 'text' as const, text, ...(mentions.length ? { mentions } : {}), ...(skills.length ? { skills } : {}) }] : []),
-    ...attachments.map((file): ContentBlock => file.inlineImage
+    ...attachments.map((file): ContentBlock => linked
+      ? { type: 'file', name: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, url: MACHINE_ATTACHMENT_PREFIX + file.id }
+      : file.inlineImage
       ? { type: 'image', mimeType: file.mimeType, url: `/api/attachments/${file.id}` }
       : { type: 'file', name: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, url: `/api/attachments/${file.id}` }),
   ]

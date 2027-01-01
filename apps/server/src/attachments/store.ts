@@ -4,6 +4,8 @@ import { extname, join } from 'node:path'
 import { and, eq, inArray, isNull, lt } from 'drizzle-orm'
 import { attachments, type Db } from '@sillage/db'
 import { INLINE_IMAGE_TYPES, type AttachmentDto } from '@sillage/protocol'
+import type { OutgoingAttachment } from '../agents/types.js'
+import { badRequest } from '../errors.js'
 import { purgeOrphanOutputs, removeConversationOutputs } from '../conversations/outputs.js'
 
 /** Unsent attachments are garbage collected after one day. */
@@ -150,6 +152,31 @@ export class AttachmentStore {
         ),
       )
       .all()
+  }
+
+  /** Resolves outgoing attachments in client-selected order. Unknown IDs, other users' files and already-sent files reject the whole request: silently omitting files would be worse, since users would assume the agent received everything. */
+  outgoing(userId: string, ids: string[]): OutgoingAttachment[] {
+    if (ids.length === 0) return []
+
+    const byId = new Map(this.listClaimable(userId, ids).map((row) => [row.id, row]))
+    return ids.map((id) => {
+      const row = byId.get(id)
+      if (!row) {
+        throw badRequest(
+          'attachment_unavailable',
+          'Attachment {id} is unavailable or has already been sent.',
+          { id },
+        )
+      }
+      return {
+        id: row.id,
+        filename: row.filename,
+        mimeType: row.mimeType,
+        sizeBytes: row.sizeBytes,
+        path: row.storagePath,
+        inlineImage: isInlineImage(row.mimeType),
+      }
+    })
   }
 
   /** Attaches files to conversations so subsequent deletion cascades to them. */

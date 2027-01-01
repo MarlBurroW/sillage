@@ -193,7 +193,7 @@ function Choices({ field, search, groups, action, value, onPick }: {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{choice.label}</span>
-                      {choice.detail ? <span className="block truncate text-xs text-ink-faint">{choice.detail}</span> : null}
+                      {choice.detail ? <span className={cx('block truncate text-xs', choice.value === value ? 'text-ink-soft' : 'text-ink-faint')}>{choice.detail}</span> : null}
                     </span>
                     {choice.aside ? <span className="shrink-0 text-xs text-ink-faint tabular-nums">{choice.aside}</span> : null}
                     {choice.value === value ? <Check size={15} aria-hidden className="shrink-0 text-accent roomy:size-4" /> : null}

@@ -32,19 +32,29 @@ export function useElementPicker({ frame, origin, page, onPicked }: {
 }): { pickable: boolean; picking: boolean; toggle: () => void } {
   const [pickable, setPickable] = useState(false)
   const [picking, setPicking] = useState(false)
+  const requested = useRef(false)
   const picked = useRef(onPicked)
   picked.current = onPicked
-  useEffect(() => { setPickable(false); setPicking(false) }, [page])
+  useEffect(() => { requested.current = false; setPickable(false); setPicking(false) }, [page])
   useEffect(() => {
     if (!origin) return
     const receive = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return
+      if (!event.data || typeof event.data !== 'object') return
       const message = event.data as { type?: string } & Partial<PickedElement>
       if (message.type === 'sillage-picker-ready') setPickable(true)
-      else if (message.type === 'sillage-picker-stopped') setPicking(false)
-      else if (message.type === 'sillage-picked') {
+      else if (message.type === 'sillage-picker-stopped' || message.type === 'sillage-picked') {
+        // A preview is an app, not trusted UI. Only an explicit pick may add one
+        // bounded excerpt to a draft, even if the frame sends unsolicited messages.
+        if (!requested.current) return
+        requested.current = false
         setPicking(false)
-        picked.current(message as PickedElement)
+        if (message.type === 'sillage-picked' && typeof message.truncated === 'boolean' &&
+          [message.selector, message.tag, message.text, message.html, message.path].every(s => typeof s === 'string' && s.length <= 16_384)
+          && [message.rect?.x, message.rect?.y, message.rect?.width, message.rect?.height,
+            message.viewport?.width, message.viewport?.height].every(Number.isFinite)) {
+          picked.current(message as PickedElement)
+        }
       }
     }
     window.addEventListener('message', receive)
@@ -53,6 +63,7 @@ export function useElementPicker({ frame, origin, page, onPicked }: {
   const toggle = () => {
     if (!origin) return
     const next = !picking
+    requested.current = next
     // An opaque origin cannot be named as a target; the window receives nothing but this order.
     frame.current?.contentWindow?.postMessage({ type: 'sillage-picker', action: next ? 'start' : 'stop' }, origin === 'null' ? '*' : origin)
     setPicking(next)

@@ -116,7 +116,9 @@ from the one Claude keeps when used alone.
   Nothing runs while the computer sleeps, and a scheduled task that came due
   during sleep runs once on wake.
 - **Updates** are downloaded by the app itself: see [below](#updates).
-- **Other devices reach it through Tailscale only**: see [Remote access](#remote-access).
+- **Other devices** can open the web interface through [Tailscale](#remote-access).
+  To read and reply to sessions from another Sillage, use [linked machines](remote-access.md#linked-machines).
+  Its optional local listener is separate from the web interface.
 - **Not available:** push notifications, and webhook automations triggered from the
   Internet, which need a public address (the test bench still works). Settings hide
   the password, logout, push notifications and user accounts. The process view

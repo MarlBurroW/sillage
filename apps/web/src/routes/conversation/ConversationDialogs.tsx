@@ -9,10 +9,9 @@ import { MoveProjectDialog } from '../../components/chat/MoveProjectDialog'
 import { RestoreCheckpointDialog } from '../../components/chat/RestoreCheckpointDialog'
 import { UsagePanel } from '../../components/chat/UsagePanel'
 import { InstructionsDialog } from '../../components/instructions/InstructionsDialog'
-import { ConfirmDialog } from '../../components/ui'
+import { ForkDialog } from '../../components/chat/ForkDialog'
 import { useSessionAccountName } from '../../lib/account-name'
 import type { MessageItem } from '../../lib/chat-fold'
-import { useTranslate } from '../../lib/i18n'
 import { lazyWithReload } from '../../lib/lazy-reload'
 import { usageAccountOf } from '../../lib/usage'
 import { usePhoneLayout } from '../../lib/viewport'
@@ -58,7 +57,6 @@ export function ConversationDialogs({
   fork: (message: MessageItem) => Promise<void>
   dialogs: ConversationDialogState
 }) {
-  const t = useTranslate()
   const { restoreTarget, setRestoreTarget } = dialogs
 
   const phone = usePhoneLayout()
@@ -106,24 +104,8 @@ export function ConversationDialogs({
         onClose={() => setRestoreTarget(null)}
       />
 
-      <ConfirmDialog
-        open={forkTarget !== null}
-        onOpenChange={(next) => {
-          if (!next) setForkTarget(null)
-        }}
-        title={t('conversation.fork.confirm.title')}
-        confirmLabel={t('conversation.fork.confirm.action')}
-        busy={forking}
-        onConfirm={() => {
-          if (forkTarget) void fork(forkTarget)
-        }}
-      >
-        <p>
-          {t('conversation.fork.confirm.before')} <em>{t('conversation.fork.confirm.emphasis')}</em>
-          {t('conversation.fork.confirm.after')}
-        </p>
-        <p>{t('conversation.fork.confirm.unaffected')}</p>
-      </ConfirmDialog>
+      <ForkDialog open={forkTarget !== null} busy={forking} close={() => setForkTarget(null)}
+        confirm={() => { if (forkTarget) void fork(forkTarget) }} />
 
       {dialogs.createProjectOpen ? <CreateProjectDialog source={conversation} onOpenChange={dialogs.setCreateProjectOpen} /> : null}
       {dialogs.handoffOpen ? (

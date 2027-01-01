@@ -2,7 +2,7 @@ import { ChevronDown, ExternalLink, Plug } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { ElicitationField, ElicitationValue } from '@sillage/protocol'
 import type { ElicitationItem } from '../../lib/chat-fold'
-import { answerElicitation } from '../../lib/conversations'
+import { useThreadActions } from '../../lib/thread-host'
 import { useTranslate } from '../../lib/i18n'
 import { keptUnder, useKeeping } from '../../lib/kept-text'
 import { Button, buttonClass, cx, Field, inputClass } from '../ui'
@@ -55,12 +55,13 @@ export function ElicitationPrompt({
   canDecide,
 }: {
   conversationId: string
-  item: ElicitationItem
+  item: ElicitationItem & { position?: number }
   canDecide: boolean
 }) {
-  const written = `elicitation:${conversationId}:${item.id}`
+  const written = `elicitation:${conversationId}:${item.position ?? ''}:${item.id}`
   const [initial] = useState(() => initialContent(item.fields))
   const [values, setValues] = useState(() => keptUnder<typeof initial>(written) ?? initial)
+  const { answerElicitation } = useThreadActions(item.position)
   const t = useTranslate()
   const { answer, busy, button, error, setError } = useRequestAnswer<'accept' | 'decline'>()
   const pending = item.status === 'pending'

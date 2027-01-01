@@ -99,6 +99,7 @@ export interface TerminalViewState {
 export function TerminalView({
   projectId,
   terminalId,
+  machine,
   /** Changes when the tab becomes visible: hidden xterm cannot measure itself. */
   visible,
   /** Output arrived while this terminal was out of sight. */
@@ -117,6 +118,7 @@ export function TerminalView({
 }: {
   projectId: string
   terminalId: string
+  machine?: { linkId: string; insert?: (text: string) => void; preview?: (port: number, path: string) => void }
   visible: boolean
   onActivity?: () => void
   onBell?: () => void
@@ -147,14 +149,16 @@ export function TerminalView({
   const [message, setMessage] = useState<string | null>(null)
   const [hasSelection, setHasSelection] = useState(false)
   const [searching, setSearching] = useState(false)
+  const insert = machine ? machine.insert : prefillComposer
+  const sendSelection = () => {
+    const selection = api.current?.terminal.getSelection()
+    if (selection?.trim()) insert?.(fenced(selection))
+  }
   useImperativeHandle(ref, () => ({
     search: () => setSearching((open) => phone || !open),
     focus: () => api.current?.terminal.focus(),
-    sendSelection: () => {
-      const selection = api.current?.terminal.getSelection()
-      if (selection?.trim()) prefillComposer(fenced(selection))
-    },
-  }), [phone])
+    sendSelection,
+  }))
   const report = useRef(onState)
   report.current = onState
   useEffect(() => { if (visible) report.current?.({ searching, selection: hasSelection }) }, [visible, searching, hasSelection])
@@ -166,12 +170,14 @@ export function TerminalView({
   const ctrlArmed = useRef(false)
   ctrlArmed.current = ctrl
 
-  const composer = useComposerAvailable()
-  const { data: previews } = usePreviews()
+  const composerAvailable = useComposerAvailable()
+  const composer = machine ? !!machine.insert : composerAvailable
+  const { data: previews } = usePreviews(!machine)
   const previewTab = useOpenPreviewInTab()
-  const previewsUsable = previews !== undefined && previews.mode !== 'unconfigured'
-  const links = useRef({ previewsUsable, openTab: previewTab.open })
-  links.current = { previewsUsable, openTab: previewTab.open }
+  const linkId = machine?.linkId
+  const previewsUsable = machine ? !!machine.preview : previews !== undefined && previews.mode !== 'unconfigured'
+  const links = useRef({ previewsUsable, openTab: previewTab.open, machine })
+  links.current = { previewsUsable, openTab: previewTab.open, machine }
 
   /** What the React tree needs from the imperative terminal, set once it exists. */
   const api = useRef<{
@@ -247,6 +253,11 @@ export function TerminalView({
       if (!isWebLink(uri)) return
       setLinkHint(null)
       const target = loopbackTarget(uri)
+      // A server printed by a distant shell can never name this computer's loopback.
+      if (target && links.current.machine) {
+        links.current.machine.preview?.(target.port, target.path)
+        return
+      }
       const elsewhere = event.ctrlKey || event.metaKey
       if (target && links.current.previewsUsable) {
         if (elsewhere) links.current.openTab(target.port, target.path)
@@ -260,6 +271,7 @@ export function TerminalView({
       if (!isWebLink(uri)) return
       const box = parent!.getBoundingClientRect()
       const target = loopbackTarget(uri)
+      if (target && links.current.machine && !links.current.machine.preview) return
       const text = target && links.current.previewsUsable
         ? translate('terminal.link.preview', { port: target.port })
         : translate('terminal.link.open')
@@ -384,7 +396,7 @@ export function TerminalView({
           )
         }
       },
-    }, terminalColors(theme))
+    }, terminalColors(theme), linkId)
 
     const typed = terminal.onData((data) => {
       if (replaying) return
@@ -584,7 +596,7 @@ export function TerminalView({
     }
     // Deliberately exclude visible from dependencies: otherwise tab switches rebuild terminals and
     // clear shell screens. shown holds current visibility.
-  }, [projectId, terminalId])
+  }, [projectId, terminalId, linkId])
 
   /**
    * Becoming visible finally permits size measurement: hidden containers have zero width and
@@ -635,10 +647,6 @@ export function TerminalView({
       copyText(terminal.getSelection())
       terminal.clearSelection()
     }
-  }
-  const sendSelection = () => {
-    const selection = api.current?.terminal.getSelection()
-    if (selection?.trim()) prefillComposer(fenced(selection))
   }
   /** Asked for by its button. The browser may refuse to read the clipboard: a field then takes the paste. */
   const pasteClipboard = () => {

@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import type { Db } from '@sillage/db'
 import { readableConversationFilter } from '../conversations/access.js'
 import {
@@ -39,6 +39,8 @@ export function searchMessages(
   query: string,
   limit: number,
   projectId?: string,
+  // Linked accounts can have a narrower scope than the owner, even on a shared project.
+  within?: SQL,
 ): SearchMessageDto[] {
   const match = toMatchQuery(query)
   if (!match) return []
@@ -59,6 +61,7 @@ export function searchMessages(
       AND conversations.archived_at IS NULL
       AND (${projectId ?? null} IS NULL OR conversations.project_id = ${projectId ?? null})
       AND ${readableConversationFilter(userId)}
+      AND ${within ?? sql`1`}
     ORDER BY bm25(search_messages)
     LIMIT ${limit}
   `)

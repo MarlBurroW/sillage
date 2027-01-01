@@ -116,6 +116,12 @@ export class WorktreeStatusService {
     }
   }
 
+  /** Cross-machine overviews may reuse known states without starting Git in every project. */
+  known(projectId: string): WorktreeStatusListDto | null {
+    const entry = this.cache.get(projectId)
+    return entry?.value && !entry.stale ? entry.value : null
+  }
+
   /** A sidebar poll should reach the cache without running git status on the main tree.
    * Keep the initial repository check for plain directories and missing workspaces. */
   async forDisplay(project: ProjectRow): Promise<WorktreeStatusListDto> {

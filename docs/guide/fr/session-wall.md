@@ -1,5 +1,5 @@
 ---
-source: feb88363d8d3
+source: 667d826c5527
 title: Suivre plusieurs sessions côte à côte
 nav: Mur de sessions
 summary: Regarde plusieurs sessions sur un seul mur avec les quotas de tes abonnements au-dessus, ouvre par-dessus celles qui ont besoin de toi, et garde tes vues habituelles comme des requêtes enregistrées.
@@ -39,6 +39,8 @@ Les onglets du haut choisissent ce que le mur affiche :
 Le mur affiche 16 tuiles au plus. Le bouton {{ui:wall.display.label}}, au bout de la ligne des
 onglets, propose sous {{ui:wall.layout.label}} {{ui:wall.layout.auto}}, 2, 3 ou 4 colonnes. {{ui:wall.empty.live}} s’affiche quand
 rien n’attend ni ne tourne.
+
+Les sessions actives des [machines liées](remote-access.md) apparaissent sur le même mur. Repère le petit écran et le nom de l’ordinateur. Lire la tuile laisse la session en non-lu. Ouvre-la pour travailler sur cette machine. Avec le droit d’écriture, tu retrouves aussi les non-lus et les favoris du compte distant. Tu peux épingler une session distante dans une vue enregistrée.
 
 ## Garder un œil sur tes quotas
 

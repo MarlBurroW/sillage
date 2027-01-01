@@ -36,6 +36,8 @@ Le mur affiche 16 tuiles au plus. Le bouton **Affichage**, au bout de la ligne d
 onglets, propose sous **Colonnes** **Auto**, 2, 3 ou 4 colonnes. **Tout est calme** s’affiche quand
 rien n’attend ni ne tourne.
 
+Les sessions actives des [machines liées](remote-access.md) apparaissent sur le même mur. Repère le petit écran et le nom de l’ordinateur. Lire la tuile laisse la session en non-lu. Ouvre-la pour travailler sur cette machine. Avec le droit d’écriture, tu retrouves aussi les non-lus et les favoris du compte distant. Tu peux épingler une session distante dans une vue enregistrée.
+
 ## Garder un œil sur tes quotas
 
 Un bandeau sous les onglets montre les quotas de tes abonnements pendant que les sessions

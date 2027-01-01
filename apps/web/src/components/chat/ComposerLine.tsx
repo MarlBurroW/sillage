@@ -23,9 +23,9 @@ const STEPS = 6
  * a turn runs, the two ways to send say in words when the message leaves, and Stop stands apart from
  * them, before a rule: never under the hand that was about to send.
  */
-export function ComposerLine({ insert, mic, voice, strip, plain, settings, context, running, canStop, canSend, dictating, departing, onStop, onSteer }: {
+export function ComposerLine({ insert, mic, voice, strip, plain, settings, context, running, canStop, canSend, dictating, departing, onStop, onSteer, sendLabel }: {
   /** « + », given what the line had no room for. */
-  insert: (left: { mic: boolean; voice: boolean }) => ReactNode
+  insert?: (left: { mic: boolean; voice: boolean }) => ReactNode
   mic: ReactNode
   voice: ReactNode
   /** The level of the microphone, over the settings for as long as one speaks. */
@@ -34,15 +34,14 @@ export function ComposerLine({ insert, mic, voice, strip, plain, settings, conte
   settings: ComponentProps<typeof ComposerSettingsButton>
   context?: ContextState | null
   running: boolean
-  canStop: boolean
   canSend: boolean
   dictating: boolean
   /** Sending was asked for, and waits for the last words of a dictation. */
   departing: boolean
-  onStop: () => void
+  sendLabel?: string
   /** Tells the running turn rather than waiting for its end. */
   onSteer?: () => void
-}) {
+} & ({ canStop: boolean; onStop: () => void } | { canStop: false; onStop?: never })) {
   const t = useTranslate()
   // At rest, concentration leaves « + », the settings and Send: the voice is behind « + », the rest behind the settings.
   const quiet = useConcentration() && !plain
@@ -69,14 +68,14 @@ export function ComposerLine({ insert, mic, voice, strip, plain, settings, conte
 
   return (
     <div ref={line} className="composer-line" data-fit={fit}>
-      {insert({ mic: (quiet || fit >= 5) && !dictating, voice: quiet || fit >= 3 || dictating })}
+      {insert?.({ mic: (quiet || fit >= 5) && !dictating, voice: quiet || fit >= 3 || dictating })}
       {mic && (!quiet || dictating) ? <span className="composer-slot" data-mic="">{mic}</span> : null}
       {dictating ? strip : <>
         {voice && !quiet ? <span className="composer-slot" data-voice="">{voice}</span> : null}
         {plain ? <FixedSettings {...settings} /> : quiet ? (
           <ComposerSettingsButton {...settings} alone onPinnedChange={undefined} feedback={<>{settings.feedback}{context ? <ContextMeter context={context} /> : null}</>} />
         ) : <>
-          <span aria-hidden="true" className="composer-rule" />
+          {insert ? <span aria-hidden="true" className="composer-rule" /> : null}
           <ComposerQuickSettings {...settings} />
           <ComposerSettingsButton {...settings} crowded={fit >= 4} />
           <span className="composer-slot" data-pins=""><PinnedSettings {...settings} /></span>
@@ -98,8 +97,8 @@ export function ComposerLine({ insert, mic, voice, strip, plain, settings, conte
           <span>{t('composer.steer.aria')}</span>
         </TooltipButton>
       ) : null}
-      <TooltipButton type="submit" onMouseDown={keepTyping} disabled={!canSend && !dictating} aria-label={running ? t('composer.send.queue') : t('composer.send.aria')}
-        title={<KeyTip label={t(running ? 'composer.send.queue.hint' : 'composer.send.aria')} shortcut={shortcutKeys('openLine')} />} className="composer-round composer-go" data-queue={running ? '' : undefined}>
+      <TooltipButton type="submit" onMouseDown={keepTyping} disabled={!canSend && !dictating} aria-label={sendLabel ?? t(running ? 'composer.send.queue' : 'composer.send.aria')}
+        title={<KeyTip label={sendLabel ?? t(running ? 'composer.send.queue.hint' : 'composer.send.aria')} shortcut={shortcutKeys('openLine')} />} className="composer-round composer-go" data-queue={running ? '' : undefined}>
         {running ? <span>{t('composer.send.queue')}</span> : null}
         {departing ? <Loader2 size={18} className="animate-spin" /> : running ? <CornerDownLeft size={16} strokeWidth={2.25} aria-hidden="true" /> : <ArrowUp size={18} strokeWidth={2.5} />}
       </TooltipButton>

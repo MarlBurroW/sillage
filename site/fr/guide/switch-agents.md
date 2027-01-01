@@ -25,6 +25,8 @@ Tu peux par exemple demander à Codex de relire une modification de Claude Code 
 
 La nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche **Prêt à continuer** avec le **Contexte transmis** : clique sur **Continuer avec ce contexte** pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.
 
+Sur une machine liée, il faut le droit d’écriture pour passer le relais ou bifurquer. Les deux fils et les deux CLI restent sur cette machine. Quand tu ouvres le nouveau fil à distance, tu vois le budget et un lien vers la conversation d’origine. Le bloc d’instructions complet reste sur l’hôte. Le lien vers le fil source reste disponible tant que tu peux le consulter dans le même projet.
+
 ### Ce que reçoit le nouvel agent
 
 L'agent ne reçoit pas de résumé. Il reçoit une sélection de l'ancien fil, en texte intégral, avec les rôles, dans cet ordre de priorité :

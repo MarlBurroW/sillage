@@ -10,6 +10,18 @@ import { SettingsHeading, SettingsList } from './SettingsPanel'
 
 export type ComposerPrefix = '@' | '@@' | '#' | '/' | '$'
 
+export function prefixAtCaret(node: HTMLTextAreaElement, text: string, prefix: ComposerPrefix) {
+  // Commands start the message; preserve the draft as arguments. Other references replace only
+  // the selection and retain the caret captured by the textarea while the help panel was open.
+  const start = prefix === '/' ? 0 : node.selectionStart
+  const end = prefix === '/' ? 0 : node.selectionEnd
+  const before = text.slice(0, start)
+  const inserted = `${before && !/\s$/.test(before) ? ' ' : ''}${prefix}`
+  const next = before + inserted + text.slice(end)
+  const caret = start + inserted.length
+  return { next, caret }
+}
+
 /** `status`, on a phone: its field says alone what a message would do now, without the buttons that do beside a larger one. */
 export function useComposerPlaceholder({ disabled, status }: { disabled: boolean; status?: ConversationStatus }): string {
   const t = useTranslate()
@@ -21,20 +33,24 @@ export function useComposerPlaceholder({ disabled, status }: { disabled: boolean
 export function ComposerInsert({ inputRef, disabled, project, commands, skills, combinedCommands, onInsert, onAttach, onDictate, onTalk }: {
   inputRef: RefObject<HTMLTextAreaElement | null>
   disabled: boolean
-  project: boolean
+  project: boolean | { files: boolean; sessions: boolean; cards: boolean }
   commands: boolean
   skills: boolean
   combinedCommands: boolean
   onInsert: (prefix: ComposerPrefix) => void
-  onAttach?: () => void
+  onAttach?: (() => void) | null
   onDictate?: () => void
   onTalk?: () => void
 }) {
   const t = useTranslate()
   const entries: { prefix: ComposerPrefix; label: string; hint: string; icon: LucideIcon }[] = []
-  if (project) entries.push(
+  if (project === true || (project && project.files)) entries.push(
     { prefix: '@', label: t('composer.insert.file'), hint: t('composer.insert.fileHint'), icon: FileCode },
+  )
+  if (project === true || (project && project.sessions)) entries.push(
     { prefix: '@@', label: t('composer.insert.session'), hint: t('composer.insert.sessionHint'), icon: MessagesSquare },
+  )
+  if (project === true || (project && project.cards)) entries.push(
     { prefix: '#', label: t('composer.insert.card'), hint: t('composer.insert.cardHint'), icon: Hash },
   )
   if (commands) entries.push({ prefix: '/', label: t(combinedCommands ? 'composer.insert.commandsSkills' : 'composer.insert.command'), hint: t('composer.insert.commandHint'), icon: Terminal })
@@ -61,9 +77,9 @@ export function ComposerInsert({ inputRef, disabled, project, commands, skills, 
           </InfoHint>
         } />
         <Lines>
-          <button type="button" disabled={!onAttach} onClick={() => close(false, onAttach)} className={row}>
+          {onAttach !== null && <button type="button" disabled={!onAttach} onClick={() => close(false, onAttach)} className={row}>
             <Paperclip size={size} className={ink} />{t('composer.attach.label')}
-          </button>
+          </button>}
           {entries.map(({ prefix, label, hint, icon: Icon }) => phone ? (
             <button key={prefix} type="button" aria-label={label} title={hint} onClick={() => close(false, () => onInsert(prefix))} className={row}>
               <Icon size={size} />{label}

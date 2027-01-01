@@ -37,6 +37,9 @@ const queryClient = new QueryClient({
   },
 })
 
+// An offline browser can still reach its Desktop daemon and the local network.
+queryClient.setQueryDefaults(queryKeys.machines.root(), { networkMode: 'always' })
+
 if (window.sillageDesktop?.window) document.documentElement.dataset.desktopChrome = window.sillageDesktop.window.platform
 watchThemeColor()
 followTextSize()

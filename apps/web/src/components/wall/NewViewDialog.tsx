@@ -1,6 +1,7 @@
-import { evaluateSessionQuery, type ConversationDto, type ProjectDto, type SessionFacts } from '@sillage/protocol'
+import { evaluateSessionQuery, type ProjectDto, type SessionFacts } from '@sillage/protocol'
 import { useMemo, useState } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import type { ActivitySession } from '../../lib/activity'
 import { useWorktreeFacts } from '../../lib/session-wall'
 import { usePhoneLayout } from '../../lib/viewport'
 import { FormDialog } from '../settings/SettingsKit'
@@ -21,7 +22,7 @@ export function NewViewDialog({ open, onOpenChange, seed, facts, conversations, 
   /** Where the view starts from: what the wall shows when the dialog opens. */
   seed: string
   facts: SessionFacts[]
-  conversations: ReadonlyMap<string, ConversationDto>
+  conversations: ReadonlyMap<string, ActivitySession>
   now: number
   projects: readonly ProjectDto[]
   onCreate: (name: string, query: string) => void

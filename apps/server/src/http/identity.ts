@@ -1,3 +1,4 @@
+import { ACTIVITY, CHANNEL, CLAIM } from '../machines/transport.js'
 import type { FastifyInstance } from 'fastify'
 import { bearerSecret, resolveApiToken } from '../auth/api-tokens.js'
 import { ACCESS_PREFIX, resolveMcpToken } from '../mcp-provider/grants.js'
@@ -13,6 +14,8 @@ import type { AppContext } from './context.js'
  */
 export function registerIdentityHook(app: FastifyInstance, ctx: AppContext): void {
   app.addHook('onRequest', async (request, reply) => {
+    // Peer requests have their own credentials. Never open a Desktop browser session for a poll.
+    if (request.routeOptions.url === CLAIM || request.routeOptions.url === CHANNEL || request.routeOptions.url === ACTIVITY) return
     const secret = bearerSecret(request.headers.authorization)
     const issuer = isMcpRequest(request) && secret?.startsWith(ACCESS_PREFIX) ? mcpIssuer(ctx) : null
     const identity = !secret ? null : issuer ? resolveMcpToken(ctx.db, secret, issuer) : resolveApiToken(ctx.db, secret)

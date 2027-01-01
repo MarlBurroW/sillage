@@ -1,6 +1,6 @@
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { CLI_DEFAULT, withEffort } from '@sillage/protocol'
+import { accountBilling, CLI_DEFAULT, withEffort } from '@sillage/protocol'
 import type {
   AgentConfigOf,
   AgentKind,
@@ -11,6 +11,7 @@ import type {
   CopilotAccount,
   DeviceLoginStatusDto,
   GrokAccount,
+  HomeAccountAgent,
   StartAntigravityLogin,
 } from '@sillage/protocol'
 import { api } from './api'
@@ -27,8 +28,7 @@ import { queryKeys } from './query-keys'
  * within its private home.
  */
 
-/** CLIs whose additional accounts each get a home of their own, signed in by the CLI itself. */
-export type HomeAccountAgent = 'codex' | 'grok' | 'copilot' | 'antigravity'
+export type { HomeAccountAgent } from '@sillage/protocol'
 /** CLIs with additional accounts. OpenCode has providers instead, shared by the whole machine. */
 export type ExtraAccountAgent = 'claude' | HomeAccountAgent
 
@@ -130,7 +130,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     modelsFollowSignIn: false,
     quotaFromTurns: false,
     fallsBackToSignIn: true,
-    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode === 'apiKey' ? 'apiKey' : 'plan' }),
+    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: accountBilling.codex(account.authMode) }),
   },
   grok: {
     cli: 'Grok',
@@ -140,7 +140,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     quotaFromTurns: false,
     fallsBackToSignIn: true,
     // Same rule as Codex: an xAI key has no credit allowance to probe.
-    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode === 'apiKey' ? 'apiKey' : 'plan' }),
+    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: accountBilling.grok(account.authMode) }),
   },
   copilot: {
     cli: 'Copilot',
@@ -151,7 +151,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     quotaFromTurns: true,
     fallsBackToSignIn: true,
     // Every Copilot account has a plan budget, read from its own last turn.
-    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: 'plan' }),
+    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: accountBilling.copilot() }),
   },
   antigravity: {
     cli: 'Antigravity',
@@ -161,7 +161,7 @@ export const ACCOUNT_SOURCES: { [A in ExtraAccountAgent]: AccountSource<A> } = {
     quotaFromTurns: false,
     fallsBackToSignIn: false,
     // Only a Google account has a quota to read; a Gemini key or the Agent Platform bills per use.
-    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: account.authMode?.startsWith('oauth-') ? 'plan' : 'apiKey' }),
+    toSummary: (account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', kind: accountBilling.antigravity(account.authMode) }),
   },
 }
 

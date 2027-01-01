@@ -34,7 +34,7 @@ export function useThreadWindow({
   findOpen: boolean
   /** The list of turns is open. */
   turnsOpen: boolean
-  stream: ChatStream
+  stream: Pick<ChatStream, 'state' | 'hasMore' | 'loading' | 'loadingOlder' | 'error' | 'loadOlder'>
   thread: ThreadScroll
 }): ThreadWindowState {
   const { loadOlder } = stream

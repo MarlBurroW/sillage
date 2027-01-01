@@ -25,8 +25,8 @@ export function useThreadPositioning({
 }: {
   scroller: RefObject<HTMLDivElement | null>
   conversationId: string | undefined
-  conversation: ConversationDto | undefined
-  stream: ChatStream
+  conversation: Pick<ConversationDto, 'id'> | undefined
+  stream: Pick<ChatStream, 'state' | 'loading'>
   placement: ThreadPlacement
   growWindowTo: (seq: number) => boolean
   setFlashed: (id: string | null) => void

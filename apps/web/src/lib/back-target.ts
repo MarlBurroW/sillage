@@ -1,3 +1,4 @@
+import { remoteLocation } from './remote-path'
 import { routeSpace } from './nav-space'
 
 /**
@@ -34,6 +35,9 @@ const UNDER: [RegExp, (id: string) => string][] = [
  * the address alone: where one came from is `chevronPops`.
  */
 export function backTarget(pathname: string): Above | null {
+  const remote = remoteLocation(pathname)
+  if (remote && (remote.sessionId || remote.draft)) return { to: remote.root }
+  if (remote && !remote.projectId) return { to: '/discussions' }
   for (const [page, above] of UNDER) {
     const found = page.exec(pathname)
     if (found) return { to: above(found[1] ?? '') }

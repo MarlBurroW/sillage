@@ -22,7 +22,15 @@ const COOKIE = 'sillage_preview'
 const SIGN_IN_PATH = '/__sillage/preview-sign-in'
 export const HEALTH_PATH = '/__sillage/preview-health'
 
+export interface LinkedPreview {
+  key: string
+  linkId: string
+  serve(req: IncomingMessage, res: ServerResponse, openers: string[]): void
+  upgrade(req: IncomingMessage, socket: Socket, head: Buffer): void
+}
+
 export interface PreviewTarget {
+  linked?: LinkedPreview
   id: string
   port: number
   /** Who opened it: only they may sign in, the account's visibility being checked at that time. */
@@ -52,16 +60,20 @@ export class PreviewService {
   /** Answered on every preview host, so the settings check knows the proxy reached this process. */
   readonly instanceNonce = randomBytes(12).toString('hex')
 
-  constructor(private readonly db: Db, private readonly config: Config) {
+  constructor(private readonly db: Db, private readonly config: Config, private readonly desktop = false) {
     this.key = loadKey(join(config.paths.data, 'previews', 'key'))
   }
 
   get listenerPort(): number {
+    if (this.desktop) {
+      const address = this.server?.address()
+      return address && typeof address !== 'string' ? address.port : 0
+    }
     return this.config.previews.port || this.config.server.port + 1
   }
 
   domain(): string {
-    return previewDomainOf(this.db, this.config)
+    return this.desktop ? 'localhost' : previewDomainOf(this.db, this.config)
   }
 
   /**
@@ -71,22 +83,32 @@ export class PreviewService {
   /** `secure` follows the request that opens it: https behind a TLS proxy, http on a local test. */
   /** `path`, already checked by `previewPathSchema`, is where the sign-in link lands. */
   /** `opener`, the origin of the Sillage page asking, joins those allowed to frame the preview. */
-  open(userId: string, port: number, secure = true, path?: string, opener?: string | null): { address: string; url: string } {
-    const id = this.idOf(userId, port)
+  open(userId: string, port: number, secure = true, path?: string, opener?: string | null, linked?: LinkedPreview): { address: string; url: string } {
+    // Never share an origin or its browser storage across machines, sessions or a reused port.
+    const id = linked ? this.sign('linked:' + JSON.stringify([userId, port, linked.key])).slice(0, 32) : this.idOf(userId, port)
     // Kept across reopenings: a tab on the tailnet address and one on the public address both frame it.
     const openers = this.targets.get(id)?.openers ?? new Set<string>()
     if (opener) openers.add(opener)
-    this.targets.set(id, { id, port, userId, openers })
-    const address = this.address(userId, port, secure)
+    this.targets.set(id, { id, port, userId, openers, linked })
+    const address = this.originOf(id, secure)
     const expires = Date.now() + SIGN_IN_TTL_MS
     const token = `${expires}.${this.sign(`sign-in:${id}:${expires}`)}`
     const next = path && path !== '/' ? `&next=${encodeURIComponent(path)}` : ''
     return { address, url: `${address.slice(0, -1)}${SIGN_IN_PATH}?t=${token}${next}` }
   }
 
+  forgetLink(linkId: string) {
+    for (const [id, target] of this.targets) if (target.linked?.linkId === linkId) this.targets.delete(id)
+  }
+
+  private originOf(id: string, secure: boolean) {
+    if (this.desktop) return 'http://' + PREVIEW_HOST_PREFIX + id + '.localhost:' + this.listenerPort + '/'
+    return (secure ? 'https://' : 'http://') + PREVIEW_HOST_PREFIX + id + '.' + this.domain() + '/'
+  }
+
   /** The preview's stable address, to show before it is opened; loading it still needs `open`. */
   address(userId: string, port: number, secure = true): string {
-    return `${secure ? 'https' : 'http'}://${PREVIEW_HOST_PREFIX}${this.idOf(userId, port)}.${this.domain()}/`
+    return this.originOf(this.idOf(userId, port), secure)
   }
 
   private idOf(userId: string, port: number): string {
@@ -100,7 +122,7 @@ export class PreviewService {
       this.server!.once('error', reject)
       // Same interface as Sillage itself: loopback on a host install, 0.0.0.0 in a container, where
       // the reverse proxy runs outside and could not reach a loopback-only listener.
-      this.server!.listen(this.listenerPort, this.config.server.host, () => { this.listening = true; resolve() })
+      this.server!.listen(this.listenerPort, this.desktop ? '127.0.0.1' : this.config.server.host, () => { this.listening = true; resolve() })
     })
   }
 
@@ -156,6 +178,7 @@ export class PreviewService {
     const id = host.slice(PREVIEW_HOST_PREFIX.length, -suffix.length)
     const opened = this.targets.get(id)
     if (opened) return opened
+    if (this.desktop) return null
     const share = this.db.select().from(previewShares).where(eq(previewShares.id, id)).get()
     if (!share) return null
     if (share.revokedAt !== null || share.expiresAt < Date.now()) return { refused: 'This demo link has expired.' }
@@ -206,7 +229,7 @@ export class PreviewService {
       // Host-only, so no other subdomain sees it. Over https it is partitioned and cross-site: the
       // frame then works even when the preview domain is another site than Sillage's. Plain http
       // (local checks) cannot carry SameSite=None and falls back to Lax.
-      const https = req.headers['x-forwarded-proto'] === 'https'
+      const https = this.desktop || req.headers['x-forwarded-proto'] === 'https'
       const attributes = https ? 'Secure; SameSite=None; Partitioned' : 'SameSite=Lax'
       res.setHeader('set-cookie', `${COOKIE}=${until}.${this.sign(`cookie:${target.id}:${until}`)}; Path=/; HttpOnly; ${attributes}; Max-Age=${COOKIE_TTL_MS / 1000}`)
       // Only a page of this host: a `//host` or `/\\host` would send the viewer to another site.
@@ -223,6 +246,10 @@ export class PreviewService {
     if (!target.public && url.pathname === PICKER_PATH) {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
       res.end(PICKER_SCRIPT)
+      return
+    }
+    if (target.linked) {
+      target.linked.serve(req, res, [...(target.openers ?? [])])
       return
     }
     const headersOut = forwardHeaders(req, target)
@@ -274,6 +301,10 @@ export class PreviewService {
   private pipeSocket(req: IncomingMessage, socket: Socket, head: Buffer, target: PreviewTarget | { refused: string } | null): void {
     if (!target || 'refused' in target || (!target.public && !this.signedIn(req, target))) {
       socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
+      return
+    }
+    if (target.linked) {
+      target.linked.upgrade(req, socket, head)
       return
     }
     const upstream = connect(target.port, '127.0.0.1', () => {

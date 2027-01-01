@@ -1,4 +1,4 @@
-import { AppWindow, Archive, AudioLines, Bell, BookOpen, Boxes, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, KeySquare, MonitorPlay, Palette, Plug, Radio, Rss, ScrollText, Settings, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench } from 'lucide-react'
+import { AppWindow, Archive, AudioLines, Bell, BookOpen, Boxes, Cpu, Database, FileText, FolderTree, GitBranch, Globe, Info, KeyRound, KeySquare, MonitorPlay, Network, Palette, Plug, Radio, Rss, ScrollText, Settings, Terminal, TimerReset, ToggleRight, UserRound, Users, Volume2, Wrench } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { builtinAgentSchema, VOICE_PROVIDER_IDS, VOICE_PROVIDERS, type AgentKind, type InstanceCapabilities } from '@sillage/protocol'
 import { agentLabel, agentMeta } from '../../lib/agent-identities'
@@ -86,6 +86,14 @@ export const SECTIONS: Section[] = [
     labelKey: 'settings.section.general',
     descriptionKey: 'settings.section.general.description',
     icon: <Settings size={16} />,
+  },
+  {
+    to: 'machines',
+    group: 'personal',
+    labelKey: 'features.machines',
+    descriptionKey: 'features.machines.hint',
+    icon: <Network size={16} />,
+    tabs: true,
   },
   {
     to: 'apparence',

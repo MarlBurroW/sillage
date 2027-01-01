@@ -92,9 +92,9 @@
   /* 4.5 to 1 or more on the canvas, a surface and the accent wash, whatever the hue. */
   :root[data-theme='light'] {
     --sg-accent-text: oklch(calc(0.515 - 0.055 * max(0, cos((var(--sg-hue) - 180) * 1deg))) 0.19 var(--sg-hue));
-    --sg-positive-text: oklch(0.46 0.12 155);
-    --sg-caution-text: oklch(0.48 0.12 75);
-    --sg-critical-text: oklch(0.5 0.19 25);
+    --sg-positive-text: var(--sg-positive-readable);
+    --sg-caution-text: var(--sg-caution-readable);
+    --sg-critical-text: var(--sg-critical-readable);
     --sg-branch-text: oklch(0.48 0.15 250);
     /* White with its line: greyed, it would look switched off. */
     --sg-field: var(--sg-surface);
@@ -102,6 +102,9 @@
 }
 
 :root[data-theme='light'] {
+  --sg-positive-readable: oklch(0.46 0.12 155);
+  --sg-caution-readable: oklch(0.48 0.12 75);
+  --sg-critical-readable: oklch(0.5 0.19 25);
   --sg-hue: 318;
 
   --sg-canvas: oklch(calc(0.975 + var(--sg-light-lift)) calc(0.016 * var(--sg-tint)) var(--sg-hue));

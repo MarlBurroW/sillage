@@ -32,6 +32,7 @@ export function useConversationKeys({ enabled, scroller, thread, canStop, onStop
 
   const goToRequest = useCallback(() => {
     const request = scroller.current?.querySelector<HTMLElement>(REQUEST)
+      ?? scroller.current?.querySelector<HTMLElement>('[data-host-request]')
     if (!request) return false
     const answer = ANSWERS.map((selector) => request.querySelector<HTMLElement>(selector)).find(Boolean)
     // Its beginning first, when it is taller than what one sees.

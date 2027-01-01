@@ -111,11 +111,14 @@ async function play(message) {
   await delay(600)
   if (/^attends/i.test(text)) {
     await say('Je lance la suite de bout en bout. Elle prend du temps, je te dis dès qu’elle a fini.')
-    const id = 'toolu_' + uid()
-    send({ type: 'assistant', ...base(), message: { id: 'msg_' + uid(), model: 'claude-opus-5-6', role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'pnpm test:e2e --project=chromium', description: 'Lance les tests de bout en bout' } }], usage } })
-    // The process still answers while it waits, as a CLI does under a long command.
-    await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-    send({ type: 'user', ...base(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'Interrupted', is_error: true }] } })
+    // Stop can arrive while the introductory text is still streaming.
+    if (!signal.aborted) {
+      const id = 'toolu_' + uid()
+      send({ type: 'assistant', ...base(), message: { id: 'msg_' + uid(), model: 'claude-opus-5-6', role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'pnpm test:e2e --project=chromium', description: 'Lance les tests de bout en bout' } }], usage } })
+      // The process still answers while it waits, as a CLI does under a long command.
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      send({ type: 'user', ...base(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'Interrupted', is_error: true }] } })
+    }
   } else if (/^fond/i.test(text)) {
     const id = 'toolu_' + uid(), task_id = 'bash_' + uid().slice(0, 8), description = 'Serveur de développement de Nimbus'
     await say('Je garde le serveur de développement ouvert pendant que tu relis.')

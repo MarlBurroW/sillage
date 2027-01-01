@@ -128,8 +128,8 @@
   .suggest-none { margin: 0; padding: 6px 8px 10px; color: var(--sg-ink-faint); }
   .suggest-line { display: flex; align-items: center; border-radius: 6px; }
   .suggest-line[data-on] { background: var(--sg-surface-high); color: var(--sg-ink); }
-  .suggest-line > [role='option'] { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 2rem; padding: 0 8px; border-radius: 6px; text-align: left; white-space: nowrap; }
-  @media (pointer: coarse) { .suggest-line > [role='option'] { height: 2.75rem; } }
+  .suggest-line > [role='option']:first-child { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 2rem; padding: 0 8px; border-radius: 6px; text-align: left; white-space: nowrap; }
+  @media (pointer: coarse) { .suggest-line > [role='option']:first-child { height: 2.75rem; } }
   .suggest-icon { display: inline-flex; flex-shrink: 0; color: var(--sg-ink-faint); }
   .suggest-name { flex-shrink: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; }
   .suggest-name.font-mono { font-size: 0.75rem; }

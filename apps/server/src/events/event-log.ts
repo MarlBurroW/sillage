@@ -75,7 +75,7 @@ const TURN_COUNT = sql<number>`(
 )`
 
 /** Events worth highlighting to readers. Mirrors session-manager `NOTIFIABLE`: agent decision requests and turn endings, plus errors relevant when revisiting. Use an explicit allowlist: service events such as `session.ended` and `usage.updated` otherwise marked 57 of 80 conversations unread after everyone left. Closed lists are auditable and do not become wrong when new service types appear. */
-const NOTABLE = new Set<SillageEvent['type']>([
+export const NOTABLE: ReadonlySet<SillageEvent['type']> = new Set<SillageEvent['type']>([
   'turn.completed',
   'error',
   'permission.requested',
@@ -484,16 +484,19 @@ export class EventLog {
     return this.readWithBodies(entry.conversationId, entry.seq - 1, 1)[0] ?? entry
   }
 
-  eventBody(conversationId: string, seq: number, field: 'input' | 'output' | 'patch', block?: number): { value: unknown } | null {
+  eventBody(conversationId: string, seq: number, field: 'input' | 'output' | 'patch', block?: number,
+    preview?: { maxBytes: number }): { value: unknown } | null {
     const path = block === undefined ? `$.${field}` : `$.blocks[${block}].${field}`
     const row = this.db.select({ value: sql<string | null>`${events.payload} -> ${path}`,
       type: events.type, blockType: sql<string | null>`${events.payload} ->> ${block === undefined ? '$.type' : `$.blocks[${block}].type`}` })
-      .from(events).where(and(eq(events.conversationId, conversationId), eq(events.seq, seq))).get()
+      .from(events).where(and(eq(events.conversationId, conversationId), eq(events.seq, seq),
+        preview && sql`octet_length(${events.payload} -> ${path}) <= ${preview.maxBytes}`)).get()
     if (!row || row.value === null) return null
     const allowed = block === undefined
       ? (field === 'input' && ['tool.started', 'tool.input_updated'].includes(row.type)) || (field === 'output' && row.type === 'tool.completed') || (field === 'patch' && row.type === 'diff.updated')
       : row.type === 'message.completed' && ((field === 'input' && row.blockType === 'tool_use') || (field === 'output' && row.blockType === 'tool_result'))
-    return allowed ? { value: JSON.parse(this.restore(row.value)) } : null
+    // A linked preview must neither allocate a multi-megabyte attachment nor forward its contents.
+    return allowed ? { value: JSON.parse(preview ? row.value : this.restore(row.value)) } : null
   }
 
   eventImage(conversationId: string, seq: number, block: number): string | null {
@@ -558,11 +561,12 @@ export class EventLog {
 
   /** Latest events of selected types, newest first. Replaying entire journals to report present state would pay full-history costs on every call. Recent entries suffice, bounded by `limit`. */
   /** `bodies` serves the lazy projection: images become URLs and large tool bodies previews, for readers that only need the shape of recent events. Never reads `raw`. */
-  latest(conversationId: string, types: string[], limit: number, opts: { bodies?: boolean } = {}): JournalEntry[] {
+  latest(conversationId: string, types: string[], limit: number, opts: { bodies?: boolean; before?: number } = {}): JournalEntry[] {
     const rows = this.db
       .select({ seq: events.seq, ts: events.ts, payload: opts.bodies ? bodyPayload : events.payload })
       .from(events)
-      .where(and(eq(events.conversationId, conversationId), inArray(events.type, types)))
+      .where(and(eq(events.conversationId, conversationId), inArray(events.type, types),
+        opts.before === undefined ? undefined : lte(events.seq, opts.before - 1)))
       .orderBy(desc(events.seq))
       .limit(limit)
       .all()
@@ -624,6 +628,13 @@ export class EventLog {
     }
 
     return [...open].map(([requestId, kind]) => ({ kind, requestId }))
+  }
+
+  /** A delayed remote answer must not resolve a new request reusing the same native id. */
+  currentRequestPosition(conversationId: string, requestId: string): number | undefined {
+    return this.db.get<{ seq: number }>(sql`select seq from events where conversation_id=${conversationId}
+      and ${lifecycleEvents(sql`type`)} and payload ->> '$.requestId' = ${requestId}
+      order by seq desc limit 1`)?.seq
   }
 
   /** Asynchronous questions may remain open while conversations are idle. */

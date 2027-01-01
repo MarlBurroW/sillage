@@ -94,7 +94,7 @@ test('what may be offered: off by the profile alone, never by the person, and ex
   const unset = await harness(t, { welcomeProfile: null })
   assert.deepEqual(unset.proposals.proposable('owner'), [], 'no profile: everything is on')
   const developer = await harness(t, { welcomeProfile: 'developer' })
-  assert.deepEqual(developer.proposals.proposable('owner'), ['radio', 'voice'])
+  assert.deepEqual(developer.proposals.proposable('owner'), ['machines', 'radio', 'voice'])
 
   assert.equal(proposableFeaturesNote([]), null)
   assert.match(proposableFeaturesNote(['radio', 'terminals'])!, /radio \(.+\), terminals \(.+\)\..*`propose_feature`/)

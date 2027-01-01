@@ -1,6 +1,7 @@
 import type { ConversationDto } from '@sillage/protocol'
 import { Brain, FolderOpen } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { RemoteDiscussions } from '../machines/MachineProjects'
 import { useTranslate } from '../../lib/i18n'
 import { useRovingFocus } from '../../lib/roving-focus'
 import { useUnreadableNotice } from '../../lib/unreadable'
@@ -33,6 +34,7 @@ export function DiscussionsColumn({ conversations, toggleFavorite }: { conversat
       </ul>
       <NewConversationLink projectId={null} />
       <div ref={list} className="nav-column-scroll sidebar-personal">
+        <RemoteDiscussions />
         <SideList>{rows(active)}</SideList>
         {!active.length && !unreadable ? <p className="nav-column-none">{t('discussions.empty')}</p> : null}
       </div>

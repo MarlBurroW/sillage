@@ -27,6 +27,8 @@ Tape pour filtrer ; les pages de Sillage répondent aussi à des mots de tous le
 
 La recherche de messages ne voit que ce que tu peux ouvrir : tes discussions personnelles, et les conversations de tes propres projets et des projets partagés.
 
+Avec des [machines liées](remote-access.md), retire le filtre de projet pour chercher sur plusieurs ordinateurs. Les titres des sessions apparaissent au fil de ta saisie. Pour inclure les messages distants, tape au moins trois caractères et choisis **Chercher dans les messages distants**. Sélectionne une machine ou **Toutes les machines listées** pour envoyer cette recherche. Changer le texte n’envoie pas la recherche suivante.
+
 ## Chercher dans une conversation
 
 Clique sur **Rechercher dans la conversation** dans l'en-tête, ou appuie sur <kbd>Ctrl</kbd> <kbd>F</kbd>. Tape dans **Rechercher dans la conversation...**, puis utilise **Occurrence suivante** et **Occurrence précédente** ; le champ indique sur quelle correspondance tu es.
@@ -74,8 +76,9 @@ Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son 
 Dans tous les préréglages, même **Minimale**, un badge à droite identifie les sessions
 lancées depuis un outil externe. **MCP** indique un lancement par le serveur MCP
 de Sillage et **API** un appel REST. Un éclair signale une ancienne session
-externe dont le mode de lancement est inconnu. Tu retrouves ces repères sur téléphone. Ouvre la
-fiche de la session pour voir quelle connexion l’a lancée.
+externe dont le mode de lancement est inconnu. Tu retrouves ces repères sur téléphone et dans
+les projets distants. Pour voir le nom de la connexion, ouvre la fiche de la session sur la
+machine qui l’héberge.
 
 1. Ouvre **Réglages › Apparence** et la catégorie **Interface**.
 2. Sous **Liste des sessions**, choisis un préréglage. Un aperçu en dessous montre tes dernières sessions dessinées avec lui.

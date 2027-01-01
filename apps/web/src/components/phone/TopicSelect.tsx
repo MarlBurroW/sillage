@@ -1,14 +1,14 @@
 import { FolderPlus, Minus } from 'lucide-react'
 import { useState } from 'react'
-import type { TopicDto } from '@sillage/protocol'
+import type { TopicRefDto } from '@sillage/protocol'
 import { useTranslate } from '../../lib/i18n'
 import { useCreateTopic } from '../../lib/topics'
 import { TopicMark } from '../TopicMark'
-import { Banner, Button, Field, type SelectOption } from '../ui'
+import { NewTopicForm, type CreateTopic } from '../start/NewTopicForm'
 import { ChoiceRows } from './ChoiceRows'
 
-const NONE = '__none__'
-const NEW = '__new__'
+const NONE = '/none'
+const NEW = '/new'
 
 /**
  * Where a new session sits in the session list, beside where it works. A project without topics
@@ -17,53 +17,31 @@ const NEW = '__new__'
  */
 export function TopicSelect({ projectId, topics, value, onChange }: {
   projectId: string
-  topics: TopicDto[]
+  topics: TopicRefDto[]
   value: string | null
   onChange: (topicId: string | null) => void
 }) {
-  const t = useTranslate()
   const create = useCreateTopic(projectId)
+  return <TopicChoices draftKey={projectId} topics={topics} value={value} onChange={onChange} create={create.mutateAsync} />
+}
+
+export function TopicChoices({ draftKey, topics, value, onChange, create }: {
+  draftKey: string
+  topics: TopicRefDto[]
+  value: string | null
+  onChange: (topicId: string | null) => void
+  create?: CreateTopic
+}) {
+  const t = useTranslate()
   const [naming, setNaming] = useState(false)
-  const [name, setName] = useState('')
-
-  const options: SelectOption<string>[] = [
-    { value: NONE, label: t('shell.topics.none'), icon: <Minus size={15} /> },
-    ...topics.map((topic) => ({ value: topic.id, label: topic.name, icon: <span className="grid size-[15px] place-items-center"><TopicMark topic={topic} /></span> })),
-    { value: NEW, label: t('shell.topics.newFor'), icon: <FolderPlus size={15} /> },
-  ]
-  const submit = () => {
-    if (!name.trim()) return
-    create.mutate({ name }, {
-      onSuccess: (topic) => {
-        onChange(topic.id)
-        setNaming(false)
-        setName('')
-      },
-    })
-  }
-
-  const selected = naming ? NEW : (value ?? NONE)
-  const pick = (choice: string) => {
-    if (choice === NEW) { setNaming(true); return }
-    setNaming(false)
-    onChange(choice === NONE ? null : choice)
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <ChoiceRows label={t('draft.topic')} value={selected} onPick={pick}
-        choices={options.map((option) => ({ value: option.value, title: option.label, icon: option.icon, opens: option.value === NEW }))} />
-      {naming ? (
-        <div className="flex flex-col gap-2 rounded-md border border-line bg-sunken p-3">
-          <Field label={t('draft.topic.name')} value={name} autoFocus onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit() } }} />
-          {create.isError ? <Banner>{create.error.message}</Banner> : null}
-          <div className="flex gap-2">
-            <Button size="sm" disabled={!name.trim()} busy={create.isPending} onClick={submit}>{t('draft.topic.create')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => { setNaming(false); setName('') }}>{t('common.cancel')}</Button>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  )
+  if (naming && create) return <div className="flex flex-col gap-3 pb-3">
+    <NewTopicForm draftKey={draftKey} create={create} onDone={onChange} back={() => setNaming(false)} />
+  </div>
+  return <ChoiceRows label={t('draft.topic')} value={value ?? NONE}
+    onPick={choice => choice === NEW ? setNaming(true) : onChange(choice === NONE ? null : choice)}
+    choices={[
+      { value: NONE, title: t('shell.topics.none'), icon: <Minus size={15} /> },
+      ...topics.map(topic => ({ value: topic.id, title: topic.name, icon: <span className="grid size-[15px] place-items-center"><TopicMark topic={topic} /></span> })),
+      ...(create ? [{ value: NEW, title: t('shell.topics.newFor'), icon: <FolderPlus size={15} />, opens: true }] : []),
+    ]} />
 }

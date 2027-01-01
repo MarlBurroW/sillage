@@ -26,7 +26,7 @@ export interface Pill<T extends string> {
 export function Pills<T extends string>({ label, pills, value, onChange, end, ...data }: {
   label: string
   pills: Pill<T>[]
-  value: T
+  value: T | null
   onChange: (value: T) => void
   /** After the last one, when the list goes on elsewhere. */
   end?: ReactNode

@@ -4,6 +4,7 @@ import { fieldAttributes } from '../../lib/field-kind'
 import { useTranslate } from '../../lib/i18n'
 import { PALETTE_FILES_MIN_QUERY, PALETTE_MODIFIER, PALETTE_SHORTCUT } from '../../lib/palette'
 import { IconButton } from '../ui'
+import { MachineSearch, MachineSearchStatus } from './MachineSearch'
 import * as Sheet from '../ui/Sheet'
 import {
   ActionRow,
@@ -78,6 +79,7 @@ export function PhonePalette({ open, onOpenChange, palette }: {
             placeholder={placeholder}
             className="h-12 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
           />
+          <MachineSearch palette={palette} />
           {pending && typed ? <Loader size={15} className="shrink-0 animate-spin text-ink-faint" /> : null}
 
           {/* Touch palettes fill the screen with no Escape or external backdrop; this button provides the exit. */}
@@ -86,6 +88,7 @@ export function PhonePalette({ open, onOpenChange, palette }: {
           </IconButton>
         </div>
 
+        <MachineSearchStatus machines={palette.machines} />
         <div
           ref={list}
           id={listId}

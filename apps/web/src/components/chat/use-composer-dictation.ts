@@ -117,6 +117,10 @@ export function useComposerDictation({ text, setText, textarea, caret }: Field, 
     render()
     // Ready to go on typing; on a touch screen, a keyboard would hide what they want to read.
     if (touch || taken.current) return
+    // A transcription can outlive the click that stopped it. Leave a picker
+    // or another field opened in the meantime where the user put the focus.
+    const active = document.activeElement
+    if (active && active !== document.body && active !== textarea.current && !active.matches('[data-dictation-key]')) return
     textarea.current?.focus({ preventScroll: true })
     textarea.current?.setSelectionRange(here.end, here.end)
   }, [state, touch, textarea])

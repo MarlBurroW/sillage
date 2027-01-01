@@ -36,6 +36,8 @@ import { useEventBody, useToolOutput } from '../../lib/tool-output'
 import { ThreadScrollContext, useFollowing } from '../../lib/use-thread-scroll'
 import { usePhoneLayout } from '../../lib/viewport'
 import { WELL } from '../tools/parts'
+import { OpenLinkedAgent } from '../../lib/machine-agents'
+import { useLinkedThread } from '../../lib/thread-host'
 import { readableView } from '../tools/registry'
 import { ToolCounts } from '../tools/ToolCounts'
 import { WorkflowStrip } from './WorkflowStrip'
@@ -150,7 +152,7 @@ export const ToolCall = memo(function ToolCall({
   variant,
   onOpenChange,
 }: {
-  tool: ToolItem
+  tool: ToolItem & { position?: number }
   conversationId: string
   variant?: ToolStyle
   onOpenChange?: (id: string, open: boolean) => void
@@ -172,8 +174,13 @@ export const ToolCall = memo(function ToolCall({
   const statusLabel = t(tool.status === 'running' ? 'toolStyle.pending' : tool.status === 'done' ? 'toolStyle.done' : tool.status === 'failed' ? 'toolStyle.failed' : 'toolStyle.stopped')
   const phone = usePhoneLayout()
   /** Where else to look at what it does: the thread of a sub-agent, the page its browser is on. */
-  const elsewhere = isSpawnTool(tool.name) ? { label: t('toolcall.subagent.view'), icon: Bot, open: () => showSubAgent(tool.id) }
-    : isAgentBrowser(origin) ? { label: t('toolcall.browser.view'), icon: Monitor, open: () => showBrowser() } : null
+  const linked = useLinkedThread()
+  const openLinked = useContext(OpenLinkedAgent)
+  const { position } = tool
+  const agent = !isSpawnTool(tool.name) ? null : !linked ? () => showSubAgent(tool.id)
+    : openLinked && position !== undefined ? () => openLinked({ id: tool.id, position }) : null
+  const elsewhere = agent ? { label: t('toolcall.subagent.view'), icon: Bot, open: agent }
+    : !linked && isAgentBrowser(origin) ? { label: t('toolcall.browser.view'), icon: Monitor, open: () => showBrowser() } : null
 
   return (
     <div
@@ -232,10 +239,10 @@ export const ToolCall = memo(function ToolCall({
       ) : null}
 
       {/* Subagent threads live in the panel: this shortcut avoids finding them manually in a list. */}
-      {phone && isSpawnTool(tool.name) ? (
+      {phone && agent ? (
         <button
           type="button"
-          onClick={() => showSubAgent(tool.id)}
+          onClick={agent}
           className={cx(
             'flex w-full items-center gap-1.5 border-t border-line px-2.5 py-1.5',
             'text-left text-[0.6875rem] text-ink-faint hover:text-accent',
@@ -248,7 +255,7 @@ export const ToolCall = memo(function ToolCall({
 
       {/* The agent's browser acts on a page only the live view shows: one click to watch it.
           The user's own browser has no live view: its pages are on their screen. */}
-      {phone && isAgentBrowser(origin) ? (
+      {!linked && phone && isAgentBrowser(origin) ? (
         <button
           type="button"
           onClick={() => showBrowser()}
@@ -262,11 +269,11 @@ export const ToolCall = memo(function ToolCall({
         </button>
       ) : null}
 
-      {tool.name === 'Workflow' ? <WorkflowStrip toolCallId={tool.id} /> : null}
+      {!linked && tool.name === 'Workflow' ? <WorkflowStrip toolCallId={tool.id} /> : null}
 
       {/* An edit that leaves the script alone has nothing to approve. */}
-      {tool.status === 'done' && (isSillageTool(tool.name, 'schedule_task') || proposesCheck(tool)) ? <ScheduleApprovalStrip tool={tool} /> : null}
-      {tool.status === 'done' && isSillageTool(tool.name, 'register_action') ? <ActionProposalStrip tool={tool} conversationId={conversationId} /> : null}
+      {!linked && tool.status === 'done' && (isSillageTool(tool.name, 'schedule_task') || proposesCheck(tool)) ? <ScheduleApprovalStrip tool={tool} /> : null}
+      {!linked && tool.status === 'done' && isSillageTool(tool.name, 'register_action') ? <ActionProposalStrip tool={tool} conversationId={conversationId} /> : null}
     </div>
   )
 })
@@ -301,7 +308,8 @@ function ToolDetail({ tool, conversationId, raw, setRaw }: {
   const output = tool.outputRef ? outputBody.data?.value : outputOf(tool, legacy.data)
   const input = toolWebInput({ ...tool, input: storedInput, output })
   const ready = inputReady && outputReady
-  const readable = ready ? readableView({ ...tool, input, output }) : null
+  const linked = useLinkedThread()
+  const readable = ready ? readableView({ ...tool, input, output }, linked) : null
   const phone = usePhoneLayout()
   const named = toolLabel(tool.name, tool.presentation) === tool.name
   return <div className="sg-tool-detail flex flex-col gap-2 border-t border-line px-2.5 py-2">
@@ -315,6 +323,7 @@ function ToolDetail({ tool, conversationId, raw, setRaw }: {
       {inputReady ? <Payload label={t('toolcall.payload.input')} {...asPayload(input)} /> : null}
       {tool.status !== 'running' ? <OutputSlot ready={outputReady} error={outputBody.error ?? legacy.error} output={output} language={languageOfInput(input)} /> : null}
     </>}
+    {inputBody.data?.truncated || outputBody.data?.truncated ? <p className="text-xs text-ink-soft">{t('machines.toolPreview')}</p> : null}
     {/* Storage retention kept only the beginning: say so, or the cut reads as the tool's own output. */}
     {tool.outputLightened ? <p className="text-xs text-ink-faint">{t('toolcall.lightened', { size: formatBytes(tool.outputLightened) })}</p> : null}
     {/* On a phone what the call did comes first, and how the CLI wrote it waits under it. */}

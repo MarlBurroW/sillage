@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
+import type { CheckedPathsDto } from '@sillage/protocol'
 import { checkPaths } from './files-io'
 import type { WorkspaceScope } from './workspace-scope'
 
@@ -24,6 +25,15 @@ interface Resolution {
 
 const byScope = new Map<string, Resolution>()
 const pending = new Map<string, Set<string>>()
+export interface FileLookup {
+  key: string
+  check: (paths: string[]) => Promise<CheckedPathsDto>
+}
+
+export function forgetFileLinks(key: string) {
+  byScope.delete(key)
+  pending.delete(key)
+}
 const listeners = new Set<() => void>()
 
 const EMPTY: Set<string> = new Set()
@@ -52,7 +62,7 @@ export function refreshFileLinks(scope: WorkspaceScope): void {
   emit()
 }
 
-async function flush(scope: WorkspaceScope): Promise<void> {
+async function flush(scope: WorkspaceScope, lookup?: FileLookup): Promise<void> {
   const queued = pending.get(scope)
   pending.delete(scope)
   if (!queued || queued.size === 0) return
@@ -61,11 +71,11 @@ async function flush(scope: WorkspaceScope): Promise<void> {
   const paths = [...queued].slice(0, BATCH_LIMIT)
   for (const path of paths) resolution.asked.add(path)
 
-  const answer = await checkPaths(scope, paths)
+  const answer = await (lookup ? lookup.check(paths) : checkPaths(scope, paths))
     // A missing link is not an error to report: the path remains text as before. Keep paths marked
     // requested or each render would repeat the failed query.
     .catch(() => null)
-  if (!answer) return
+  if (!answer || byScope.get(scope)?.asked !== resolution.asked) return
 
   if (answer.files.length > 0 || answer.directories?.length) {
     // Reread after awaiting rather than using the pre-request snapshot: `flush` clears the queue on
@@ -86,12 +96,12 @@ async function flush(scope: WorkspaceScope): Promise<void> {
   // The batch hit its cap: remaining paths go in the next batch.
   const overflow = [...queued].slice(BATCH_LIMIT)
   if (overflow.length > 0) {
-    request(scope, overflow)
+    request(scope, overflow, lookup)
   }
 }
 
 /** Queue paths and schedule a batch if none is pending. */
-function request(scope: WorkspaceScope, paths: string[]): void {
+function request(scope: WorkspaceScope, paths: string[], lookup?: FileLookup): void {
   const resolution = resolutionOf(scope)
   const fresh = paths.filter((path) => !resolution.asked.has(path))
   if (fresh.length === 0) return
@@ -104,7 +114,7 @@ function request(scope: WorkspaceScope, paths: string[]): void {
 
   pending.set(scope, new Set(fresh))
   // A microtask suffices: all messages in one render submit candidates before it runs.
-  void Promise.resolve().then(() => flush(scope))
+  void Promise.resolve().then(() => flush(scope, lookup))
 }
 
 function subscribe(listener: () => void): () => void {
@@ -126,8 +136,9 @@ export const FileLinkContext = createContext<WorkspaceScope | null>(null)
  * Known files for this conversation and submission of missing candidates. Returns an empty set
  * outside conversations, producing no links.
  */
-export function useKnownFiles(candidates: Set<string>): Set<string> {
-  const scope = useContext(FileLinkContext)
+export function useKnownFiles(candidates: Set<string>, lookup?: FileLookup | null): Set<string> {
+  const local = useContext(FileLinkContext)
+  const scope = lookup === undefined ? local : lookup?.key
 
   const files = useSyncExternalStore(
     subscribe,
@@ -140,8 +151,8 @@ export function useKnownFiles(candidates: Set<string>): Set<string> {
   const key = [...candidates].sort().join('\n')
   useEffect(() => {
     if (!scope || key.length === 0) return
-    request(scope, key.split('\n'))
-  }, [scope, key])
+    request(scope, key.split('\n'), lookup ?? undefined)
+  }, [scope, key, lookup])
 
   return files
 }

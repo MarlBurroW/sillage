@@ -5,6 +5,8 @@ import { relativeDate } from '../../lib/dates'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import {
   ATTENTION_GROUP,
+  CONVERSATIONS_GROUP,
+  MESSAGES_GROUP,
   CREATE_GROUP,
   PALETTE_SHORTCUT,
   PROJECTS_GROUP,
@@ -93,6 +95,8 @@ export function StepToken({ title, onLeave }: { title: string; onLeave: () => vo
 
 /** Groups that belong to no project, with the heading and mark that name them. */
 const NAMED_GROUPS: Record<string, { label: MessageKey; icon: ReactNode }> = {
+  [CONVERSATIONS_GROUP]: { label: 'search.group.conversations', icon: <MessageSquare size={14} className="text-ink-faint" /> },
+  [MESSAGES_GROUP]: { label: 'search.group.messages', icon: <MessageSquare size={14} className="text-ink-faint" /> },
   [PROJECTS_GROUP]: { label: 'search.group.projects', icon: <Folders size={14} className="text-ink-faint" /> },
   [SESSION_GROUP]: { label: 'search.group.session', icon: <MessageSquare size={14} className="text-ink-faint" /> },
   [ATTENTION_GROUP]: { label: 'search.group.attention', icon: <Inbox size={14} className="text-caution" /> },

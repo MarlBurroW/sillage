@@ -357,7 +357,7 @@ function SettingRow({ group, disabled, onOpen, onTogglePin, pinned }: {
   if (!phone) {
     const name = <>
       <span className="set-icon">{group.icon}</span>
-      <span className="set-name">{group.label}</span>
+      <span className="set-name">{group.label}</span>{' '}
     </>
     const label = [t('composer.settings.quick', { setting: group.label, value }), group.notice].filter(Boolean).join('. ')
     const tone = caution || group.notice ? 'caution' : undefined
@@ -385,9 +385,9 @@ function SettingRow({ group, disabled, onOpen, onTogglePin, pinned }: {
     <>
       <span className={cx('flex size-5 shrink-0 items-center justify-center', caution ? 'text-caution' : 'text-accent')}>{group.icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-ink">{group.label}</span>
+        <span className="block truncate text-sm text-ink">{group.label}</span>{' '}
         <span className={cx('block truncate text-xs', caution ? 'text-caution' : 'text-ink-faint')}>{value}</span>
-        {group.notice ? <span className="block truncate text-xs text-caution">{group.notice}</span> : null}
+        {group.notice ? <>{' '}<span className="block truncate text-xs text-caution">{group.notice}</span></> : null}
       </span>
     </>
   )
@@ -678,10 +678,10 @@ export function SettingOptions({ group, onPick, disabled = false, compact = fals
                 <span className={cx('flex items-center gap-1.5 font-medium', compact && 'justify-center')}>
                   {option.icon ? <span className="shrink-0">{option.icon}</span> : null}{option.label}
                 </span>
-                {!compact && option.hint ? <span className={cx('block text-xs text-ink-faint', dense ? 'truncate' : 'mt-0.5')} title={dense ? option.hint : undefined}>{option.hint}</span> : null}
+                {!compact && option.hint ? <span className={cx('block text-xs text-ink-soft', dense ? 'truncate' : 'mt-0.5')} title={dense ? option.hint : undefined}>{option.hint}</span> : null}
               </span>
               {!compact && option.meta ? (
-                <span className="shrink-0 text-xs text-ink-faint tabular-nums" title={option.meta.label}>
+                <span className="shrink-0 text-xs text-ink-soft tabular-nums" title={option.meta.label}>
                   <span aria-hidden>{option.meta.text}</span><span className="sr-only">{option.meta.label}</span>
                 </span>
               ) : null}

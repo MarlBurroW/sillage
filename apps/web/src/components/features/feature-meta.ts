@@ -15,6 +15,7 @@ import {
   GitPullRequestArrow,
   Globe,
   MessageCircleQuestion,
+  Network,
   Target,
   MonitorPlay,
   PlugZap,
@@ -33,6 +34,7 @@ import type { FeatureId } from '@sillage/protocol'
 
 /** Each feature under the icon it wears where it lives, so its switch is recognised at a glance. */
 export const FEATURE_ICONS: Record<FeatureId, LucideIcon> = {
+  machines: Network,
   pullRequests: GitPullRequestArrow,
   benchmarks: FlaskConical,
   radio: Radio,
@@ -65,6 +67,7 @@ export const FEATURE_ICONS: Record<FeatureId, LucideIcon> = {
 
 /** The settings section (under `/settings/`) holding a feature's own settings, where it has one. */
 export const FEATURE_SETTINGS: Partial<Record<FeatureId, string>> = {
+  machines: 'machines',
   radio: 'radio',
   voice: 'voix',
   news: 'veille',

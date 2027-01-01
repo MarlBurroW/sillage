@@ -42,6 +42,14 @@ function queuedEvent(queueId: string, payload: Payload, hold?: { recovery: 'held
     ...hold }
 }
 
+// For a reconnecting editor that still has its original ID, possibly long
+// after the corresponding message left the visible page. No content or replay.
+export function receivedMessage(db: Db, conversationId: string, clientMessageId: string): boolean {
+  const receipt = db.select({ state: messageDeliveries.state }).from(messageDeliveries)
+    .where(and(eq(messageDeliveries.conversationId, conversationId), eq(messageDeliveries.clientMessageId, clientMessageId))).get()
+  return !!receipt && receipt.state !== 'steering'
+}
+
 export function hasMessageReceipt(db: Db, conversationId: string, clientMessageId: string, input: RequestIdentity, operation?: 'send' | 'steer'): boolean {
   const row = db.select({ fingerprint: messageDeliveries.fingerprint, state: messageDeliveries.state })
     .from(messageDeliveries).where(and(eq(messageDeliveries.conversationId, conversationId),
@@ -54,6 +62,15 @@ export function hasMessageReceipt(db: Db, conversationId: string, clientMessageI
   }
   if (row.state === 'steering') throw conflict('message_delivery_pending', 'The CLI has not yet acknowledged the steering request.')
   return true
+}
+
+/** A remote thread only needs the presence of a pending message. Its payload stays on the host. */
+export function hasPendingMessage(db: Db, conversationId: string): boolean {
+  return !!db.select({ id: messageDeliveries.position }).from(messageDeliveries).where(and(
+    eq(messageDeliveries.conversationId, conversationId),
+    inArray(messageDeliveries.state, ['queued', 'preparing', 'handing', 'steering', 'held', 'uncertain']),
+    isNotNull(messageDeliveries.payload),
+  )).limit(1).get()
 }
 
 /** Receipts outlive the daemon. Only messages still awaiting a decision keep a second copy of the input. */
@@ -102,11 +119,7 @@ export class MessageQueue {
 
   /** Background work must not jump ahead of a message held for a decision after a restart. */
   hasPending(conversationId: string): boolean {
-    return !!this.db.select({ id: messageDeliveries.position }).from(messageDeliveries).where(and(
-      eq(messageDeliveries.conversationId, conversationId),
-      inArray(messageDeliveries.state, ['queued', 'preparing', 'handing', 'steering', 'held', 'uncertain']),
-      isNotNull(messageDeliveries.payload),
-    )).limit(1).get()
+    return hasPendingMessage(this.db, conversationId)
   }
 
   next(conversationId: string) {

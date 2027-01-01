@@ -75,24 +75,30 @@ export function anyProcessAlive(members: { pid: number; start: string }[]): bool
   })
 }
 
-export function listeningSockets(table: string): Map<string, number> {
+type ListenAddress = (address: string, port: number, inode: string) => void
+
+export function listeningSockets(table: string, observe?: ListenAddress): Map<string, number> {
   const sockets = new Map<string, number>()
   for (const line of table.trim().split('\n').slice(1)) {
     const fields = line.trim().split(/\s+/)
     if (fields[3] !== '0A' || !fields[9]) continue
-    const port = parseInt(fields[1]!.split(':')[1]!, 16)
-    if (port > 0) sockets.set(fields[9], port)
+    const [address, hex] = fields[1]!.split(':')
+    const port = parseInt(hex!, 16)
+    if (port > 0 && address) {
+      sockets.set(fields[9], port)
+      observe?.(address, port, fields[9])
+    }
   }
   return sockets
 }
 
 /** Listening TCP sockets (v4 and v6) of this network namespace, port by socket inode. */
-export async function readListeningSockets(): Promise<Map<string, number>> {
+export async function readListeningSockets(observe?: ListenAddress): Promise<Map<string, number>> {
   const [tcp, tcp6] = await Promise.all([
     readFile('/proc/net/tcp', 'utf8').catch(() => ''),
     readFile('/proc/net/tcp6', 'utf8').catch(() => ''),
   ])
-  return new Map([...listeningSockets(tcp), ...listeningSockets(tcp6)])
+  return new Map([...listeningSockets(tcp, observe), ...listeningSockets(tcp6, observe)])
 }
 
 /** Adds the ports a process listens on: its descriptors that point at one of these sockets. */

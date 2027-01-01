@@ -487,6 +487,8 @@ export interface ChatState {
    * reason as `cliVersion`: projections folded before the field lack it until the next turn.
    */
   turnStartedAt?: number | null
+  /** Last explicit turn boundary, used to reject a delayed command for a different turn. */
+  turnBoundary?: number
   /**
    * Tokens of the last completed turn, cache included: what the last message cost, which a quota
    * percentage cannot say since other sessions of the account draw on it too.
@@ -1884,6 +1886,7 @@ export function applyEvent(
   }
   // Every way a turn opens (`turn.started`, or output from a resumed session) and closes goes
   // through `turnRunning`, so the start time follows it rather than any single event.
+  if (event.type === 'turn.started' || event.type === 'turn.completed' || event.type === 'session.ended') state.turnBoundary = seq
   if (!state.turnRunning) state.turnStartedAt = null
   else if (!wasRunning || state.turnStartedAt == null) state.turnStartedAt = ts
   state.lastSeq = Math.max(state.lastSeq, seq)

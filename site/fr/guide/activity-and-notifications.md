@@ -41,6 +41,8 @@ L’entrée Activité du rail affiche une pastille avec le nombre de sessions et
 t’attendent : tu la vois depuis n’importe quel projet. L’entrée Notifications affiche un point tant
 que des messages ne sont pas lus.
 
+Activité suit aussi les [machines liées](remote-access.md). Un petit écran identifie chaque session distante. Une question sur un autre ordinateur peut déclencher une alerte tant que Sillage reste ouvert. Utilise **Activité incomplète** pour vérifier la connexion si une machine manque. Les notifications push du téléphone et l’historique des notifications restent sur leur Sillage d’origine.
+
 ## Répondre à une décision
 
 Une tâche planifiée, une automatisation par webhook ou la maintenance GitHub peut te demander de

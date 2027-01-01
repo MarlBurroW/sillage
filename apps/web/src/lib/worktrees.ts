@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
-import { MAX_BULK_CLEANUP_PATHS } from '@sillage/protocol'
+import { conversationWorktree, MAX_BULK_CLEANUP_PATHS } from '@sillage/protocol'
 import type {
   CardDto,
   ConversationDto,
@@ -50,25 +50,7 @@ export function useConversationWorktree(conversation: (Pick<ConversationDto, 'id
   return useMemo(() => (data && id ? conversationWorktree(data, id, own) : null), [data, id, own])
 }
 
-/**
- * Same choice outside React, for views that read several projects at once. A list read between the
- * creation of a tree and that of its session has the first without knowing the second: `worktreeId`,
- * the folder the session was given, still finds it.
- */
-export function conversationWorktree(list: WorktreeStatusListDto, conversationId: string, worktreeId?: string | null): WorktreeStatusDto | null {
-  let edited: WorktreeStatusDto | null = null
-  let editedAt = -1
-  for (const tree of list.worktrees) {
-    const link = tree.conversations.find((entry) => entry.id === conversationId)
-    if (!link) continue
-    if (link.link === 'worktree') return tree
-    if (link.lastActiveAt > editedAt) {
-      edited = tree
-      editedAt = link.lastActiveAt
-    }
-  }
-  return edited ?? (worktreeId ? list.worktrees.find((tree) => tree.id === worktreeId) : undefined) ?? null
-}
+export { conversationWorktree }
 
 /**
  * Trees a card's sessions show in the session list, deduplicated: sessions relaunched from the board

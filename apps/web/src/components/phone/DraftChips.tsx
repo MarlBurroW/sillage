@@ -1,5 +1,5 @@
-import { BookOpen, ChevronDown, FolderTree, GitBranch, History, PlugZap, SquareKanban } from 'lucide-react'
-import { useMemo, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
+import { BookOpen, History, PlugZap } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CARD_CLOSED_COLUMNS, CARD_COLUMNS, cardBranchName, cliSettingsPath, configAccount,
@@ -9,7 +9,6 @@ import { isExtraAccountAgent, useAgentAccounts } from '../../lib/agent-accounts'
 import { agentLabel, agentMeta } from '../../lib/agent-identities'
 import { availabilityOf, checkWarning, unavailableReason, versionMismatch } from '../../lib/agents'
 import { formatDateTime, relativeDate } from '../../lib/dates'
-import { edgeFade } from '../../lib/edge-fade'
 import { useFeatures } from '../../lib/features'
 import { useTranslate } from '../../lib/i18n'
 import { useWorktrees } from '../../lib/worktrees'
@@ -18,18 +17,14 @@ import { columnLabel } from '../board/columns'
 import { AccountChoice } from '../chat/AccountChoice'
 import { SaveAgentDefault } from '../chat/AgentDefaultControls'
 import { useAgentSettings } from '../chat/agent-settings'
-import { chipValue, MODEL_EFFORT_KEYS, valueLabel } from '../chat/ComposerSettings'
 import { mcpCount } from '../chat/McpControl'
-import { SettingOptions, SettingsPanel } from '../chat/SettingsPanel'
 import { SkillsInventory } from '../chat/SkillsControl'
-import { TopicMark } from '../TopicMark'
 import { Banner, ListGroup, ListRow, PickerDialog } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import { DraftBar, useDraftSheets } from './DraftBar'
 import { ChoiceRows } from './ChoiceRows'
 import { TopicSelect } from './TopicSelect'
 import { WorktreeSelect } from './WorktreeSelect'
-
-type Open = 'agent' | 'model' | 'mode' | 'worktree' | 'card' | 'topic'
 
 /** Nothing has started: no skill is loaded yet. */
 const NO_SKILLS: AgentSkillDto[] = []
@@ -81,14 +76,9 @@ interface CliSessions {
  */
 export function DraftChips(props: DraftChipsProps) {
   const { project, folding, agent, availability, config, usable, worktreeId, onWorktree, cards, card, onCard, topics, topicId, onTopic } = props
-  const t = useTranslate()
   const features = useFeatures()
-  const [open, setOpen] = useState<Open | null>(null)
-  const close = () => setOpen(null)
-  const sheet = (which: Open) => ({ open: open === which, onOpenChange: (next: boolean) => setOpen(next ? which : null) })
-  const pick = <T,>(apply: (value: T) => void) => (value: T) => { close(); apply(value) }
-
-  const less = folding?.less ?? false
+  const sheets = useDraftSheets()
+  const { close, pick, sheet } = sheets
   const projectId = project?.id
   const entry = availabilityOf(availability, agent)
   const chosen = configAccount(config)
@@ -96,11 +86,6 @@ export function DraftChips(props: DraftChipsProps) {
   const account = chosen ? summaries?.find((one) => one.id === chosen)?.label : undefined
 
   const { groups, summary, mcp, mcpPanel } = useAgentSettings({ config, onConfigChange: props.onConfig, probeModels: usable, projectId: projectId ?? null })
-  const values = MODEL_EFFORT_KEYS.flatMap((key) => groups.find((group) => group.key === key) ?? []).map((group) => chipValue(group, t))
-  // The mode of an added agent has its chip whatever is folded, before what a long name could push
-  // out of the line: nobody should have to look for it.
-  const mode = groups.find((group) => group.fixed)
-
   const inTrees = projectId !== undefined && features('worktrees') && project?.git != null
   const { data: worktrees } = useWorktrees(inTrees ? projectId : undefined)
   const tree = worktreeId ? worktrees?.find((one) => one.id === worktreeId) : undefined
@@ -110,117 +95,18 @@ export function DraftChips(props: DraftChipsProps) {
 
   return (
     <>
-      <div ref={edgeFade} role="group" aria-label={t('draft.options')} data-draft-chips data-draft-simple={less ? '' : undefined} className="draft-chips edge-fade">
-        {less ? <span className="draft-chip" data-unset=""><AgentIcon agent={agent} size={15} />{t('draft.simple.agent', { agent: label })}</span> : (
-          <Chip setting={t('draft.cli.legend')} value={[label, account].filter(Boolean).join(' · ')} data-draft-chip="agent" onClick={() => setOpen('agent')}
-            icon={<AgentIcon agent={agent} size={15} />} mark={entry?.installed === false || versionMismatch(entry) !== null || checkWarning(entry) !== null}>
-            {short ?? label}{account ? <span className="text-ink-faint"> · {account}</span> : null}
-          </Chip>
-        )}
-        {mode ? (
-          <Chip setting={mode.label} value={valueLabel(mode, t)} data-draft-chip="mode" onClick={() => setOpen('mode')} disabled={!usable} icon={mode.icon}>
-            {chipValue(mode, t)}
-          </Chip>
-        ) : null}
-        {less || groups.length === 0 ? null : (
-          // An added agent may offer neither: the chip still opens the rest of its settings.
-          <Chip setting={t(values.length > 0 ? 'composer.settings.modelEffort' : 'composer.settings.title')} value={values.join(' · ') || t('composer.settings.all')} data-draft-chip="model" onClick={() => setOpen('model')} disabled={!usable}
-            unset={values.length === 0} mark={summary.some((segment) => segment.tone === 'caution')}>
-            {values[0] ?? t('composer.settings.all')}{values[1] ? <span className="text-ink-faint"> · {values[1]}</span> : null}
-          </Chip>
-        )}
-        {less || !inTrees ? null : (
-          <Chip setting={t('worktree.select.label')} value={tree?.name ?? t('worktree.root.label')} data-draft-chip="worktree" onClick={() => setOpen('worktree')}
-            icon={tree ? <GitBranch size={15} /> : <FolderTree size={15} />}>
-            {tree ? <span className="font-mono text-[0.93em]">{tree.name}</span> : t('worktree.root.label')}
-          </Chip>
-        )}
-        {card || (!less && cards && cards.length > 0) ? (
-          <Chip setting={t('session.tile.card')} value={card ? `#${card.number} ${card.title}` : t('draft.card.none')} unset={!card} data-draft-chip="card" onClick={() => setOpen('card')}
-            icon={<SquareKanban size={15} />}>
-            {card ? <><span className="text-ink-faint">#{card.number}</span> {card.title}</> : t('session.tile.card')}
-          </Chip>
-        ) : null}
-        {less || !projectId ? null : (
-          <Chip setting={t('draft.topic')} value={topic?.name ?? t('shell.topics.none')} unset={!topic} data-draft-chip="topic" onClick={() => setOpen('topic')}
-            icon={topic ? <TopicMark topic={topic} /> : undefined}>
-            {topic?.name ?? t('draft.topic')}
-          </Chip>
-        )}
-        {folding ? (
-          <button type="button" className="draft-chip" data-unset="" data-draft-more aria-expanded={!less} onClick={folding.toggle}>
-            <span>{t(less ? 'draft.more' : 'draft.less')}</span>
-          </button>
-        ) : null}
-      </div>
-
-      <Sheet.Root {...sheet('agent')}>
-        <Sheet.Content dirty={false} aria-describedby={undefined} data-draft-sheet="agent">
-          <AgentSheet {...props} onAgent={pick(props.onAgent)} close={close}
-            mcp={mcp && features('mcp') ? { count: mcpCount(mcp.props), panel: mcpPanel } : null} />
-        </Sheet.Content>
-      </Sheet.Root>
-      <Sheet.Root {...sheet('model')}>
-        <Sheet.Content dirty={false} aria-describedby={undefined} data-draft-sheet="model">
-          <Sheet.Title className="sr-only">{t('composer.settings.title')}</Sheet.Title>
-          <SettingsPanel groups={groups} extra={features('mcp') ? mcpPanel : undefined} onDone={close} onClose={close}
-            defaults={<SaveAgentDefault config={config} projectId={projectId ?? null} />} />
-        </Sheet.Content>
-      </Sheet.Root>
-      {mode ? (
-        <Sheet.Root {...sheet('mode')}>
-          <Sheet.Content dirty={false} aria-describedby={undefined} data-draft-sheet="mode">
-            <Sheet.Header title={mode.label} />
-            <Sheet.Body className="px-4 pt-1">
-              {mode.notice ? <p className="mb-2 text-xs sg-notice sg-notice-caution sg-notice-message">{mode.notice}</p> : null}
-              <SettingOptions group={mode} onPick={pick(mode.onChange)} />
-            </Sheet.Body>
-          </Sheet.Content>
-        </Sheet.Root>
-      ) : null}
-      {projectId ? <>
-        <Sheet.Root {...sheet('worktree')}>
-          <Sheet.Content aria-describedby={undefined} data-draft-sheet="worktree">
-            <Sheet.Header title={t('worktree.select.label')} />
-            <Sheet.Body className="px-4 pt-1">
-              <WorktreeSelect projectId={projectId} value={worktreeId} onChange={pick(onWorktree)} isRepository={inTrees}
-                suggestedName={card ? cardBranchName(card.number, card.title) : undefined} />
-            </Sheet.Body>
-          </Sheet.Content>
-        </Sheet.Root>
-        <Sheet.Root {...sheet('topic')}>
-          <Sheet.Content aria-describedby={undefined} data-draft-sheet="topic">
-            <Sheet.Header title={t('draft.topic')} />
-            <Sheet.Body className="px-4 pt-1">
-              <TopicSelect projectId={projectId} topics={topics} value={topicId} onChange={pick(onTopic)} />
-            </Sheet.Body>
-          </Sheet.Content>
-        </Sheet.Root>
-        <CardPicker {...sheet('card')} cards={cards} card={card} onCard={onCard} />
-      </> : null}
+      <DraftBar sheets={sheets} settings={{ groups, summary, mcpPanel: features('mcp') ? mcpPanel : null }} usable={usable}
+        label={label} short={short} account={account} icon={<AgentIcon agent={agent} size={15} />} folding={folding}
+        warning={entry?.installed === false || versionMismatch(entry) !== null || checkWarning(entry) !== null}
+        tree={tree} topic={topic} hasCards={!!cards?.length} card={card}
+        defaults={<SaveAgentDefault config={config} projectId={projectId ?? null} />}
+        agentPicker={<AgentSheet {...props} onAgent={pick(props.onAgent)} close={close}
+          mcp={mcp && features('mcp') ? { count: mcpCount(mcp.props), panel: mcpPanel } : null} />}
+        treePicker={inTrees && projectId ? <WorktreeSelect projectId={projectId} value={worktreeId} onChange={pick(onWorktree)}
+          isRepository={inTrees} suggestedName={card ? cardBranchName(card.number, card.title) : undefined} /> : null}
+        topicPicker={projectId ? <TopicSelect projectId={projectId} topics={topics} value={topicId} onChange={pick(onTopic)} /> : null} />
+      {projectId ? <CardPicker {...sheet('card')} cards={cards} card={card} onCard={onCard} /> : null}
     </>
-  )
-}
-
-/** One thing the conversation starts with: a 44 px target, drawn 32 px high. */
-function Chip({ setting, value, icon, unset = false, mark = false, children, ...props }: Omit<ComponentPropsWithRef<'button'>, 'value'> & {
-  /** What it is about, for a screen reader; the chip itself shows the value alone. */
-  setting: string
-  value: string
-  icon?: ReactNode
-  /** Nothing chosen: the chip names what could be. */
-  unset?: boolean
-  /** Something about it wants to be looked at. */
-  mark?: boolean
-}) {
-  const t = useTranslate()
-  return (
-    <button type="button" aria-haspopup="dialog" aria-label={t('composer.settings.quick', { setting, value })} data-unset={unset ? '' : undefined} className="draft-chip" {...props}>
-      {icon ? <span aria-hidden className="flex shrink-0 text-ink-faint">{icon}</span> : null}
-      <span className="max-w-48 truncate">{children}</span>
-      {mark ? <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-caution" /> : null}
-      <ChevronDown aria-hidden size={13} className="shrink-0 text-ink-faint" />
-    </button>
   )
 }
 

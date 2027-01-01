@@ -1,7 +1,7 @@
 import { ClipboardCheck } from 'lucide-react'
 import type { Settled } from '../../lib/asked-step'
 import type { PlanItem } from '../../lib/chat-fold'
-import { decidePlan } from '../../lib/conversations'
+import { useThreadActions } from '../../lib/thread-host'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
 import { Button, ClampedBlock } from '../ui'
@@ -25,9 +25,10 @@ export function PlanReview({
   canDecide,
 }: {
   conversationId: string
-  item: Settled<PlanItem>
+  item: Settled<PlanItem> & { position?: number }
   canDecide: boolean
 }) {
+  const { decidePlan } = useThreadActions(item.position)
   const t = useTranslate()
   const { answer, button, error } = useRequestAnswer<string>()
   const pending = item.status === 'pending'

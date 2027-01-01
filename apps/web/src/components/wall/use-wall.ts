@@ -1,7 +1,7 @@
-import { evaluateSessionQuery, type ConversationDto, type SessionFacts, type SessionView } from '@sillage/protocol'
+import { evaluateSessionQuery, type SessionFacts, type SessionView } from '@sillage/protocol'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { activitySectionIds, activitySectionOf, ACTIVITY_SECTIONS, useFollowedActivity, type ActivitySection } from '../../lib/activity'
+import { activitySectionIds, activitySectionOf, ACTIVITY_SECTIONS, type ActivitySession, type ActivitySection } from '../../lib/activity'
 import { useAllConversations } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
 import { useTranslate, type MessageKey } from '../../lib/i18n'
@@ -14,6 +14,9 @@ import { newViewId, shadowedBySection, useDismissed, useSaveSessionViews, useSes
 import { placeTiles, wallLayout, type WallLayoutMode, type WallPlacement } from '../../lib/wall-layout'
 import { queryKeys } from '../../lib/query-keys'
 import { useHeard } from '../../lib/use-answered'
+import { useNavModel } from '../nav/nav-model'
+import { useMachineDirectory } from '../../lib/machine-follow'
+import { remoteSession } from '../../lib/remote-path'
 import { describeQuery } from './describe-query'
 import { isAhead, isMoving, useWallSession } from './use-wall-session'
 import { UNDER_WAY_MS } from './window-motion'
@@ -70,7 +73,7 @@ export function useWall({ gap, inset = 0, openPage }: {
   gap: number
   inset?: number
   /** Where a tile leads when not over the wall: a session fills a phone's screen, as a page of its own. */
-  openPage?: (conversation: ConversationDto) => void
+  openPage?: (conversation: ActivitySession) => void
 }) {
   const t = useTranslate()
   const [params, setParams] = useSearchParams()
@@ -113,9 +116,12 @@ export function useWall({ gap, inset = 0, openPage }: {
 
   const now = useNow()
   const list = useAllConversations()
-  const { facts: rawFacts, conversations, projects, loading: listing } = useWallSources(now, tabViews.map((entry) => entry.id === view?.id ? query : entry.query))
+  const { activity: all, linked, remote } = useNavModel()
+  const directory = useMachineDirectory(remote.sources, linked, view ? 'wall' : undefined)
+  const { facts: rawFacts, conversations, projects, loading: listing } = useWallSources(
+    now, view ? directory.rows : linked, tabViews.map((entry) => entry.id === view?.id ? query : entry.query),
+  )
   const projectList = useMemo(() => [...projects.values()], [projects])
-  const all = useFollowedActivity(undefined)
   // Where a tile is a page of its own, a benchmark's run is answered from its benchmark.
   const paged = openPage !== undefined
   const heard = useHeard(WAITS)
@@ -147,11 +153,16 @@ export function useWall({ gap, inset = 0, openPage }: {
     if (conversation) openPage(conversation)
     else openOver(id)
   }, [openOver])
+  // Reading or answering the last request can remove a remote row. Its thread
+  // stays open independently of the background list, including during reconnect.
+  const canOpen = useCallback((id: string) => conversations.has(id) || !!remoteSession(id) &&
+    (remote.pending || remote.sources.some(source => source.link.id === remoteSession(id)?.linkId)
+      || remote.failures.some(source => source.link.id === remoteSession(id)?.linkId)), [conversations, remote])
   // A dead link, or a session deleted meanwhile: there is no window to send back.
   useEffect(() => {
     if (loading) return
-    for (const { key, id, phase } of windows) if (phase !== 'left' && !conversations.has(id)) left(key)
-  }, [windows, conversations, loading, left])
+    for (const { key, id, phase } of windows) if (phase !== 'left' && !canOpen(id)) left(key)
+  }, [windows, canOpen, loading, left])
   // A width kept for the page's own panel would leave nothing of the thread in a window.
   const overlaid = front && front.phase !== 'left' ? front.key : null
   useLayoutEffect(() => setPanelOverlay('wall', overlaid !== null), [overlaid])
@@ -202,7 +213,7 @@ export function useWall({ gap, inset = 0, openPage }: {
   const layout = wallLayout(placed.length, size.width, size.height, layoutMode, gap)
 
   /** A session stands in front: the wall only shows. */
-  const covered = isAhead(front) && conversations.has(front.id)
+  const covered = isAhead(front) && canOpen(front.id)
   // Told to the wall once the window is on its way: it goes through everything the cards hold.
   const [asleep, setAsleep] = useState(covered)
   useEffect(() => {
@@ -275,10 +286,12 @@ export function useWall({ gap, inset = 0, openPage }: {
 
   const capped = result.ids.length > wanted.length - pinned.length && wanted.length === MAX_WALL_TILES
 
+  const sample = conversations.get(placed[0] ?? '')
   return {
+    canOpen,
     // What is on the wall.
     section, view, views, tabs, tab: view ? `view:${view.id}` : `section:${section ?? 'live'}`, openTab, scope,
-    placed, away, tidy: () => away.forEach((id) => dismissTile(id)), pinned, layout, layoutMode, setLayout, loading, list,
+    placed, away, tidy: () => away.forEach((id) => dismissTile(id)), pinned, layout, layoutMode, setLayout, loading: loading || (!placed.length && (remote.loadingActivity || directory.pending)), list,
     // What its tiles read.
     facts, factsById, conversations, projects, projectList, decisions, waitingRuns, now, togglePin, dismissTile, openSession,
     // The query of a saved view.
@@ -312,7 +325,7 @@ export function useWall({ gap, inset = 0, openPage }: {
     // Its places in the page.
     desk, wall, refreshing, refresh,
     /** The session its settings preview the cards on: the first one here, else the first there is. */
-    sample: conversations.get(placed[0] ?? '') ?? conversations.values().next().value ?? null,
+    sample: sample && !('remote' in sample) ? sample : list.data?.[0] ?? null,
   }
 }
 

@@ -42,6 +42,12 @@ export function listTopics(db: Db, projectId: string): TopicDto[] {
     }))
 }
 
+// A topic picker needs neither its creator nor the title of that person's conversation.
+export function projectTopicRefs(db: Db, projectId: string, limit: number): TopicRefDto[] {
+  return db.select({ id: topics.id, name: topics.name, color: topics.color }).from(topics)
+    .where(eq(topics.projectId, projectId)).orderBy(asc(topics.position), asc(topics.createdAt)).limit(limit).all()
+}
+
 /** Topic references of several rows in one query, keyed by topic id. */
 export function topicRefs(db: Db, ids: (string | null)[]): Map<string, TopicRefDto> {
   const wanted = [...new Set(ids.filter((id): id is string => id !== null))]

@@ -3,6 +3,39 @@
 The `/api/v1` API authenticates with `Authorization: Bearer <key>`.
 Keys are created in Sillage's API settings.
 
+[Linked machines](remote-access.md#linked-machines) use a separate, private protocol.
+API keys cannot pair computers or impersonate a linked machine. The signed-in
+client uses `PUT /api/machines/links/:id/pins` with an array of remote project
+identifiers to save its selection. This changes only the current account's rail.
+The host still decides which projects that account may see. The signed-in
+client uses `POST /api/machines/links/:id` for [session settings](remote-access.md#session-settings-on-a-linked-machine)
+on a writable link. A host advertising `draft: 1` also accepts `draft` for the
+new-session choices, `usage` for each subscription and `launchIn` for a worktree
+or topic. On a writable link covering all projects, `personalDraft: 1` also
+allows a new personal discussion with `projectId`, `worktreeId` and `topicId`
+all set to `null`. With a separate `worktrees` grant, `draft.treeBase` enables
+`worktree` to make and select a working copy on the host. The host checks the target, revision and selected CLI options.
+The private protocol also exposes `commands` on demand, a turn-bound
+`compact` control and `aside` for cancellable side questions when the
+session and its CLI support them. A writable timeline advertising
+`subagents: 1` accepts a `parent` call ID and journal position for the
+[child thread](remote-access.md#live-turns). Only the host can supply a
+`stopAgent` target for a detached task. The control echoes that target.
+
+A writable timeline with `continuations: 1` accepts `fork` before a projected user
+message and `targets` to list other installed CLIs. The `handoff` request
+selects a CLI, its settings revision, edits and a context budget. These requests
+create no new turn. Continue explicitly in the newly created thread.
+
+The authenticated UI can also adjust the projects and permissions of a grant
+with `PUT /api/machines/grants/:id/access`. With `organize`, the `topics`
+request lists or creates project topics. Session organization can assign,
+create or remove a topic association on the host. Verify a new LAN address with
+`PUT /api/machines/links/:id/address`. The [activity stream](remote-access.md#activity-across-machines)
+at `/api/machines/links/:id/watch` only signals changes. The same private
+transport fetches summaries, searches messages, updates read markers and
+favorites, and runs [permitted project actions](remote-access.md#workspace-tools-on-a-linked-machine).
+
 REST and [MCP](mcp.md) share keys, permissions and an action catalog. Any valid key
 can connect to either transport. Scopes decide which actions it can perform.
 [OAuth access tokens](mcp.md#oauth-for-the-http-mcp-server) are specific to

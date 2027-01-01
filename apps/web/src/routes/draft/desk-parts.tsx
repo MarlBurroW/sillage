@@ -1,4 +1,4 @@
-import { CircleOff, Download, EyeOff, Folder, FolderGit2, FolderTree, History, Info, Loader2, LogIn, SquareKanban, X } from 'lucide-react'
+import { CircleOff, Download, EyeOff, History, Info, Loader2, LogIn, SquareKanban, X } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, type To } from 'react-router-dom'
 import { cardBranchName, cliSettingsPath, type AgentAvailabilityDto, type AgentKind, type CardDto } from '@sillage/protocol'
@@ -8,16 +8,17 @@ import { useModelCatalog } from '../../components/chat/agent-settings'
 import { Pills, type Pill } from '../../components/start/Pills'
 import { QuietChoice, QuietKey } from '../../components/start/QuietChoice'
 import { StartNote } from '../../components/start/StartStage'
-import { TopicMark } from '../../components/TopicMark'
-import { Banner, Button, Field, IconButton, InfoHint, Popover, PopoverHead, StripSearch, Tooltip, buttonClass } from '../../components/ui'
+import { NewTreeForm } from '../../components/start/NewTreeForm'
+import { draftAgentPill, DraftTopic, DraftTree } from '../../components/start/DraftChoices'
+import { Banner, Button, IconButton, InfoHint, Popover, PopoverHead, StripSearch, Tooltip, buttonClass } from '../../components/ui'
 import { signInPath } from '../../lib/acp-sign-in'
 import { agentLabel, agentMeta } from '../../lib/agent-identities'
 import { availabilityOf, checkWarning, unavailableReason, useAgentInstall, versionMismatch } from '../../lib/agents'
 import { cardHref } from '../../lib/card-refs'
-import { formatMoment, relativeDate } from '../../lib/dates'
+import { formatMoment } from '../../lib/dates'
 import { giveFocus } from '../../lib/focus-ring'
 import { useTranslate } from '../../lib/i18n'
-import { useKeptText } from '../../lib/kept-text'
+import { NewTopicForm } from '../../components/start/NewTopicForm'
 import { useRovingFocus } from '../../lib/roving-focus'
 import { useCurrentUser } from '../../lib/session'
 import { useCreateTopic } from '../../lib/topics'
@@ -35,21 +36,10 @@ function useAgentPill({ availability, lastUsed }: Pick<Draft, 'availability' | '
     const unavailable = unavailableReason(entry)
     const last = lastUsed[agent]
     const doubt = versionMismatch(entry) ?? checkWarning(entry)
-    return {
-      value: agent,
-      label: meta.short ?? meta.label,
-      mark: <AgentIcon agent={agent} size={16} color="currentColor" />,
-      tone: meta.brand ?? 'var(--sg-ink)',
-      needs: needsOf(entry, t),
-      doubt: doubt !== null,
-      facts: [
-        [meta.short ? meta.label : null, meta.vendor].filter(Boolean).join(', '),
-        unavailable ?? meta.blurb,
-        entry?.version ? t('draft.agent.version', { version: entry.version }) : null,
-        doubt,
-        unavailable ? null : last ? t('draft.agent.lastUsed', { age: relativeDate(last) }) : t('draft.agent.neverUsed'),
-      ],
-    }
+    return draftAgentPill(t, {
+      agent, meta, unavailable, last, doubt, version: entry?.version,
+      needs: needsOf(entry, t), mark: <AgentIcon agent={agent} size={16} color="currentColor" />,
+    })
   }
 }
 
@@ -145,99 +135,27 @@ function Trouble({ words, busy = false, children }: { words: string; busy?: bool
   </>
 }
 
-const ROOT = '__root__'
-const NONE = '__none__'
-
 /** Where the agent will work: the project's directory, or a worktree. */
 export function TreeChoice({ draft }: { draft: Draft }) {
   const t = useTranslate()
-  const { tree, worktrees, currentBranch, setTree } = draft
+  const { tree, worktrees, currentBranch, setTree, card, createTree } = draft
   if (!draft.treesOffered) return null
-  const chosen = tree.kind === 'tree' ? worktrees?.find((one) => one.id === tree.id) : undefined
-  const options = [
-    { value: ROOT, label: t('worktree.root.label'), icon: <FolderTree size={16} />, hint: currentBranch ?? undefined },
-    ...(worktrees ?? []).map((one) => ({ value: one.id, label: one.name, icon: <FolderGit2 size={16} />, hint: one.git?.isDirty ? t('start.tree.dirty') : undefined })),
-  ]
-  return (
-    <QuietChoice
-      data-start-tree=""
-      label={t('worktree.select.label')}
-      icon={tree.kind === 'root' ? <FolderTree size={14} /> : <FolderGit2 size={14} />}
-      text={chosen?.name ?? t(tree.kind === 'tree' ? 'worktree.label' : 'worktree.root.label')}
-      detail={tree.kind === 'root' ? currentBranch : undefined}
-      value={tree.kind === 'tree' ? tree.id : ROOT}
-      options={options}
-      onPick={(next) => setTree(next === ROOT ? { kind: 'root' } : { kind: 'tree', id: next })}
-      create={{ label: t('worktree.new'), title: t('start.tree.new'), form: (done) => <NewTreeForm draft={draft} done={done} /> }}
-    />
-  )
-}
-
-/** Made at once: a name or a branch Git refuses is said here. A card proposes its own. */
-function NewTreeForm({ draft: { key, card, currentBranch, createTree }, done }: { draft: Draft; done: () => void }) {
-  const t = useTranslate()
-  const [name, setName, forgetName] = useKeptText(`tree:${key}`, card ? cardBranchName(card.number, card.title) : '')
-  const [baseRef, setBaseRef, forgetBase] = useKeptText(`tree-base:${key}`)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const create = () => {
-    if (!name.trim() || busy) return
-    setBusy(true)
-    setError(null)
-    createTree(name.trim(), baseRef.trim()).then(() => {
-      forgetName()
-      forgetBase()
-      done()
-    }, (failure: unknown) => {
-      setBusy(false)
-      setError(failure instanceof Error ? failure.message : String(failure))
-    })
-  }
-  return (
-    <form className="contents" onSubmit={(event) => { event.preventDefault(); create() }}>
-      <Field label={t('worktree.branch.label')} kind="code" value={name} autoFocus onChange={(event) => setName(event.target.value)}
-        placeholder={t('worktree.branch.placeholder')} hint={t('worktree.branch.hint')} className="font-mono" />
-      <Field label={t('worktree.branch.from')} kind="code" value={baseRef} onChange={(event) => setBaseRef(event.target.value)}
-        placeholder={currentBranch ?? 'HEAD'} className="font-mono" />
-      {error ? <Banner>{error}</Banner> : null}
-      <div className="flex justify-end"><Button type="submit" size="sm" disabled={!name.trim()} busy={busy}>{t('worktree.create.action')}</Button></div>
-    </form>
-  )
+  return <DraftTree treeId={tree.kind === 'tree' ? tree.id : null} worktrees={worktrees} currentBranch={currentBranch}
+    onChange={(id) => setTree(id ? { kind: 'tree', id } : { kind: 'root' })}
+    create={{ label: t('worktree.new'), title: t('start.tree.new'), form: (done) => <NewTreeForm
+      draftKey={draft.key} suggested={card ? cardBranchName(card.number, card.title) : ''} currentBranch={currentBranch} createTree={createTree} done={done} /> }} />
 }
 
 export function TopicChoice({ draft: { projectId, topics, topicId, setTopic } }: { draft: Draft }) {
   const t = useTranslate()
   if (!projectId) return null
-  const topic = topics.find((one) => one.id === topicId)
-  const mark = (one: typeof topic) => one ? <TopicMark topic={one} /> : <Folder size={16} />
-  return (
-    <QuietChoice
-      data-start-topic=""
-      label={t('draft.topic')}
-      icon={topic ? <TopicMark topic={topic} /> : <Folder size={14} />}
-      text={topic?.name ?? t('shell.topics.none')}
-      value={topicId ?? NONE}
-      options={[{ value: NONE, label: t('shell.topics.none'), icon: mark(undefined) }, ...topics.map((one) => ({ value: one.id, label: one.name, icon: mark(one) }))]}
-      onPick={(next) => setTopic(next === NONE ? null : next)}
-      create={{ label: t('shell.topics.newFor'), title: t('start.topic.new'), form: (done) => <NewTopicForm projectId={projectId} onDone={(id) => { setTopic(id); done() }} /> }}
-    />
-  )
+  return <DraftTopic topics={topics} topicId={topicId} onChange={setTopic}
+    create={{ label: t('shell.topics.newFor'), title: t('start.topic.new'), form: (done) => <LocalTopicForm projectId={projectId} onDone={(id) => { setTopic(id); done() }} /> }} />
 }
 
-function NewTopicForm({ projectId, onDone }: { projectId: string; onDone: (id: string) => void }) {
-  const t = useTranslate()
+function LocalTopicForm({ projectId, onDone }: { projectId: string; onDone: (id: string) => void }) {
   const create = useCreateTopic(projectId)
-  const [name, setName, forget] = useKeptText(`topic:${projectId}`)
-  return (
-    <form className="contents" onSubmit={(event) => {
-      event.preventDefault()
-      if (name.trim() && !create.isPending) create.mutate({ name }, { onSuccess: (topic) => { forget(); onDone(topic.id) } })
-    }}>
-      <Field label={t('draft.topic.name')} value={name} autoFocus onChange={(event) => setName(event.target.value)} />
-      {create.isError ? <Banner>{create.error.message}</Banner> : null}
-      <div className="flex justify-end"><Button type="submit" size="sm" disabled={!name.trim()} busy={create.isPending}>{t('draft.topic.create')}</Button></div>
-    </form>
-  )
+  return <NewTopicForm draftKey={projectId} create={create.mutateAsync} onDone={onDone} />
 }
 
 /** Past this many, they are searched. */

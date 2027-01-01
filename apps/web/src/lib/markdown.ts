@@ -109,7 +109,26 @@ function markFilePaths(md: MarkdownIt): void {
         const child = children[i]
         if (!child) continue
 
+        // File-enabled links can resolve a path only on the owning host. Even a confirmed
+        // image is a button: never turn its source into a browser or local workspace URL.
+        const linkedFile = env.linkedFiles && (child.type === 'code_inline' ||
+          ((child.type === 'image' || child.type === 'link_open') && pathTarget(child.attrGet(child.type === 'image' ? 'src' : 'href'))))
+        if (env.linked && !linkedFile) {
+          // No automatic loads, relative navigation or local workspace lookups across machines.
+          if (child.type === 'image') child.attrSet('data-sg-drop', '')
+          if (child.type === 'link_open') {
+            const href = child.attrGet('href') ?? ''
+            const url = /^https?:\/\//i.test(href) && URL.canParse(href) ? new URL(href) : null
+            if (!url || url.origin === env.origin) {
+              child.attrSet('data-sg-drop', '')
+              children.slice(i + 1).find(next => next.type === 'link_close')?.attrSet('data-sg-drop', '')
+            }
+          }
+          continue
+        }
+
         if (child.type === 'code_inline') {
+          if (child.attrGet('data-sg-path') !== null) continue
           const path = pathCandidate(child.content)
           // An unconfirmed code span remains a code span: it was never clickable, so nothing needs removing.
           if (path) {
@@ -133,7 +152,7 @@ function markFilePaths(md: MarkdownIt): void {
           }
           // A message copy can outlive the file. The path-only existence cache cannot tell us
           // whether this version exists, so let its own request decide (see Markdown).
-          if (env.scope && isViewableImage(path)) {
+          if (!env.linked && env.scope && isViewableImage(path)) {
             if (env.imageVersion) child.attrSet('data-sg-path', path)
             else if (!mark(child, path)) continue
             child.attrSet('src', rawFileUrl(env.scope, path, env.imageVersion))
@@ -248,7 +267,10 @@ function markSessionReferences(md: MarkdownIt): void {
   md.core.ruler.push('sg_session_refs', state => {
     const env = state.env as MarkdownEnv
     if (!env.projectId) return
+    // In a linked thread only explicit session: references can name a host
+    // session. Absolute and relative browser URLs keep their original meaning.
     const ranges = (value: string) => sessionReferenceRanges(value, env.origin)
+      .filter(ref => !env.linked || /^session:/i.test(value.slice(ref.start, ref.end)))
       .filter(ref => (env.projectId === null || env.anyProject || !ref.projectId || ref.projectId === env.projectId) && (ref.explicit || env.sessionIds?.has(ref.id)))
     const slot = (id: string) => {
       const token = new state.Token('html_inline', '', 0)
@@ -358,7 +380,8 @@ markCardReferences(md)
  */
 function markResources(md: MarkdownIt): void {
   md.core.ruler.before('sg_file_paths', 'sg_resources', (state) => {
-    const resources = (state.env as MarkdownEnv).resources
+    const env = state.env as MarkdownEnv
+    const resources = env.resources
     if (!resources || (!resources.mentions.length && !resources.skills.length && !resources.command)) return true
 
     const piece = (type: string, content: string): Token => {
@@ -388,7 +411,14 @@ function markResources(md: MarkdownIt): void {
         for (const range of ranges) {
           if (range.start > at) children.push(piece('text', child.content.slice(at, range.start)))
           children.push(piece('html_inline', `<mark class="sg-resource" data-kind="${range.kind}">`))
-          children.push(piece('text', child.content.slice(range.start, range.end)))
+          const label = child.content.slice(range.start, range.end)
+          const file = env.linkedFiles && range.kind === 'mention' && !label.endsWith('/') ? label.slice(1) : null
+          if (file) env.candidates?.add(file)
+          if (file && env.knownFiles?.has(file)) {
+            const code = piece('code_inline', label)
+            code.attrSet('data-sg-path', file)
+            children.push(code)
+          } else children.push(piece('text', label))
           children.push(piece('html_inline', '</mark>'))
           at = range.end
         }
@@ -404,6 +434,9 @@ markResources(md)
 
 /** Inputs and outputs of the rendering pass. */
 interface MarkdownEnv {
+  /** A linked machine cannot name resources in this browser's session. */
+  linked?: boolean
+  linkedFiles?: boolean
   sessionIds?: Pick<ReadonlySet<string>, 'has'>
   projectId?: string | null
   /** The project may reach the account's other projects: links to their sessions are references too. */
@@ -581,7 +614,7 @@ export function parseMarkdown(
       }
     }
 
-    const excerpt = token.type === 'paragraph_open' && token.level === 0 ? excerptLink(tokens[i + 1]) : null
+    const excerpt = !options.linked && token.type === 'paragraph_open' && token.level === 0 ? excerptLink(tokens[i + 1]) : null
     if (excerpt && tokens[i + 2]?.type === 'paragraph_close') {
       flushHtml(i)
       segments.push({ kind: 'excerpt', ...excerpt })

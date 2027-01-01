@@ -120,13 +120,13 @@
 button.start-account:hover { border-color: var(--sg-line-strong); background: var(--sg-surface); }
 button.start-account[aria-checked='true'] { border-color: color-mix(in oklch, var(--sg-accent) 65%, transparent); background: color-mix(in oklch, var(--sg-accent) 10%, transparent); }
 .start-account[aria-checked='true'] circle:first-child { stroke: var(--sg-line-strong); }
-.start-account-words { display: grid; gap: 1px; min-width: 0; }
+.start-account-words { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
 .start-account-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 500; color: var(--sg-ink); }
-.start-account-name > small { flex-shrink: 0; font-size: 0.75rem; line-height: 1rem; font-weight: 400; color: var(--sg-ink-faint); }
+.start-account-name > small { font-size: 0.75rem; line-height: 1rem; font-weight: 400; }
 .start-account[aria-checked='true'] .start-account-name > small { color: var(--sg-ink-soft); }
 /* A window that does not fit takes another line, it is never cut. */
 .start-account-windows { display: flex; flex-wrap: wrap; gap: 0 10px; font-variant-numeric: tabular-nums; }
-.start-account-windows > span { white-space: nowrap; }
+.start-account-windows > span { max-width: 100%; overflow-wrap: anywhere; }
 /* On the border: the line has one height with it or without it. */
 .start-account-roomy { position: absolute; top: -9px; right: 10px; padding: 0 6px; border-radius: 4px; background: color-mix(in oklab, var(--sg-positive) 18%, var(--sg-canvas)); font-size: 0.6875rem; line-height: 1rem; font-weight: 500; color: var(--sg-positive-text); }
 /* A finger opens no tooltip: the chosen account says everything under the line. */

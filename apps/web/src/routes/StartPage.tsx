@@ -1,9 +1,11 @@
-import { Ellipsis, MessageSquare } from 'lucide-react'
+import { Ellipsis, MessageSquare, Monitor } from 'lucide-react'
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { newConversationPath, type ProjectDto } from '@sillage/protocol'
 import { Logo } from '../components/Logo'
 import { PageLoadError, PageLoading } from '../components/PageLoading'
+import { useNavModel } from '../components/nav/nav-model'
+import { setNavColumnFolded } from '../lib/sidebar'
 import { ProjectMark } from '../components/ProjectMark'
 import { Pills, type Pill } from '../components/start/Pills'
 import { ChoicePopover } from '../components/start/QuietChoice'
@@ -117,6 +119,9 @@ function Start({ projects, conversations }: { projects: ProjectDto[]; conversati
 function ProjectPills({ projects, value, onChange }: { projects: ProjectDto[]; value: string | null; onChange: (projectId: string | null) => void }) {
   const t = useTranslate()
   const { data: user } = useCurrentUser()
+  const navigate = useNavigate()
+  const { remote } = useNavModel()
+  const writable = remote.projects.filter(p => p.link.writable)
   const rail = useRailProjects(projects, useProjectVisits(user?.id ?? ''), null)
   const mark = (project: ProjectDto) => <ProjectMark project={project} size={18} />
   const first = projects.length <= PILLS + 1 ? projects : rail.kept.slice(0, PILLS)
@@ -126,12 +131,21 @@ function ProjectPills({ projects, value, onChange }: { projects: ProjectDto[]; v
     ...shown.map((project) => ({ value: project.id, label: project.name, mark: mark(project) })),
     { value: NONE, label: t('start.home.none'), mark: <MessageSquare size={16} /> },
   ]
-  const pick = (next: string) => onChange(next === NONE ? null : next)
+  const pick = (next: string) => {
+    const target = writable.find(p => p.space === next)
+    if (!target) { onChange(next === NONE ? null : next); return }
+    // Local drafts and their attachments stay on this machine.
+    setNavColumnFolded(false)
+    void navigate(target.root + '/new')
+  }
   return (
     <Pills label={t('start.home.projects')} pills={pills} value={value ?? NONE} onChange={pick} data-start-projects=""
-      end={shown.length === projects.length ? undefined : (
+      end={shown.length === projects.length && !writable.length ? undefined : (
         <ChoicePopover label={t('start.home.more')} value={value ?? NONE} onPick={pick}
-          options={projects.map((project) => ({ value: project.id, label: project.name, icon: <ProjectMark project={project} size={16} /> }))}
+          options={[
+            ...projects.map((project) => ({ value: project.id, label: project.name, icon: <ProjectMark project={project} size={16} /> })),
+            ...writable.map(p => ({ value: p.space, label: t('machines.projectOn', { name: p.name, machine: p.link.name }), icon: <Monitor size={16} /> })),
+          ]}
           trigger={() => <button type="button" aria-haspopup="listbox" className="start-pill" data-start-more=""><span className="start-pill-mark"><Ellipsis size={16} /></span>{t('start.home.more')}</button>} />
       )} />
   )

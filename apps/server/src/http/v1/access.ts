@@ -1,12 +1,12 @@
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
-import { conversations, worktrees, type ApiTokenRow, type ProjectRow } from '@sillage/db'
+import { conversations, type ApiTokenRow, type ProjectRow } from '@sillage/db'
 import { mcpPermissions } from '../../auth/api-tokens.js'
 import { readStoredConfig } from '../../conversations/stored-config.js'
 import { publicUrlOf } from '../../settings/app-settings.js'
 import { requireReadableProject } from '../../projects/access.js'
 import type { AppContext } from '../context.js'
-import { badRequest, notFound } from '../errors.js'
+import { notFound } from '../errors.js'
 
 /**
  * Resources reachable by a token.
@@ -76,24 +76,6 @@ export function loadTaskForToken(
   }
   readStoredConfig('conversation', conversation.config)
   return conversation
-}
-
-/** A worktree must belong to the target project and must not have been removed. */
-export function assertWorktreeBelongs(
-  ctx: AppContext,
-  projectId: string,
-  worktreeId: string,
-): void {
-  const row = ctx.db
-    .select({ removedAt: worktrees.removedAt })
-    .from(worktrees)
-    .where(and(eq(worktrees.id, worktreeId), eq(worktrees.projectId, projectId)))
-    .get()
-
-  if (!row) throw notFound('worktree_not_found', 'Worktree not found in this project.')
-  if (row.removedAt !== null) {
-    throw badRequest('worktree_removed', 'This worktree has been removed.')
-  }
 }
 
 /**

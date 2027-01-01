@@ -5,7 +5,7 @@ import { columnLabel } from '../board/columns'
 import { cx } from '../ui'
 import { useTranslate } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
-import { SuggestionList } from './SuggestionList'
+import { pickSuggestion, SUGGESTIONS_ID, SuggestionList, suggestionOption } from './SuggestionList'
 
 /** Card suggestions after #, above input like files because phone keyboards cover the bottom. */
 export function CardPicker({
@@ -43,22 +43,17 @@ export function CardPicker({
 
   return (
     <ul
-      ref={list}
+      ref={list} id={SUGGESTIONS_ID}
       role="listbox"
       aria-label={t('card.picker.aria')}
       className="surface mb-1.5 max-h-[min(14rem,calc(var(--sg-app-height,100dvh)-14rem))] overflow-y-auto overscroll-contain rounded-lg border border-line p-1 shadow-float"
     >
       {cards.map((card, index) => (
-        <li key={card.id}>
+        <li key={card.id} role="presentation">
           <button
             type="button"
-            role="option"
-            aria-selected={index === active}
-            // Use mousedown: click blurs input and closes the list before selection.
-            onMouseDown={(event) => {
-              event.preventDefault()
-              onPick(card)
-            }}
+            {...suggestionOption(index, active)}
+            {...pickSuggestion(() => onPick(card))}
             onMouseEnter={() => onHover(index)}
             className={cx(
               'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm',
@@ -66,9 +61,9 @@ export function CardPicker({
             )}
           >
             <SquareKanban size={13} className="shrink-0 text-ink-faint" />
-            <span className="shrink-0 text-ink-faint">#{card.number}</span>
+            <span className="shrink-0 text-ink-soft">#{card.number}</span>
             <span className="min-w-0 flex-1 truncate">{card.title}</span>
-            <span className="shrink-0 text-[0.6875rem] text-ink-faint">
+            <span className="shrink-0 text-11 text-ink-soft">
               {columnLabel(card.column)}
             </span>
           </button>

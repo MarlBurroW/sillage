@@ -95,7 +95,7 @@ export function useAgentChoice(source: Pick<ConversationDto, 'projectId'>, candi
 export type AgentChoice = ReturnType<typeof useAgentChoice>
 
 /** Searchable where the catalog is long, a plain list otherwise, absent for an agent without one. */
-export function ModelChoice({ choice }: { choice: AgentChoice }) {
+export function ModelChoice({ choice }: { choice: Pick<AgentChoice, 'modelGroup' | 'blocked' | 'modelsPending'> }) {
   const t = useTranslate()
   const { modelGroup, blocked, modelsPending } = choice
   if (!modelGroup) return null

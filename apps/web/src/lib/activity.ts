@@ -6,6 +6,7 @@ import { useBenchmarks, useWaitingRuns } from './benchmarks'
 import { liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
 import { useDecisions } from './decisions'
 import { useOfferedResumes } from './restart-resume'
+import { remoteState, type RemoteSession } from './machine-activity'
 import { isUnread } from './reads'
 
 export type ActivityEntry = {
@@ -17,6 +18,9 @@ export type ActivityEntry = {
   awaiting: boolean
   unread: boolean
 }
+
+export type ActivitySession = ConversationDto | RemoteSession
+export type FollowedEntry = Omit<ActivityEntry, 'conversation'> & { conversation: ActivitySession }
 
 export type ActivityCounts = { awaiting: number; running: number; unread: number }
 
@@ -84,7 +88,7 @@ const NO_DECISIONS: DecisionDto[] = []
  * What the Activity space follows, for its list and for the wall beside it: both read this hook so
  * a tile never disagrees with the row that stands for it.
  */
-export function useFollowedActivity(openId: string | undefined) {
+export function useFollowedActivity(openId: string | undefined, linked: RemoteSession[]) {
   const { data: conversations } = useAllConversations()
   const { data: decisions } = useDecisions('pending')
   const { data: benchmarks } = useBenchmarks()
@@ -96,7 +100,16 @@ export function useFollowedActivity(openId: string | undefined) {
   const activity = useActivity(attended, openId)
   /** Account bookmarks across projects, archived threads included: archiving must not hide them. */
   const favorites = useMemo(() => (conversations ?? []).filter((entry) => entry.favorite), [conversations])
-  return useMemo(() => ({ ...activity, favorites, decisions: decisions ?? NO_DECISIONS, waitingRuns, cutSessions }), [activity, favorites, decisions, waitingRuns, cutSessions])
+  return useMemo(() => {
+    const remote = linked.map(session => remoteState(session, openId))
+    const section = (name: 'awaiting' | 'running' | 'unread'): FollowedEntry[] =>
+      [...activity[name], ...remote.filter(row => row[name])]
+    return {
+      ...activity, awaiting: section('awaiting'), running: section('running'), unread: section('unread'),
+      favorites: [...favorites, ...linked.filter(session => session.favorite)],
+      decisions: decisions ?? NO_DECISIONS, waitingRuns, cutSessions,
+    }
+  }, [activity, linked, openId, favorites, decisions, waitingRuns, cutSessions])
 }
 
 type FollowedActivity = ReturnType<typeof useFollowedActivity>

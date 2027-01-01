@@ -15,7 +15,29 @@ to set it up.
 | **Server** with a preview domain | Yes | Yes | Yes |
 | **Server** without one | The tab explains previews are not set up | No | No |
 
-On Desktop off Linux, Sillage cannot list listening ports: type the port in the Preview tab.
+For local projects on Desktop outside Linux, type the port in the Preview tab.
+
+### Linked sessions
+
+A [linked machine](remote-access.md) must explicitly grant preview access.
+Servers identified as belonging to this session on Linux are eligible, as are
+servers started in this link's session terminals on Linux, macOS and Windows.
+Only identified loopback listeners can be opened. The viewer chooses an opaque
+target from the list. There is no general port-forwarding endpoint.
+
+The displaying Server instance needs its own configured preview domain. The
+machine running the app does not need a public preview route. A Desktop viewer
+starts a private loopback listener on demand. Each viewer, link, session and
+target receives a separate preview origin with the usual short-lived sign-in
+and host-only cookie. Linked previews have no public share button.
+
+Each HTTP request uses an authenticated machine channel. The relay streams the
+body, limits requests to 20 MiB, checks origins on form submissions and
+WebSocket upgrades, and never forwards browser cookies, Authorization or
+Set-Cookie. A WebSocket upgrade supports live reload. A compatible HTML page
+also gets the private element picker. Apps that require their own login
+cookies, arbitrary request headers or external redirects may need a separate
+deployment. A preview is interactive and can write data on the host.
 
 ## In the conversation thread
 

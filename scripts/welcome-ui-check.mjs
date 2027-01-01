@@ -24,7 +24,7 @@ const webDir = join(root, 'apps/web')
 const require = createRequire(join(serverDir, 'package.json'))
 const Database = require('better-sqlite3')
 const { tsImport } = await import(pathToFileURL(require.resolve('tsx/esm/api')).href)
-const { FEATURE_IDS, presetOn } = await tsImport('../packages/protocol/src/features.ts', import.meta.url)
+const { FEATURE_IDS, featureExists, featureOn } = await tsImport('../packages/protocol/src/features.ts', import.meta.url)
 const data = await mkdtemp(join(tmpdir(), 'sillage-welcome-check-'))
 const shots = process.env.SILLAGE_UI_SHOTS || '/var/tmp/sillage-welcome-shots'
 const processes = []
@@ -287,11 +287,16 @@ try {
   await featuresCard.getByText('Ce que Sillage sait faire').waitFor()
   assert.equal(await featuresCard.locator('[role="switch"]').count(), 0, 'an overview, without switches')
   const shownOn = async (id) => featuresCard.locator(`[data-welcome-feature="${id}"]`).getAttribute('data-on')
-  const total = FEATURE_IDS.length
-  const on = FEATURE_IDS.filter((id) => presetOn('technical', id)).length
-  const detail = t('welcome.features.detail', { on, total })
-  await featuresCard.getByText(detail).waitFor()
-  assert.equal(await shownOn('threadGoals'), 'true', 'the technical profile includes session goals')
+  // Two branches can each add a switch. Check the whole catalog as well as the defaults below.
+  const technical = await (await context.request.get(`${base}/api/me/settings`)).json()
+  assert.equal(technical.onboarding.answers.profile, 'technical')
+  const { capabilities } = await (await context.request.get(`${base}/api/system/instance`)).json()
+  const available = FEATURE_IDS.filter((id) => featureExists(id, capabilities))
+  const total = available.length
+  const on = available.filter((id) => featureOn(technical, id)).length
+  const overview = t('welcome.features.detail', { on, total })
+  await featuresCard.getByText(overview, { exact: false }).waitFor()
+  assert.equal(await shownOn('threadGoals'), 'true', 'the technical preset includes Codex goals')
   assert.equal(await shownOn('consumption'), 'true', 'the technical preset')
   assert.equal(await shownOn('pullRequestWatch'), 'true', 'GitHub watches are on for all profiles')
   assert.equal(await featuresCard.locator('[data-on="false"]').count(), 0, 'what is off waits behind its line')
@@ -312,7 +317,7 @@ try {
   pocketPage.on('pageerror', (error) => errors.push(error.message))
   await pocketPage.goto(`${base}/discussions/${conversationId}`)
   const pocketCard = pocketPage.locator('[data-welcome-card="features"]')
-  await pocketCard.getByText(detail).waitFor()
+  await pocketCard.getByText(overview, { exact: false }).waitFor()
   await delay(700)
   await pocketPage.screenshot({ path: join(shots, 'phone-5-features-card.png') })
   await pocketCard.locator('[data-welcome-features-off]').tap()
@@ -333,6 +338,10 @@ try {
   const offLine = featuresCard.locator('[data-welcome-features-off]')
   assert.equal(await offLine.textContent(), t('welcome.features.offCount', { count: total - on }))
   await offLine.click()
+  await featuresCard.locator('[data-welcome-feature="machines"]').waitFor()
+  const listed = await featuresCard.locator('[data-welcome-feature]').evaluateAll(nodes => nodes.map(node => node.dataset.welcomeFeature))
+  assert.deepEqual(listed.sort(), available.sort(), 'every available feature appears exactly once')
+  assert.equal(await shownOn('machines'), 'false', 'linking a machine is opt-in')
   assert.deepEqual({ benchmarks: await shownOn('benchmarks'), voice: await shownOn('voice'), worktrees: await shownOn('worktrees') },
     { benchmarks: 'false', voice: 'false', worktrees: 'false' }, 'the technical preset')
   await featuresCard.scrollIntoViewIfNeeded()

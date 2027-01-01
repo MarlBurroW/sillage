@@ -9,6 +9,9 @@ import { typing } from '../../lib/keys'
 import { useMcpServers } from '../../lib/mcp'
 import { useStatusBar } from '../../lib/status-bar'
 import { useAgentUsage, usageAccountOf } from '../../lib/usage'
+import { useTranslate } from '../../lib/i18n'
+import { remoteSession, type RemoteLocation } from '../../lib/remote-path'
+import { RemoteThread } from '../../routes/RemoteProjectPage'
 import { ConversationPage } from '../../routes/ConversationPage'
 import { ErrorBoundary, PageCrash } from '../ErrorBoundary'
 import { closeTooltips } from '../ui/Tooltip'
@@ -53,9 +56,12 @@ function ReadAhead({ conversation }: { conversation: ConversationDto }) {
 }
 
 /** The windows in front of the wall: one, and for a moment those on their way back when it opens. */
-export function WallSessions({ wall: { windows, conversations, arrived, close, left } }: { wall: Wall }) {
+export function WallSessions({ wall: { windows, conversations, canOpen, arrived, close, left } }: { wall: Wall }) {
+  const t = useTranslate()
   return windows.map(({ key, id, phase }) => {
-    const conversation = phase === 'left' ? undefined : conversations.get(id)
+    if (phase === 'left' || !canOpen(id)) return null
+    const remote = remoteSession(id)
+    const conversation = conversations.get(id) ?? (remote && { remote, id, title: t('features.machines') })
     return conversation ? <WallSession key={key} name={key} conversation={conversation} leaving={phase === 'leaving'} onArrived={arrived} onClose={close} onLeft={left} /> : null
   })
 }
@@ -68,7 +74,7 @@ export function WallSessions({ wall: { windows, conversations, arrived, close, l
 function WallSession({ name, conversation, leaving, onArrived, onClose, onLeft }: {
   /** Tells this window from the others. */
   name: number
-  conversation: ConversationDto
+  conversation: ConversationDto | { id: string; title: string; remote: RemoteLocation }
   /** Asked to go: the window returns to its card, then `onLeft` is called. */
   leaving: boolean
   /** It is in front of the wall, and still. */
@@ -150,7 +156,7 @@ function WallSession({ name, conversation, leaving, onArrived, onClose, onLeft }
   }, [leaving, onClose])
 
   const placed = useCallback(() => motion.current?.contentShown(), [])
-  const foreground = useMemo(() => ({ conversation, close: onClose, placed }), [conversation, onClose, placed])
+  const foreground = useMemo(() => 'remote' in conversation ? undefined : { conversation, close: onClose, placed }, [conversation, onClose, placed])
 
   return (
     <div className="wall-foreground" data-leaving={leaving || undefined}>
@@ -160,7 +166,9 @@ function WallSession({ name, conversation, leaving, onArrived, onClose, onLeft }
           <div className="wall-session-hold" data-window="hold">
             <div className="wall-session-content" data-window="content">
               <ErrorBoundary label="wall session" resetKeys={[conversation.id]} fallback={(error, reset) => <PageCrash error={error} reset={reset} />}>
-                {drawn ? <ConversationPage foreground={foreground} /> : <ReadAhead conversation={conversation} />}
+                {'remote' in conversation
+                  ? drawn && <RemoteThread key={conversation.id} location={conversation.remote} phone={false} onClose={onClose} onPlaced={placed} />
+                  : drawn ? <ConversationPage foreground={foreground} /> : <ReadAhead conversation={conversation} />}
               </ErrorBoundary>
             </div>
           </div>

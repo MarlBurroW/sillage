@@ -8,6 +8,8 @@ import { scoreMatch } from '../../lib/search'
 import { useMediaQuery } from '../../lib/viewport'
 import { ProjectMark } from '../ProjectMark'
 import { Button, InfoHint, Popover, PopoverHead, StripSearch, cx } from '../ui'
+import type { RemoteProject } from '../../lib/machines'
+import { RemoteProjectChoice, RemoteChoiceStatus, useRemoteChoices } from '../machines/RemoteProjectChoice'
 import { RailToggle } from './RailToggle'
 
 interface PickerProps {
@@ -16,6 +18,7 @@ interface PickerProps {
   /** Project ids, most recently visited first. */
   recent: string[]
   countsOf: (projectId: string) => ActivityCounts
+  onOpenRemote: (project: RemoteProject) => void
   onOpenProject: (project: ProjectDto) => void
   onCreate: () => void
   onManage: () => void
@@ -44,13 +47,13 @@ export function AddToRailPopover({ trigger, zone, ...picker }: PickerProps & {
       onOpenAutoFocus={touch ? (event) => event.preventDefault() : undefined}
       onCloseAutoFocus={(event) => { if (leaving.current) event.preventDefault(); leaving.current = false }}
       className="w-86 max-w-[calc(100vw-4.75rem)]">
-      <Picker {...picker} onOpenProject={(project) => leave(() => picker.onOpenProject(project))} onCreate={() => leave(picker.onCreate)} onManage={() => leave(picker.onManage)} />
+      <Picker {...picker} onOpenRemote={project => leave(() => picker.onOpenRemote(project))} onOpenProject={(project) => leave(() => picker.onOpenProject(project))} onCreate={() => leave(picker.onCreate)} onManage={() => leave(picker.onManage)} />
     </Popover>
   )
 }
 
 /** Mounted with the panel, so each opening starts from an empty search and the rail as it stands. */
-function Picker({ projects, rail, recent, countsOf, onOpenProject, onCreate, onManage }: PickerProps) {
+function Picker({ projects, rail, recent, countsOf, onOpenProject, onOpenRemote, onCreate, onManage }: PickerProps) {
   const t = useTranslate()
   const [query, setQuery] = useState('')
   // Rows keep the group they opened in: one that changed group on click would slide from under the pointer.
@@ -59,9 +62,11 @@ function Picker({ projects, rail, recent, countsOf, onOpenProject, onCreate, onM
   // Keep the opening height: near the bottom of the screen the panel is pushed up by its own size, and
   // a list shrinking with the search would move the field being typed in.
   const [height, setHeight] = useState<number>()
-  useLayoutEffect(() => { if (list.current) setHeight(list.current.offsetHeight) }, [])
-
   const needle = query.trim()
+  const remote = useRemoteChoices(needle)
+  const remoteCount = remote.projects.length
+  useLayoutEffect(() => { if (list.current && !query) setHeight(list.current.scrollHeight) }, [query, projects.length, remoteCount])
+
   const matches = projects.filter((project) => !needle || scoreMatch(project.name, needle) !== null)
   // The ones to add come first, since that is what the entry is for: the open one, those that need
   // a look, then the latest visited.
@@ -77,7 +82,7 @@ function Picker({ projects, rail, recent, countsOf, onOpenProject, onCreate, onM
   return (
     <>
       <PopoverHead title={t('shell.rail.picker.title')} hint={<InfoHint label={t('shell.rail.picker.title')}>{t('shell.rail.picker.hint')}</InfoHint>} />
-      {projects.length > 0 && (
+      {projects.length + remote.projects.length > 0 && (
         <StripSearch value={query} onChange={setQuery} label={t('shell.switcher.search')} className="mx-3 mb-1 h-9! w-auto! shrink-0" onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
           const first = list.current?.querySelector<HTMLButtonElement>('[data-project-choice]')
@@ -110,7 +115,12 @@ function Picker({ projects, rail, recent, countsOf, onOpenProject, onCreate, onM
             )
           })}
         </section>)}
-        {matches.length === 0 && <p role="status" className="px-2 py-6 text-center text-sm text-ink-faint">{t(projects.length === 0 ? 'shell.projects.empty' : 'shell.switcher.empty')}</p>}
+        {remote.matches.length > 0 && <section aria-label={t('machines.remoteProjects')}>
+          <h3 className="px-2 pt-2.5 pb-1 text-11 font-semibold text-ink-faint">{t('machines.remoteProjects')}</h3>
+          {remote.matches.map(project => <RemoteProjectChoice key={project.root} project={project} open={onOpenRemote} small />)}
+        </section>}
+        <RemoteChoiceStatus />
+        {matches.length === 0 && remote.empty && <p role="status" className="px-2 py-6 text-center text-sm text-ink-faint">{t(projects.length + remote.projects.length === 0 ? 'shell.projects.empty' : 'shell.switcher.empty')}</p>}
       </div>
       <div className="flex shrink-0 gap-2 border-t border-line px-3 py-2.5">
         <Button size="sm" className="min-w-0 flex-1" icon={<Plus size={14} className="shrink-0" />} onClick={onCreate}>{t('projects.create.title')}</Button>

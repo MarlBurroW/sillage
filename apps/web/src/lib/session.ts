@@ -4,7 +4,7 @@ import { ApiRequestError, api } from './api'
 import { forgetDrafts } from './editor-documents'
 import { forgetKept } from './kept-text'
 import { forgetLocalStore } from './local-store'
-import { currentAccount, forgetAccount } from './persisted-map'
+import { currentAccount, forgetAccount, forgetTabData } from './persisted-map'
 import { queryKeys } from './query-keys'
 import { forgetToasts } from './toasts'
 
@@ -17,6 +17,7 @@ let refusals = 0
 
 /** Everything read for an account leaves with it, from memory and from the device. */
 function dropSession(queryClient: QueryClient): void {
+  forgetTabData()
   void forgetLocalStore()
   forgetToasts()
   forgetKept()

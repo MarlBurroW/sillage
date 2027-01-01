@@ -45,16 +45,6 @@ export function DraftScreen({ title, place, note, projectId, agent, leaving, not
   const waiting = useWaitingElsewhere()
   const concentration = useConcentration()
   const panelOpen = usePanelOpen()
-  const dock = useRef<HTMLDivElement>(null)
-
-  // Ready to type where that shows no keyboard: a finger asks for its own by touching the field.
-  const fine = useFinePointer()
-  useLayoutEffect(() => {
-    if (fine) dock.current?.querySelector('textarea')?.focus({ preventScroll: true })
-    // Once, as the page opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   return (
     <div className={cx('relative h-full overflow-clip', concentration && 'sg-concentration')}>
       <Screen data-draft-screen {...drop}>
@@ -80,25 +70,54 @@ export function DraftScreen({ title, place, note, projectId, agent, leaving, not
             </Menu>}
           </>}
         />
-        {leaving ?? (
-          <div className="draft-page">
-            <div className="draft-mark">
-              <span role="img" aria-label={agentLabel(agent)} key={agent}><AgentIcon agent={agent} size={52} /></span>
-              <p className="type-20 line-clamp-2 max-w-full font-semibold tracking-tight text-balance">{place}</p>
-              {note ? <p className="type-15 text-ink-faint">{note}</p> : null}
-              {usage}
-            </div>
-          </div>
-        )}
-        <div ref={dock} className="thread-dock draft-dock">
-          {voice}
-          {notice ? <div className="px-3 pb-2">{notice}</div> : null}
-          <div className="draft-options mx-auto w-full sg-conversation-width" inert={leaving !== null}>{chips}</div>
-          {/* Until the card it opens with is known, its place. */}
-          {children ?? <div className="composer-phone" data-form="pill" />}
-        </div>
+        <PhoneDraftBody label={agentLabel(agent)} mark={<AgentIcon agent={agent} size={52} />} place={place} note={note}
+          leaving={leaving} voice={voice} notice={notice} usage={usage} chips={chips}>{children}</PhoneDraftBody>
       </Screen>
       {panel}
     </div>
   )
+}
+
+/** The shell decides which actions a project offers. The space reserved for typing is the same. */
+export function PhoneDraftBody({ label, mark, place, note, leaving = null, voice, notice, usage, chips, children }: {
+  label: string
+  mark: ReactNode
+  place: string
+  note?: string
+  leaving?: ReactNode
+  voice?: ReactNode
+  notice?: ReactNode
+  usage?: ReactNode
+  chips: ReactNode
+  children: ReactNode
+}) {
+  const dock = useRef<HTMLDivElement>(null)
+
+  // Ready to type where that shows no keyboard: a finger asks for its own by touching the field.
+  const fine = useFinePointer()
+  useLayoutEffect(() => {
+    if (fine) dock.current?.querySelector('textarea')?.focus({ preventScroll: true })
+    // Once, as the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return <>
+    {leaving ?? (
+      <div className="draft-page">
+        <div className="draft-mark">
+          <span role="img" aria-label={label} key={label}>{mark}</span>
+          <p className="type-20 line-clamp-2 max-w-full font-semibold tracking-tight text-balance">{place}</p>
+          {note ? <p className="type-15 text-ink-faint">{note}</p> : null}
+          {usage}
+        </div>
+      </div>
+    )}
+    <div ref={dock} className="thread-dock draft-dock">
+      {voice}
+      {notice ? <div className="px-3 pb-2">{notice}</div> : null}
+      <div className="draft-options mx-auto w-full sg-conversation-width" inert={leaving !== null}>{chips}</div>
+      {/* Until the card it opens with is known, its place. */}
+      {children ?? <div className="composer-phone" data-form="pill" />}
+    </div>
+  </>
 }

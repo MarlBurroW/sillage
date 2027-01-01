@@ -1,10 +1,9 @@
-import { addedAgents } from '../../acp-agents/identities.js'
 import { continueInProject } from '../../conversations/continue-in-project.js'
 import { deliverMessage } from '../../conversations/send.js'
 import { personalWorkspaceRoot } from '../../conversations/personal-workspaces.js'
 import { readableConversation, readableConversationFilter } from '../../conversations/access.js'
-import { createHash } from 'node:crypto'
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import { draftConversationId } from '../../conversations/create.js'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import {
@@ -46,28 +45,21 @@ import {
   type ToolOutputDto,
 } from '@sillage/protocol'
 import { hasMessageReceipt } from '../../sessions/message-queue.js'
-import type { OutgoingAttachment } from '../../agents/types.js'
-import { isInlineImage } from '../../attachments/store.js'
 import { createConversation } from '../../conversations/create.js'
 import { deleteConversation } from '../../conversations/delete.js'
 import { forkConversation } from '../../conversations/fork.js'
-import { reorderConversations, setFavorite } from '../../conversations/lists.js'
+import { markConversationRead, reorderConversations, setFavorite } from '../../conversations/lists.js'
 import { listReadable, readStoredConfig } from '../../conversations/stored-config.js'
 import { updateConversation } from '../../conversations/update.js'
-import {
-  buildHandoff,
-  clampHandoffTokens,
-  HandoffError,
-  readHandoffItems,
-} from '../../conversations/handoff.js'
+import { handoffConversation } from '../../conversations/handoff-conversation.js'
 import { conversationMetrics, type UsageSummary } from '../../conversations/metrics.js'
 import { conversationsUsage, usageSummary } from '../../pricing/conversation-usage.js'
-import { assertWorktreeBelongs } from '../v1/access.js'
 import { advanceCardOnLaunch, assertCardInProject, readCardLink } from '../../board/cards.js'
 import { coalesceDeltas } from '../../events/coalesce.js'
 import { readWorkflowAgentThread } from '../../agents/claude/workflow-threads.js'
-import { resolveConversationCwd } from '../../workspace.js'
+import { assertWorktreeBelongs, resolveConversationCwd } from '../../workspace.js'
 import type { Services } from '../../composition.js'
+import { interruptByUser } from '../../conversations/interrupt.js'
 import { replyToPrompt, type PromptReply } from '../../sessions/prompt-replies.js'
 import type { AppContext } from '../context.js'
 import { badRequest, conflict, forbidden, notFound } from '../errors.js'
@@ -88,16 +80,6 @@ const eventsQuerySchema = z.object({ after: z.coerce.number().finite().catch(0),
 const eventBodyQuerySchema = z.object({ block: z.string().optional() })
 /** Unusable values fall back to the default page size and to a full read. */
 const workflowThreadQuerySchema = z.object({ limit: lenientQueryText, version: lenientQueryText })
-
-/** A draft's first send has no server-side conversation ID yet. Scope its UUID to this account and original location. */
-function draftConversationId(userId: string, projectId: string | null, clientMessageId: string): string {
-  const digest = createHash('sha256').update(JSON.stringify([userId, projectId, clientMessageId])).digest()
-  // RFC 9562 UUIDv8 allows application-defined bits and retains normal session links.
-  digest[6] = (digest[6]! & 0x0f) | 0x80
-  digest[8] = (digest[8]! & 0x3f) | 0x80
-  const hex = digest.subarray(0, 16).toString('hex')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
-}
 
 /**
  * Pass `lastReadSeq`, `card` and `favorite` instead of rereading: list routes fetch them in one
@@ -157,32 +139,8 @@ export function registerConversationRoutes(
   ctx: AppContext,
   services: ConversationRouteServices,
 ): void {
-  const { log, sessions, events, registry, attachments, webhooks } = services
+  const { log, sessions, events, registry, attachments } = services
   const prices = services.prices ?? null
-  /** Resolves outgoing attachments in client-selected order. Unknown IDs, other users' files and already-sent files reject the whole request: silently omitting files would be worse, since users would assume the agent received everything. */
-  const resolveAttachments = (userId: string, ids: string[]): OutgoingAttachment[] => {
-    if (ids.length === 0) return []
-
-    const byId = new Map(attachments.listClaimable(userId, ids).map((row) => [row.id, row]))
-    return ids.map((id) => {
-      const row = byId.get(id)
-      if (!row) {
-        throw badRequest(
-          'attachment_unavailable',
-          'Attachment {id} is unavailable or has already been sent.',
-          { id },
-        )
-      }
-      return {
-        id: row.id,
-        filename: row.filename,
-        mimeType: row.mimeType,
-        sizeBytes: row.sizeBytes,
-        path: row.storagePath,
-        inlineImage: isInlineImage(row.mimeType),
-      }
-    })
-  }
   /** Account read cursor, zero before the thread was ever opened. */
   const readCursor = (conversationId: string, userId: string): number => {
     const row = ctx.db
@@ -362,14 +320,14 @@ export function registerConversationRoutes(
           // inserting the conversation and accepting its first message leaves no receipt.
           if (!hasMessageReceipt(ctx.db, existing.id, first.clientMessageId, first, 'send')) {
             await sessions.sendMessage(existing.id, first.clientMessageId, first.text,
-              resolveAttachments(user.id, first.attachmentIds), first.mentions, first.skills, first.voice)
+              attachments.outgoing(user.id, first.attachmentIds), first.mentions, first.skills, first.voice)
           }
           return existing
         }
       }
 
       sessions.assertCliEnabled(body.agent)
-      if (body.worktreeId) assertWorktreeBelongs(ctx, id, body.worktreeId)
+      if (body.worktreeId) assertWorktreeBelongs(ctx.db, id, body.worktreeId)
       if (body.cardId) assertCardInProject(ctx, body.cardId, id)
       const config = await registry.adapter(body.agent).resolveDefaults(body.config)
       const row = await createConversation({ db: ctx.db, sessions, events }, {
@@ -387,7 +345,7 @@ export function registerConversationRoutes(
         firstMessage: first && {
           clientMessageId: first.clientMessageId,
           text: first.text,
-          attachments: resolveAttachments(user.id, first.attachmentIds),
+          attachments: attachments.outgoing(user.id, first.attachmentIds),
           mentions: first.mentions,
           skills: first.skills,
           voice: first.voice,
@@ -452,50 +410,7 @@ export function registerConversationRoutes(
     const body = handoffConversationBodySchema.parse(request.body)
     const source = await loadReadable(id, user.id)
 
-    if (body.config.agent !== body.agent) {
-      throw badRequest('config_agent_mismatch', 'The configuration does not match the selected CLI.')
-    }
-    // Before `resolveDefaults`, which may launch the CLI to list its models.
-    sessions.assertCliEnabled(body.agent)
-
-    const budgetTokens = clampHandoffTokens(body.budgetTokens)
-    let handoff
-    try {
-      handoff = buildHandoff(
-        readHandoffItems(log, id),
-        { id: source.id, title: source.title, agent: source.agent },
-        body.agent,
-        budgetTokens,
-        addedAgents(ctx.db),
-        ctx.db.select().from(conversationHandoffs).where(eq(conversationHandoffs.conversationId, id)).get(),
-      )
-    } catch (err) {
-      if (err instanceof HandoffError) throw badRequest(err.code, err.message)
-      throw err
-    }
-
-    const config = await registry.adapter(body.agent).resolveDefaults(body.config)
-    const row = await createConversation({ db: ctx.db, sessions, events }, {
-      projectId: source.projectId,
-      workspaceId: source.workspaceId,
-      userId: user.id,
-      agent: body.agent,
-      config,
-      // Same tree and work: the same task continued with another
-      // tool.
-      worktreeId: source.worktreeId,
-      cardId: source.cardId,
-      topicId: source.topicId,
-      title: body.title ?? source.title,
-      origin: null,
-      handoff: {
-        fromConversationId: source.id,
-        throughSeq: source.lastSeq,
-        budgetTokens,
-        text: handoff.text,
-      },
-    })
-
+    const row = await handoffConversation({ db: ctx.db, log, sessions, events, registry }, source, user.id, body)
     return reply
       .status(201)
       .send(conversationToDto(row, user.id, 0, readCardLink(ctx, row.cardId), false))
@@ -552,26 +467,7 @@ export function registerConversationRoutes(
     const body = markReadBodySchema.parse(request.body)
     const conversation = await loadReadable(id, user.id)
 
-    // Bound to this conversation's journal: clients following several conversations
-    // will eventually send the previous one's `seq`; a cursor beyond existing entries
-    // would prematurely mark all future output as read.
-    const seq = Math.min(body.seq, conversation.lastSeq)
-    const now = Date.now()
-    ctx.db
-      .insert(conversationReads)
-      .values({ conversationId: id, userId: user.id, lastReadSeq: seq, updatedAt: now })
-      .onConflictDoUpdate({
-        target: [conversationReads.conversationId, conversationReads.userId],
-        // Let the database calculate `max` rather than preread it: concurrent tabs cannot
-        // move each other's cursor backward,
-        // regardless of arrival order.
-        set: {
-          lastReadSeq: sql`max(excluded.last_read_seq, ${conversationReads.lastReadSeq})`,
-          updatedAt: now,
-        },
-      })
-      .run()
-
+    markConversationRead(ctx.db, events, id, user.id, conversation, body.seq)
     return { lastReadSeq: readCursor(id, user.id) }
   })
 
@@ -707,7 +603,7 @@ export function registerConversationRoutes(
     if (hasMessageReceipt(ctx.db, id, body.clientMessageId, body, 'send')) return reply.status(202).send({ accepted: true })
 
     // An archived conversation comes back to the list: see conversations/send.ts.
-    const files = resolveAttachments(user.id, body.attachmentIds)
+    const files = attachments.outgoing(user.id, body.attachmentIds)
     await deliverMessage({ db: ctx.db, sessions, events }, conversation, {
       clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
     }, { origin: 'user', mode: 'send' })
@@ -725,7 +621,7 @@ export function registerConversationRoutes(
     if (hasMessageReceipt(ctx.db, id, body.clientMessageId, body, 'steer')) return reply.status(202).send({ accepted: true })
     // A conversation archived mid-turn still runs; steering it is a write like a send and brings
     // it back the same way.
-    const files = resolveAttachments(user.id, body.attachmentIds)
+    const files = attachments.outgoing(user.id, body.attachmentIds)
     const steered = await deliverMessage({ db: ctx.db, sessions, events }, conversation, {
       clientMessageId: body.clientMessageId, text: body.text, attachments: files, mentions: body.mentions, skills: body.skills, voice: body.voice,
     }, { origin: 'user', mode: 'steer' })
@@ -861,10 +757,7 @@ export function registerConversationRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     await loadWritable(id, user.id)
-    await sessions.interrupt(id)
-    // Stopping token-created tasks here would leave callers waiting forever for
-    // completion: `task.stopped` webhooks notify them.
-    webhooks.taskStopped(id, { kind: 'user', id: user.id, label: user.displayName })
+    await interruptByUser(services, id, user)
     return reply.status(204).send()
   })
 

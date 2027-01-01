@@ -1,5 +1,33 @@
 import type { AgentInfoDto, AgentSkillDto, SlashCommandDto } from '@sillage/protocol'
 
+/** Slash command or dollar skill currently surrounding the cursor. */
+export interface SigilToken {
+  sigil: '/' | '$'
+  query: string
+  /** Prefix position for replacing the whole token on selection. */
+  start: number
+  end: number
+}
+
+/**
+ * Token containing the cursor, or null. Prefixes have different scopes: commands occupy the whole
+ * message and match only at the field start so path slashes do not open suggestions. Skills occur
+ * within sentences like mentions and match any word start.
+ */
+export function sigilAt(value: string, caret: number): SigilToken | null {
+  const before = value.slice(0, caret)
+
+  const command = /^\/([a-zA-Z0-9_:-]*)$/.exec(before)
+  if (command) return { sigil: '/', query: command[1] ?? '', start: 0, end: caret }
+
+  const skill = /(?:^|\s)\$([a-zA-Z0-9_:-]*)$/.exec(before)
+  if (skill) {
+    const query = skill[1] ?? ''
+    return { sigil: '$', query, start: caret - query.length - 1, end: caret }
+  }
+  return null
+}
+
 /**
  * Entry suggested for the currently typed prefix. Slash commands and dollar skills differ in source
  * and effect but share selection behavior: normalize both here for a single list.

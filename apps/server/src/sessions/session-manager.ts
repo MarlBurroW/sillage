@@ -779,7 +779,7 @@ export class SessionManager {
   }
 
   /** Compacts conversation context. Restart cold runners because compaction requires loaded sessions and the next message would resume them anyway. */
-  async compact(conversationId: string): Promise<boolean> {
+  async compact(conversationId: string, stillAllowed?: () => boolean): Promise<boolean> {
     if (this.isBusy(conversationId) || this.compacting.has(conversationId)) {
       throw conflict(
         'conversation_busy',
@@ -794,6 +794,8 @@ export class SessionManager {
       const restore = this.waitingForRestore(conversation)
       if (restore) await restore
       const runner = await this.pool.ensure(conversation)
+      // Waking a cold runner can take long enough for a link to lose access.
+      if (stillAllowed && !stillAllowed()) return false
       const compacted = await runner.compact()
       if (compacted) this.pool.touch(conversationId)
       return compacted
@@ -809,7 +811,7 @@ export class SessionManager {
    * resumed: the question is about work the CLI holds, and the next message would resume it
    * anyway. A conversation that never reached its CLI has nothing to answer from.
    */
-  async askSideQuestion(conversationId: string, question: string, history: SideExchange[], signal: AbortSignal): Promise<string> {
+  async askSideQuestion(conversationId: string, question: string, history: SideExchange[], signal: AbortSignal, check?: () => void): Promise<string> {
     this.assertOpen()
     const conversation = this.loadConversation(conversationId)
     // Held from here: the binary whose version decides must not be replaced meanwhile.
@@ -824,7 +826,10 @@ export class SessionManager {
       const restore = this.waitingForRestore(conversation)
       if (restore) await restore
       signal.throwIfAborted()
+      check?.()
       const runner = await this.pool.ensure(conversation)
+      signal.throwIfAborted()
+      check?.()
       this.pool.touch(conversationId)
       const answer = await runner.askSideQuestion?.(question, { history, signal })
       if (answer === null || answer === undefined) throw noSideContext()

@@ -28,6 +28,10 @@ function family<const P extends string, B extends Record<string, (...args: never
 }
 
 export const queryKeys = {
+  machines: family('machines', (root) => ({
+    list: () => [...root, 'list'] as const,
+    activity: (id: string) => [...root, 'activity', id] as const,
+  })),
   /** Conversation lists; `root()` rereads all of them, the sidebar's and each project's. */
   conversations: family('conversations', (root) => ({
     /** Every conversation the user can read (`GET /api/conversations`): sidebar, activity wall. */
@@ -182,4 +186,15 @@ export const queryKeys = {
 export function isProjectCommandsOf(agent: AgentKind): (query: { queryKey: QueryKey }) => boolean {
   const [prefix] = queryKeys.projectCommands.root()
   return (query) => query.queryKey[0] === prefix && query.queryKey[2] === agent
+}
+
+/** Only the lightweight directory and session lists. Never restart a live journal
+ * or download a file in response to a machine wake-up or a pull to refresh. */
+export function machineListFilters(id?: string, includeDirectory = true) {
+  return {
+    queryKey: id ? queryKeys.machines.activity(id) : queryKeys.machines.root(),
+    type: 'active' as const,
+    predicate: ({ queryKey: key }: { queryKey: QueryKey }) => key[1] === 'list' ||
+      (key[1] === 'activity' && (['catalog', 'sessions', 'archives', 'topics', 'follow'].includes(String(key[3])) || (includeDirectory && key[3] === 'directory'))),
+  }
 }

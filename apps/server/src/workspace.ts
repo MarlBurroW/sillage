@@ -5,7 +5,7 @@ import { cp, lstat, mkdir, readdir, realpath, rename, rm, stat, unlink, writeFil
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { projects, worktrees, type ConversationRow, type Db } from '@sillage/db'
 import { MAX_UPLOAD_BYTES, type TreeEntryDto } from '@sillage/protocol'
 import { DomainError, notFound, badRequest, conflict } from './errors.js'
@@ -58,6 +58,24 @@ export function assertWorkingDirectory(dir: string): void {
   }
   if (!exists) {
     throw conflict('working_directory_missing', `The working directory ${dir} no longer exists. Restore it, or move the project or worktree to its new location.`, { path: dir })
+  }
+}
+
+/** A worktree must belong to the target project and must not have been removed. */
+export function assertWorktreeBelongs(
+  db: Db,
+  projectId: string,
+  worktreeId: string,
+): void {
+  const row = db
+    .select({ removedAt: worktrees.removedAt })
+    .from(worktrees)
+    .where(and(eq(worktrees.id, worktreeId), eq(worktrees.projectId, projectId)))
+    .get()
+
+  if (!row) throw notFound('worktree_not_found', 'Worktree not found in this project.')
+  if (row.removedAt !== null) {
+    throw badRequest('worktree_removed', 'This worktree has been removed.')
   }
 }
 
@@ -164,6 +182,7 @@ export async function createEntry(
   parent: string,
   name: string,
   kind: 'file' | 'directory',
+  before?: () => void,
 ): Promise<string> {
   const relativePath = parent ? `${parent}/${name}` : name
   refuseGitInternals(relativePath)
@@ -173,8 +192,9 @@ export async function createEntry(
     throw conflict('entry_exists', '{name} already exists.', { name })
   }
 
+  before?.()
   try {
-    if (kind === 'directory') await mkdir(absolute, { recursive: true })
+    if (kind === 'directory') await mkdir(absolute, { recursive: !before })
     // `wx` fails if the file appears between checking and writing:
     // the check above informs the caller; this one enforces the rule.
     else await writeFile(absolute, '', { flag: 'wx' })
@@ -256,7 +276,7 @@ export async function writeUpload(
  * Creates the destination directory when needed so moving to a deeply nested
  * path does not require preparing it first.
  */
-export async function moveEntry(root: string, from: string, to: string): Promise<void> {
+export async function moveEntry(root: string, from: string, to: string, before?: () => void): Promise<void> {
   refuseGitInternals(from)
   refuseGitInternals(to)
 
@@ -273,8 +293,11 @@ export async function moveEntry(root: string, from: string, to: string): Promise
     throw conflict('entry_exists', '{name} already exists.', { name: to })
   }
 
+  // A guarded move has already checked the existing destination directory. Do not
+  // recreate one that disappeared while the person was choosing the destination.
+  before?.()
   try {
-    await mkdir(dirname(destination), { recursive: true })
+    if (!before) await mkdir(dirname(destination), { recursive: true })
     await rename(source, destination)
   } catch (err) {
     throw badRequest('move_failed', 'Could not move {from} to {to}: {reason}.', {
@@ -415,7 +438,7 @@ export async function copyEntry(root: string, from: string, toParent: string): P
 }
 
 /** Deletes an entry, including a directory and its contents. */
-export async function deleteEntry(root: string, relativePath: string): Promise<void> {
+export async function deleteEntry(root: string, relativePath: string, before?: () => void): Promise<void> {
   refuseGitInternals(relativePath)
 
   const absolute = await resolveEntryInside(root, relativePath)
@@ -424,8 +447,9 @@ export async function deleteEntry(root: string, relativePath: string): Promise<v
   }
   if (!(await exists(absolute))) throw notFound('entry_not_found', 'Entry not found.')
 
+  before?.()
   try {
-    await rm(absolute, { recursive: true, force: true })
+    await rm(absolute, { recursive: true, force: !before })
   } catch (err) {
     throw badRequest('delete_failed', 'Could not delete {path}: {reason}.', {
       path: relativePath,
@@ -447,6 +471,7 @@ const ENTRY_ORDER = new Intl.Collator('fr', { numeric: true })
 export async function listDirectory(
   root: string,
   relativePath: string,
+  page?: { offset: number; limit: number; include: (name: string) => boolean; includeTarget: (target: string) => boolean },
 ): Promise<{ entries: TreeEntryDto[]; total: number }> {
   const absolute = resolveInside(root, relativePath)
 
@@ -470,25 +495,28 @@ export async function listDirectory(
         // `.git` stores git data rather than project content: opening it makes no
         // sense and would expose the root's largest subtree. Other hidden files
         // remain visible because `.gitignore` is ordinary project content.
-        .filter((entry) => entry.name !== '.git')
+        .filter((entry) => entry.name !== '.git' && (!page || page.include(entry.name)))
         .map(async (entry): Promise<TreeEntryDto | null> => {
           const path = relativePath ? `${relativePath}/${entry.name}` : entry.name
           if (entry.isDirectory() || entry.isFile()) return { name: entry.name, path, isDirectory: entry.isDirectory() }
           // Sockets and pipes are no project content.
           if (!entry.isSymbolicLink()) return null
           const target = await realpath(join(absolute, entry.name)).catch(() => null)
+          if (page && (!target || !page.includeTarget(target))) return null
           const info = target && !escapes(realRoot, target) ? await stat(target).catch(() => null) : null
+          if (page && info && !info.isFile() && !info.isDirectory()) return null
           if (!info) return { name: entry.name, path, isDirectory: false, symlink: 'outside' }
           return { name: entry.name, path, isDirectory: info.isDirectory(), symlink: 'inside' }
         }),
     )
   )
-    .filter((entry): entry is TreeEntryDto => entry !== null)
+    .filter((entry): entry is TreeEntryDto => entry !== null && (!page || entry.symlink !== 'outside'))
     .sort((a, b) => {
       if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1
       return ENTRY_ORDER.compare(a.name, b.name)
     })
 
   // Sorted before cutting: cut first, the entries kept depended on the order the disk returned.
-  return { entries: listed.slice(0, MAX_ENTRIES), total: listed.length }
+  const offset = page?.offset ?? 0
+  return { entries: listed.slice(offset, offset + (page?.limit ?? MAX_ENTRIES)), total: listed.length }
 }

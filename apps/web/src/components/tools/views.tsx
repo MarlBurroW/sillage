@@ -24,7 +24,8 @@ import { fields, flag, imageBlocks, list, outputLines, outputText, scalar, strip
  * unknown payloads so registry.tsx falls back to generic then raw views. Full native payload always
  * remains accessible: views may choose what to show but never be the only available representation.
  */
-type ToolView = (tool: ToolItem) => ReactNode
+// On a linked host, text and diffs are useful but a resource belongs to another workspace.
+type ToolView = (tool: ToolItem, linked?: boolean) => ReactNode
 
 /** True before output exists: do not show an empty block. */
 function pending(tool: ToolItem): boolean {
@@ -70,7 +71,7 @@ const bash: ToolView = (tool) => {
   )
 }
 
-const read: ToolView = (tool) => {
+const read: ToolView = (tool, linked) => {
   const path = text(tool.input, 'file_path') ?? text(tool.input, 'path')
   if (path === null) return null
 
@@ -85,7 +86,7 @@ const read: ToolView = (tool) => {
     .filter((part): part is string => part !== null)
     .join(' · ')
 
-  const images = pending(tool) ? [] : imageBlocks(tool.output)
+  const images = linked || pending(tool) ? [] : imageBlocks(tool.output)
   if (images.length > 0) {
     return (
       <Section label={translate('tool.read.content')} hint={hint}>
@@ -115,11 +116,11 @@ const read: ToolView = (tool) => {
  * Codex view_image. The runner attaches base64 images in Claude Read format; if reading failed,
  * explain the remaining path instead of exposing bare JSON.
  */
-const viewImage: ToolView = (tool) => {
+const viewImage: ToolView = (tool, linked) => {
   const path = text(tool.input, 'path')
   if (path === null) return null
 
-  const images = pending(tool) ? [] : imageBlocks(tool.output)
+  const images = linked || pending(tool) ? [] : imageBlocks(tool.output)
   return (
     <Section label={translate('tool.viewImage.label')} hint={path}>
       {pending(tool) ? (
@@ -344,7 +345,7 @@ const subAgent: ToolView = (tool) => {
   )
 }
 
-const webFetch: ToolView = (tool) => {
+const webFetch: ToolView = (tool, linked) => {
   const url = text(tool.input, 'url')
   if (url === null) return null
 
@@ -355,14 +356,14 @@ const webFetch: ToolView = (tool) => {
   return (
     <>
       <Section label={translate('tool.webfetch.page')}>
-        <a
+        {linked ? <Plain content={url} /> : <a
           href={url}
           target="_blank"
           rel="noreferrer"
           className="truncate rounded-md border border-line bg-sunken p-2 font-mono text-xs text-accent underline"
         >
           {url}
-        </a>
+        </a>}
       </Section>
       {question === null ? null : (
         <Section label={translate('tool.webfetch.question')}>
@@ -442,13 +443,13 @@ const advisor: ToolView = (tool) => {
  * fields fit definition lists for glanceable parameters; long or structured fields get blocks.
  * Indented JSON contained the same information but required reading it all.
  */
-export const genericView: ToolView = (tool) => {
+export const genericView: ToolView = (tool, linked) => {
   const input = fields(tool.input)
   const entries = input === null ? [] : Object.entries(input)
   const short = entries.filter(([, value]) => isShort(value))
   const long = entries.filter(([, value]) => !isShort(value))
   const output = pending(tool) ? null : tool.output
-  const images = imageBlocks(output)
+  const images = linked ? [] : imageBlocks(output)
   const imageText = images.length > 0 ? outputText(Array.isArray(output) ? output : fields(output)?.content) : null
 
   const rawInput = typeof tool.input === 'string' ? tool.input : null

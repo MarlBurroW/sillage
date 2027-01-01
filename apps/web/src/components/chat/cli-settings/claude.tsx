@@ -312,7 +312,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
       // requires restart.
       notice: pendingNotice(ctx, (claude) => claude.permissionMode, permissionList),
       // Someone still asked in full access looks here first, so the option that ends it is here too.
-      companion: {
+      companion: ctx.neverAsk ? {
         value: 'bypassPermissions',
         label: t('cliSettings.neverAsk.title'),
         name: t('cliSettings.neverAsk.everywhere'),
@@ -322,7 +322,7 @@ export function claudeSettings(ctx: SettingsContext<ClaudeConfig>): SettingsMode
         disabled: ctx.neverAsk.disabled,
         error: ctx.neverAsk.error,
         onChange: ctx.neverAsk.change,
-      },
+      } : undefined,
     }),
     setting({
       key: 'budget',

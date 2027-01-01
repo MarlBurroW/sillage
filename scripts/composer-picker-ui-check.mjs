@@ -126,6 +126,11 @@ try {
         assert.ok(samples.at(-1).options > 0, `${name}/${label} ${viewport.width}: no match for ${word}`)
         // The floating list stays on screen above the frame.
         const box = await page.getByRole('listbox').boundingBox()
+        assert.ok(await input.evaluate(field => {
+          const list = document.getElementById(field.getAttribute('aria-controls'))
+          const current = document.getElementById(field.getAttribute('aria-activedescendant'))
+          return list?.getAttribute('role') === 'listbox' && list.contains(current) && current?.getAttribute('aria-selected') === 'true'
+        }), `${name}/${label} ${viewport.width}: the message field should identify its active option`)
         assert.ok(box && box.y >= 0, `${name}/${label} ${viewport.width}: list off screen`)
         await page.screenshot({ path: join(shots, `composer-picker-${name}-${label}-${phone ? 'phone' : 'desktop'}.png`) })
         console.log(`OK ${viewport.width} ${name} ${label}: ${samples.length} frames, field still, list never empty`)

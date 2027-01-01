@@ -4,6 +4,10 @@
  */
 @reference './index.css';
 
+/* The light syntax palette needs the same contrast on a phone as on a desktop. */
+:root[data-theme='light'] .diff-hunk tr[data-kind='added']:not([data-picked]) { background: color-mix(in oklch, var(--sg-positive) 7%, transparent); }
+:root[data-theme='light'] .diff-hunk tr[data-kind='removed']:not([data-picked]) { background: color-mix(in oklch, var(--sg-critical) 7%, transparent); }
+
 @variant roomy {
   .diff-lines { font: 0.75rem/1.25rem var(--font-mono); color: var(--sg-ink); }
   .diff-hunk:has(> .diff-lines) { padding-block: 8px; scrollbar-width: thin; }
@@ -14,9 +18,6 @@
   .diff-lines tr { background: none; }
   .diff-lines tr[data-kind='added'] { background: color-mix(in oklch, var(--sg-positive) 13%, transparent); }
   .diff-lines tr[data-kind='removed'] { background: color-mix(in oklch, var(--sg-critical) 13%, transparent); }
-  /* The inks of the code keep their contrast on a fainter tint. */
-  :root[data-theme='light'] .diff-lines tr[data-kind='added'] { background: color-mix(in oklch, var(--sg-positive) 7%, transparent); }
-  :root[data-theme='light'] .diff-lines tr[data-kind='removed'] { background: color-mix(in oklch, var(--sg-critical) 7%, transparent); }
   .diff-lines tr[data-picked] { background: color-mix(in oklch, var(--sg-accent-wash) 75%, transparent); }
   .diff-lines td { border: 0; }
   .diff-lines td.select-none { min-width: 2rem; padding: 0 8px 0 0; color: var(--sg-ink-faint); font-variant-numeric: tabular-nums; }

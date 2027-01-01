@@ -31,6 +31,7 @@ const HISTORY = 200
  * enough to recognise when one would help, not a manual.
  */
 export const FEATURE_PURPOSES: Record<FeatureId, string> = {
+  machines: 'following sessions on another Sillage instance',
   pullRequests: 'reading and reviewing GitHub pull requests across repositories',
   benchmarks: 'compare CLIs and models on the same task',
   radio: 'music while they work',
@@ -90,6 +91,7 @@ export interface FeatureProposalHooks {
 
 /** What a feature still lacks, told to the agent so it never calls it ready. */
 const SETUP_NEEDS: Record<FeatureSetup, string> = {
+  machines: 'link another installation in Settings > Linked machines',
   voice: 'a speech service with its API key, set for the whole instance by an administrator, who may be them',
   git: 'a Git access token',
   push: 'this device allowed to receive notifications',

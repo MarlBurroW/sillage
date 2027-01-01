@@ -2,8 +2,16 @@ import { Search, X } from 'lucide-react'
 import { useRef } from 'react'
 import { fieldAttributes } from '../../lib/field-kind'
 import { useTranslate } from '../../lib/i18n'
+import { openPalette } from '../../lib/open-palette'
+import { tourAnchor } from '../tour/anchors'
 import { keepTyping, lowerKeyboard } from '../../lib/viewport'
 import { ScreenButton } from '../ui'
+
+/** Everything there is to find, from anywhere in the app: the palette of a computer. */
+export function SearchButton() {
+  const t = useTranslate()
+  return <ScreenButton label={t('shell.search')} onClick={openPalette} {...tourAnchor('palette')}><Search aria-hidden /></ScreenButton>
+}
 
 /**
  * Search in the bar of a screen, over its first row: nothing below moves as it opens. Goes among the

@@ -2,6 +2,7 @@ import { conversationPath, MAX_SESSION_VIEWS } from '@sillage/protocol'
 import { Activity, Gauge, LayoutGrid, List, MoreHorizontal, Pencil, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { PhoneActivityLinks } from '../machines/ActivityLinks'
 import { activityForm } from '../../lib/activity-form'
 import { useTranslate } from '../../lib/i18n'
 import { MAX_WALL_TILES } from '../../lib/session-wall'
@@ -24,7 +25,7 @@ const GAP = 12
 export function PhoneWall() {
   const t = useTranslate()
   const navigate = useNavigate()
-  const wall = useWall({ gap: GAP, openPage: (conversation) => navigate(conversationPath(conversation)) })
+  const wall = useWall({ gap: GAP, openPage: (conversation) => navigate('remote' in conversation ? conversation.path : conversationPath(conversation)) })
   const { view, section, away, placed, pinned, capped, query } = wall
   const [shown, setShown] = useState<WallWindowKind | null>(null)
   const here = placed.length - away.length
@@ -33,6 +34,7 @@ export function PhoneWall() {
     <div className="wall-page">
       <div ref={wall.desk} className="wall-desk screen" data-screen inert={wall.asleep}>
         <ScreenHeader large flow title={t('shell.overview.heading')} actions={<>
+        <PhoneActivityLinks />
           <ScreenButton label={t('activityList.list')} onClick={() => activityForm.apply('list')}><List /></ScreenButton>
           <Menu trigger={<ScreenButton label={t('toolbar.more')}><MoreHorizontal /></ScreenButton>}>
             {view ? <>

@@ -1,9 +1,11 @@
 import { setImmediate as yieldLoop } from 'node:timers/promises'
 import { sql } from 'drizzle-orm'
+import { isSpawnTool, type MachineParent } from '@sillage/protocol'
+import { unauthorized } from '../errors.js'
 import { writeTransaction, type Db } from '@sillage/db'
 import {
   applyEvent, emptyChatState, serializeChatState, deserializeChatState, eventItemKeys, isMessageOpen,
-  type ChatItem, type ChatState, type SerializedChatState, type ThreadPage,
+  type ChatItem, type ChatState, type TaskState, type SerializedChatState, type ThreadPage,
 } from '@sillage/protocol/chat-state'
 import type { EventLog } from './event-log.js'
 import { coalesceDeltas } from './coalesce.js'
@@ -14,6 +16,10 @@ export const THREAD_PROJECTION_VERSION = 9
 const PAGE_ITEMS = 200
 const PAGE_BYTES = 512 * 1024
 const BATCH_ROWS = 256
+// Associate a task (alias t) with the latest use of that tool id before it
+// started. A progress patch and a full page must select the very same call.
+const taskCallPosition = sql`(select max(c.position) from thread_projection_rows c where c.conversation_id=t.conversation_id
+  and c.category='item' and c.item_kind='tool' and c.entry_key=t.related and c.position<=t.position)`
 interface Header { version: number; cursor: number; state: string }
 interface Row {
   category: 'item' | 'task' | 'edit' | 'checkpoint'
@@ -28,9 +34,33 @@ export class ThreadProjection {
   private working = false
   private stopped = false
   private errors = new Map<string, number>()
+  private readers = new Map<string, Set<() => void>>()
   constructor(private db: Db, private log: EventLog) {}
 
-  stop(): void { this.stopped = true; this.queue.clear() }
+  stop(): void {
+    this.stopped = true
+    this.queue.clear()
+    for (const id of this.readers.keys()) this.wakeReaders(id)
+  }
+
+  /** A linked reader that got a building page can wait for the journal's normal
+   * batch, without forcing a second fold or sleeping past its completion. */
+  onReady(id: string, callback: () => void) {
+    const group = this.readers.get(id) ?? new Set<() => void>()
+    this.readers.set(id, group)
+    group.add(callback)
+    return () => {
+      group.delete(callback)
+      if (!group.size) this.readers.delete(id)
+    }
+  }
+
+  private wakeReaders(id: string) {
+    const group = this.readers.get(id)
+    if (!group) return
+    this.readers.delete(id)
+    for (const callback of group) callback()
+  }
 
   schedule(id: string): void {
     if (this.stopped || this.queue.size >= 32 || (this.errors.get(id) ?? 0) > Date.now()) return
@@ -54,6 +84,7 @@ export class ThreadProjection {
           this.errors.set(id, Date.now() + 5000)
           if (this.errors.size > 32) this.errors.delete(this.errors.keys().next().value!)
         }
+        if (!this.queue.has(id)) this.wakeReaders(id)
         await yieldLoop()
       }
     } finally { this.working = false }
@@ -148,26 +179,136 @@ export class ThreadProjection {
     return page.nextAfter >= target
   }
 
-  page(id: string, before = Number.MAX_SAFE_INTEGER, after?: number): ThreadPage {
+  /** Bound a child thread to the actual spawn, including when a CLI recycles
+   * an identifier. An arbitrary related key must never select journal rows. */
+  private linkedRows(id: string, parent?: MachineParent) {
+    const scope = sql`conversation_id=${id} and category='item'`
+    if (!parent) return scope.append(sql` and related is null`)
+    type Call = { name: string; related: string | null; position: number }
+    const calls = sql`select json_extract(payload,'$.name') name, related, position from thread_projection_rows
+      where ${scope} and item_kind='tool'`
+    let call = this.db.get<Call>(sql`${calls} and position=${parent.position} and entry_key=${parent.id}`)
+    // Each ancestor has to be reachable from the main thread. A detached
+    // workflow can also emit tools with a parent, outside this navigation.
+    for (let depth = 0; ; depth++) {
+      if (!call || !isSpawnTool(call.name) || depth >= 32) throw unauthorized()
+      if (call.related === null) break
+      call = this.db.get<Call>(sql`${calls} and entry_key=${call.related} and position<${call.position} order by position desc limit 1`)
+    }
+    const next = this.db.get<{ position: number }>(sql`select position from thread_projection_rows where ${scope}
+      and item_kind='tool' and entry_key=${parent.id} and position>${parent.position} order by position limit 1`)
+    scope.append(sql` and related=${parent.id} and position>${parent.position} and item_kind in ('user','assistant','tool')`)
+    if (next) scope.append(sql` and position<${next.position}`)
+    return scope
+  }
+
+  /** The cut is right before a user message from the main thread. A remote
+   * client cannot supply an arbitrary journal offset or a subagent message. */
+  linkedForkPoint(id: string, position: number, seq: number): boolean {
+    const row = this.db.get<{ payload: string }>(sql`select payload from thread_projection_rows
+      where ${this.linkedRows(id)} and position=${position} and item_kind='user'`)
+    const item = row && JSON.parse(row.payload) as ChatItem
+    return item?.kind === 'message' && item.role === 'user' && item.parentToolCallId === null && item.seq === seq
+  }
+
+  /** The machine link names a row. Its reference to a stored body comes only from this projection. */
+  linkedTool(id: string, position: number, parent?: MachineParent) {
+    const row = this.db.get<{ payload: string }>(sql`select payload from thread_projection_rows
+      where ${this.linkedRows(id, parent)} and position=${position} and item_kind='tool'`)
+    const item = row && JSON.parse(row.payload) as ChatItem
+    return item?.kind === 'tool' && item.parentToolCallId === (parent?.id ?? null) ? item : undefined
+  }
+
+  /** Called after the page read verified the entire chain. */
+  spawningTool(id: string, parent: MachineParent) {
+    const row = this.db.get<{ payload: string }>(sql`select payload from thread_projection_rows
+      where conversation_id=${id} and category='item' and position=${parent.position} and item_kind='tool' and entry_key=${parent.id}`)
+    const item = row && JSON.parse(row.payload) as ChatItem
+    if (item?.kind !== 'tool' || !isSpawnTool(item.name)) throw unauthorized()
+    return item
+  }
+
+  /** Only request progress for calls on this page. Pair by occurrence and
+   * discard workflow snapshots rather than hydrating their entire payload. */
+  spawnProgress(id: string, items: ChatItem[]) {
+    const calls = items.flatMap(item => item.kind === 'tool' && isSpawnTool(item.name) ? [item.id] : [])
+    const byPosition = new Map<number, TaskState>()
+    if (calls.length) {
+      const tasks = this.db.all<{ pos: number; body: string }>(sql`select
+        ${taskCallPosition} pos,
+        json_remove(t.payload,'$.workflow') body from thread_projection_rows t
+        where t.conversation_id=${id} and t.category='task' and t.related in (select value from json_each(${JSON.stringify(calls)}))
+          and t.bytes<=65536 order by t.position desc limit ${PAGE_ITEMS}`)
+      for (const { pos, body } of tasks) if (!byPosition.has(pos)) byPosition.set(pos, JSON.parse(body) as TaskState)
+    }
+    return byPosition
+  }
+
+  /** Include requests from older turns, even when the current page is only a patch. */
+  pendingRequests(id: string): ChatItem[] {
+    return this.db.all<{ payload: string }>(sql`select payload from thread_projection_rows
+      where conversation_id=${id} and category='item' and live=1 and item_kind not in ('user','assistant','tool')`)
+      .map(row => JSON.parse(row.payload) as ChatItem)
+  }
+
+  page(id: string, before = Number.MAX_SAFE_INTEGER, after?: number, live?: { through: number; textOnly: boolean; parent?: MachineParent }): ThreadPage {
     const target = this.target(id) ?? 0
     if ((this.errors.get(id) ?? 0) > Date.now()) return { building: true, cursor: 0, target, unavailable: true }
     const header = this.header(id)
-    if (!header || header.version !== THREAD_PROJECTION_VERSION || header.cursor < target || header.cursor > target) {
+    if (!header || header.version !== THREAD_PROJECTION_VERSION || header.cursor < (live?.through ?? target) || header.cursor > target) {
       this.schedule(id)
       return { building: true, cursor: header?.cursor ?? 0, target }
     }
-    const reset = after !== undefined && (after > header.cursor || this.db.get<{ n: number }>(sql`select count(*) n from (select 1 from thread_projection_rows where conversation_id=${id} and updated_seq>${after} limit 2001)`)!.n > 2000)
+    // Filter before paging so a busy child cannot crowd out its parent.
+    if (live?.parent && live.textOnly) throw unauthorized()
+    const scope = live ? this.linkedRows(id, live.parent) : sql`conversation_id=${id} and category='item'`
+    if (live?.textOnly) scope.append(sql` and item_kind in ('user','assistant')`)
+    // Pin the minimum cursor at the start of a read so fast streams cannot starve it.
+    // Count bytes before loading potentially large tool outputs into the JS heap.
+    if (live && after !== undefined && after <= header.cursor) {
+      // A detached task can finish after the spawning tool returned. Fold
+      // its progress into that tool's patch, even when no main text changed.
+      const progress = !live.textOnly && after < header.cursor && this.db.get(sql`select 1 from thread_projection_rows
+        where conversation_id=${id} and category='task' and related is not null and updated_seq>${after} limit 1`)
+      const changed = progress ? sql`${scope} and (updated_seq>${after} or position in (
+        select ${taskCallPosition}
+        from thread_projection_rows t where t.conversation_id=${id} and t.category='task' and t.related is not null and t.updated_seq>${after}))`
+        : sql`${scope} and updated_seq>${after}`
+      const batch = this.db.get<{ n: number; bytes: number }>(sql`select count(*) n, coalesce(sum(bytes), 0) bytes
+        from (select bytes from thread_projection_rows where ${changed} limit ${PAGE_ITEMS + 1})`)!
+      if (batch.n <= PAGE_ITEMS && batch.bytes <= PAGE_BYTES) {
+        const updated = batch.n ? this.db.all<Row>(sql`select * from thread_projection_rows where ${changed} order by position`) : []
+        const scalar = deserializeChatState(JSON.parse(header.state) as SerializedChatState)
+        const state = hydrate(scalar, updated)
+        return { building: false, state: serializeChatState(state), cursor: header.cursor, before: 0, hasMore: false, reset: false }
+      }
+    }
+    const reset = after !== undefined && (!!live || after > header.cursor || this.db.get<{ n: number }>(sql`select count(*) n
+      from (select 1 from thread_projection_rows where conversation_id=${id} and updated_seq>${after} limit 2001)`)!.n > 2000)
     if (reset) before = Number.MAX_SAFE_INTEGER
-    const candidates = this.db.all<Row & { bytes: number; item_kind: string }>(sql`select * from thread_projection_rows where conversation_id=${id} and category='item' and position<${before} order by position desc limit ${PAGE_ITEMS}`)
-    const page: Row[] = []
+    const candidates = this.db.all<{ position: number; bytes: number; item_kind: string }>(sql`select position, bytes, item_kind
+      from thread_projection_rows where ${scope} and position<${before} order by position desc limit ${PAGE_ITEMS}`)
+    let first = before
     let bytes = 0
     let turns = 0
     for (const row of candidates) {
-      if (page.length && bytes + row.bytes > PAGE_BYTES) break
-      page.push(row); bytes += row.bytes
+      if (first < before && bytes + row.bytes > PAGE_BYTES) break
+      first = row.position
+      bytes += row.bytes
       if (row.item_kind === 'user' && ++turns >= 6) break
     }
-    const first = page.at(-1)?.position ?? before
+    const page = this.db.all<Row>(sql`select * from thread_projection_rows where ${scope} and position>=${first} and position<${before} order by position desc`)
+    const hasMore = !!this.db.get(sql`select 1 from thread_projection_rows where ${scope} and position<${first} limit 1`)
+    if (live) {
+      // A prompt can still require a decision far above the most recent messages.
+      if (hasMore && !live.textOnly && !live.parent && before === Number.MAX_SAFE_INTEGER) {
+        page.push(...this.db.all<Row>(sql`select * from thread_projection_rows where ${scope} and live=1 and position<${first}
+          and item_kind in ('permission','question','plan','elicitation') order by position desc`))
+      }
+      const scalar = deserializeChatState(JSON.parse(header.state) as SerializedChatState)
+      const state = hydrate(scalar, page.reverse())
+      return { building: false, state: serializeChatState(state), cursor: header.cursor, before: first, hasMore, reset }
+    }
     const updates = after === undefined || reset ? [] : this.db.all<Row>(sql`select * from thread_projection_rows where conversation_id=${id} and updated_seq>${after}`)
     const rows = new Map([...page, ...updates].map((row) => [`${row.category}:${row.position}`, row]))
     const add = (entries: Row[]) => { for (const row of entries) rows.set(`${row.category}:${row.position}`, row) }
@@ -194,7 +335,7 @@ export class ThreadProjection {
     add(this.db.all<Row>(sql`select * from thread_projection_rows where conversation_id=${id} and category='task' and related in (select value from json_each(${toolKeys}))`))
     const state = hydrate(scalar, [...rows.values()].sort((a,b) => a.position-b.position))
     return { building: false, state: serializeChatState(state), cursor: header.cursor, before: first,
-      hasMore: !!this.db.get(sql`select 1 from thread_projection_rows where conversation_id=${id} and category='item' and position<${first} limit 1`), reset }
+      hasMore, reset }
   }
 }
 

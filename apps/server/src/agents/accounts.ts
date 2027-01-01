@@ -1,4 +1,4 @@
-import { isAcpAgent, type AgentKind, type BuiltinAgent, type QuotaReadCost } from '@sillage/protocol'
+import { accountBilling, isAcpAgent, type AgentKind, type BuiltinAgent, type HomeAccountAgent, type QuotaReadCost } from '@sillage/protocol'
 import type { HostLoginProvider } from '../host-logins.js'
 import { notFound } from '../errors.js'
 
@@ -122,7 +122,7 @@ export class AccountProviders<Kits extends AccountProviderMap = AccountProviderM
 
 /** What a home provider reads and writes in a CLI's account rows. */
 export interface HomeAccountStore {
-  list(ownerId: string): { id: string; label: string; status: 'pending' | 'ready' }[]
+  list(ownerId: string): { id: string; label: string; status: 'pending' | 'ready'; authMode?: string | null }[]
   find(ownerId: string, id: string): { id: string; status: 'pending' | 'ready' } | undefined
 }
 
@@ -134,7 +134,7 @@ export interface AccountHomes {
 
 /** What differs between the CLIs keeping a home per account. */
 export interface HomeAccountRules<Store extends HomeAccountStore, Homes extends AccountHomes> {
-  agent: AgentKind
+  agent: HomeAccountAgent
   /** Variable pointing the CLI at the account's home. */
   homeVariable: string
   unknownAccount: string
@@ -161,7 +161,7 @@ export interface HomeAccountRules<Store extends HomeAccountStore, Homes extends 
  */
 export class HomeAccountProvider<Store extends HomeAccountStore, Homes extends AccountHomes, Login extends AccountLogin | null>
 implements AccountProvider {
-  readonly agent: AgentKind
+  readonly agent: HomeAccountAgent
   readonly unknownAccount: string
   readonly store: Store
   readonly homes: Homes
@@ -181,7 +181,10 @@ implements AccountProvider {
   }
 
   list(userId: string): ExtraAccount[] {
-    return this.store.list(userId).map((account) => ({ id: account.id, label: account.label, ready: account.status === 'ready', quota: 'free' }))
+    return this.store.list(userId).map((account) => ({
+      id: account.id, label: account.label, ready: account.status === 'ready',
+      quota: accountBilling[this.agent](account.authMode) === 'plan' ? 'free' : null,
+    }))
   }
 
   resolve(userId: string, accountId: string): AccountResolution {

@@ -51,6 +51,7 @@ const { useProjectContributors, useReleaseHistory, useUpdateStatus, useVersionIn
 const { useNews } = await import('../src/lib/news')
 const { useDecisions } = await import('../src/lib/decisions')
 const { useRestartResumes } = await import('../src/lib/restart-resume')
+const { useMachines, useMachineActivity } = await import('../src/lib/machines')
 const { usePaletteCatalog, usePaletteFiles } = await import('../src/lib/palette')
 const { useConversationActions } = await import('../src/routes/conversation/use-conversation-actions')
 
@@ -148,6 +149,10 @@ test('the queries are keyed with the builders other modules invalidate them with
     useNews()
     useDecisions('pending')
     useRestartResumes()
+    useMachines(false)
+    useMachineActivity('desk', 'p1', 0, false)
+    useMachineActivity('desk', 'p1', 0, false, true)
+    useMachineActivity('studio', 'p1', 0, false)
     usePaletteCatalog(true)
     usePaletteFiles('ab', null, null)
   })
@@ -156,6 +161,11 @@ test('the queries are keyed with the builders other modules invalidate them with
   // the literals the app used before the builders: an invalidation that reaches nothing stays
   // silent, so this is where a drift shows.
   const expectations: [string, QueryKey | ((query: { queryKey: QueryKey }) => boolean), QueryKey[]][] = [
+    ['the linked machines', queryKeys.machines.list(), [['machines', 'list']]],
+    ['one machine including its archives', queryKeys.machines.activity('desk'), [
+      ['machines', 'activity', 'desk', 'sessions', { projectId: 'p1', offset: 0 }],
+      ['machines', 'activity', 'desk', 'archives', 'p1', 0],
+    ]],
     ['every conversation list', queryKeys.conversations.root(), [['conversations', 'all'], ['conversations', 'p1'], ['conversations', '']]],
     ['the sidebar list', queryKeys.conversations.visible(), [['conversations', 'all']]],
     ['a project list', queryKeys.conversations.ofProject('p1'), [['conversations', 'p1']]],

@@ -194,6 +194,10 @@ export function worktreeOf(cwd: string, subdir: string | null): string {
   return depth === 0 ? cwd : resolve(cwd, ...Array<string>(depth).fill('..'))
 }
 
+// A linked machine must still be authorized after resolving the directory and
+// querying systemd. Supply the actual previous run at the point of mutation.
+type CheckRun = (service: ProjectActionServiceState | null, terminal: TerminalDto | null) => void
+
 export class ActionRunner {
   constructor(
     private readonly db: Db,
@@ -278,12 +282,13 @@ export class ActionRunner {
   }
 
   /** Launches actions. Return existing active runs rather than duplicate them: dev servers would compete for ports, test suites for databases. */
-  async run(row: ProjectActionRow, base: string, conversationId: string | null): Promise<ProjectActionRunResult> {
+  async run(row: ProjectActionRow, base: string, conversationId: string | null, check?: CheckRun): Promise<ProjectActionRunResult> {
     const cwd = await this.cwdFor(row, base)
     const origin = processOrigins(this.config.paths.data).environment(row.projectId, conversationId)
 
     if (row.kind === 'service' && (await serviceAppsAvailable())) {
       const current = (await this.serviceStates([row])).get(row.id)!
+      check?.(current, null)
       if (['active', 'activating', 'reloading'].includes(current.state)) {
         return { terminal: null, service: current, alreadyRunning: true }
       }
@@ -299,6 +304,7 @@ export class ActionRunner {
     }
 
     const previous = this.terminals.latestForAction(row.projectId, row.id)
+    check?.(null, previous)
     if (previous?.alive) return { terminal: previous, service: null, alreadyRunning: true }
     const terminal = this.openTerminal(row.projectId, cwd, {
       command: row.command,
@@ -321,10 +327,11 @@ export class ActionRunner {
   }
 
   /** Stops or restarts services, falling back to terminals without systemd. */
-  async control(row: ProjectActionRow, op: ServiceActionControl, base: string): Promise<ProjectActionRunResult> {
+  async control(row: ProjectActionRow, op: ServiceActionControl, base: string, check?: CheckRun): Promise<ProjectActionRunResult> {
     if (row.kind !== 'service') throw conflict('action_not_service', 'Only service actions can be stopped or restarted.')
     if (await serviceAppsAvailable()) {
       const current = (await this.serviceStates([row])).get(row.id)!
+      check?.(current, null)
       if (current.state === 'inactive' || current.state === 'failed') {
         if (op === 'stop') return { terminal: null, service: current, alreadyRunning: false }
         return this.run(row, base, null)
@@ -333,6 +340,7 @@ export class ActionRunner {
       return { terminal: null, service: current, alreadyRunning: false }
     }
     const previous = this.terminals.latestForAction(row.projectId, row.id)
+    check?.(null, previous)
     if (previous) this.terminals.close(previous.id)
     if (op === 'stop') return { terminal: null, service: null, alreadyRunning: false }
     // Restart in the worktree of the previous run. Its directory already includes the

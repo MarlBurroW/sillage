@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import {
   resolveActionUrl,
   type CreateProjectActionBody,
+  type MachineProjectAction,
   type ProjectActionDto,
   type ProjectActionRunResult,
   type ServiceActionControl,
@@ -181,7 +182,7 @@ interface ActionView {
   href: string | null
 }
 
-export function actionView(action: ProjectActionDto): ActionView {
+export function actionView(action: ProjectActionDto | MachineProjectAction): ActionView {
   const { service, lastRun } = action
   const live = service ? RUNNING_STATES.includes(service.state) : (lastRun?.alive ?? false)
   const failed = service
@@ -191,16 +192,17 @@ export function actionView(action: ProjectActionDto): ActionView {
   const runningService = action.kind === 'service' && live
   const primary =
     action.status === 'proposed' ? 'review' : runningService ? 'stop' : live ? 'output' : 'run'
-  return { live, failed, primary, href: runningService ? resolveActionUrl(action.url, service?.ports ?? lastRun?.ports ?? []) : null }
+  return { live, failed, primary, href: runningService && 'url' in action ? resolveActionUrl(action.url, service?.ports ?? lastRun?.ports ?? []) : null }
 }
 
 /** Action status sentence beneath its label. */
-export function describeActionState(action: ProjectActionDto, t: (key: MessageKey, params?: MessageParams) => string): string {
+export function describeActionState(action: ProjectActionDto | MachineProjectAction, t: (key: MessageKey, params?: MessageParams) => string): string {
   const { service, lastRun } = action
   const view = actionView(action)
   // Badges already convey review, running, and failure: the sentence supplies origin, listening
   // address, and next action.
   if (action.status === 'proposed') {
+    if (!('agentConversationTitle' in action)) return t('actions.badge.proposed')
     return t('actions.state.proposedIn', { title: action.agentConversationTitle ?? t('actions.proposedInGone') })
   }
   if (service) {

@@ -74,6 +74,55 @@ export const TOOL_ICONS: Record<ConversationToolKey, ReactNode> = {
   'move': <FolderInput size={18} />,
 }
 
+export function handoffTool(t: ReturnType<typeof useTranslate>, run: () => void, disabled = false): ConversationTool {
+  return { key: 'handoff', label: t('conversation.handoff.menu'), icon: TOOL_ICONS.handoff, run, disabled }
+}
+
+export function asideTool(t: ReturnType<typeof useTranslate>, dialogs: Pick<ConversationDialogState, 'sideQuestionOpen' | 'setSideQuestionOpen'>): ConversationTool {
+  return {
+    key: 'side-question',
+    label: t(dialogs.sideQuestionOpen ? 'conversation.aside.close' : 'conversation.aside.open'),
+    icon: TOOL_ICONS['side-question'],
+    pressed: dialogs.sideQuestionOpen,
+    run: () => dialogs.setSideQuestionOpen(!dialogs.sideQuestionOpen),
+  }
+}
+
+export function compactTool(t: ReturnType<typeof useTranslate>, busy: boolean, idle: boolean, run: () => void): ConversationTool {
+  return {
+    key: 'compact',
+    label: busy ? t('conversation.compact.running') : t('conversation.compact.action'),
+    icon: TOOL_ICONS.compact,
+    // Summarizing during a turn would discard context still being changed.
+    disabled: busy || !idle,
+    run: () => void run(),
+  }
+}
+
+export function actionTool(t: ReturnType<typeof useTranslate>, actions: ReturnType<typeof useActionsSummary>, run: () => void): ConversationTool {
+  return {
+    key: 'actions',
+    label: actions.running > 0 ? t('actions.launcher.labelRunning', { count: actions.running }) : t('actions.launcher.label'),
+    icon: <Zap size={18} className={cx(actions.running > 0 && 'text-positive')} />,
+    run,
+    indicator: actions.proposed ? <span className="size-2 rounded-full bg-caution" />
+      : actions.running > 0 ? <span className="text-xs font-semibold tabular-nums text-positive">{actions.running}</span> : undefined,
+    indicatorLabel: actions.proposed ? `${t('actions.launcher.label')} · ${t('actions.badge.proposed')}`
+      : actions.running > 0 ? t('actions.launcher.labelRunning', { count: actions.running }) : undefined,
+  }
+}
+
+/** Reading tools only use the open thread. They work for a linked conversation
+ * without making its identifiers available to local APIs. */
+export function useReadingTools(dialogs: Pick<ConversationDialogState, 'setFindOpen' | 'setTurnsOpen' | 'turnsOpen'>) {
+  const t = useTranslate()
+  const entries = new Map<ConversationToolKey, ConversationTool>()
+  const add = (entry: ConversationTool) => entries.set(entry.key, entry)
+  add({ key: 'find', label: t('conversation.search'), icon: TOOL_ICONS.find, run: () => dialogs.setFindOpen(true) })
+  add({ key: 'turns', label: t('toolbar.tool.turns'), icon: TOOL_ICONS.turns, afterClose: true, run: () => dialogs.setTurnsOpen(!dialogs.turnsOpen) })
+  return entries
+}
+
 /**
  * The tools of a conversation. Which ones exist depends on the conversation; where they stand depends
  * on the account (`useConversationToolbar`) and on the screen: a toolbar, or the phone's session line
@@ -93,19 +142,10 @@ export function useConversationTools({
   // over, and its first project starts from the recap's short form, not from this discussion.
   const welcome = conversation.welcome
 
-  const entries = new Map<ConversationToolKey, ConversationTool>()
+  const entries = useReadingTools(dialogs)
   const add = (entry: ConversationTool) => entries.set(entry.key, entry)
-  add({ key: 'find', label: t('conversation.search'), icon: TOOL_ICONS.find, run: () => dialogs.setFindOpen(true) })
   // Usable mid-turn, unlike compaction: asking without interrupting is the point.
-  if (canAskAside) {
-    add({
-      key: 'side-question',
-      label: t(dialogs.sideQuestionOpen ? 'conversation.aside.close' : 'conversation.aside.open'),
-      icon: TOOL_ICONS['side-question'],
-      pressed: dialogs.sideQuestionOpen,
-      run: () => dialogs.setSideQuestionOpen(!dialogs.sideQuestionOpen),
-    })
-  }
+  if (canAskAside) add(asideTool(t, dialogs))
   if (canManageGoal) {
     add({ key: 'goal', label: t('goal.title'), icon: TOOL_ICONS.goal, afterClose: true, run: () => dialogs.setGoalOpen(true) })
   }
@@ -126,18 +166,7 @@ export function useConversationTools({
     })
   }
   if (projectId && features('terminals')) {
-    add({
-      key: 'actions',
-      label: actions.running > 0 ? t('actions.launcher.labelRunning', { count: actions.running }) : t('actions.launcher.label'),
-      icon: <Zap size={18} className={cx(actions.running > 0 && 'text-positive')} />,
-      // From the menu there is no button for the launcher's popover to hang from: the panel's tab
-      // lists the same actions.
-      run: () => { setPanelTab('actions'); setPanelOpen(true) },
-      indicator: actions.proposed ? <span className="size-2 rounded-full bg-caution" />
-        : actions.running > 0 ? <span className="text-xs font-semibold tabular-nums text-positive">{actions.running}</span> : undefined,
-      indicatorLabel: actions.proposed ? `${t('actions.launcher.label')} · ${t('actions.badge.proposed')}`
-        : actions.running > 0 ? t('actions.launcher.labelRunning', { count: actions.running }) : undefined,
-    })
+    add(actionTool(t, actions, () => { setPanelTab('actions'); setPanelOpen(true) }))
   }
   if (!projectId) {
     add({ key: 'create-project', label: t('discussions.project.create'), icon: TOOL_ICONS['create-project'], run: () => welcome ? navigate('/projects/new') : dialogs.setCreateProjectOpen(true) })
@@ -151,7 +180,6 @@ export function useConversationTools({
       run: toggleConcentration,
     })
   }
-  add({ key: 'turns', label: t('toolbar.tool.turns'), icon: TOOL_ICONS.turns, afterClose: true, run: () => dialogs.setTurnsOpen(!dialogs.turnsOpen) })
   add({ key: 'details', label: t('conversation.meta.details'), icon: TOOL_ICONS.details, run: () => dialogs.setMetaOpen(true) })
   add({ key: 'usage', label: t('conversation.usage.title'), icon: TOOL_ICONS.usage, run: () => dialogs.setUsageOpen(true) })
   add({
@@ -161,18 +189,9 @@ export function useConversationTools({
     name: projectId ? instructionsName : undefined,
     run: () => dialogs.setInstructionsOpen(true),
   })
-  if (canCompact && !welcome) {
-    add({
-      key: 'compact',
-      label: compactBusy ? t('conversation.compact.running') : t('conversation.compact.action'),
-      icon: TOOL_ICONS.compact,
-      // Summarizing during a turn would discard context still being changed.
-      disabled: compactBusy || !idle,
-      run: () => void compact(),
-    })
-  }
+  if (canCompact && !welcome) add(compactTool(t, compactBusy, idle, compact))
   if (isOwner && features('sharing') && !welcome) add({ key: 'export', label: t('export.title'), icon: TOOL_ICONS.export, run: () => dialogs.setExportOpen(true) })
-  if (features('handoff') && !welcome) add({ key: 'handoff', label: t('conversation.handoff.menu'), icon: TOOL_ICONS.handoff, run: () => dialogs.setHandoffOpen(true) })
+  if (features('handoff') && !welcome) add(handoffTool(t, () => dialogs.setHandoffOpen(true)))
   if (canMove) add({ key: 'move', label: t(conversation.projectId ? 'conversation.move.title' : 'discussions.project.move'), icon: TOOL_ICONS.move, run: () => dialogs.setMoveProjectOpen(true) })
 
   return entries

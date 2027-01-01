@@ -232,7 +232,7 @@ const STATES: Record<'running' | 'done' | 'failed' | 'interrupted', { tone: stri
 }
 
 /** What it is doing now, in a word. */
-function StateWord({ status }: { status: AgentStatus }) {
+export function StateWord({ status }: { status: AgentStatus }) {
   const t = useTranslate()
   const state = STATES[status === 'failed' || status === 'interrupted' || status === 'running' ? status : 'done']
   return <span className={cx('tool-line-state', state.tone)}><ToolStatusIcon status={status} />{t(state.label)}</span>
@@ -252,10 +252,21 @@ function StopKey({ label, taskId, rows }: { label: string; taskId: string; rows:
 }
 
 function AgentLine({ agent, depth, cli, rows }: { agent: SubAgent; depth: number; cli: AgentKind; rows: BackgroundRowContext }) {
+  // What the turn waits for ends with the turn's own stop.
+  const t = useTranslate()
+  const stop = rows.canStop && agent.status === 'running' && agent.detached && agent.taskId !== null
+    ? <StopKey label={t('subagent.pane.stop')} taskId={agent.taskId} rows={rows} /> : null
+  return <AgentLineView agent={agent} depth={depth} icon={<AgentIcon agent={cli} size={16} />}
+    onOpen={() => showSubAgent(agent.id)} stop={stop} />
+}
+
+export function AgentLineView({ agent, depth = 0, icon, onOpen, stop }: {
+  agent: SubAgent; depth?: number; icon: ReactNode; onOpen: () => void; stop?: ReactNode
+}) {
   const t = useTranslate()
   const doing = agent.summary ?? agent.activity
   return (
-    <ToolLine data-agent-line={agent.id} style={depthOf(depth)} icon={<AgentIcon agent={cli} size={16} />} onOpen={() => showSubAgent(agent.id)}
+    <ToolLine data-agent-line={agent.id} style={depthOf(depth)} icon={icon} onOpen={onOpen}
       name={<span className="truncate">{subAgentLabel(agent)}</span>}
       detail={<>
         <span>{subAgentSubtitle(agent, null)}</span>
@@ -265,10 +276,7 @@ function AgentLine({ agent, depth, cli, rows }: { agent: SubAgent; depth: number
       </>}
       ends={<>
         <StateWord status={agent.status} />
-        {/* What the turn waits for ends with the turn's own stop. */}
-        {rows.canStop && agent.status === 'running' && agent.detached && agent.taskId !== null
-          ? <StopKey label={t('subagent.pane.stop')} taskId={agent.taskId} rows={rows} />
-          : <ChevronRight size={14} aria-hidden="true" />}
+        {stop ?? <ChevronRight size={14} aria-hidden="true" />}
       </>} />
   )
 }
@@ -494,15 +502,12 @@ function SubAgentThread({
   canStop: boolean
   onBack: () => void
 }) {
-  const t = useTranslate()
   const phone = usePhonePanel() !== null
   const { stopping, stop } = useStopBackgroundTask(conversationId)
   const running = agent.status === 'running'
   // Only work detached from its call can be stopped alone: a subagent the turn is waiting on ends
   // with the turn's own stop.
   const stoppable = canStop && running && agent.detached && agent.taskId !== null
-  const thinkingShown = useThinkingShown()
-  const rows = useMemo(() => buildRows(agent.items, agent.id, running, thinkingShown), [agent.items, agent.id, running, thinkingShown])
 
   return (
     <ThreadPage onBack={onBack}>
@@ -515,39 +520,54 @@ function SubAgentThread({
         subtitle={subAgentSubtitle(agent, agent.summary)}
         subtitleTitle={agent.summary}
       >
-        {/* Subagent tokens appear nowhere else: turn usage includes only the main agent. */}
-        {agent.totalTokens > 0 ? (
-          <span className="shrink-0 text-[0.6875rem] tabular-nums text-ink-faint phone:type-12">
-            {t('subagent.tokens', { count: formatTokens(agent.totalTokens) })}
-          </span>
-        ) : null}
-
-        {stoppable && agent.taskId ? !phone ? <StopKey label={t('subagent.pane.stop')} taskId={agent.taskId} rows={{ stopping, stop: (id) => void stop(id) }} /> : (
-          <TooltipButton
-            type="button"
-            onClick={() => void stop(agent.taskId!)}
-            disabled={stopping.has(agent.taskId)}
-            title={t('subagent.pane.stop')}
-            aria-label={t('subagent.pane.stop')}
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface hover:text-critical disabled:cursor-default disabled:opacity-40 phone:size-11 phone:[&>svg]:size-4"
-          >
-            <Square size={12} fill="currentColor" />
-          </TooltipButton>
-        ) : null}
+        <AgentTokens count={agent.totalTokens} />
+        {stoppable && agent.taskId && <AgentStopButton phone={phone} busy={stopping.has(agent.taskId)}
+          stop={() => void stop(agent.taskId!)} />}
       </PaneHeader>
 
-      <FollowedThread>
-        {rows.length === 0 ? (
-          <p className="text-xs text-ink-faint">
-            {/* CLI streams subagent work; there is nothing to show before its first output. */}
-            {running ? t('subagent.pane.starting') : t('subagent.pane.silent')}
-          </p>
-        ) : (
-          <ChatThread rows={rows} conversationId={conversationId} turnRunning={running} />
-        )}
-        {running && rows.length > 0 ? <TurnActivity label={agent.activity ?? t('message.thinking.label')} /> : null}
-      </FollowedThread>
+      <AgentTranscript agent={agent} conversationId={conversationId} />
     </ThreadPage>
+  )
+}
+
+// Turn usage includes only the main agent.
+export function AgentTokens({ count }: { count: number }) {
+  const t = useTranslate()
+  return count > 0 ? <span className="shrink-0 text-11 tabular-nums text-ink-faint phone:type-12">
+    {t('subagent.tokens', { count: formatTokens(count) })}
+  </span> : null
+}
+
+export function AgentStopButton({ phone, busy, stop }: { phone: boolean; busy: boolean; stop: () => void }) {
+  const label = useTranslate()('subagent.pane.stop')
+  if (!phone) return <IconButton size="sm" label={label} aria-disabled={busy || undefined}
+    onClick={() => { if (!busy) stop() }}><Square size={16} /></IconButton>
+  return <TooltipButton type="button" onClick={stop} disabled={busy} title={label} aria-label={label}
+    className="flex size-11 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface hover:text-critical disabled:cursor-default disabled:opacity-40">
+    <Square size={16} fill="currentColor" />
+  </TooltipButton>
+}
+
+export function AgentTranscript({ agent, conversationId, earlier }: {
+  agent: SubAgent; conversationId: string; earlier?: ReactNode
+}) {
+  const running = agent.status === 'running'
+  const t = useTranslate()
+  const thinkingShown = useThinkingShown()
+  const rows = useMemo(() => buildRows(agent.items, agent.id, running, thinkingShown), [agent.items, agent.id, running, thinkingShown])
+  return (
+    <FollowedThread>
+      {earlier}
+      {rows.length === 0 ? (
+        <p className="text-xs text-ink-faint">
+          {/* CLI streams subagent work; there is nothing to show before its first output. */}
+          {running ? t('subagent.pane.starting') : t('subagent.pane.silent')}
+        </p>
+      ) : (
+        <ChatThread rows={rows} conversationId={conversationId} turnRunning={running} />
+      )}
+      {running && rows.length > 0 ? <TurnActivity label={agent.activity ?? t('message.thinking.label')} /> : null}
+    </FollowedThread>
   )
 }
 
@@ -670,7 +690,7 @@ function ThreadPage({ onBack, children }: { onBack: () => void; children: ReactN
 }
 
 /** Back button, icon and two lines: the head every thread of the pane shares. */
-function PaneHeader({
+export function PaneHeader({
   onBack,
   backLabel,
   icon,

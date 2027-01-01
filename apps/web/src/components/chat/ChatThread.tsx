@@ -1,3 +1,4 @@
+import { useLinkedThread } from '../../lib/thread-host'
 import { useConcentration } from '../../lib/concentration'
 import { compactNoticeRows, type NoticeRow } from '../../lib/notice-rows'
 import { NoticeGroup } from './NoticeGroup'
@@ -135,6 +136,7 @@ export function ChatThread({
   /** The main thread and its wall tile can already show a live step beneath the rows. */
   activityShown?: boolean
 }) {
+  const linked = useLinkedThread()
   const concentration = useConcentration()
   const phone = usePhoneLayout()
   const answers = closingAnswers(rows, turnRunning ?? true)
@@ -310,7 +312,7 @@ export function ChatThread({
               />
             )
           case 'error': {
-            if (isAgentFailure(item.code)) {
+            if (!linked && isAgentFailure(item.code)) {
               if (!phone) return <ThreadError key={item.id} code={item.code}><AgentFailure conversationId={conversationId} code={item.code} message={item.message} /></ThreadError>
               return (
                 <Banner key={item.id} tone={item.recoverable ? 'caution' : 'critical'}>
@@ -326,9 +328,9 @@ export function ChatThread({
             if (!phone) {
               const said = <>
                 {message ? <p className={cx('whitespace-pre-wrap', !title && 'text-ink')}>{message}</p> : null}
-                {hostFix(item.code)}
+                {!linked && hostFix(item.code)}
               </>
-              return item.id === lastCut && canDecide
+              return !linked && item.id === lastCut && canDecide
                 ? <CutTurn key={item.id} conversationId={conversationId} code={item.code} title={title || undefined}>{said}</CutTurn>
                 : <ThreadError key={item.id} code={item.code} title={title || undefined}>{said}</ThreadError>
             }
@@ -337,8 +339,8 @@ export function ChatThread({
                 {title ? <span className="font-medium">{title}</span> : null}
                 {title && message ? <br /> : null}
                 {message ? <span className="whitespace-pre-wrap break-words">{message}</span> : null}
-                {hostFix(item.code)}
-                {item.id === lastCut && canDecide ? <RestartResume conversationId={conversationId} /> : null}
+                {!linked && hostFix(item.code)}
+                {!linked && item.id === lastCut && canDecide ? <RestartResume conversationId={conversationId} /> : null}
               </Banner>
             )
           }

@@ -1,12 +1,13 @@
 import { benchmarkPath, conversationPath, evaluateSessionQuery, offeredApprovals, worktreeDisplayState, type BenchmarkDto, type ConversationDto, type DecisionDto, type ProjectDto, type SessionFacts } from '@sillage/protocol'
 import { Activity, CheckCheck, ChevronRight, CircleHelp, Ellipsis, FlaskConical, History, LayoutGrid, RotateCcw } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode, type RefObject } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { ACTIVITY_SECTIONS, activitySectionOf, type ActivitySection } from '../../lib/activity'
+import { ACTIVITY_SECTIONS, activitySectionOf, type ActivitySession, type ActivitySection } from '../../lib/activity'
+import { PhoneActivityLinks } from '../machines/ActivityLinks'
 import { activityForm } from '../../lib/activity-form'
 import { benchmarkProgress, type WaitingRun } from '../../lib/benchmarks'
 import { liveSeq, useRefreshLists } from '../../lib/conversation-status'
-import { answerQuestion, decidePermission, useToggleFavorite } from '../../lib/conversations'
+import { useToggleFavorite } from '../../lib/conversations'
 import { isAwaitingUser, type ChatItem, type PermissionItem, type QuestionItem } from '../../lib/chat-fold'
 import { relativeDate } from '../../lib/dates'
 import { openDecision, useAnswerDecision } from '../../lib/decisions'
@@ -28,6 +29,12 @@ import { HighlightedCode } from '../chat/HighlightedCode'
 import { summarizeInput } from '../chat/PermissionPrompt'
 import { RequestActions, useRequestAnswer } from '../chat/RequestCard'
 import { decisionContext, decisionOption, decisionQuestion } from '../decisions/decision-text'
+import { ThreadHost, useThreadActions } from '../../lib/thread-host'
+import { useMachineGlance, useMachineMark } from '../../lib/machine-follow'
+import type { RemoteSession } from '../../lib/machine-activity'
+import { RemoteAgentIcon } from '../machines/RemoteAgent'
+import { RemotePlace, RemoteRow } from '../machines/RemoteColumn'
+import { useMachineHost } from '../../lib/machine-thread-host'
 import { useNavModel } from '../nav/nav-model'
 import { useSessionState } from '../nav/session-state'
 import { Button, ClampedBlock, ContextMenuItem, EmptyState, Menu, MenuItem, ScreenButton, TabStrip, type TabItem } from '../ui'
@@ -64,13 +71,14 @@ export function ActivityScreen() {
   const { views } = useSessionViews()
   const toggleFavorite = useToggleFavorite()
   const markRead = useMarkRead()
+  const mark = useMachineMark()
   const { refreshing, refresh } = useRefreshLists()
   // Only the server knows that nothing goes on: a list kept on the device has no session at work.
-  const known = useAnswered(queryKeys.conversations.visible())
+  const known = useAnswered(queryKeys.conversations.visible()) && !model.remote.loadingActivity
 
   const decided = useMemo(() => new Set(activity.decisions.map((decision) => decision.conversationId)), [activity.decisions])
   const shownViews = views.filter((view) => !shadowedBySection(view))
-  const { facts, conversations, projects } = useWallSources(now, shownViews.map((entry) => entry.query))
+  const { facts, conversations, projects } = useWallSources(now, model.linked, shownViews.map((entry) => entry.query))
   const view = shownViews.find((entry) => entry.id === params.get('view')) ?? null
   const section = activitySectionOf(params)
   // What runs is the heart of the first list: an address that asks for it alone gets that one.
@@ -87,11 +95,18 @@ export function ActivityScreen() {
   // A session standing over the wall is a page of its own here, with the chevron back to this list.
   const opened = params.get('tile')
   const target = opened ? conversations.get(opened) : undefined
-  if (target) return <Navigate to={conversationPath(target)} replace />
+  if (target) return <Navigate to={'remote' in target ? target.path : conversationPath(target)} replace />
 
-  const read = ({ id, lastNotableSeq }: ConversationDto) => markRead.mutate({ id, seq: Math.max(lastNotableSeq, liveSeq(id)) })
+  const read = (row: ActivitySession) => {
+    if ('remote' in row) {
+      if (row.marks?.unreadAt) mark.mutate({ location: row.remote, change: { read: row.marks.unreadAt } })
+    } else markRead.mutate({ id: row.id, seq: Math.max(row.lastNotableSeq, liveSeq(row.id)) })
+  }
   const projectOf = (conversation: ConversationDto) => conversation.projectId === null ? null : projects.get(conversation.projectId) ?? null
-  const rows = (entries: ConversationDto[], options: { marked?: boolean; read?: boolean } = {}) => entries.map((conversation) => (
+  const rows = (entries: ActivitySession[], options: { marked?: boolean; read?: boolean } = {}) => entries.map((conversation) => 'remote' in conversation ? (
+    <RemoteRow key={conversation.id} phone session={conversation} row={conversation} names={conversation.names}
+      root={conversation.remote.root} marked={options.marked} />
+  ) : (
     <PhoneSessionRow key={conversation.id} conversation={conversation} project={projectOf(conversation)} toggleFavorite={toggleFavorite} marked={options.marked}
       menu={options.read ? <ContextMenuItem icon={<CheckCheck size={14} />} onSelect={() => read(conversation)}>{t('activityList.markRead')}</ContextMenuItem> : undefined} />
   ))
@@ -110,7 +125,8 @@ export function ActivityScreen() {
       {cutSessions > 0 ? <CutSessions count={cutSessions} /> : null}
       {activity.decisions.map((decision) => <WaitingDecision key={decision.id} decision={decision} />)}
       {waitingRuns.map((run) => <WaitingBenchmarkRun key={run.run.id} {...run} />)}
-      {awaiting.map((conversation) => <WaitingSession key={conversation.id} conversation={conversation} project={projectOf(conversation)} />)}
+      {awaiting.map((conversation) => 'remote' in conversation ? <LinkedWait key={conversation.id} session={conversation} />
+        : <WaitingSession key={conversation.id} conversation={conversation} project={projectOf(conversation)} />)}
     </Group>
   ) : null
   const nothing = known && waitingCount === 0 && model.total.running === 0 && finished.length === 0
@@ -153,6 +169,7 @@ export function ActivityScreen() {
     <PhoneScreen title={t('shell.overview.heading')} memory={`activity:${tab}`} onRefresh={refresh} refreshing={refreshing} data-activity-screen=""
       row={<TabStrip look="chips" label={t('shell.overview.heading')} items={tabs} value={tab} onChange={open} />}
       actions={<>
+        <PhoneActivityLinks />
         <ScreenButton label={t('activityList.wall')} onClick={() => activityForm.apply('wall')} data-activity-wall><LayoutGrid /></ScreenButton>
         <Menu trigger={<ScreenButton label={t('toolbar.more')}><Ellipsis /></ScreenButton>}>
           {/* Answered and expired decisions: the questions' own history, the way Notifications keeps messages. */}
@@ -169,7 +186,7 @@ export function ActivityScreen() {
 function Group({ title, name, tone, action, children }: { title: string; name: ActivitySection; tone?: 'caution'; action?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} data-activity-section={name}>
-      <h2 className={tone ? 'list-heading text-caution' : 'list-heading'}>
+      <h2 className="list-heading" data-tone={tone}>
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {action}
       </h2>
@@ -179,7 +196,8 @@ function Group({ title, name, tone, action, children }: { title: string; name: A
 }
 
 /** Something to answer: its bar in amber, square on that side as everywhere, and the whole card leads to it. */
-function WaitingCard({ icon, title, detail, to, onOpen, children, ...data }: {
+function WaitingCard({ element, icon, title, detail, to, onOpen, children, ...data }: {
+  element?: RefObject<HTMLDivElement | null>
   icon: ReactNode
   title: ReactNode
   detail: ReactNode
@@ -196,11 +214,28 @@ function WaitingCard({ icon, title, detail, to, onOpen, children, ...data }: {
     <ChevronRight aria-hidden size={18} strokeWidth={1.9} className="shrink-0 text-ink-faint" />
   </>
   return (
-    <div className="waiting-card" {...data}>
+    <div ref={element} className="waiting-card" {...data}>
       {to ? <Link to={to} className="waiting-card-head">{head}</Link> : <button type="button" onClick={onOpen} className="waiting-card-head">{head}</button>}
       {children}
     </div>
   )
+}
+
+function LinkedWait({ session }: { session: RemoteSession }) {
+  const t = useTranslate()
+  const { element, live } = useMachineGlance(session, !!session.marks, '.waiting-card-head')
+  const data = !live.read.error && !live.read.isPaused ? live.read.data : undefined
+  const page = data?.writable ? data.page : undefined
+  const request = data?.session.status === 'awaiting_input' && page?.items.find(isAwaitingUser)
+  const host = useMachineHost(live, () => {}, page?.turn ?? 0)
+  return <WaitingCard element={element} to={session.path} title={session.title} data-activity-request={request ? request.kind : 'remote'}
+    icon={<RemoteAgentIcon agent={session.agent} names={session.names} size={24} />}
+    detail={<><RemotePlace session={session} /><span className="shrink-0">· {relativeDate(session.statusChangedAt ?? session.updatedAt)}</span></>}>
+    {request ? <ThreadHost.Provider value={host}>
+      <Request conversation={{ id: session.id, isOwner: true }} request={request} />
+    </ThreadHost.Provider> : <p className="waiting-card-text">{!session.marks ? t('machines.answerThere')
+      : page?.hostOnly ? t('machines.hostRequest', { name: session.device }) : live.read.error?.message ?? t('signal.awaiting.go')}</p>}
+  </WaitingCard>
 }
 
 function WaitingSession({ conversation, project }: { conversation: ConversationDto; project: ProjectDto | null }) {
@@ -226,7 +261,7 @@ function WaitingSession({ conversation, project }: { conversation: ConversationD
 }
 
 /** What it asks, and its answers when pressing one is all it takes. The rest is answered in the session. */
-function Request({ conversation, request }: { conversation: ConversationDto; request: ChatItem }) {
+function Request({ conversation, request }: { conversation: Pick<ConversationDto, 'id' | 'isOwner'>; request: ChatItem }) {
   if (request.kind === 'permission') return <PermissionRequest key={request.id} conversation={conversation} permission={request} />
   if (request.kind === 'question') return <QuestionRequest key={request.id} conversation={conversation} item={request} />
   return <OtherRequest request={request} />
@@ -243,9 +278,10 @@ function planTitle(plan: string): string {
   return plan.split('\n').map((line) => line.replace(/^#+\s*/, '').trim()).find(Boolean) ?? ''
 }
 
-function PermissionRequest({ conversation, permission }: { conversation: ConversationDto; permission: PermissionItem }) {
+function PermissionRequest({ conversation, permission }: { conversation: Pick<ConversationDto, 'id' | 'isOwner'>; permission: PermissionItem & { position?: number } }) {
   const t = useTranslate()
   const { answer, button, error } = useRequestAnswer<string>()
+  const { decidePermission } = useThreadActions(permission.position)
   const question = permissionQuestion(permission)
   const summary = summarizeInput(permission.input)
   // Of an added agent's own choices, those for this call alone, in its words. A lasting one is read, and given, in the session.
@@ -286,9 +322,10 @@ function PermissionRequest({ conversation, permission }: { conversation: Convers
 /** Choices that fit on buttons: one question, one answer, nothing to compare first. */
 const MAX_CHOICES = 4
 
-function QuestionRequest({ conversation, item }: { conversation: ConversationDto; item: QuestionItem }) {
+function QuestionRequest({ conversation, item }: { conversation: Pick<ConversationDto, 'id' | 'isOwner'>; item: QuestionItem & { position?: number } }) {
   const t = useTranslate()
   const { answer, button, busy, error } = useRequestAnswer<string>()
+  const { answerQuestion } = useThreadActions(item.position)
   const [question] = item.questions
   if (!question) return null
   const simple = item.questions.length === 1 && !question.multiSelect && question.options.length > 0 && question.options.length <= MAX_CHOICES && question.options.every((option) => !option.preview)

@@ -259,14 +259,17 @@ function playOnce(event: SoundEvent): void {
   })
 }
 
+export function playChime(event: SoundEvent) {
+  if (prefs.enabled && prefs.choices[event] !== 'off') playOnce(event)
+}
+
 /** Mounted once by the shell. */
 export function useChimes(): void {
   useEffect(() => {
     const removeUnlock = unlockOnGesture()
     const removeChime = wsClient.onChime((kind) => {
-      if (!prefs.enabled) return
       const event = EVENT_OF[kind]
-      if (event && prefs.choices[event] !== 'off') playOnce(event)
+      if (event) playChime(event)
     })
     return () => {
       removeUnlock()

@@ -385,8 +385,9 @@ function OpenContent({
 
   const { leaving } = root
   useLayoutEffect(() => {
-    // Pressed while the question is there, Escape goes back to what was typed: it never loses it.
-    leaving.current = phone ? null : () => { if (asking) keep(); else dismiss(true) }
+    // A hardware keyboard and the Cancel button can also dismiss a phone
+    // sheet. Both must ask before losing what was typed, just like Back.
+    leaving.current = () => { if (asking) keep(); else dismiss(true) }
     return () => { leaving.current = null }
   })
 

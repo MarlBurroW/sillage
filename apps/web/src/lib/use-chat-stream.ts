@@ -94,7 +94,10 @@ export function useChatStream(
   const [warm, setWarm] = useState<boolean | null>(null)
   const [appliedConfig, setAppliedConfig] = useState<AgentConfig | null>(null)
   const [loading, setLoading] = useState(opening.thread === null)
-  const [confirmed, setConfirmed] = useState(opening.shared)
+  // A working socket does not guarantee that the history endpoint is reachable.
+  // Show the saved copy after a failed read, keeping its requests disabled.
+  const [confirmation, setConfirmation] = useState<'pending' | 'offline' | 'confirmed'>(opening.shared ? 'confirmed' : 'pending')
+  const confirmed = confirmation === 'confirmed'
   const [error, setError] = useState<string | null>(null)
   const [hasMore, setHasMore] = useState(opening.thread?.hasMore ?? false)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -112,7 +115,7 @@ export function useChatStream(
     setWarm(null)
     setAppliedConfig(null)
     setLoading(next.thread === null)
-    setConfirmed(next.shared)
+    setConfirmation(next.shared ? 'confirmed' : 'pending')
     setError(null)
     setHasMore(next.thread?.hasMore ?? false)
     setLoadingOlder(false)
@@ -148,7 +151,7 @@ export function useChatStream(
     recordPerformance('thread-open', { cached: Number(!!snapshot) })
     if (shared) {
       setState(currentState)
-      setConfirmed(true)
+      setConfirmation('confirmed')
     }
 
     const apply = (entries: JournalPage, readThrough: number) => {
@@ -262,13 +265,14 @@ export function useChatStream(
           failures = 0
           setError(null)
           setLoading(false)
-          setConfirmed(true)
+          setConfirmation('confirmed')
         } catch (err) {
           if (signal.aborted) return
           recordPerformance('thread-error', { ms: performance.now() - started })
           const unreachable = !(err instanceof ApiRequestError)
           again = unreachable || err.status >= 500
           failures += 1
+          if (!history) setConfirmation(previous => previous === 'pending' ? 'offline' : previous)
           // A server out of reach is said once, by the page: a thread already here only stays as it is.
           if (history || !initialized || !unreachable) setError(unreachable ? translate(history || initialized ? 'journal.content.error' : 'journal.unreachable') : err.message)
           setLoading(false)
@@ -400,7 +404,7 @@ export function useChatStream(
 
   // Don't place an obsolete last message, then scroll to a different one when the
   // journal answers. Offline, the device copy is still the best available version.
-  const waiting = !confirmed && !loading && !error && connected
+  const waiting = confirmation === 'pending' && !loading && !error && connected
     && isThreadBehind(state, opening.thread?.cursor ?? state.lastSeq, notable, status)
   // A turn the kept thread left running is believed only when the lists say so too.
   const believed = confirmed || status === 'running' || status === 'awaiting_input'

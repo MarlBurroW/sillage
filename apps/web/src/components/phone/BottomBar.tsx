@@ -5,6 +5,9 @@ import { Link, useLocation, useNavigate, type Location } from 'react-router-dom'
 import { opensHere } from '../../lib/activity'
 import { useCliUpdateNotice } from '../../lib/agents'
 import { useTranslate } from '../../lib/i18n'
+import { canStartRemote } from '../../lib/machine-draft'
+import { useMachineActivity } from '../../lib/machines'
+import { remoteLocation, type RemoteLocation } from '../../lib/remote-path'
 import { projectOfSpace, routeSpace } from '../../lib/nav-space'
 import { useRootTab } from '../../lib/phone-nav'
 import { useRadio } from '../../lib/radio'
@@ -45,7 +48,7 @@ export function BottomBar() {
   const t = useTranslate()
   const location = useLocation()
   const { pathname, search } = location
-  const { total, notifications } = useNavModel()
+  const { total, notifications, remoteTab } = useNavModel()
   const project = useCurrentProjectPath()
   const navigate = useNavigate()
   const toRoot = useRootTab()
@@ -71,7 +74,8 @@ export function BottomBar() {
   /** The tab tapped last, until its page is there: that one is lit, and is the one a second tap means. */
   const [asked, setAsked] = useState<{ tab: string; from: Location } | null>(null)
   const isCurrent = (tab: string, current: boolean) => (asked?.from === location ? asked.tab === tab : current)
-  const onProjects = !space || projectOfSpace(space) !== null
+  const remote = remoteLocation(pathname)
+  const onProjects = !space || projectOfSpace(space) !== null || !!remote?.projectId
   /** Again on the tab one is on: up to the top of its list first, then its root as it opens. */
   const select = (tab: string, to: string, current: boolean) => {
     if (!current) {
@@ -91,7 +95,7 @@ export function BottomBar() {
     <>
       <div className="bottom-bar" data-bottom-bar-root>
         <nav className="phone-tabs pill-surface glass" aria-label={t('shell.nav.label')} {...tourAnchor('rail')}>
-          <Tab name="projects" label={t('phoneNav.projects')} to={project.sessions} current={isCurrent('projects', onProjects)} onSelect={select} icon={<Folder aria-hidden />} />
+          <Tab name="projects" label={t('phoneNav.projects')} to={remote?.projectId ? remote.root : remoteTab ?? project.sessions} current={isCurrent('projects', onProjects)} onSelect={select} icon={<Folder aria-hidden />} />
           <Tab name="activity" label={t('shell.overview.heading')} to="/wall" current={isCurrent('activity', space === 'activity')} onSelect={select} icon={<Activity aria-hidden />}
             waiting={total.awaiting} />
           <Tab name="notifications" label={t('notifications.page.title')} to="/notifications" current={isCurrent('notifications', space === 'notifications')} onSelect={select} icon={<Bell aria-hidden />}
@@ -107,13 +111,13 @@ export function BottomBar() {
             waiting={waitingInside} tone={inside.some((entry) => entry.tone === 'unread') || appUpdate || cliUpdate ? 'unread' : null}
             state={appUpdate || cliUpdate ? t('about.badge.updateAvailable') : undefined} />
         </nav>
-        <ContextMenu title={t('phoneNav.new')} trigger={
+        {remote ? <RemoteNewButton location={remote} /> : <ContextMenu title={t('phoneNav.new')} trigger={
           <RoundButton label={t(discussing ? 'discussions.new' : 'draft.title')} to={newConversationPath(discussing ? null : project.id)} data-new-conversation="" />
         }>
           {project.id ? <ContextMenuItem icon={<MessageSquarePlus size={14} />} onSelect={() => navigate(newConversationPath(project.id))}>{t('draft.title')}</ContextMenuItem> : null}
           <ContextMenuItem icon={<MessageSquare size={14} />} onSelect={() => navigate(newConversationPath(null))}>{t('discussions.new')}</ContextMenuItem>
           <ContextMenuItem icon={<FolderPlus size={14} />} onSelect={() => navigate('/projects/new')}>{t('projects.create.title')}</ContextMenuItem>
-        </ContextMenu>
+        </ContextMenu>}
       </div>
       <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} entries={inside} space={space} onSelect={(to, current) => select('more', to, current)} />
       <QuickAppearance open={appearanceOpen} onOpenChange={setAppearanceOpen} trigger={<span hidden />} />
@@ -164,4 +168,11 @@ function Tab({ name, label, to, act, opens = false, current, icon, waiting = 0, 
         : <button {...props} type="button" onClick={act} aria-haspopup={opens ? 'dialog' : undefined}>{content}</button>}
     </Tooltip>
   )
+}
+
+function RemoteNewButton({ location }: { location: RemoteLocation }) {
+  const t = useTranslate()
+  const { data, error } = useMachineActivity(location.linkId, location.projectId)
+  if (error || !location.projectId || !canStartRemote(data, location.projectId)) return null
+  return <RoundButton label={t('machines.new')} to={location.root + '/new'} data-new-conversation="" />
 }

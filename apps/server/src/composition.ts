@@ -15,6 +15,7 @@ import type { OpencodeAdapter } from './agents/opencode/adapter.js'
 import { OpencodeCustomProviders } from './agents/opencode/custom-providers.js'
 import { OpencodeModelFilter } from './agents/opencode/model-filter.js'
 import { familyWantedAnywhere } from './agents/agent-tools.js'
+import { ClaudeSandboxSupport } from './agents/claude/sandbox-support.js'
 import { createAgentRegistry, type AgentRegistry } from './agents/registry.js'
 import { checkAgent } from './agents/acp/generic/handshake.js'
 import { AcpAgents } from './acp-agents/service.js'
@@ -72,6 +73,8 @@ import { userAntigravityHome } from './antigravity-accounts/homes.js'
 import { AccountProviders } from './agents/accounts.js'
 import { createAccountKits, type AccountKits } from './agents/account-kits.js'
 import { McpOAuthService } from './mcp-oauth/service.js'
+import { QuotaBoard } from './quotas/board.js'
+import { MachinesService } from './machines/service.js'
 import { loadOrCreateKey } from './secrets/cipher.js'
 import { SecretStore } from './secrets/store.js'
 import { SessionDoings } from './sessions/doing.js'
@@ -129,7 +132,10 @@ export interface Services {
   acpAgents: AcpAgents
   /** Adapters own catalog and quota caches, which must exist only once. */
   registry: AgentRegistry
+  sandboxSupport: ClaudeSandboxSupport
   secrets: SecretStore
+  quotas: QuotaBoard
+  machines: MachinesService
   gitCredentials: GitCredentialStore
   /** Every agent type's extra accounts, with the stores and logins their own routes need. */
   accounts: AccountProviders<AccountKits>
@@ -408,8 +414,12 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
   // Construct before the application exposing its rescheduling route, start with the rest.
   const scheduler = new Scheduler(child('scheduler'))
 
+  const sandboxSupport = new ClaudeSandboxSupport(() => registry.adapter('claude').cli.executable())
+  const quotas = new QuotaBoard(db, log)
   const services: Services = {
     config, logger, db, sqlite, lock, memoryScopes, journalMediaStore, log, events, journalMedia, opencodeProviders, opencodeModels, acpAgents, registry,
+    sandboxSupport, quotas,
+    machines: new MachinesService(db, encryptionKey, undefined, { actions, attachments, terminals, previews, log, sessions, events, registry, worktreeStatus, accounts, prices, sandboxSupport, config, quotas, webhooks }),
     secrets, gitCredentials, accounts, turnUsage, prices, attachments, push, presence, notifications, browsers, parakeet,
     userBrowsers, mcpOAuth, sessions, browserSignins, previews, mockups, terminals, actions, webhooks, relay,
     worktreeStatus, decisions, usageLimits, restartResumes, pullRequests, pullRequestInbox, pullRequestWork, reviewGuides, worktreeCleanup, board, skills, userBrowserOffers, news, tasks,
@@ -433,7 +443,7 @@ export async function createServices(config: Config, logger: Logger): Promise<{ 
 function registerDaemonLifecycle(services: Services, boot: BootReport): void {
   const {
     lifecycle, logger, db, events, config, attachments, notifications, previews, memoryScopes, terminals, sessions, browsers, parakeet, accounts, acpAgents, webhooks, scheduler,
-    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, restartResumes, pullRequests, reviewGuides, prices, storage, background, log,
+    relay, agentRequests, tasks, benchmarkRunner, board, decisions, usageLimits, restartResumes, pullRequests, reviewGuides, prices, storage, background, log, quotas,
   } = services
   lifecycle
     // Last of the daemon's to stop, just before HTTP: previews answer until the sessions behind them have stopped.
@@ -441,6 +451,8 @@ function registerDaemonLifecycle(services: Services, boot: BootReport): void {
     // After every CLI and terminal: ends the commands they left running.
     .add({ name: 'memoryScopes', stop: () => memoryScopes.stop() })
     .add({ name: 'terminals', start: () => terminals.startFlushing(), stop: () => terminals.shutdown() })
+    // Both local and linked editors use the limits reported through the last turn.
+    .add({ name: 'quotas', start: () => quotas.start(), stop: () => quotas.stop() })
     // Stopped together: sessions slow to stop must not leave browsers to the deadline, their profiles unsaved.
     .together([
       { name: 'sessions', stop: () => sessions.stopAll() },

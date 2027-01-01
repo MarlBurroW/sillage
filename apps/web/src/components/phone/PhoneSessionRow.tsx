@@ -5,18 +5,14 @@ import { RefreshCw, Star } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useRenameConversation } from '../../lib/conversations'
-import { formatDateTime, formatListDate } from '../../lib/dates'
-import { formatClock } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
-import { useNow } from '../../lib/now'
 import { isUnread } from '../../lib/reads'
 import { useSessionDoing } from '../../lib/session-doing'
 import { useLiveMetrics } from '../../lib/conversation-status'
 import { presentSignal, type Signal } from '../../lib/signals'
-import { typingIndicator } from '../../lib/typing-indicator'
 import { useConversationWorktree } from '../../lib/worktrees'
+import { Elapsed, SessionTime } from './SessionTime'
 import { AgentIcon } from '../AgentIcon'
-import { TypingIndicator } from '../chat/TypingIndicator'
 import { ConversationMenuItems, type FavoriteMutation } from '../nav/SessionRow'
 import { useSessionState } from '../nav/session-state'
 import { RenameInput } from '../nav/shared'
@@ -100,7 +96,6 @@ export function PhoneSessionLine({ conversation, project, current = false, marke
   const unread = marked && isUnread(conversation, pushedSeq)
   const waiting = status === 'awaiting_input'
   const working = signal?.family === 'working'
-  const wave = typingIndicator.use()
   return (
     <Link to={conversationPath(conversation)} className="list-line" data-unread={unread || waiting || (working && project !== undefined) || undefined} data-current={current || undefined}>
       <AgentIcon agent={conversation.agent} size={24} />
@@ -111,27 +106,11 @@ export function PhoneSessionLine({ conversation, project, current = false, marke
         </span>
         <Detail conversation={conversation} signals={signals} unread={unread} project={project} />
       </span>
-      <span className="list-line-end">
-        {working && project !== undefined ? <Elapsed since={metrics.statusChangedAt ?? conversation.updatedAt} bare /> : null}
-        {working
-          ? <span role="img" aria-label={signal.label} className="flex text-accent"><TypingIndicator variant={wave} size={17} /></span>
-          : <time dateTime={new Date(conversation.updatedAt).toISOString()} title={formatDateTime(conversation.updatedAt)}>{formatListDate(conversation.updatedAt)}</time>}
-        {waiting ? <i role="img" aria-label={t('signal.awaiting')} className="list-line-dot" data-waiting="" />
-          : unread && !working ? <i role="img" aria-label={t('sessionRows.unread')} className="list-line-dot" /> : null}
-      </span>
+      <SessionTime updatedAt={conversation.updatedAt} working={working ? signal.label : undefined}
+        since={project === undefined ? undefined : metrics.statusChangedAt ?? conversation.updatedAt} waiting={waiting} unread={unread} />
       {conversation.origin ? <SessionOriginBadge origin={conversation.origin} /> : null}
     </Link>
   )
-}
-
-/** Shorter than this, a call is over before one has read how long it takes. */
-const WORTH_COUNTING_MS = 5_000
-
-/** « · 2:14 », counted while it is on screen; `bare`, the clock alone. */
-function Elapsed({ since, bare = false }: { since: number; bare?: boolean }) {
-  const spent = Math.max(0, useNow(1_000) - since)
-  if (bare) return <span>{formatClock(spent)}</span>
-  return spent >= WORTH_COUNTING_MS ? <span className="-ml-0.5 shrink-0 tabular-nums">· {formatClock(spent)}</span> : null
 }
 
 /**

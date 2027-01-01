@@ -215,10 +215,20 @@ test('quota lists, homes and host sign-ins come from the providers', async (t) =
   const signedIn = signIn(kits)
   kits.codex.store.create('owner', 'Pending')
 
-  // A Claude API key has no plan to watch; a pending account is not offered.
+  const codexKey = kits.codex.store.create('owner', 'API')
+  const grokKey = kits.grok.store.create('owner', 'API')
+  const geminiKey = kits.antigravity.store.create('owner', 'API')
+  kits.codex.store.setIdentity(codexKey.id, { authMode: 'apiKey', email: null, planType: null })
+  kits.grok.store.setIdentity(grokKey.id, { authMode: 'apiKey', email: null, plan: null })
+  kits.antigravity.store.setIdentity(geminiKey.id, { authMode: 'gemini-api-key', email: null, plan: null })
+
+  // API keys have no plan to watch. Pending accounts are not offered.
   const watched = (agent: AgentKind) => providers.get(agent).list('owner').filter((account) => account.ready && account.quota).map((account) => [account.label, account.quota])
   assert.deepEqual(watched('claude'), [['Pro', 'turn']])
-  assert.deepEqual(watched('codex'), [['Work', 'free']])
+  for (const agent of ['codex', 'grok', 'antigravity'] as const) {
+    assert.deepEqual(watched(agent), [['Work', 'free']])
+    assert.equal(providers.get(agent).list('owner').find(row => row.label === 'API')?.quota, null)
+  }
   assert.deepEqual(watched('opencode'), [])
   assert.deepEqual(providers.get('codex').list('other'), [])
 
@@ -231,6 +241,7 @@ test('quota lists, homes and host sign-ins come from the providers', async (t) =
   // A native `/logout` inside a conversation puts the row back to pending.
   accounts.signedOut('antigravity', signedIn.antigravity.id)
   assert.equal(kits.antigravity.store.find('owner', signedIn.antigravity.id)?.status, 'pending')
+  assert.equal(providers.get('antigravity').list('owner').find(row => row.id === signedIn.antigravity.id)?.quota, null)
 
   // Host sign-ins renew through the same login services as the accounts.
   const hostLogins = HostLogins.of(providers)

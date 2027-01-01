@@ -31,7 +31,7 @@ const TICK_MS = 30_000
  * Everything the screen derives from the folded journal: rows, turns, agents and running work. A
  * plain thread (`usePlainThread`) keeps only what the agent says: no reasoning, no tool calls.
  */
-export function useThreadModel(stream: ChatStream, plain = false) {
+export function useThreadModel(stream: Pick<ChatStream, 'state' | 'warm'>, plain = false) {
   const turns = useMemo(() => buildTurns(stream.state.items), [stream.state.items])
   const thinkingShown = useThinkingShown() && !plain
   const phone = usePhoneLayout()

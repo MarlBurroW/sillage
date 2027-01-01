@@ -20,7 +20,8 @@ Les deux éditions font tourner le même Sillage : les mêmes agents, conversati
 | Connexion | Aucune. Ni mot de passe ni page de connexion : le lanceur ouvre l’unique compte | Comptes avec mot de passe. Le premier compte est l’administrateur |
 | Comptes | Un | Plusieurs, créés par un administrateur dans **Réglages › Comptes** |
 | Projets partagés | Non : personne avec qui partager | Oui : un projet est **Privé** ou **Partagé** |
-| Réseau | N’écoute que sur `127.0.0.1` ; les autres appareils ne l’atteignent que par l’accès à distance | Écoute par défaut sur la boucle locale de l’hôte ; tu ajoutes un VPN ou un proxy HTTPS pour l’atteindre |
+| Réseau | L’interface web écoute sur `127.0.0.1`. Les machines liées peuvent utiliser une connexion locale distincte | Boucle locale par défaut. Un VPN ou un proxy HTTPS peut servir l’interface |
+| Machines liées | En direct sur le réseau local ou via Tailscale Serve | En direct sur le réseau local, via Tailscale Serve ou en HTTPS public |
 | Accès à distance | Interrupteur **Réglages › Accès distant**, via Tailscale ([remote-access](remote-access.md)) | Ton propre chemin : Tailscale, un VPN, un tunnel |
 | App web installable et notifications push | Non | Oui, en HTTPS (voir [remote-access](remote-access.md)) |
 | Webhooks depuis Internet, liens publics de conversation, liens de démo de serveurs de dev | Non (le banc d’essai des webhooks fonctionne) | Oui |

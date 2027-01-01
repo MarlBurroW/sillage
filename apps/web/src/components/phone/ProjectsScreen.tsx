@@ -1,5 +1,5 @@
 import { newConversationPath, type ProjectDto } from '@sillage/protocol'
-import { Archive, Brain, CalendarClock, Ellipsis, Files, Folder, FolderGit2, FolderPlus, GitPullRequestArrow, ListFilter, Minus, Plus, RefreshCw, Search, SlidersHorizontal, SquareKanban } from 'lucide-react'
+import { Archive, Brain, CalendarClock, Ellipsis, Files, Folder, FolderGit2, FolderPlus, GitPullRequestArrow, ListFilter, Minus, Plus, RefreshCw, SlidersHorizontal, SquareKanban } from 'lucide-react'
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { sessionsPath } from '../../lib/back-target'
@@ -7,7 +7,6 @@ import { useToggleFavorite } from '../../lib/conversations'
 import { useRefreshLists } from '../../lib/conversation-status'
 import { edgeFade } from '../../lib/edge-fade'
 import { useTranslate } from '../../lib/i18n'
-import { openPalette } from '../../lib/open-palette'
 import { useTopics } from '../../lib/topics'
 import { useRailProjects } from '../../lib/rail-projects'
 import { useUnreadableNotice } from '../../lib/unreadable'
@@ -19,7 +18,7 @@ import { TopicCreationContext } from '../nav/topic-creation'
 import { tourAnchor } from '../tour/anchors'
 import { Button, EmptyState, Menu, MenuItem, MenuSeparator, ScreenButton } from '../ui'
 import { LoadError } from '../ui/Loading'
-import { BarSearch } from './BarSearch'
+import { BarSearch, SearchButton } from './BarSearch'
 import { useCurrentProject } from './current-project'
 import { ListNote } from './ListNote'
 import { PhoneScreen } from './PhoneScreen'
@@ -33,7 +32,7 @@ import { Archives, SessionGroups } from './SessionGroups'
  */
 export function ProjectsScreen() {
   const { projectId } = useParams()
-  const { projects, projectsPending, reloadProjects } = useNavModel()
+  const { projects, projectsPending, reloadProjects, remote } = useNavModel()
   const fallback = useCurrentProject()
   const t = useTranslate()
   const project = projects?.find((entry) => entry.id === projectId)
@@ -44,18 +43,13 @@ export function ProjectsScreen() {
   // An address without a project, or with one that is gone.
   if (!projectId && fallback) return <Navigate to={sessionsPath(fallback.id)} replace />
   if (projectId) return <PageNotFound title={t('project.notFound')} />
-  return <Frame><NoProject /></Frame>
+  if (remote.projects.length) return <Navigate to={(remote.projects.find(p => p.kept) ?? remote.projects[0]!).root} replace />
+  return <Frame>{remote.pending || remote.failures.length ? <ProjectStrip current={undefined} /> : null}<NoProject /></Frame>
 }
 
 function Frame({ children }: { children: ReactNode }) {
   const t = useTranslate()
   return <PhoneScreen title={t('phoneNav.projects')} actions={<SearchButton />}>{children}</PhoneScreen>
-}
-
-/** Everything there is to find, from anywhere in the app: the palette of a computer. */
-function SearchButton() {
-  const t = useTranslate()
-  return <ScreenButton label={t('shell.search')} onClick={openPalette} {...tourAnchor('palette')}><Search aria-hidden /></ScreenButton>
 }
 
 function NoProject() {

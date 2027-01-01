@@ -2,9 +2,8 @@ import { Clock, FastForward, Paperclip, Pencil, Play, RotateCw, X } from 'lucide
 import { useState, type MouseEvent } from 'react'
 import { parseSessionMessage } from '@sillage/protocol'
 import type { QueuedMessage } from '../../lib/chat-fold'
-import { cancelQueuedMessage, resumeQueuedMessage, steerQueuedMessage } from '../../lib/conversations'
+import { useThreadActions } from '../../lib/thread-host'
 import { focusComposer } from '../../lib/composer-focus'
-import { prefillComposer } from '../../lib/composer-ref'
 import { isOutgoing } from '../../lib/outbox'
 import { ConfirmDialog, IconButton, cx } from '../ui'
 import { useTranslate } from '../../lib/i18n'
@@ -30,6 +29,7 @@ export function QueuedMessages({
   /** A turn holds them. Otherwise it is the network, for those this device could not send yet. */
   running: boolean
 }) {
+  const { cancelQueuedMessage, resumeQueuedMessage, steerQueuedMessage, prefillComposer } = useThreadActions()
   const t = useTranslate()
   const phone = usePhoneLayout()
   const [busy, setBusy] = useState<string | null>(null)

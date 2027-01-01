@@ -24,18 +24,29 @@ export function useOpenPreview() {
   })
 }
 
-/**
- * Opens a preview in a browser tab, signed in. The tab is opened before the request resolves,
- * or popup blockers would refuse it.
- */
+/** Browsers need a tab during the click. Electron declines about:blank and
+ * hands a completed HTTP URL to the system browser instead. */
+export async function openPreviewTab(signIn: () => Promise<PreviewOpenDto>) {
+  const desktop = !!window.sillageDesktop
+  const tab = desktop ? null : window.open('about:blank', '_blank')
+  if (tab) tab.opener = null
+  try {
+    const { url } = await signIn()
+    if (desktop) window.open(url, '_blank', 'noopener,noreferrer')
+    else if (tab) tab.location.href = url
+  } catch (error) {
+    tab?.close()
+    throw error
+  }
+}
+
 export function useOpenPreviewInTab() {
   const open = useOpenPreview()
   return {
     pending: open.isPending,
     /** `path` is the page to land on, the root without it. */
     open: (port: number, path?: string | null) => {
-      const tab = window.open('about:blank', '_blank')
-      open.mutateAsync({ port, path }).then((result) => { if (tab) tab.location.href = result.url }, () => tab?.close())
+      void openPreviewTab(() => open.mutateAsync({ port, path })).catch(() => {})
     },
   }
 }

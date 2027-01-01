@@ -1,4 +1,5 @@
-import type { Db } from '@sillage/db'
+import { eq } from 'drizzle-orm'
+import { machineLinks, type Db } from '@sillage/db'
 import { resolveAgentTools, voiceReady, type FeatureSetup } from '@sillage/protocol'
 import type { Config } from '../config.js'
 import type { GitCredentialStore } from '../git-credentials/store.js'
@@ -20,6 +21,7 @@ export function setupReadiness(sources: {
 }): (userId: string, setup: FeatureSetup) => boolean {
   return (userId, setup) => {
     switch (setup) {
+      case 'machines': return !!sources.db.select({ id: machineLinks.id }).from(machineLinks).where(eq(machineLinks.userId, userId)).get()
       case 'voice': return voiceReady(readAppSettings(sources.db, sources.config).voice)
       case 'agentBrowser': return resolveAgentTools(readAppSettings(sources.db, sources.config).agentTools ?? {}, null).browser
       case 'git': return sources.gitCredentials.list(userId).length > 0

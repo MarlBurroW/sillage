@@ -2,7 +2,7 @@ import { benchmarkPath, type BenchmarkDto, type ConversationDto, type DecisionDt
 import { CircleHelp, FlaskConical, LayoutGrid, RotateCcw } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { activitySectionOf, activityWallPath, opensHere, showOverWall, useWallFront, wallSessionPath, type ActivityEntry, type ActivitySection } from '../../lib/activity'
+import { activitySectionOf, activityWallPath, opensHere, showOverWall, useWallFront, wallSessionPath, type FollowedEntry, type ActivitySession, type ActivitySection } from '../../lib/activity'
 import { runLabel, type WaitingRun } from '../../lib/benchmarks'
 import { useAllConversations } from '../../lib/conversations'
 import { openDecision } from '../../lib/decisions'
@@ -14,6 +14,7 @@ import { shadowedBySection, useSessionViews, viewName } from '../../lib/session-
 import { useAnswered } from '../../lib/use-answered'
 import { decisionQuestion } from '../decisions/decision-text'
 import { decisionLeft } from '../decisions/DecisionSource'
+import { RemoteRow } from '../machines/RemoteColumn'
 import { ProjectAvatar } from '../ProjectAvatar'
 import { IconLink, SideDot, SideLink, SideList, SideRow, Tooltip } from '../ui'
 import { LoadError } from '../ui/Loading'
@@ -31,17 +32,17 @@ import { SessionRow, type FavoriteMutation } from './SessionRow'
  * over it.
  */
 export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRuns, unread, decisions, cutSessions, favorites, projects, toggleFavorite }: {
-  awaiting: ActivityEntry[]
-  running: ActivityEntry[]
+  awaiting: FollowedEntry[]
+  running: FollowedEntry[]
   runningBenchmarks: BenchmarkDto[]
   /** Benchmark runs blocked on a request: they open on the conversation that holds it. */
   waitingRuns: WaitingRun[]
-  unread: ActivityEntry[]
+  unread: FollowedEntry[]
   decisions: DecisionDto[]
   /** Sessions a restart cut that wait to be resumed: one row for all, answered in a dialog. */
   cutSessions: number
   /** Account bookmarks across projects, archived threads included: archiving must not hide them. */
-  favorites: ConversationDto[]
+  favorites: ActivitySession[]
   projects: ProjectDto[]
   toggleFavorite: FavoriteMutation
 }) {
@@ -67,7 +68,10 @@ export function ActivityColumn({ awaiting, running, runningBenchmarks, waitingRu
   // A project the account can no longer read leaves the row without a second line.
   const projectOf = (conversation: ConversationDto) => conversation.projectId === null ? null : byId.get(conversation.projectId)
   const over = (id: string) => ({ to: wallSessionPath(id, location), current: opened === id })
-  const rows = (entries: ConversationDto[]) => entries.map((conversation) => (
+  const rows = (entries: ActivitySession[]) => entries.map((conversation) => 'remote' in conversation ? (
+    <RemoteRow key={conversation.id} row={conversation} session={conversation} names={conversation.names} root={conversation.remote.root}
+      {...over(conversation.id)} onOpen={() => showOverWall(conversation.id, navigate)} />
+  ) : (
     <SessionRow key={conversation.id} conversation={conversation} project={projectOf(conversation)} toggleFavorite={toggleFavorite} draggable={false}
       {...over(conversation.id)} onOpen={() => showOverWall(conversation.id, navigate)} />
   ))

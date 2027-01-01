@@ -6,7 +6,7 @@ import { RAIL_ENTRY } from '../nav/rail-entries'
 import { sessionsPath } from '../../lib/back-target'
 import { useFeatures } from '../../lib/features'
 import { translate, useTranslate } from '../../lib/i18n'
-import type { NavSpace } from '../../lib/nav-space'
+import { isDiscussionSpace, type NavSpace } from '../../lib/nav-space'
 import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
 import { isSupervisionSpace, supervisionTarget } from '../../lib/supervision'
 import { THEME_LABELS, useTheme } from '../../lib/theme'
@@ -61,7 +61,7 @@ export function usePhoneEntries(space: NavSpace | null, openAppearance: () => vo
     state: countsLabel(counts, t, true) || undefined,
   })
 
-  add('discussions', { to: sessionsPath(null), current: space === 'discussions', ...counted(activity.personal) })
+  add('discussions', { to: sessionsPath(null), current: isDiscussionSpace(space), ...counted(activity.personal) })
   if (features('pullRequests')) add('pulls', {
     to: '/pulls', current: space === 'pulls', waiting: pulls,
     state: pulls === 0 ? t('pulls.rail.quiet') : t(pulls > 1 ? 'pulls.rail.many' : 'pulls.rail.one', { count: pulls }),

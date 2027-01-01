@@ -1,3 +1,4 @@
+import { ThreadHistory, THREAD_COLUMN } from '../../components/chat/ThreadHistory'
 import type { RefObject } from 'react'
 import type { ConversationDto, HandoffDto } from '@sillage/protocol'
 import { BrowserActivity } from '../../components/browser/BrowserActivity'
@@ -20,8 +21,7 @@ import type { ChatStream } from '../../lib/use-chat-stream'
 import { usePhoneLayout } from '../../lib/viewport'
 import { WorkflowTasksContext, type workflowTasksByToolCall } from '../../lib/workflows'
 
-/** The thread's column. The wall lays a card's rows out in it too, to know where each one is going. */
-export const THREAD_COLUMN = 'sg-conversation-content mx-auto flex sg-conversation-width flex-col gap-3 p-3 phone:px-4 md:p-6 @min-[40rem]:px-12'
+export { THREAD_COLUMN } from '../../components/chat/ThreadHistory'
 
 /** Everything inside the scrolling thread: banners, earlier-history button, rows and live activity. */
 export function ConversationThreadContent({
@@ -99,25 +99,7 @@ export function ConversationThreadContent({
         />
       ) : null}
 
-      {view.hidden > 0 || stream.hasMore ? (
-        <button
-          type="button"
-          data-thread-head
-          onClick={showEarlier}
-          disabled={stream.loadingOlder}
-          className={cx(
-            'surface mx-auto rounded-full border border-line px-3 py-1.5',
-            'text-xs text-ink-soft transition-colors hover:text-ink',
-          )}
-        >
-          {stream.loadingOlder ? t('journal.history.loading') : stream.hasMore ? t('journal.history.earlier') : t(
-            view.hidden > 1
-              ? 'conversation.thread.earlier.other'
-              : 'conversation.thread.earlier.one',
-            { count: view.hidden },
-          )}
-        </button>
-      ) : null}
+      <ThreadHistory view={view} stream={stream} showEarlier={showEarlier} />
 
       <UnconfirmedThread.Provider value={isOwner && !stream.confirmed}>
         <WorkflowTasksContext.Provider value={workflowTasks}>

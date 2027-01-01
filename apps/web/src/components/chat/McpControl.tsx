@@ -28,7 +28,9 @@ export interface McpControlProps {
   conversationId?: string
   agent?: AgentKind
   /** Sillage registry, the only servers this control can toggle. */
-  servers: McpServer[]
+  servers: (McpServer | Pick<McpServer, 'id' | 'name' | 'projectId' | 'enabled'>)[]
+  /** A linked machine exposes names and switches, never transports or local sign-in actions. */
+  remote?: boolean
   /**
    * CLI-reported session inventory. Idle conversations have no process and fall back to configured
    * state for lack of better information.
@@ -54,7 +56,17 @@ export interface McpControlProps {
   disabled?: boolean
 }
 
-export function McpControl({
+export function McpControl(props: McpControlProps) {
+  return props.remote ? <McpControlView {...props} /> : <LocalMcpControl {...props} />
+}
+
+function LocalMcpControl(props: McpControlProps) {
+  const oauth = useMcpOAuth()
+  const retry = useMcpReconnect(props.conversationId, props.agent)
+  return <McpControlView {...props} oauth={oauth} retry={retry} />
+}
+
+function McpControlView({
   presentation = 'menu',
   servers,
   inventory,
@@ -66,13 +78,12 @@ export function McpControl({
   onStrictChange,
   unconfirmed = false,
   disabled = false,
-  conversationId,
-  agent,
-}: McpControlProps) {
+  oauth,
+  retry,
+}: McpControlProps & { oauth?: ReturnType<typeof useMcpOAuth>; retry?: ReturnType<typeof useMcpReconnect> }) {
   const t = useTranslate()
   const phone = usePhoneLayout()
   const noField = useRef<HTMLTextAreaElement>(null)
-  const retry = useMcpReconnect(conversationId, agent)
   const CheckboxItem = presentation === 'panel' ? McpSwitch : MenuCheckboxItem
   const Separator = presentation === 'panel' ? McpDivider : MenuSeparator
   const active = new Set(selected)
@@ -86,9 +97,8 @@ export function McpControl({
     const status = unconfirmed ? inventory.find((server) => server.name === name) : undefined
     return status ? <ServerState status={status} /> : null
   }
-  const oauth = useMcpOAuth()
   // Servers this conversation would receive but cannot until the account signs in.
-  const signInNeeded = servers.filter((server) => server.enabled && usesOAuth(server) && !oauth.connected(server.id)
+  const signInNeeded = servers.filter((server) => oauth && server.enabled && 'transport' in server && usesOAuth(server) && !oauth.connected(server.id)
     && (server.projectId !== null || active.has(server.id)))
 
   const toggle = (id: string, checked: boolean) => {
@@ -173,18 +183,18 @@ export function McpControl({
             <button
               key={server.id}
               type="button"
-              disabled={oauth.waitingFor === server.id}
-              onClick={() => oauth.signIn(server.id)}
+              disabled={oauth?.waitingFor === server.id}
+              onClick={() => oauth?.signIn(server.id)}
               className="flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-caution hover:bg-accent-wash focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 roomy:disabled:opacity-45"
             >
               <KeyRound size={14} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">
-                {oauth.waitingFor === server.id ? t('mcp.oauth.waiting') : t('composer.mcp.signIn', { name: server.name })}
+                {oauth?.waitingFor === server.id ? t('mcp.oauth.waiting') : t('composer.mcp.signIn', { name: server.name })}
               </span>
             </button>
           ))}
-          {signInNeeded.map((server) => oauth.errorFor(server.id)
-            ? <p key={`${server.id}-error`} className="px-2.5 pb-1 text-[0.6875rem] text-critical">{oauth.errorFor(server.id)}</p>
+          {signInNeeded.map((server) => oauth?.errorFor(server.id)
+            ? <p key={`${server.id}-error`} className="px-2.5 pb-1 text-[0.6875rem] text-critical">{oauth?.errorFor(server.id)}</p>
             : null)}
         </>
       ) : null}
@@ -222,6 +232,7 @@ export function McpControl({
         </>
       )}
 
+      {oauth ? <>
       <Separator />
       <Link
         to="/settings/mcp"
@@ -229,6 +240,7 @@ export function McpControl({
       >
         {t('composer.mcp.manage')}
       </Link>
+      </> : null}
     </>
   )
 
@@ -263,12 +275,12 @@ export function McpControl({
   const row = ({ name, id, on = true, onChange, off = false }: { name: string; id?: string; on?: boolean; onChange?: (on: boolean) => void; off?: boolean }) => {
     const status = reported(name, on)
     const signIn = on && id !== undefined && signInNeeded.some((server) => server.id === id)
-    const waiting = retry.pending(name) || (id !== undefined && oauth.waitingFor === id)
+    const waiting = retry?.pending(name) || (id !== undefined && oauth?.waitingFor === id)
     const failed = status?.failed === true
-    const said = waiting ? t(retry.pending(name) ? 'panel.mcp.reconnecting' : 'mcp.oauth.waiting')
-      : (id !== undefined ? oauth.errorFor(id) : null) ?? retry.errorFor(name)
+    const said = waiting ? t(retry?.pending(name) ? 'panel.mcp.reconnecting' : 'mcp.oauth.waiting')
+      : (id !== undefined ? oauth?.errorFor(id) : null) ?? retry?.errorFor(name)
         ?? (!on ? t('composer.mcp.off') : signIn ? t(MCP_STATE_LABELS['needs-auth']) : status?.words ?? null)
-    const tone = waiting || !on ? undefined : signIn ? 'caution' : failed || (id !== undefined && oauth.errorFor(id)) || retry.errorFor(name) ? 'critical' : undefined
+    const tone = waiting || !on ? undefined : signIn ? 'caution' : failed || (id !== undefined && oauth?.errorFor(id)) || retry?.errorFor(name) ? 'critical' : undefined
     return (
       <div key={id ?? name} className="set-server">
         <span className="set-name">
@@ -276,8 +288,8 @@ export function McpControl({
           {said ? <CutText text={said} className={cx('set-hint', tone === 'caution' ? 'text-caution' : tone === 'critical' && 'text-critical')} /> : null}
         </span>
         {waiting ? <LoaderCircle size={14} aria-hidden="true" className="shrink-0 text-ink-faint motion-safe:animate-spin" />
-          : signIn ? <Button size="low" variant="secondary" aria-label={t('composer.mcp.signIn', { name })} onClick={() => oauth.signIn(id!)}>{t('composer.mcp.connect')}</Button>
-          : failed && retry.reconnect ? <Button size="low" variant="secondary" aria-label={t('composer.mcp.reconnect.name', { name })} onClick={() => retry.reconnect!(name)}>{t('panel.mcp.reconnect')}</Button>
+          : signIn ? <Button size="low" variant="secondary" aria-label={t('composer.mcp.signIn', { name })} onClick={() => oauth?.signIn(id!)}>{t('composer.mcp.connect')}</Button>
+          : failed && retry?.reconnect ? <Button size="low" variant="secondary" aria-label={t('composer.mcp.reconnect.name', { name })} onClick={() => retry?.reconnect!(name)}>{t('panel.mcp.reconnect')}</Button>
           : null}
         {onChange ? <Switch label={name} checked={on} disabled={off} onCheckedChange={onChange} /> : null}
       </div>
@@ -325,9 +337,9 @@ export function McpControl({
         <>
           <SettingsHeading title={t('cliDefaults.mcp.label')} onClose={() => close()} action={<span className="set-meta pr-1.5">{count > 0 ? summary : null}</span>} />
           <SettingsList rows=".set-server" tall>{rows}</SettingsList>
-          <footer className="set-foot">
+          {oauth ? <footer className="set-foot">
             <Link to="/settings/mcp" onClick={() => close()} className="set-opt"><ArrowUpRight size={16} className="set-icon" />{t('composer.mcp.manage')}</Link>
-          </footer>
+          </footer> : null}
         </>
       )}
     </SettingsSurface>

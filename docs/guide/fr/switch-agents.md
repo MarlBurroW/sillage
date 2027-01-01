@@ -1,5 +1,5 @@
 ---
-source: 384d19e50b0c
+source: 4ffe595882d4
 title: Changer d'agent, forker et relier des conversations
 nav: Passage de relais et forks
 summary: Continue une conversation dans un autre CLI, forke-la depuis un message antérieur, référence une conversation depuis une autre, ou déplace-la vers un autre projet.
@@ -26,6 +26,8 @@ Tu peux par exemple demander à Codex de relire une modification de Claude Code 
 5. Clique sur le bouton « Continuer avec … », qui nomme le CLI choisi.
 
 La nouvelle conversation s'ouvre dans le même worktree, sur la même carte et dans le même topic. Elle affiche {{ui:conversation.continuation.ready}} avec le {{ui:conversation.continuation.context}} : clique sur {{ui:conversation.continuation.start}} pour que l'agent reprenne à partir de là, ou écris ta prochaine demande dans le composeur. Ta demande n'est jamais raccourcie et devient le premier message du fil.
+
+Sur une machine liée, il faut le droit d’écriture pour passer le relais ou bifurquer. Les deux fils et les deux CLI restent sur cette machine. Quand tu ouvres le nouveau fil à distance, tu vois le budget et un lien vers la conversation d’origine. Le bloc d’instructions complet reste sur l’hôte. Le lien vers le fil source reste disponible tant que tu peux le consulter dans le même projet.
 
 ### Ce que reçoit le nouvel agent
 

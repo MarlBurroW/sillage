@@ -160,3 +160,20 @@ test('Desktop checks explicit folder links without probing words in code spans',
   assert.deepEqual([...parseMarkdown(links, { folderLinks: true }).candidates], ['dist', 'tmp', '/Users/Zoé/Fichiers & photos'])
   assert.deepEqual([...parseMarkdown('[Build](dist)').candidates], [])
 })
+
+test('linked text never dereferences this account’s files, sessions, embeds or same-origin links', () => {
+  const origin = 'https://reader.example'
+  const file = 'src/index.ts'
+  const body = [
+    '[Docs](https://other.example/guide)', '[local](/api/files)', '[here](' + origin + '/jobs)',
+    '[drive](file:///tmp/hidden)', '![remote](https://other.example/picture.png)',
+    '![clip](/api/assets/image)', '![embed](./preview.html)', '`src/index.ts`',
+    '[code](src/index.ts)', '[session](session:mine)', 'card:123', 'session:mine',
+  ].join(' ')
+  const options = { origin, linked: true, knownFiles: new Set([file]), sessionIds: new Set(['mine']) }
+  const out = html(body, options)
+  assert.match(out, /href="https:\/\/other\.example\/guide" target="_blank" rel="noopener noreferrer"/)
+  assert.equal(out.match(/href=/g)?.length, 1)
+  assert.doesNotMatch(out, /<img|<iframe|data-sg-|<script|\/api\//)
+  assert.equal(parseMarkdown(body, options).candidates.size, 0)
+})

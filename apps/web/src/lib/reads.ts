@@ -60,11 +60,13 @@ export function useMarkRead() {
  * is at most `MARK_INTERVAL_MS` old, bounding rediscovered content to the few seconds before
  * leaving.
  */
-export function useTrackRead(conversationId: string | undefined, lastSeq: number): void {
+export function useTrackRead(conversationId: string | undefined, lastSeq: number, report?: (through: number) => Promise<void>): void {
   const queryClient = useQueryClient()
 
   // Keep `seq` in a ref: the interval mounts once per conversation and must read the current value,
   // not the captured initial one.
+  const reportRef = useRef(report)
+  reportRef.current = report
   const seqRef = useRef(lastSeq)
   seqRef.current = lastSeq
 
@@ -95,6 +97,11 @@ export function useTrackRead(conversationId: string | undefined, lastSeq: number
       inFlight = true
       attemptedAt = Date.now()
       try {
+        if (reportRef.current) {
+          await reportRef.current(seq)
+          confirmed = seq
+          return
+        }
         const result = await api.post<{ lastReadSeq: number }>(
           `/api/conversations/${conversationId}/read`,
           { seq },
@@ -112,7 +119,7 @@ export function useTrackRead(conversationId: string | undefined, lastSeq: number
 
     sendRef.current = () => void send()
     const timer = window.setInterval(() => void send(), MARK_INTERVAL_MS)
-    return () => clearInterval(timer)
+    return () => { clearInterval(timer); sendRef.current = () => {} }
   }, [conversationId, queryClient])
 
   // Opening a thread must clear unread immediately rather than on the next tick: long histories
@@ -120,5 +127,5 @@ export function useTrackRead(conversationId: string | undefined, lastSeq: number
   // visible reason.
   useEffect(() => {
     sendRef.current()
-  }, [lastSeq])
+  }, [conversationId, lastSeq])
 }

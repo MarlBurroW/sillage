@@ -1,6 +1,7 @@
 import { Box, Compass, Globe, ShieldCheck, ShieldUser, Zap } from 'lucide-react'
 import {
   CLI_DEFAULT,
+  clampServiceTier,
   codexModeSchema,
   type AgentServiceTierDto,
   type CodexApprovalName,
@@ -89,11 +90,6 @@ function speedOptions(t: Translate, tiers: AgentServiceTierDto[]): SettingChoice
     { value: 'default', label: t('composer.speed.standard'), hint: t('composer.codexSpeed.standard.hint') },
     ...tiers.map((tier) => ({ value: tier.id, label: tier.name, hint: tier.description })),
   ]
-}
-
-/** A speed tier the model does not offer falls back to the CLI default rather than failing the turn. */
-function clampServiceTier(tier: string, tiers: AgentServiceTierDto[]): string {
-  return tier === CLI_DEFAULT || tier === 'default' || tiers.some((offered) => offered.id === tier) ? tier : CLI_DEFAULT
 }
 
 /**

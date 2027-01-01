@@ -1,6 +1,6 @@
 import { TooltipButton } from '../ui/Tooltip'
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { findRanges, nearestMatch, samePlace, supportsHighlight } from '../../lib/find-in-page'
 import { useTranslate } from '../../lib/i18n'
 import { useOverlayHistory } from '../../lib/overlay-history'
@@ -47,6 +47,7 @@ export function ThreadSearch({
   /** Changes for every received event, triggering match recomputation. */
   revision,
   loading = false,
+  phoneContext,
 }: {
   scroller: RefObject<HTMLDivElement | null>
   thread: ThreadScroll
@@ -54,6 +55,8 @@ export function ThreadSearch({
   onClose: () => void
   revision: number
   loading?: boolean
+  /** A linked machine must stay identifiable while the phone header is hidden. */
+  phoneContext?: ReactNode
 }) {
   const [query, setQuery] = useState('')
   const [count, setCount] = useState(0)
@@ -246,6 +249,7 @@ export function ThreadSearch({
       {/* Phones: under the thread, where the composer was, within the thumb's reach. */}
       <div className="surface order-last hidden shrink-0 items-center gap-1 border-t border-line pr-1 pb-safe pl-4 phone:flex" data-thread-search-results>
         {position}
+        {phoneContext}
         {arrows}
       </div>
     </>

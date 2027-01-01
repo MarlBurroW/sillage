@@ -31,6 +31,7 @@ export async function forkConversation(
   source: ConversationRow,
   userId: string,
   options: { throughSeq: number; title?: string },
+  target?: { id: string; check: () => void },
 ): Promise<ConversationRow> {
   const id = source.id
   const { throughSeq, title } = options
@@ -55,10 +56,11 @@ export async function forkConversation(
     throw err
   }
 
+  target?.check()
   const now = Date.now()
   const row: ConversationRow = {
     ...source,
-    id: randomUUID(),
+    id: target?.id ?? randomUUID(),
     userId,
     ...(source.agent === 'antigravity' && source.userId !== userId ? { config: JSON.stringify(readUserSettings(db, userId).agentDefaults.antigravity) } : {}),
     title: title ?? `${source.title} (branche)`,
@@ -98,6 +100,8 @@ export async function forkConversation(
   // daemon keeps answering during a long one.
   await log.copyThrough(id, row.id, throughSeq, {
     reveal: (tx) => {
+      // A linked machine may have lost access while the copy was yielding.
+      target?.check()
       // Read here rather than before the copy: the list may have gained a conversation meanwhile.
       const [lowest] = tx
         .select({ min: min(conversations.position) })

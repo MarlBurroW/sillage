@@ -35,6 +35,7 @@ export interface DoingBroadcast {
 
 interface AppEventMap {
   listsChanged: ListsChange
+  read: { conversationId: string; userId: string }
   status: StatusBroadcast
   doing: DoingBroadcast
   /** A CLI or an agent retitled a session. */
@@ -63,6 +64,10 @@ export class AppEvents {
 
   listsChanged(change: ListsChange): void {
     this.emitter.emit('listsChanged', change)
+  }
+
+  read(conversationId: string, userId: string): void {
+    this.emitter.emit('read', { conversationId, userId })
   }
 
   status(update: StatusBroadcast): void {

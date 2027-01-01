@@ -1,3 +1,4 @@
+import { assertWorktreeBelongs } from '../../workspace.js'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -36,7 +37,6 @@ import { parseQuery } from '../query.js'
 import { requireScope } from '../require-user.js'
 import {
   allowedProjectIds,
-  assertWorktreeBelongs,
   loadProjectForToken,
   loadTaskForToken,
   publicBaseUrl,
@@ -166,7 +166,7 @@ export function registerTaskRoutes(
 
     let row
     try {
-      if (body.worktreeId) assertWorktreeBelongs(ctx, id, body.worktreeId)
+      if (body.worktreeId) assertWorktreeBelongs(ctx.db, id, body.worktreeId)
       const { agent, config } = await resolveTaskConfig(
         registry,
         token,

@@ -38,6 +38,8 @@ The wall shows 16 tiles at most. The {{ui:wall.display.label}} button, at the en
 offers under {{ui:wall.layout.label}} {{ui:wall.layout.auto}}, 2, 3 or 4 columns. {{ui:wall.empty.live}} appears when nothing is
 waiting or running.
 
+A [linked machine](remote-access.md) adds its active sessions to the same wall. Look for the monitor and computer name. A preview keeps the session unread. Open the tile to work on that machine. With write access, you also see the host account's unread and favorite sessions. You can pin a remote session in a saved view.
+
 ## Keep an eye on your quotas
 
 A band under the tabs shows your subscription quotas while the sessions work: one gauge per

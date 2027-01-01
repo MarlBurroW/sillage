@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import type { ProjectActionDto } from '@sillage/protocol'
+import type { MachineProjectAction, ProjectActionDto } from '@sillage/protocol'
 import {
   actionView,
   describeActionState,
@@ -234,6 +234,28 @@ function ActionMenuItems({ action, kind, onRun, onEdit, onDelete }: Omit<ActionR
 }
 
 /** In the tool panel: a line, its command and its state under its name, and one key that does what one expects of it now. */
+export function ActionSummary({ action, onOpen, detail, ends }: {
+  action: ProjectActionDto | MachineProjectAction; onOpen?: () => void; detail?: string; ends: ReactNode
+}) {
+  const t = useTranslate()
+  const view = actionView(action)
+  const isService = action.kind === 'service'
+  return (
+    <ToolLine role="listitem" data-action={action.id} onOpen={onOpen}
+      icon={isService ? <Server /> : <SquareTerminal />}
+      name={<>
+        <span className="truncate" title={action.description || undefined}>{action.label}</span>
+        {action.status === 'proposed' ? <Tag tone="caution">{t('actions.badge.proposed')}</Tag> : view.live ? <Tag tone="accent">{t('actions.badge.running')}</Tag> : view.failed ? <Tag tone="critical">{t('actions.badge.failed')}</Tag> : null}
+      </>}
+      detail={<>
+        <CutText className="font-mono" text={`${action.subdir ? `${action.subdir}/ · ` : ''}${action.command}`} />
+        <span className={cx('truncate', view.failed && action.status !== 'proposed' && 'text-critical')}>{detail ?? describeActionState(action, t)}</span>
+      </>}
+      ends={ends}
+    />
+  )
+}
+
 function ActionLine({ action, busy, onPrimary, onRun, menu }: Omit<ActionRowProps, 'onEdit' | 'onDelete'> & { menu: ReactNode }) {
   const t = useTranslate()
   const view = actionView(action)
@@ -242,16 +264,7 @@ function ActionLine({ action, busy, onPrimary, onRun, menu }: Omit<ActionRowProp
   // Its state on the way: a key that waits keeps the focus.
   const act = (run: () => void) => () => { if (!busy) run() }
   return (
-    <ToolLine role="listitem" data-action={action.id}
-      icon={isService ? <Server /> : <SquareTerminal />}
-      name={<>
-        <span className="truncate" title={action.description || undefined}>{action.label}</span>
-        {action.status === 'proposed' ? <Tag tone="caution">{t('actions.badge.proposed')}</Tag> : view.live ? <Tag tone="accent">{t('actions.badge.running')}</Tag> : view.failed ? <Tag tone="critical">{t('actions.badge.failed')}</Tag> : null}
-      </>}
-      detail={<>
-        <CutText className="font-mono" text={`${action.subdir ? `${action.subdir}/ · ` : ''}${action.command}`} />
-        <span className={cx('truncate', view.failed && action.status !== 'proposed' && 'text-critical')}>{describeActionState(action, t)}</span>
-      </>}
+    <ActionSummary action={action}
       ends={<>
         {view.href ? <IconLink size="sm" to={view.href} target="_blank" rel="noreferrer" label={t('actions.openUrl', { url: view.href.replace(/^https?:\/\//, '') })}><ExternalLink size={16} /></IconLink> : null}
         {/* Restart sits beside Stop: stopping then relaunching by hand is two clicks and a wait. */}

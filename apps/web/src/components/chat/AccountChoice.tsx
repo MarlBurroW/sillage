@@ -49,9 +49,11 @@ function rankedWindows(usage: AgentUsage | undefined): UsageWindow[] {
   return usage?.limitsAvailable ? busiestWindows(usage, usage.windows.length) : []
 }
 
-/** CLIs report plans in lower case (`max`, `plus`). */
-function planLabel(plan: string): string {
-  return upperFirst(plan)
+/** Keep the account name legible even when a CLI gives the plan's full commercial name. */
+function Plan({ usage, className }: { usage?: AgentUsage; className?: string }) {
+  if (!usage?.plan) return null
+  const label = upperFirst(usage.plan)
+  return <small className={cx('max-w-[40%] shrink-0 truncate text-ink-faint', className)} title={label}>{label}</small>
 }
 
 /** On a phone, and beside the smaller words of a chip. */
@@ -117,7 +119,7 @@ function AccountCard({ row, selected, roomy, onSelect }: { row: Row; selected: b
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
           <span className="truncate text-13 phone:leading-[inherit] font-semibold text-ink">{row.label}</span>
-          {row.usage?.plan ? <span className="shrink-0 text-xs text-ink-faint">{planLabel(row.usage.plan)}</span> : null}
+          <Plan usage={row.usage} className="text-xs" />
         </span>
         <span className="block truncate text-xs text-ink-faint">
           <Windows row={row} />
@@ -127,7 +129,7 @@ function AccountCard({ row, selected, roomy, onSelect }: { row: Row; selected: b
     </>
   )
   const className = cx(
-    'flex min-h-16 items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
+    'account-card flex min-h-16 items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
     selected ? 'sg-agent-tile-selected' : 'border-line',
     onSelect && !selected && 'hover:border-line-strong',
   )
@@ -143,7 +145,7 @@ function AccountCard({ row, selected, roomy, onSelect }: { row: Row; selected: b
   return <Tooltip label={<Details usage={row.usage} className="w-60 py-1" />}>{card}</Tooltip>
 }
 
-interface Accounts {
+export interface Accounts {
   /** Every account that can take the conversation, or the CLI sign-in alone. */
   rows: Row[]
   /** The value of the chosen row; null when there is nothing to choose. */
@@ -160,7 +162,6 @@ function useAccountRows(config: AgentConfig, enabled: boolean): Accounts | null 
   // preview with prose.
   const accounts: AccountSummary[] = (summaries ?? []).filter((account) => account.ready)
 
-  const chosen = configAccount(config)
   const cliSignIn = useCliSignInLabel(config.agent)
   // CLI login then accounts. API keys have no plan: probing returns nothing, so use prose previews.
   const probed: (string | null)[] = [
@@ -173,16 +174,27 @@ function useAccountRows(config: AgentConfig, enabled: boolean): Accounts | null 
   const usages = useAccountsUsage(config.agent, probed, enabled && hasAccounts)
   const usageOf = (account: string | null) => usages[probed.indexOf(account)]
 
-  // The second test only narrows the type: a CLI with accounts names one in its configuration
-  // (a protocol test holds them together).
-  if (!hasAccounts || !('account' in config)) return null
+  return hasAccounts ? draftAccountRows(config, accounts, cliSignIn, usageOf, t) : null
+}
+
+type ReadyAccount = Pick<AccountSummary, 'id' | 'label' | 'kind'>
+type Reading = { data?: AgentUsage; isPending?: boolean; error?: unknown; empty?: boolean }
+
+/** Both editors supply the selected host's accounts. No local login or query in the views below. */
+export function draftAccountRows(
+  config: AgentConfig, accounts: ReadyAccount[], cliSignIn: string,
+  usageOf: (account: string | null) => Reading | undefined, t: ReturnType<typeof useTranslate>,
+): Accounts | null {
+  if (!('account' in config)) return null
+  const chosen = configAccount(config)
   const { quotaFromTurns } = ACCOUNT_SOURCES[config.agent]
 
-  const noteFor = (account: AccountSummary | null): string | undefined => {
+  const noteFor = (account: ReadyAccount | null): string | undefined => {
     if (account?.kind === 'apiKey') return t('draft.account.apiKey')
     const query = usageOf(account?.id ?? null)
     if (query?.error) return t('draft.account.unreadable')
     if (query?.isPending) return t('draft.account.reading')
+    if (query?.empty) return t('machines.lastQuota')
     const usage = query?.data
     if (!usage) return undefined
     // A quota read from model calls (Copilot's budget): no reading yet is not "no limits".
@@ -191,13 +203,13 @@ function useAccountRows(config: AgentConfig, enabled: boolean): Accounts | null 
     if (!usage.limitsAvailable || peakOf(usage) === null) return t('draft.account.noGauge')
     return undefined
   }
-  const rowFor = (value: string, label: string, account: AccountSummary | null): Row => {
+  const rowFor = (value: string, label: string, account: ReadyAccount | null): Row => {
     const usage = account?.kind === 'apiKey' ? undefined : usageOf(account?.id ?? null)?.data
     return { value, label, usage, note: noteFor(account), peak: peakOf(usage) }
   }
 
   // Only the CLI sign-in: nothing to choose, so a plain card, shown once its quota is readable.
-  if (accounts.length === 0) {
+  if (accounts.length === 0 && !chosen) {
     const row = rowFor(CLI_ACCOUNT, cliSignIn, null)
     return row.peak === null || !row.usage ? null : { rows: [row], value: null, roomy: null }
   }
@@ -227,9 +239,15 @@ interface AccountChoiceProps {
   untitled?: boolean
 }
 
-export function AccountChoice({ config, onChange, enabled, untitled = false }: AccountChoiceProps) {
+type AccountView = Omit<AccountChoiceProps, 'enabled'> & { accounts: Accounts | null }
+
+export function AccountChoice({ enabled, ...props }: AccountChoiceProps) {
+  const accounts = useAccountRows(props.config, enabled)
+  return <AccountCards {...props} accounts={accounts} />
+}
+
+export function AccountCards({ config, onChange, accounts, untitled = false }: AccountView) {
   const t = useTranslate()
-  const accounts = useAccountRows(config, enabled)
   // The second test only narrows the type, as in `useAccountRows`.
   if (!accounts || !('account' in config)) return null
   const { rows, value, roomy } = accounts
@@ -260,7 +278,7 @@ export function AccountChoice({ config, onChange, enabled, untitled = false }: A
             row={row}
             selected={row.value === value}
             roomy={row.value === roomy}
-            onSelect={() => onChange(withAccount(config, row.value === CLI_ACCOUNT ? null : row.value))}
+            onSelect={() => onChange(row.value === value ? config : withAccount(config, row.value === CLI_ACCOUNT ? null : row.value))}
           />
         ))}
       </div>
@@ -274,37 +292,41 @@ export function AccountChoice({ config, onChange, enabled, untitled = false }: A
  * The same, for a page with no room for the cards: the account the conversation will use and what is
  * left of its plan, read without touching anything. A press opens the choice.
  */
-export function AccountGlance({ config, onChange, enabled }: AccountChoiceProps) {
+export function AccountGlance({ enabled, ...props }: AccountChoiceProps) {
+  const accounts = useAccountRows(props.config, enabled)
+  return <AccountGlanceView {...props} accounts={accounts} />
+}
+
+export function AccountGlanceView({ config, onChange, accounts, disabled }: AccountView & { disabled?: boolean }) {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
-  const accounts = useAccountRows(config, enabled)
   const { rows, value, roomy } = accounts ?? { rows: [], value: null, roomy: null }
   const row = rows.find((one) => one.value === (value ?? CLI_ACCOUNT))
   if (!row) return null
   const freer = rows.find((one) => one.value === roomy)
 
   return (
-    <>
-      <button type="button" aria-haspopup="dialog" data-account-glance className="account-glance" onClick={() => setOpen(true)}>
-        <Ring peak={row.peak} />
-        <span className="flex min-w-0 flex-col text-left">
-          <span className="flex items-baseline gap-1.5">
-            <span className="type-15 truncate font-medium text-ink">{row.label}</span>
-            {row.usage?.plan ? <span className="type-13 shrink-0 text-ink-faint">{planLabel(row.usage.plan)}</span> : null}
+    <Sheet.Root open={open} onOpenChange={setOpen}>
+      <Sheet.Trigger asChild>
+        <button type="button" data-account-glance className="account-glance" disabled={disabled}>
+          <Ring peak={row.peak} />
+          <span className="flex min-w-0 flex-col text-left">
+            <span className="flex items-baseline gap-1.5">
+              <span className="type-15 truncate font-medium text-ink">{row.label}</span>
+              <Plan usage={row.usage} className="type-13" />
+            </span>
+            <span className="type-13 truncate text-ink-soft"><Windows row={row} /></span>
+            {freer ? <span className="type-13 truncate text-positive">{t('draft.account.freer', { account: freer.label })}</span> : null}
           </span>
-          <span className="type-13 truncate text-ink-soft"><Windows row={row} /></span>
-          {freer ? <span className="type-13 truncate text-positive">{t('draft.account.freer', { account: freer.label })}</span> : null}
-        </span>
-      </button>
-      <Sheet.Root open={open} onOpenChange={setOpen}>
-        <Sheet.Content dirty={false} aria-describedby={undefined} data-draft-sheet="account">
-          <Sheet.Header title={t('draft.account.legend')} />
-          <Sheet.Body className="px-4 pt-1">
-            <AccountChoice untitled config={config} enabled={enabled} onChange={(next) => { setOpen(false); onChange(next) }} />
-          </Sheet.Body>
-        </Sheet.Content>
-      </Sheet.Root>
-    </>
+        </button>
+      </Sheet.Trigger>
+      <Sheet.Content dirty={false} aria-describedby={undefined} data-draft-sheet="account">
+        <Sheet.Header title={t('draft.account.legend')} />
+        <Sheet.Body className="px-4 pt-1">
+          <AccountCards untitled config={config} accounts={accounts} onChange={(next) => { setOpen(false); onChange(next) }} />
+        </Sheet.Body>
+      </Sheet.Content>
+    </Sheet.Root>
   )
 }
 
@@ -313,14 +335,20 @@ export function AccountGlance({ config, onChange, enabled }: AccountChoiceProps)
  * words. Nothing to open and nothing to point at: the choice is made on what is left. The tooltip
  * adds when each window starts again; on touch, the chosen account says it under the line.
  */
-export function AccountChips({ config, onChange, enabled }: Omit<AccountChoiceProps, 'untitled'>) {
+export function AccountChips({ enabled, ...props }: Omit<AccountChoiceProps, 'untitled'>) {
+  const accounts = useAccountRows(props.config, enabled)
+  return <AccountChipsView {...props} accounts={accounts} />
+}
+
+export function AccountChipsView({ config, onChange, accounts }: AccountView) {
   const t = useTranslate()
-  const accounts = useAccountRows(config, enabled)
   // The second test only narrows the type, as in `useAccountRows`.
   if (!accounts || !('account' in config)) return null
   const { rows, value, roomy } = accounts
   const chosen = rows.find((row) => row.value === (value ?? CLI_ACCOUNT))
-  const choose = (next: string) => onChange(withAccount(config, next === CLI_ACCOUNT ? null : next))
+  const choose = (next: string) => {
+    if (next !== value) onChange(withAccount(config, next === CLI_ACCOUNT ? null : next))
+  }
   const label = t('draft.account.legend')
   return (
     <div className="start-accounts">
@@ -349,7 +377,7 @@ function AccountChip({ row, freer, chosen = false, label, onSelect }: { row: Row
     <span className="start-account-words">
       <span className="start-account-name">
         <span className="truncate">{row.label}</span>
-        {row.usage?.plan ? <small>{planLabel(row.usage.plan)}</small> : null}
+        <Plan usage={row.usage} />
       </span>
       <span className="start-account-windows">
         {windows.length === 0 ? row.note : windows.map((window, index) => (
@@ -367,14 +395,15 @@ function AccountChip({ row, freer, chosen = false, label, onSelect }: { row: Row
     // As on the pills of the agents: a press leaves the caret in the message.
     ? <button type="button" role="radio" aria-checked={chosen} tabIndex={chosen ? 0 : -1} data-choice={row.value} onMouseDown={(event) => event.preventDefault()} onClick={onSelect} className="start-account">{body}</button>
     : <div role="group" aria-label={label} className="start-account">{body}</div>
-  if (!row.usage || windows.length === 0) return chip
+  // Keep the focused radio mounted when the first reading adds a tooltip.
+  const details = windows.length ? row.usage : undefined
   return (
-    <Tooltip side="bottom" label={
+    <Tooltip side="bottom" disabled={!details} label={details && (
       <span className="flex w-56 flex-col gap-2.5 px-1 py-1.5">
         <span className="font-semibold">{row.label}</span>
-        <Details usage={row.usage} />
+        <Details usage={details} />
         {freer ? <span className="text-positive">{t('draft.account.moreRoomHint')}</span> : null}
       </span>
-    }>{chip}</Tooltip>
+    )}>{chip}</Tooltip>
   )
 }

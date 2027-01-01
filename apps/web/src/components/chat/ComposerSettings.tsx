@@ -154,6 +154,8 @@ interface ComposerSettingsProps {
   /** Full panel footer: saves the shown settings as the CLI's defaults. */
   defaults?: ReactNode
   disabled?: boolean
+  /** Keep the picker open and focused while the host acknowledges an edit. */
+  saving?: boolean
   inputRef: RefObject<HTMLTextAreaElement | null>
 }
 
@@ -192,9 +194,9 @@ function useStatus({ groups, summary, pinned, narrow, crowded = false, alone = f
 }
 
 /** Full panel behind its desktop button or phone chip. */
-function FullPanel({ groups, pinned, onPinnedChange, narrow, mcp, feedback, defaults, disabled, close }: ComposerSettingsProps & { close: (resumeTyping?: boolean) => void }) {
+function FullPanel({ groups, pinned, onPinnedChange, narrow, mcp, feedback, defaults, disabled, saving, close }: ComposerSettingsProps & { close: (resumeTyping?: boolean) => void }) {
   return (
-    <SettingsPanel groups={groups} pinned={pinned} onPinnedChange={narrow ? undefined : onPinnedChange} disabled={disabled}
+    <SettingsPanel groups={groups} pinned={pinned} onPinnedChange={narrow ? undefined : onPinnedChange} disabled={disabled || saving}
       extra={mcp} feedback={feedback} defaults={defaults} onDone={() => close(true)} onClose={() => close()} />
   )
 }
@@ -225,7 +227,7 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
       <SettingsSurface label={name} inputRef={inputRef} disabled={disabled} quick trigger={
         <TooltipButton type="button" disabled={disabled} aria-label={label} title={<KeyTip label={name} detail={model.standIn?.said ?? model.notice} />} data-model-key="" data-stand-in={model.standIn ? '' : undefined} className="composer-model">
           <span className={cx('shrink-0 roomy:[&>svg]:size-4', model.standIn ? 'text-caution' : 'text-accent')}>{model.standIn ? <CornerDownRight size={16} /> : model.icon}</span>
-          <span className="truncate">{chipValue(model, t)}</span>
+          <span className="truncate">{chipValue(model, t)}</span>{' '}
           {effort ? <span className="composer-effort truncate">{chipValue(effort, t)}</span> : null}
           <ChevronDown size={12} className="shrink-0 text-ink-faint" />
         </TooltipButton>
@@ -233,11 +235,11 @@ export function ComposerQuickSettings(props: ComposerSettingsProps) {
         {(close) => (
           <>
             <SettingsHeading title={name} onClose={() => close()} action={model.refresh ? <RefreshButton group={model} refresh={model.refresh} /> : null} />
-            <SettingNotice group={model} disabled={disabled} />
-            <SettingOptions group={model} disabled={disabled} dense onPick={model.onChange} />
+            <SettingNotice group={model} disabled={disabled || props.saving} />
+            <SettingOptions group={model} disabled={disabled || props.saving} dense onPick={model.onChange} />
             {effort ? (
               <section aria-label={effort.label} className="set-effort">
-                <EffortSlider group={effort} model={model} disabled={disabled} />
+                <EffortSlider group={effort} model={model} disabled={disabled || props.saving} />
               </section>
             ) : null}
           </>

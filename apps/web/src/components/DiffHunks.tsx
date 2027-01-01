@@ -1,6 +1,6 @@
 import { MessageSquareQuote, X } from 'lucide-react'
 import { Fragment, useState } from 'react'
-import { citationOf, citeInComposer, diffMarker as marker } from '../lib/code-citations'
+import { citationOf, citeInComposer, diffMarker as marker, type CodeCitation } from '../lib/code-citations'
 import { useComposerAvailable } from '../lib/composer-ref'
 import type { DiffHunk } from '../lib/diff'
 import { highlight, languageFromPath, useHighlighterReady } from '../lib/highlight'
@@ -27,12 +27,13 @@ interface Picked {
  * An excerpt has neither header nor line numbers: their places close rather than stay empty.
  * `wrap`, set on a phone, says whether long lines fold: one column of numbers is all that fits there.
  */
-export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffHunk[]; path: string; citable?: boolean; wrap?: boolean }) {
+export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffHunk[]; path: string; citable?: boolean | ((citation: CodeCitation) => void); wrap?: boolean }) {
   const t = useTranslate()
   const ready = useHighlighterReady()
   const language = languageFromPath(path)
   const composerOpen = useComposerAvailable()
-  const picking = citable && composerOpen
+  const cite = typeof citable === 'function' ? citable : citeInComposer
+  const picking = typeof citable === 'function' || (citable && composerOpen)
   const [picked, setPicked] = useState<Picked | null>(null)
 
   const pick = (hunk: number, row: number) => {
@@ -58,7 +59,7 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
             {hunk.header ? <p className={cx('diff-hunk-head bg-surface-high px-2.5 py-1 font-mono text-[0.625rem] text-ink-faint', narrow && 'truncate')}>
               {hunk.header}
             </p> : hunkIndex > 0 ? <hr className="border-line" /> : null}
-            <table className={cx('w-full border-collapse font-mono', narrow ? 'text-[length:inherit]' : 'diff-lines sg-tinted-code text-[0.6875rem]')}>
+            <table className={cx('w-full border-collapse font-mono sg-tinted-code', narrow ? 'text-[length:inherit]' : 'diff-lines text-[0.6875rem]')}>
               <tbody>
                 {hunk.lines.map((line, index) => {
                   const selected = range !== null && index >= range.low && index <= range.high
@@ -73,10 +74,10 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
                         )}
                       >
                         {/* Exclude line numbers from selection so copied diffs produce code rather than numbered code. */}
-                        {numbered && !narrow ? <td className="w-8 border-r border-line/60 px-1 text-right text-ink-faint/70 select-none">
+                        {numbered && !narrow ? <td className="w-8 border-r border-line/60 px-1 text-right text-ink-soft select-none">
                           {line.before ?? ''}
                         </td> : null}
-                        {numbered ? <td className="w-8 border-r border-line/60 p-0 text-right align-top text-ink-faint/70 select-none">
+                        {numbered ? <td className="w-8 border-r border-line/60 p-0 text-right align-top text-ink-soft select-none">
                           {picking && number !== null && line.kind !== 'meta' ? (
                             <button
                               type="button"
@@ -85,8 +86,8 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
                               onClick={() => pick(hunkIndex, index)}
                               className="block w-full cursor-pointer px-1 text-right hover:bg-accent-wash hover:text-ink pointer-coarse:min-h-6"
                             >
-                              {/* A removed line has no new number: keep the button a line tall to stay clickable. */}
-                              {line.after ?? '\u00a0'}
+                              {/* With a single gutter, a removed line still has its original number. */}
+                              {(narrow ? number : line.after) ?? '\u00a0'}
                             </button>
                           ) : (
                             <span className="block px-1">{(narrow ? number : line.after) ?? ''}</span>
@@ -104,7 +105,7 @@ export function DiffHunks({ hunks, path, citable = false, wrap }: { hunks: DiffH
                               <button
                                 type="button"
                                 onClick={() => {
-                                  citeInComposer(citationOf(path, hunk.lines.slice(range.low, range.high + 1)))
+                                  cite(citationOf(path, hunk.lines.slice(range.low, range.high + 1)))
                                   setPicked(null)
                                 }}
                                 className="inline-flex min-h-7 items-center gap-1.5 rounded px-2 text-xs text-accent hover:bg-accent-wash"

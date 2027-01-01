@@ -63,3 +63,14 @@ test('a call whose name is not text still gets a row', () => {
   const rows = buildRows([tool('bash', 'Bash'), tool('odd', 42 as unknown as string), reply])
   assert.deepEqual(rows.map((row) => row.kind === 'tool-group' ? row.tools.map((entry) => entry.id) : row.key), [['bash', 'odd'], 'reply'])
 })
+
+test('a later prompt with the same CLI ID cannot inherit the first card’s answer', () => {
+  const request = { kind: 'question', id: 'again', position: 7, questions: [],
+    status: 'pending', answers: {}, blocking: true } satisfies ChatItem
+  const answered = { ...request, status: 'answered' } satisfies ChatItem
+  const later = { ...request, position: 29 }
+  const both = keys([answered, later])
+  assert.equal(both[0], keys([request])[0])
+  assert.notEqual(both[0], both[1])
+  assert.equal(both[1], keys([later])[0])
+})

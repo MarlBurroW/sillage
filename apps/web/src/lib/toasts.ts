@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
+import { remoteLocation, remoteSessionKey } from './remote-path'
 import { conversationOfPath } from './last-context'
 import type { WhatsNewRange } from './whats-new'
 
@@ -13,6 +14,7 @@ import type { WhatsNewRange } from './whats-new'
 /** How an action run launched from this tab ended. Local to the tab, unlike server notifications. */
 export interface ActionRunNotice {
   kind: 'actionRun'
+  remote?: { device: string; path: string }
   actionId: string
   projectId: string
   label: string
@@ -59,7 +61,17 @@ export interface NeverAskNotice {
   kind: 'neverAsk'
 }
 
-type ToastNotice = NeverAskNotice | InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice | UnsentNotice | SaidNotice
+export interface MachineRequest {
+  kind: 'machineRequest'
+  readOnly: boolean
+  conversationId: string
+  title: string
+  device: string
+  project?: string
+  path: string
+}
+
+type ToastNotice = MachineRequest | NeverAskNotice | InAppNotification | ActionRunNotice | CardLaunchNotice | AppUpdatedNotice | UnsentNotice | SaidNotice
 
 interface Toast {
   id: string
@@ -86,6 +98,7 @@ export const unsentKey = (conversationId: string) => `unsent:${conversationId}`
  * per kept message, which a repeat sent again updates instead of stacking.
  */
 function keyOf(notification: ToastNotice, record?: NotificationRecordRef): string {
+  if (notification.kind === 'machineRequest') return notification.conversationId
   if (notification.kind === 'actionRun') return `action:${notification.actionId}`
   if (notification.kind === 'cardLaunch') return `launch:${notification.id}`
   if (notification.kind === 'appUpdated') return `updated:${notification.range.to}`
@@ -146,14 +159,23 @@ export function dismissDecisionToasts(keep: Set<string>): void {
   }
 }
 
+export function dismissMachineToasts(keep: Set<string>): void {
+  const next = toasts.filter(({ notification: n }) => n.kind !== 'machineRequest' || keep.has(n.conversationId))
+  if (next.length !== toasts.length) {
+    toasts = next
+    emit()
+  }
+}
+
 /** The session an address shows, one in the foreground of the wall included. */
 export function sessionOnScreen(pathname: string, search: string): string | null {
-  return conversationOfPath(pathname) ?? (pathname === '/wall' ? new URLSearchParams(search).get('tile') : null)
+  return remoteSessionKey(remoteLocation(pathname)) ?? conversationOfPath(pathname) ?? (pathname === '/wall' ? new URLSearchParams(search).get('tile') : null)
 }
 
 /** Whether the thread on screen already says what a toast does: a question asked there, a limit it met. */
 export function saidBy(conversationId: string | null, notification: ToastNotice): boolean {
   switch (notification.kind) {
+    case 'machineRequest':
     case 'cliRequest':
     case 'usageLimit':
     case 'sessionMemory':

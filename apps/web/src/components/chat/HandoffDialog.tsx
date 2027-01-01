@@ -1,5 +1,5 @@
-import { conversationPath } from '@sillage/protocol'
-import { useState } from 'react'
+import { HANDOFF_BUDGETS, conversationPath, type AgentKind } from '@sillage/protocol'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ConversationDto } from '@sillage/protocol'
@@ -21,7 +21,7 @@ import { queryKeys } from '../../lib/query-keys'
  */
 
 /** Token budgets with default centered and server bounds at ends. */
-const BUDGETS = [8_000, 16_000, 32_000, 64_000] as const
+type Budget = typeof HANDOFF_BUDGETS[number]
 const DEFAULT_BUDGET = 16_000
 
 export function HandoffDialog({
@@ -34,7 +34,6 @@ export function HandoffDialog({
   source: ConversationDto
 }) {
   const t = useTranslate()
-  const phone = usePhoneLayout()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -42,17 +41,10 @@ export function HandoffDialog({
   const choice = useAgentChoice(source, others, open)
   const { agent, blocked } = choice
 
-  const [budget, setBudget] = useState<number>(DEFAULT_BUDGET)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const budgetOptions = BUDGETS.map((value) => ({
-    value: String(value),
-    label: t('conversation.handoff.budget.option', { count: Math.round(value / 1000) }),
-    hint: value === DEFAULT_BUDGET ? t('conversation.handoff.budget.default') : undefined,
-  }))
-
-  const confirm = async () => {
+  const confirm = async (budget: Budget) => {
     setBusy(true)
     setError(null)
     try {
@@ -72,45 +64,84 @@ export function HandoffDialog({
   }
 
   return (
-    <Sheet.Root open={open} onOpenChange={onOpenChange}>
+    <HandoffForm open={open} onOpenChange={onOpenChange} busy={busy} disabled={blocked !== null} error={error}
+      origin={null} sourceLabel={agentLabel(source.agent)} targetLabel={agentLabel(agent)}
+      agent={agent} options={choice.agentOptions.map(option => ({ ...option, tone: agentMeta(option.value).brand }))}
+      onAgent={choice.selectAgent} onConfirm={budget => void confirm(budget)}>
+      {blocked ? <Banner>{blocked}</Banner> : null}
+      <ModelChoice choice={choice} />
+      <AccountChoice config={choice.config} onChange={choice.setConfig} enabled={open && choice.usable} />
+    </HandoffForm>
+  )
+}
+
+/** Both launchers get all choices, labels and availability from their own machine. */
+export function HandoffForm({ open, onOpenChange, busy, disabled, error, sourceLabel, targetLabel,
+  origin, agent, options, onAgent, onConfirm, children }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  busy: boolean
+  disabled: boolean
+  error?: string | null
+  sourceLabel: string
+  targetLabel: string
+  origin: ReactNode
+  agent: AgentKind | null
+  options: { value: AgentKind; label: string; icon: ReactNode; hint?: string; tone?: string | null }[]
+  onAgent: (next: AgentKind) => void
+  onConfirm: (budget: Budget) => void
+  children: ReactNode
+}) {
+  const t = useTranslate()
+  const phone = usePhoneLayout()
+  const [budget, setBudget] = useState<Budget>(DEFAULT_BUDGET)
+  const budgetOptions = HANDOFF_BUDGETS.map((value) => ({
+    value: String(value),
+    label: t('conversation.handoff.budget.option', { count: Math.round(value / 1000) }),
+    hint: value === DEFAULT_BUDGET ? t('conversation.handoff.budget.default') : undefined,
+  }))
+
+  return (
+    <Sheet.Root open={open} onOpenChange={next => { if (!busy) onOpenChange(next) }}>
       <Sheet.Content width={phone ? '28rem' : 'form'} busy={busy}>
-        <Sheet.Header title={t('conversation.handoff.title')} busy={busy} hint={phone ? undefined : t('conversation.handoff.description', { agent: agentLabel(source.agent) })} />
+        <Sheet.Header title={t('conversation.handoff.title')} busy={busy} hint={<>
+          {t('conversation.handoff.description', { agent: sourceLabel })}
+          {phone && <p className="mt-2">{t('conversation.handoff.budget.hint')}</p>}
+        </>} />
         <Sheet.Body className="flex flex-col gap-3 roomy:gap-4">
           <Sheet.Description className="text-sm text-ink-soft">
-            {phone ? t('conversation.handoff.description', { agent: agentLabel(source.agent) }) : t('conversation.handoff.short')}
+            {t('conversation.handoff.short')}
           </Sheet.Description>
 
-          {phone ? <ChoiceList
-            label={t('conversation.handoff.agent')}
-            value={agent}
-            options={choice.agentOptions}
-            onChange={choice.selectAgent}
-          /> : (
-            <div>
-              <FieldLabel>{t('conversation.handoff.agent')}</FieldLabel>
-              <Pills data-first="" label={t('conversation.handoff.agent')} value={agent} onChange={choice.selectAgent}
-                pills={choice.agentOptions.map((option) => ({ value: option.value, label: option.label, mark: option.icon, tone: agentMeta(option.value).brand ?? undefined, facts: [option.hint] }))} />
-            </div>
-          )}
-          {blocked ? <Banner>{blocked}</Banner> : null}
+          {origin}
+          <div className="flex flex-col gap-3 roomy:gap-4" inert={busy}>
+            {agent && (phone ? <ChoiceList
+              label={t('conversation.handoff.agent')}
+              value={agent}
+              options={options}
+              onChange={onAgent}
+            /> : (
+              <div>
+                <FieldLabel>{t('conversation.handoff.agent')}</FieldLabel>
+                <Pills data-first="" label={t('conversation.handoff.agent')} value={agent} onChange={onAgent}
+                  pills={options.map((option) => ({ value: option.value, label: option.label, mark: option.icon, tone: option.tone ?? undefined, facts: [option.hint] }))} />
+              </div>
+            ))}
+            {children}
+          </div>
 
-          <ModelChoice choice={choice} />
-
-          <AccountChoice config={choice.config} onChange={choice.setConfig} enabled={open && choice.usable} />
-
-          {phone ? <><Select
+          {agent && (phone ? <Select
             label={t('conversation.handoff.budget.label')}
             value={String(budget)}
             options={budgetOptions}
-            onChange={(value) => setBudget(Number(value))}
-          />
-          <p className="text-xs text-ink-faint">{t('conversation.handoff.budget.hint')}</p></> : (
+            onChange={(value) => setBudget(Number(value) as Budget)}
+          /> : (
             <div>
               <FieldLabel hint={t('conversation.handoff.budget.hint')}>{t('conversation.handoff.budget.label')}</FieldLabel>
-              <Segmented fill label={t('conversation.handoff.budget.label')} value={String(budget)} onChange={(value) => setBudget(Number(value))}
+              <Segmented fill label={t('conversation.handoff.budget.label')} value={String(budget)} onChange={(value) => setBudget(Number(value) as Budget)}
                 options={budgetOptions.map(({ value, label, hint }) => ({ value, label: hint ? `${label}, ${hint}` : label, text: `${Math.round(Number(value) / 1000)}k` }))} />
             </div>
-          )}
+          ))}
 
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
@@ -120,9 +151,9 @@ export function HandoffDialog({
             <Button variant="ghost">{t('dialog.cancel')}</Button>
           </Sheet.Close>
           {/* A long name is cut here, whole in the list above: it would push Cancel out of the window. */}
-          <Button variant="primary" className="min-w-0" disabled={busy || blocked !== null} onClick={() => void confirm()}>
-            <span className="truncate">{busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: agentLabel(agent) })}</span>
-          </Button>
+          {agent && <Button variant="primary" className="min-w-0" disabled={busy || disabled} onClick={() => onConfirm(budget)}>
+            <span className="truncate">{busy ? t('conversation.handoff.running') : t('conversation.handoff.action', { agent: targetLabel })}</span>
+          </Button>}
         </Sheet.Footer>
       </Sheet.Content>
     </Sheet.Root>

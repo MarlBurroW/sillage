@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { agentToolOverridesSchema, type AgentToolSettings } from './agent-tools.js'
-import { agentConfigSchema, type CodexMode } from './agent-config.js'
+import { agentConfigSchema, CLI_DEFAULT, type AgentConfig, type CodexMode } from './agent-config.js'
 import type { AcpAgentAbilities, AcpAgentState, AcpOption } from './acp-agents.js'
 import type { AgentMark } from './agent-marks.js'
 import type { AgentCapabilities } from './capabilities.js'
@@ -584,7 +584,8 @@ export interface ConversationStatsDto {
   tools: { name: string; count: number }[]
 }
 
-export type SessionTransport = 'mcp' | 'rest'
+export const sessionTransportSchema = z.enum(['mcp', 'rest'])
+export type SessionTransport = z.infer<typeof sessionTransportSchema>
 
 /** Snapshot at launch. A key can use both transports, and may since have been deleted. */
 export interface ConversationOrigin {
@@ -810,6 +811,26 @@ export interface WorktreeStatusListDto {
   /** False when returning the previous calculation's list while the next is running. */
   fresh: boolean
   worktrees: WorktreeStatusDto[]
+}
+
+/**
+ * Prefer the working folder, then the most recently edited tree. A list read between the
+ * creation of a tree and that of its session has the first without knowing the second: `worktreeId`,
+ * the folder the session was given, still finds it.
+ */
+export function conversationWorktree(list: WorktreeStatusListDto, conversationId: string, worktreeId?: string | null): WorktreeStatusDto | null {
+  let edited: WorktreeStatusDto | null = null
+  let editedAt = -1
+  for (const tree of list.worktrees) {
+    const link = tree.conversations.find((entry) => entry.id === conversationId)
+    if (!link) continue
+    if (link.link === 'worktree') return tree
+    if (link.lastActiveAt > editedAt) {
+      edited = tree
+      editedAt = link.lastActiveAt
+    }
+  }
+  return edited ?? (worktreeId ? list.worktrees.find((tree) => tree.id === worktreeId) : undefined) ?? null
 }
 
 /**
@@ -1076,6 +1097,35 @@ export interface AgentModeDto {
   label: string
   /** CLI-provided description, if any. */
   hint?: string | null
+}
+
+/**
+ * Catalog entry matching a saved model. Try the exact value first, then models still accepted under
+ * former names: `opus[1m]`, removed from the Claude Code 2.1.282 selector once Opus gained a
+ * default million-token context, or `claude-fable-5-1`, listed as `fable` in 2.1.291. Without this
+ * fallback, older conversations lost effort, speed, and Ultracode settings. Exclude the default
+ * entry from the last-resort match: it points to the same model as an alias but follows future CLI
+ * default changes.
+ */
+export function catalogModel(models: AgentModelDto[] | undefined, value: string): AgentModelDto | undefined {
+  if (!models) return undefined
+  const exact = models.find((model) => model.value === value)
+  if (exact) return exact
+  const bare = value.replace(/\[1m\]$/i, '')
+  return (
+    models.find((model) => model.value === bare) ??
+    models.find((model) => !model.isDefault && model.hint === bare)
+  )
+}
+
+/** The model behind an empty selection must agree in the composer and on the receiving host. */
+export function resolveModel(config: AgentConfig, catalog: AgentModelsDto | null | undefined): string {
+  return config.model || catalog?.models.find((model) => model.isDefault)?.value || CLI_DEFAULT
+}
+
+/** Codex offers standard speed even when the catalog only lists faster tiers. */
+export function clampServiceTier(tier: string, tiers: AgentServiceTierDto[]): string {
+  return tier === CLI_DEFAULT || tier === 'default' || tiers.some((offered) => offered.id === tier) ? tier : CLI_DEFAULT
 }
 
 /** Response from `/api/agents/:agent/models`, with the same shape for every CLI. */

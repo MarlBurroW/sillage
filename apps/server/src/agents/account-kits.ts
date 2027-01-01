@@ -33,7 +33,7 @@ export interface AccountKits {
 }
 
 /** The agent types keeping a home per account, whose account routes share one registration. */
-export type HomeAccountAgent = 'codex' | 'grok' | 'copilot' | 'antigravity'
+export type { HomeAccountAgent } from '@sillage/protocol'
 
 // The notices below land in the conversation as they are: French, like the journal's other
 // server-written notices.

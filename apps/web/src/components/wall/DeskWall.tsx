@@ -5,6 +5,7 @@ import { useTranslate } from '../../lib/i18n'
 import { viewName } from '../../lib/session-views'
 import { MAX_WALL_TILES } from '../../lib/session-wall'
 import { Bone, Bones, Button, cx, LoadFailed, MenuItem, MenuLabel, MenuSeparator, Page, PageBar, PageBody, PageNotice, PageStrip, StaleLine, StateTile, StripSpace, useAfterMenu, type BarKey, type PageTab } from '../ui'
+import { useActivityLinks } from '../machines/ActivityLinks'
 import { DeskIndicators } from './DeskIndicators'
 import { QueryField } from './QueryField'
 import { LAYOUTS, useWall, type Wall } from './use-wall'
@@ -32,7 +33,9 @@ export function DeskWall() {
     value, label, count, tone: attention ? 'caution' : undefined, divider: divided, data,
     badge: modified ? <span role="img" aria-label={t('wall.views.modified')} title={t('wall.views.modified')} className="wall-tab-modified" /> : undefined,
   }))
+  const links = useActivityLinks()
   const keys: BarKey[] = [
+    ...links ? [links] : [],
     ...view ? [{
       id: 'view', icon: <Ellipsis size={18} />, label: t('wall.views.actions', { name: viewName(view, t) }),
       menu: <>

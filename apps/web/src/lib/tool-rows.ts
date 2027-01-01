@@ -52,7 +52,11 @@ export function buildRows(items: ChatItem[], thread: string | null = null, turnR
 
     const textResumed = item.kind === 'message' && (item.streamingText.trim().length > 0 || item.blocks.some((block) => block.type === 'text' && block.text.trim().length > 0))
     flush(textResumed)
-    rows.push({ kind: 'item', key: item.id, item })
+    // A restarted CLI can reuse an earlier request ID. Keep component state
+    // while resolving that request, never when mounting a new one with its ID.
+    const prompt = item.kind === 'question' || item.kind === 'permission' || item.kind === 'plan' || item.kind === 'elicitation'
+    const key = prompt && item.position !== undefined ? `${item.kind}:${item.position}:${item.id}` : item.id
+    rows.push({ kind: 'item', key, item })
   }
   flush(!turnRunning)
 

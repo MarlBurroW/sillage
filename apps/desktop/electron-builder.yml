@@ -46,6 +46,10 @@ mac:
   extendInfo:
     # Required by macOS when dictation opens the microphone; without it the app is killed.
     NSMicrophoneUsageDescription: Sillage uses the microphone for dictation and voice conversations.
+    # macOS attributes the bundled Node helper's local network access to this app.
+    NSLocalNetworkUsageDescription: Sillage finds nearby computers and connects to the Sillage sessions you choose to share.
+    NSBonjourServices:
+      - _sillage._tcp
 
 win:
   # Per-user NSIS installer (AppData\Local\Programs), without administrator rights.

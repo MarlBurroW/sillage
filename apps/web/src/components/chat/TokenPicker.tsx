@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { PickerEntry } from '../../lib/composer-tokens'
 import { usePhoneLayout } from '../../lib/viewport'
 import { cx } from '../ui'
-import { SuggestionList } from './SuggestionList'
+import { pickSuggestion, SUGGESTIONS_ID, SuggestionList, suggestionOption } from './SuggestionList'
 
 /**
  * Slash-command and dollar-skill suggestions above the input, like MentionPicker, because phone
@@ -51,22 +51,17 @@ export function TokenPicker({
 
   return (
     <ul
-      ref={list}
+      ref={list} id={SUGGESTIONS_ID}
       role="listbox"
       aria-label={label}
       className="surface mb-1.5 max-h-[min(14rem,calc(var(--sg-app-height,100dvh)-14rem))] overflow-y-auto overscroll-contain rounded-lg border border-line p-1 shadow-float"
     >
       {entries.map((entry, index) => (
-        <li key={entry.name}>
+        <li key={entry.name} role="presentation">
           <button
             type="button"
-            role="option"
-            aria-selected={index === active}
-            // Use mousedown: click would blur input and close the list before applying selection.
-            onMouseDown={(event) => {
-              event.preventDefault()
-              onPick(entry)
-            }}
+            {...suggestionOption(index, active)}
+            {...pickSuggestion(() => onPick(entry))}
             onMouseEnter={() => onHover(index)}
             className={cx(
               'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm',
@@ -79,9 +74,9 @@ export function TokenPicker({
               {entry.name}
             </span>
             {entry.hint ? (
-              <span className="shrink-0 font-mono text-[0.6875rem] text-ink-faint">{entry.hint}</span>
+              <span className="shrink-0 font-mono text-11 text-ink-soft">{entry.hint}</span>
             ) : null}
-            <span className="min-w-0 flex-1 truncate text-right text-[0.6875rem] text-ink-faint">
+            <span className="min-w-0 flex-1 truncate text-right text-11 text-ink-soft">
               {entry.summary}
             </span>
           </button>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useState, type RefObject, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { ConversationDto } from '@sillage/protocol'
 import type { MarkdownSegment } from '../../lib/markdown'
@@ -14,6 +14,10 @@ export function useSessionReferencePortals({ root, segments, sessions, loading }
   sessions: Map<string, ConversationDto>
   loading: boolean
 }) {
+  return useReferenceSlots(root, segments, id => <SessionReference id={id} conversation={sessions.get(id)} loading={loading} />)
+}
+
+export function useReferenceSlots(root: RefObject<HTMLDivElement | null>, segments: MarkdownSegment[], render: (id: string) => ReactNode) {
   const [slots, setSlots] = useState<HTMLElement[]>([])
   useLayoutEffect(() => {
     const found = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-sg-session-ref]') ?? [])
@@ -21,6 +25,6 @@ export function useSessionReferencePortals({ root, segments, sessions, loading }
   }, [root, segments])
   return slots.map((slot, index) => {
     const id = slot.dataset.sgSessionRef!
-    return createPortal(<SessionReference id={id} conversation={sessions.get(id)} loading={loading} />, slot, `${id}-${index}`)
+    return createPortal(render(id), slot, `${id}-${index}`)
   })
 }

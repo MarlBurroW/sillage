@@ -3,6 +3,7 @@ import {
   Activity,
   Archive,
   ArchiveRestore,
+  Monitor,
   Bell,
   BookOpen,
   Bot,
@@ -63,6 +64,8 @@ import type { MessageKey, MessageParams } from '../../lib/i18n'
 import { describeTransport } from '../../lib/mcp'
 import {
   ATTENTION_GROUP,
+  CONVERSATIONS_GROUP,
+  MESSAGES_GROUP,
   CREATE_GROUP,
   SESSION_GROUP,
   WEIGHT,
@@ -78,6 +81,10 @@ import { projectViewOf, projectViewPath } from '../../lib/project-view'
 import { setShortcutHelpOpen, shortcutKeys } from '../../lib/shortcuts'
 import { THEMES, THEME_LABELS, type Theme } from '../../lib/theme'
 import { AgentIcon } from '../AgentIcon'
+import type { RemoteSession } from '../../lib/machine-activity'
+import type { MessageMatch } from '../../lib/machine-search'
+import { RemoteAgentIcon } from '../machines/RemoteAgent'
+import type { RemoteProject } from '../../lib/machines'
 import { ProjectAvatar } from '../ProjectAvatar'
 import { columnLabel } from '../board/columns'
 import { decisionQuestion } from '../decisions/decision-text'
@@ -138,6 +145,7 @@ interface SettingsEntry {
 
 interface PaletteSources {
   t: Translate
+  remote?: readonly RemoteProject[]
   projects: readonly ProjectDto[]
   currentProjectId: string | null
   conversations: readonly ConversationDto[]
@@ -224,6 +232,29 @@ function conversationItem(t: Translate, conversation: ConversationDto, project?:
     target: { type: 'navigate', to: conversationPath(conversation) },
     // Favorites are usually intended; archived or scheduled threads rarely are.
     boost: (conversation.favorite ? 1.5 : 0) - (conversation.archivedAt !== null ? 3 : 0) - (conversation.scheduleId ? 1 : 0),
+  }
+}
+
+// No local session pointer or project token: an identical id on this instance
+// must never supply a badge, a worktree, a command or a scope.
+export function linkedItem(t: Translate, session: RemoteSession, match?: MessageMatch): PaletteItem {
+  const project = session.project?.name ?? t('discussions.title')
+  const place = session.device + ' · ' + project
+  const base = {
+    projectId: null, title: session.title, aside: place, note: place,
+    icon: <RemoteAgentIcon agent={session.agent} names={session.names} size={ICON.size} />,
+    transient: true,
+  }
+  if (match) return {
+    ...base, key: session.id + '?seq=' + match.seq, kind: 'message', group: MESSAGES_GROUP,
+    excerpt: match.excerpt, fields: [], fixedScore: MESSAGE_SCORE,
+    target: { type: 'navigate', to: session.path + '?seq=' + match.seq },
+  }
+  return {
+    ...base, key: session.id, kind: 'conversation', group: CONVERSATIONS_GROUP, at: session.updatedAt,
+    fields: [sentence(session.title), projectField(project, { browse: true }),
+      projectField(session.device, { browse: true }), kindField(t('search.kind.conversation'))],
+    target: { type: 'navigate', to: session.path }, boost: session.favorite ? 1.5 : 0,
   }
 }
 
@@ -474,6 +505,13 @@ export function buildPaletteItems(sources: PaletteSources): PaletteItem[] {
 
   return [
     ...inOrder(sources.projects.flatMap((project) => projectItems(sources, project, project.id === sources.currentProjectId))),
+    // No local project scope: Tab must never offer actions on a namesake from this Sillage.
+    ...(sources.remote ?? []).map((p): PaletteItem => ({
+      key: p.space, kind: 'project', projectId: null, title: p.name, detail: p.link.name,
+      icon: <Monitor size={16} />, aside: p.link.name, note: p.link.name,
+      fields: [field(p.name, 'title', WEIGHT.title), field(p.link.name, 'detail', WEIGHT.detail), kindField(t('machines.remoteProjects'))],
+      target: { type: 'navigate', to: p.root },
+    })),
     ...conversations,
     ...(sources.features('board') ? cardItems(sources, names) : []),
     ...(sources.features('schedules') ? scheduleItems(t, sources.schedules, names) : []),

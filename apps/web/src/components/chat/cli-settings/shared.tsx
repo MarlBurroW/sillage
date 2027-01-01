@@ -73,7 +73,7 @@ export interface SettingsContext<C extends AgentConfig> {
   /** Whether the host can run a Bash sandbox, for configurations that have one (Claude's). */
   bashSandbox: { support: ClaudeSandboxSupportDto | undefined; checking: boolean; refresh: { run: () => void; busy: boolean } }
   /** The account's « Never ask » (`ClaudeOptions.neverAskInBypass`), which Claude's full access brings along. */
-  neverAsk: { checked: boolean; disabled: boolean; error: string | null; change: (checked: boolean) => void }
+  neverAsk?: { checked: boolean; disabled: boolean; error: string | null; change: (checked: boolean) => void }
 }
 
 /** One CLI's settings: data, which each screen lays out its own way. */
@@ -102,11 +102,6 @@ function defaultModelLabel(models: AgentModelDto[], row: AgentModelDto, t: Trans
   if (!row.hint) return null
   const alias = models.find((model) => !model.isDefault && model.hint === row.hint)
   return alias ? t('composer.model.defaultNamed', { model: alias.displayName }) : null
-}
-
-/** See `SettingsContext.resolvedModel`. */
-export function resolveModel(config: AgentConfig, catalog: AgentModelsDto | undefined): string {
-  return config.model || catalog?.models.find((model) => model.isDefault)?.value || CLI_DEFAULT
 }
 
 export function modelChoices(catalog: AgentModelsDto | undefined, saved: string, t: Translate): SettingChoice<string>[] {

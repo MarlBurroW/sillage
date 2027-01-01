@@ -19,7 +19,6 @@ import { readContext } from '../../lib/context-usage'
  */
 export function useSessionPieces(conversation: ConversationDto, metrics: ConversationMetrics, tree: WorktreeStatusDto | null, fields: ReadonlySet<SessionRowField>): Map<SessionRowField, ReactNode> {
   const t = useTranslate()
-  const locale = useLocale()
   const has = (field: SessionRowField) => fields.has(field)
   const account = useSessionAccountName(conversation, has('account'))
   const related = conversation.handoffFromId ?? conversation.forkedFromId
@@ -28,7 +27,7 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
   // Rows render on every status push: parse the configuration only when it changes.
   const wantsEffort = has('effort')
   const effort = useMemo(() => (wantsEffort ? configEffort(conversation.config) : null), [conversation.config, wantsEffort])
-  const pieces = new Map<SessionRowField, ReactNode>()
+  const pieces = useMetricPieces(conversation.createdAt, metrics, fields)
 
   if (has('gitStats') && tree) {
     const files = tree.modified + tree.untracked
@@ -66,10 +65,26 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
   if (has('owner') && !conversation.isOwner && conversation.ownerName) {
     pieces.set('owner', <span className="sidebar-session-item" aria-label={t('sessionRows.owner', { name: conversation.ownerName })}><span className="sidebar-session-owner" aria-hidden>{initials(conversation.ownerName)}</span>{conversation.ownerName}</span>)
   }
+  if (effort) pieces.set('effort', <span className="sidebar-session-item">{t('sessionRows.effort', { level: EFFORT_KEYS[effort] ? t(EFFORT_KEYS[effort]!) : effort })}</span>)
+  if (has('account') && account) pieces.set('account', <span className="sidebar-session-item sidebar-session-grow"><KeyRound size={11} className="roomy:size-3" aria-hidden /><span>{account}</span></span>)
+
+  return pieces
+}
+
+
+type Summary = Pick<ConversationMetrics, 'turnCount' | 'costUsd' | 'tokens' | 'model' | 'context'>
+
+/** The same units and thresholds on every machine. No local id lookup for a remote session. */
+export function useMetricPieces(createdAt: number, metrics: Summary | undefined, fields: ReadonlySet<SessionRowField>) {
+  const t = useTranslate()
+  const locale = useLocale()
+  const pieces = new Map<SessionRowField, ReactNode>()
+  const has = (field: SessionRowField) => fields.has(field)
   if (has('created')) {
-    pieces.set('created', <span className="sidebar-session-item"><CalendarDays size={11} className="roomy:size-3" aria-hidden />{t('sessionRows.created', { date: formatShortDate(conversation.createdAt) })}</span>)
+    pieces.set('created', <span className="sidebar-session-item"><CalendarDays size={11} className="roomy:size-3" aria-hidden />{t('sessionRows.created', { date: formatShortDate(createdAt) })}</span>)
   }
 
+  if (!metrics) return pieces
   if (has('cost') && metrics.costUsd !== null) pieces.set('cost', <span className="sidebar-session-item" aria-label={t('sessionRows.cost', { cost: formatUsd(metrics.costUsd, locale) })}>{formatUsd(metrics.costUsd, locale)}</span>)
   const context = has('context') ? readContext(metrics.context) : null
   if (context) {
@@ -89,9 +104,6 @@ export function useSessionPieces(conversation: ConversationDto, metrics: Convers
   if (has('turns')) pieces.set('turns', <span className="sidebar-session-item">{t(metrics.turnCount > 1 ? 'sessionRows.turns.many' : 'sessionRows.turns.one', { count: metrics.turnCount })}</span>)
   if (has('tokens') && metrics.tokens !== null) pieces.set('tokens', <span className="sidebar-session-item">{t('sessionRows.tokens', { count: formatCompactCount(metrics.tokens, locale) })}</span>)
   if (has('model') && metrics.model) pieces.set('model', <span className="sidebar-session-item sidebar-session-grow"><code>{metrics.model}</code></span>)
-  if (effort) pieces.set('effort', <span className="sidebar-session-item">{t('sessionRows.effort', { level: EFFORT_KEYS[effort] ? t(EFFORT_KEYS[effort]!) : effort })}</span>)
-  if (has('account') && account) pieces.set('account', <span className="sidebar-session-item sidebar-session-grow"><KeyRound size={11} className="roomy:size-3" aria-hidden /><span>{account}</span></span>)
-
   return pieces
 }
 

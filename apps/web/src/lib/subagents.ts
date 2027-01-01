@@ -1,5 +1,5 @@
 import { isSpawnTool } from '@sillage/protocol'
-import { activityOf, threadOf, type ChatItem, type ChatState, type TaskState, type ToolItem } from './chat-fold'
+import { activityOf, threadOf, type ChatItem, type TaskState, type ToolItem } from './chat-fold'
 import { EFFORT_KEYS } from './effort-labels'
 import { translate } from './i18n'
 
@@ -51,6 +51,8 @@ export interface SubAgent {
   parentId: string | null
 }
 
+type AgentTask = Pick<TaskState, 'id' | 'toolCallId' | 'done' | 'outcome' | 'durationMs' | 'summary' | 'totalTokens' | 'activity'>
+
 function field(input: unknown, key: string): string {
   if (typeof input !== 'object' || input === null) return ''
   const value = (input as Record<string, unknown>)[key]
@@ -62,10 +64,10 @@ function field(input: unknown, key: string): string {
  * several seconds can pass before the first event, and omitting them would make the banner appear
  * then flicker.
  */
-export function buildSubAgents(items: ChatItem[], tasks: ChatState['tasks'], runningTool?: (tool: ToolItem) => string): SubAgent[] {
+export function buildSubAgents(items: ChatItem[], tasks: ReadonlyMap<string, AgentTask>, runningTool?: (tool: ToolItem) => string): SubAgent[] {
   const byId = new Map<string, SubAgent>()
   // The CLI identifies tasks by their own IDs; the thread knows only the tool call, which links the two views.
-  const byToolCall = new Map<string, TaskState>()
+  const byToolCall = new Map<string, AgentTask>()
   for (const task of tasks.values()) {
     if (task.toolCallId) byToolCall.set(task.toolCallId, task)
   }

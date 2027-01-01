@@ -13,6 +13,8 @@ import { fieldAttributes } from '../../lib/field-kind'
 import { ProjectMark } from '../ProjectMark'
 import { Button, IconButton, Segmented, StripSearch, Tag, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
+import type { RemoteProject } from '../../lib/machines'
+import { RemoteProjectChoice, RemoteChoiceStatus, useRemoteChoices } from '../machines/RemoteProjectChoice'
 import { RailToggle } from './RailToggle'
 import { countsLabel } from './shared'
 
@@ -25,6 +27,7 @@ export interface ProjectsProps {
   /** Project ids, most recently visited first. */
   recent: string[]
   countsOf: (projectId: string) => ActivityCounts
+  onOpenRemote: (project: RemoteProject) => void
   onOpenProject: (project: ProjectDto) => void
   onCreate: () => void
   onSettings: (project: ProjectDto) => void
@@ -51,7 +54,7 @@ export function ProjectsDialog({ open, onOpenChange, ...projects }: ProjectsProp
           event.preventDefault()
           giveFocus(key)
         }}>
-        <Projects {...projects} onOpenProject={(project) => leave(() => projects.onOpenProject(project))} onCreate={() => leave(projects.onCreate)} onSettings={(project) => leave(() => projects.onSettings(project))} />
+        <Projects {...projects} onOpenRemote={project => leave(() => projects.onOpenRemote(project))} onOpenProject={(project) => leave(() => projects.onOpenProject(project))} onCreate={() => leave(projects.onCreate)} onSettings={(project) => leave(() => projects.onSettings(project))} />
       </Sheet.Content>
     </Sheet.Root>
   )
@@ -65,12 +68,13 @@ function useProjectsList({ projects, rail, recent }: Pick<ProjectsProps, 'projec
   const [keptOnOpen] = useState<ReadonlySet<string>>(() => new Set(rail.kept.map((project) => project.id)))
   const list = useRef<HTMLUListElement>(null)
   const needle = query.trim()
+  const remote = useRemoteChoices(needle, filter)
   const visited = (project: ProjectDto) => { const index = recent.indexOf(project.id); return index === -1 ? recent.length : index }
   // The rail's projects in its order, then the others, latest visited first.
   const ordered = [...projects.filter((project) => keptOnOpen.has(project.id)), ...projects.filter((project) => !keptOnOpen.has(project.id)).sort((a, b) => visited(a) - visited(b))]
   const shown = ordered.filter((project) => (filter === 'all' || (filter === 'kept') === rail.isKept(project.id)) && (!needle || scoreMatch(project.name, needle) !== null))
   return {
-    query, setQuery, filter, setFilter, list, shown, needle,
+    query, setQuery, filter, setFilter, list, shown, remote, needle,
     /** In the search: down to the list, or straight to its first line. */
     searchKeys: (event: KeyboardEvent) => {
       if (event.nativeEvent.isComposing) return
@@ -89,17 +93,17 @@ function useProjectsList({ projects, rail, recent }: Pick<ProjectsProps, 'projec
   }
 }
 
-function DeskProjects({ projects, rail, currentId, recent, countsOf, onOpenProject, onCreate, onSettings }: ProjectsProps) {
+function DeskProjects({ projects, rail, currentId, recent, countsOf, onOpenProject, onOpenRemote, onCreate, onSettings }: ProjectsProps) {
   const t = useTranslate()
   const { data: instance } = useInstance()
-  const { query, setQuery, filter, setFilter, list, shown, needle, searchKeys, listKeys } = useProjectsList({ projects, rail, recent })
+  const { query, setQuery, filter, setFilter, list, shown, remote, needle, searchKeys, listKeys } = useProjectsList({ projects, rail, recent })
   return (
     <>
       <Sheet.Header title={t('shell.projects.heading')} hint={t('shell.projects.hint')} />
       <div className="flex h-15 shrink-0 items-center gap-3 border-b border-line px-5">
         <StripSearch autoFocus value={query} onChange={setQuery} label={t('shell.switcher.search')} onKeyDown={searchKeys} />
         <Segmented low label={t('shell.projects.filter')} value={filter} onChange={setFilter} options={[
-          { value: 'all', label: t('shell.projects.filter.all'), text: t('shell.projects.filter.all'), count: projects.length },
+          { value: 'all', label: t('shell.projects.filter.all'), text: t('shell.projects.filter.all'), count: projects.length + remote.projects.length },
           { value: 'kept', label: t('shell.rail.picker.kept'), text: t('shell.rail.picker.kept') },
           { value: 'others', label: t('shell.projects.filter.others'), text: t('shell.projects.filter.others') },
         ]} />
@@ -134,23 +138,27 @@ function DeskProjects({ projects, rail, currentId, recent, countsOf, onOpenProje
             </li>
           )
         })}
-        {shown.length === 0 && <li role="status" className="px-2 py-4 text-13 text-ink-faint">
-          {t(projects.length === 0 ? 'shell.projects.empty' : !needle && filter === 'others' ? 'shell.projects.allKept' : 'shell.switcher.empty')}
+        {remote.matches.map(project => <li key={project.root} data-project-line={project.space}>
+          <RemoteProjectChoice project={project} open={onOpenRemote} />
+        </li>)}
+        {remote.pending || remote.failures.length || remote.pinError || remote.error ? <li><RemoteChoiceStatus /></li> : null}
+        {shown.length === 0 && remote.empty && <li role="status" className="px-2 py-4 text-13 text-ink-faint">
+          {t(projects.length + remote.projects.length === 0 ? 'shell.projects.empty' : !needle && filter === 'others' ? 'shell.projects.allKept' : 'shell.switcher.empty')}
         </li>}
       </ul>
     </>
   )
 }
 
-function PhoneProjects({ projects, rail, currentId, recent, countsOf, onOpenProject, onCreate, onSettings }: ProjectsProps) {
+function PhoneProjects({ projects, rail, currentId, recent, countsOf, onOpenProject, onOpenRemote, onCreate, onSettings }: ProjectsProps) {
   const t = useTranslate()
-  const { query, setQuery, filter, setFilter, list, shown, needle, searchKeys, listKeys } = useProjectsList({ projects, rail, recent })
+  const { query, setQuery, filter, setFilter, list, shown, remote, needle, searchKeys, listKeys } = useProjectsList({ projects, rail, recent })
   const touch = useMediaQuery('(pointer: coarse)')
   const keptLabel = t('phoneNav.projects.kept')
 
   return (
     <>
-      <Sheet.Header title={<>{t('shell.projects.heading')} <span className="text-xs font-normal text-ink-faint tabular-nums">{projects.length}</span></>} hint={t('phoneNav.projects.hint')}>
+      <Sheet.Header title={<>{t('shell.projects.heading')} <span className="text-xs font-normal text-ink-faint tabular-nums">{projects.length + remote.projects.length}</span></>} hint={t('phoneNav.projects.hint')}>
         <Button size="sm" icon={<Plus size={15} />} onClick={onCreate}>{t('projects.create.title')}</Button>
       </Sheet.Header>
       <div className="flex shrink-0 flex-wrap items-center gap-2 px-5 py-3 max-md:px-4">
@@ -196,8 +204,12 @@ function PhoneProjects({ projects, rail, currentId, recent, countsOf, onOpenProj
             </li>
           )
         })}
-        {shown.length === 0 && <li role="status" className="px-2 py-10 text-center text-sm text-ink-faint">
-          {t(projects.length === 0 ? 'shell.projects.empty' : !needle && filter === 'others' ? 'phoneNav.projects.allKept' : 'shell.switcher.empty')}
+        {remote.matches.map(project => <li key={project.root} data-project-line={project.space}>
+          <RemoteProjectChoice project={project} open={onOpenRemote} />
+        </li>)}
+        {remote.pending || remote.failures.length || remote.pinError || remote.error ? <li><RemoteChoiceStatus /></li> : null}
+        {shown.length === 0 && remote.empty && <li role="status" className="px-2 py-10 text-center text-sm text-ink-faint">
+          {t(projects.length + remote.projects.length === 0 ? 'shell.projects.empty' : !needle && filter === 'others' ? 'phoneNav.projects.allKept' : 'shell.switcher.empty')}
         </li>}
       </ul>
     </>

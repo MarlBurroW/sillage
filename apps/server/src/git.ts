@@ -90,10 +90,11 @@ export async function addWorktree(
   path: string,
   branch: string,
   baseRef: string,
-  { hooks = true }: { hooks?: boolean } = {},
+  { hooks = true, check }: { hooks?: boolean; check?: () => void } = {},
 ): Promise<{ reusedBranch: boolean }> {
   const branches = await listBranches(repo).catch((): string[] => [])
   const reusedBranch = branches.includes(branch)
+  check?.()
 
   try {
     await git(
@@ -420,9 +421,10 @@ function parseNumstat(numstat: string): DiffFile[] {
 /** Commit changes against the first parent. `-m --first-parent` shows what merges contribute to branches instead of `git show`'s default empty result. */
 export async function readCommitDiff(cwd: string, hash: string): Promise<WorkingDiff> {
   try {
+    const show = ['show', '--format=', '--no-color', '--no-ext-diff', '--no-textconv', '-m', '--first-parent']
     const [numstat, patch] = await Promise.all([
-      git(cwd, ['show', '--format=', '--numstat', '-m', '--first-parent', hash], 'read'),
-      git(cwd, ['show', '--format=', '--patch', '-m', '--first-parent', hash], 'read'),
+      git(cwd, [...show, '--numstat', hash], 'read'),
+      git(cwd, [...show, '--patch', hash], 'read'),
     ])
 
     const truncated = Buffer.byteLength(patch) > MAX_DIFF_BYTES

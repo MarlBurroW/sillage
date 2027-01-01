@@ -17,6 +17,9 @@ test('session origin names the launch channel once and never guesses it from a l
   assert.equal(sessionOriginLabel(key, { ...origin, transport: 'rest' }), 'shell.conversation.origin.api')
   assert.equal(sessionOriginLabel(key, { ...origin, transport: null }), 'shell.conversation.origin')
   assert.equal(sessionOriginLabel(key, { tokenId: null, label: 'MCP (stdio)', transport: 'mcp' }), 'shell.conversation.origin')
+  assert.equal(sessionOriginLabel(key, { transport: 'mcp' }), 'sessionRows.launch.mcp')
+  assert.equal(sessionOriginLabel(key, { transport: 'rest' }), 'sessionRows.launch.rest')
+  assert.equal(sessionOriginLabel(key, { transport: null }), 'sessionRows.launch.unknown')
 })
 
 test('accounts that never chose keep the standard row, and the default is not stored', () => {

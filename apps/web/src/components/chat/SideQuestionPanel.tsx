@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { ArrowUp, Check, Copy, Loader2, MessageCircleQuestion, Quote, Square, X } from 'lucide-react'
 import { SIDE_QUESTION_LIMITS } from '@sillage/protocol'
 import { sideQuestionHistory } from '../../lib/side-question'
-import { askSideQuestion } from '../../lib/conversations'
+import { useThreadActions } from '../../lib/thread-host'
 import { useCopy } from '../../lib/clipboard'
-import { prefillComposer } from '../../lib/composer-ref'
 import { useTranslate } from '../../lib/i18n'
 import { useKeptText } from '../../lib/kept-text'
 import { keepTyping, returnSends, usePhoneLayout } from '../../lib/viewport'
@@ -29,6 +28,7 @@ interface Exchange {
 export function SideQuestionPanel({ conversationId, onClose }: { conversationId: string; onClose: () => void }) {
   const t = useTranslate()
   const phone = usePhoneLayout()
+  const { askSideQuestion } = useThreadActions()
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [draft, setDraft] = useKeptText(`aside:${conversationId}`)
   const pending = useRef<AbortController | null>(null)
@@ -171,6 +171,7 @@ export function SideQuestionPanel({ conversationId, onClose }: { conversationId:
 }
 
 function Answered({ exchange: { question, answer, error } }: { exchange: Exchange }) {
+  const { prefillComposer } = useThreadActions()
   const t = useTranslate()
   const { state, copy } = useCopy()
   return (
@@ -191,6 +192,7 @@ function Answered({ exchange: { question, answer, error } }: { exchange: Exchang
 }
 
 function ExchangeView({ exchange }: { exchange: Exchange }) {
+  const { prefillComposer } = useThreadActions()
   const t = useTranslate()
   const { state, copy } = useCopy()
   const { question, answer, error } = exchange

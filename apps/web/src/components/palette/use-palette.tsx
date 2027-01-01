@@ -59,12 +59,15 @@ import { setPanelOpen, setPanelTab, showTerminal, type PanelTab } from '../../li
 import { sessionsPath } from '../../lib/back-target'
 import { useJump } from '../../lib/phone-nav'
 import { projectViewOf, projectViewPath } from '../../lib/project-view'
+import { useNavModel } from '../nav/nav-model'
+import { setNavColumnFolded } from '../../lib/sidebar'
 import { useProjects } from '../../lib/projects'
 import { queryKeys } from '../../lib/query-keys'
 import { toggleRadio, useRadio, useRadioStation } from '../../lib/radio'
 import { isUnread } from '../../lib/reads'
 import { useOfferedResumes } from '../../lib/restart-resume'
 import { useSchedules } from '../../lib/schedules'
+import { useMachineSearch } from '../../lib/machine-search'
 import { useMessageSearch } from '../../lib/search'
 import { useCurrentUser } from '../../lib/session'
 import { useSessionCommands } from '../../lib/session-commands'
@@ -80,6 +83,7 @@ import {
   buildCreateItems,
   buildFileItems,
   buildMessageItems,
+  linkedItem,
   buildPaletteItems,
   buildSessionItems,
   ICON,
@@ -204,6 +208,7 @@ export function usePalette({
   const restored = useRef<typeof before.current>(null)
   const [notice, setNotice] = useState<PaletteNotice | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const machineMenu = useRef<HTMLButtonElement>(null)
   const openPanelFile = useOpenPanelFile()
 
   const conversationRoute = useMatch('/p/:projectId/c/:conversationId')
@@ -273,6 +278,7 @@ export function usePalette({
   const { data: catalog } = usePaletteCatalog(open)
   const [theme, applyTheme] = useTheme()
 
+  const { remote, linked } = useNavModel()
   const visibleProjects = useMemo(() => projects ?? [], [projects])
   const projectsById = useMemo(
     () => new Map(visibleProjects.map((project) => [project.id, project])),
@@ -294,6 +300,11 @@ export function usePalette({
   const settled = useDeferredValue(live)
   const searching = open && !step
   const files = usePaletteFiles(searching && (live.prefix === null || live.prefix === '/') ? live.text : '', currentConversationId, scopeId)
+  const machines = useMachineSearch(remote.sources, linked, searching && live.prefix === null && !scopeId ? live.text : null)
+  const machineItems = useMemo(() => [
+    ...machines.sessions.map(row => linkedItem(t, row)),
+    ...machines.hits.map(({ session, match }) => linkedItem(t, session, match)),
+  ], [machines.sessions, machines.hits, t])
   const everywhere = useMessageSearch(searching && live.prefix === null ? live.text : '')
   // A second, scoped request: the global one spends its few results across every project.
   const inScope = useMessageSearch(searching && live.prefix === null && scopeId ? live.text : '', scopeId)
@@ -446,6 +457,7 @@ export function usePalette({
       !open ? [] : [...sessionItems, ...buildPaletteItems({
         t,
         projects: visibleProjects,
+        remote: remote.projects,
         currentProjectId: focusId,
         conversations: conversations ?? [],
         catalog,
@@ -461,7 +473,7 @@ export function usePalette({
         desk,
         stateOf,
       })],
-    [open, sessionItems, t, visibleProjects, focusId, conversations, catalog, schedules, actions, runAction, mcp, settings, theme, applyTheme, wallViews, features, desk, stateOf],
+    [open, sessionItems, t, visibleProjects, remote.projects, focusId, conversations, catalog, schedules, actions, runAction, mcp, settings, theme, applyTheme, wallViews, features, desk, stateOf],
   )
   const fileItems = useMemo(
     () => buildFileItems(t, files.data, visibleProjects),
@@ -568,6 +580,7 @@ export function usePalette({
     // Server replies may lag a keystroke; rerank against current input so stale nonmatches never appear.
     const all = [
       ...items,
+      ...machineItems,
       ...(settled.text.length >= PALETTE_FILES_MIN_QUERY ? fileItems : []),
       ...(settled.text.length >= SEARCH_MIN_QUERY ? messageItems : []),
     ]
@@ -579,12 +592,12 @@ export function usePalette({
     return createItems.length > 0
       ? { ...scoped, groups: [...scoped.groups, { key: CREATE_GROUP, projectId: null, score: 0, hits: createItems.map((item) => ({ item, score: 0, title: [], detail: [] })) }] }
       : scoped
-  }, [open, desk, homeId, step, stepItems, settled, items, fileItems, messageItems, conversations, focusId, scopeId, currentConversationId, visibleProjects, usage, attention, createItems])
+  }, [open, desk, homeId, step, stepItems, settled, items, machineItems, fileItems, messageItems, conversations, focusId, scopeId, currentConversationId, visibleProjects, usage, attention, createItems])
 
   // Server results are pending, either debounce or an in-flight request.
   const fetching =
     searching &&
-    (files.settling ||
+    (machines.pending || files.settling ||
       everywhere.settling ||
       (live.text.length >= PALETTE_FILES_MIN_QUERY && files.isFetching) ||
       (live.text.length >= SEARCH_MIN_QUERY && live.prefix === null && (everywhere.isFetching || inScope.isFetching)))
@@ -698,7 +711,10 @@ export function usePalette({
       // The app's own address: a new tab in a browser, a new window in the desktop app.
       if (aside) window.open(target.to, '_blank')
       // A phone has a page for what stands beside the others on a computer.
-      else navigate(!desk && item.kind === 'project' && item.projectId ? sessionsPath(item.projectId) : target.to)
+      else {
+        if (desk && item.key.startsWith('remote:')) setNavColumnFolded(false)
+        navigate(!desk && item.kind === 'project' && item.projectId ? sessionsPath(item.projectId) : target.to)
+      }
     } else if (target.type === 'run') target.run()
     else openFile(target.projectId, target.path)
   }
@@ -734,13 +750,17 @@ export function usePalette({
     : undefined
 
   const jumpBlock = (direction: 1 | -1) => {
-    if (blocks.length === 0) return
+    const current = active ? blocks.findIndex((block) => block.rows.some((row) => row.key === active.key)) : -1
+    // Include the machine picker at the wrap point, even when there are no local matches.
+    if (machineMenu.current && (blocks.length === 0 || current === (direction === 1 ? blocks.length - 1 : 0))) {
+      machineMenu.current.focus()
+      return
+    }
     if (!active) {
       setActiveKey(blocks.at(direction === 1 ? 0 : -1)?.rows[0]?.key ?? null)
       return
     }
     if (blocks.length < 2) return
-    const current = blocks.findIndex((block) => block.rows.some((row) => row.key === active.key))
     const next = blocks[(current + direction + blocks.length) % blocks.length]
     setActiveKey(next?.rows[0]?.key ?? null)
   }
@@ -772,8 +792,9 @@ export function usePalette({
       else if (scopeTarget) enterScope(scopeTarget, true)
       else choose(active)
     } else if (event.key === 'Tab' && (desk || blocks.length > 1)) {
-      // Move between projects without traversing every row.
+      // The window's focus loop must not move us straight back from the machine picker.
       event.preventDefault()
+      event.stopPropagation()
       jumpBlock(event.shiftKey ? -1 : 1)
     } else if (
       event.key === 'Backspace' &&
@@ -839,8 +860,8 @@ export function usePalette({
   }
 
   return {
-    query, changeQuery, live, step, notice, placeholder, typed, pending, none: none && !waiting,
-    input, list, listId, blocks, rows, active, activeIndex, view,
+    machines, query, changeQuery, live, step, notice, placeholder, typed, pending, none: none && !waiting,
+    input, machineMenu, list, listId, blocks, rows, active, activeIndex, view,
     scopeProject, homeProject, scopeTarget, more, canOpenAside, projectsById, currentProjectId,
     setActiveKey, choose, showMore, enterScope, leaveScope, leaveStep, togglePrefix,
     onKeyDown, onShortcut, onEscape, onCloseAutoFocus,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { fakeDictation } from './checks/fake-dictation.mjs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,24 +19,7 @@ const cli = await fakeClaude(claude)
 const stack = await startStack({ config: cli.config, env: cli.env })
 try {
   const { page, base } = stack
-  await page.context().addInitScript(() => {
-    if (sessionStorage.getItem('without')) {
-      delete window.webkitSpeechRecognition
-      delete window.SpeechRecognition
-      return
-    }
-    window.SpeechRecognition = window.webkitSpeechRecognition = class {
-      start() {
-        window.recognition = this
-        setTimeout(() => {
-          if (window.refused) { this.onerror({ error: window.refused }); this.onend() } else this.onstart()
-        }, 50)
-      }
-      stop() { setTimeout(() => this.onend?.(), 50) }
-      abort() {}
-      hears(...texts) { this.onresult({ results: texts.map((transcript) => [{ transcript }]) }) }
-    }
-  })
+  await fakeDictation(page)
   const project = (await (await page.request.get(`${base}/api/projects`)).json()).find((entry) => entry.name === 'Nimbus')
   const draft = `/p/${project.id}/c/new?agent=claude`
   const field = page.locator('[data-composer-input]')

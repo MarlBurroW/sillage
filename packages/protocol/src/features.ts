@@ -22,7 +22,7 @@ export type FeatureGroup = (typeof FEATURE_GROUPS)[number]
  * What a feature may still need once on, set up from its row in Settings › Features or on the
  * card of an agent offering it.
  */
-export const FEATURE_SETUPS = ['voice', 'git', 'push', 'extension', 'agentBrowser'] as const
+export const FEATURE_SETUPS = ['voice', 'git', 'push', 'extension', 'agentBrowser', 'machines'] as const
 export type FeatureSetup = (typeof FEATURE_SETUPS)[number]
 
 interface FeatureSpec {
@@ -44,6 +44,7 @@ const NOBODY = [] as const
 
 /** In display order, group by group. */
 export const FEATURES = {
+  machines: { group: 'spaces', preset: NOBODY, setup: 'machines' },
   pullRequests: { group: 'spaces', preset: DEVELOPER, setup: 'git' },
   benchmarks: { group: 'spaces', preset: DEVELOPER },
   radio: { group: 'spaces', preset: NOBODY },

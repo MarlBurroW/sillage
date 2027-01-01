@@ -29,6 +29,10 @@ export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY.test(key)
 }
 
+export function isSensitiveValue(value: string): boolean {
+  return SECRET_VALUE.test(value)
+}
+
 /**
  * A body may weigh up to `bodyLimit` (2 MB: an export selection lists thousands of
  * keys, a prompt can be long). The log line keeps the start, enough to see the shape.
@@ -39,7 +43,7 @@ const MAX_ITEMS = 20
 /** Deep copy of `input` with sensitive values replaced and long values cut; the shape stays readable for debugging. */
 export function redactSensitive(input: unknown, depth = 0): unknown {
   if (typeof input === 'string') {
-    if (SECRET_VALUE.test(input)) return REDACTED
+    if (isSensitiveValue(input)) return REDACTED
     // The address a sign-in ended on, pasted back, holds its code. Cut first: anybody can send 2 MB of parameters.
     const shown = redactUrl(input.slice(0, MAX_STRING))
     return input.length > MAX_STRING ? `${shown}… [+${input.length - MAX_STRING} chars]` : shown

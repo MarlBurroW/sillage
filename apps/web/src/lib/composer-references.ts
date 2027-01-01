@@ -68,6 +68,13 @@ export function remapSpans<T extends { start: number; end: number }>(before: str
   })
 }
 
+export function replaceEntity(text: string, spans: readonly EntitySpan[], token: { start: number; end: number }, entity: EntityReference) {
+  const label = entityLabel(entity)
+  const next = `${text.slice(0, token.start)}${label} ${text.slice(token.end)}`
+  const end = token.start + label.length
+  return { text: next, spans: [...remapSpans(text, next, spans), { start: token.start, end, entity }], caret: end + 1 }
+}
+
 /**
  * Raw references whose target this field knows, each with the entity it names. A bare session ID
  * counts as the thread renders it, unless `explicit` asks only for `session:` and addresses.
@@ -89,11 +96,11 @@ function rawRanges(text: string, known: KnownEntities, explicit = false): Entity
  * Spans of the field that leave as references: labels still intact and standing alone (a digit
  * typed after `#5` makes `#50`, which must not leave as card 5), and raw references to known targets.
  */
-export function entityRanges(text: string, spans: readonly EntitySpan[], known: KnownEntities): EntityRange[] {
+export function entityRanges(text: string, spans: readonly EntitySpan[], known?: KnownEntities): EntityRange[] {
   const labels = spans
     .filter(({ start, end, entity }) => text.slice(start, end) === entityLabel(entity) && isWholeToken(text, start, end))
     .map(({ start, end, entity }): EntityRange => ({ start, end, kind: entity.kind, entity, raw: false }))
-  return withoutOverlaps([...labels, ...rawRanges(text, known)])
+  return withoutOverlaps(known ? [...labels, ...rawRanges(text, known)] : labels)
 }
 
 /** The message as sent: every label replaced by its reference. */

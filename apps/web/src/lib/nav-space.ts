@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { remoteLocation, type RemoteSpace } from './remote-path'
 import { useLocation } from 'react-router-dom'
 
 /**
@@ -17,6 +18,7 @@ export type NavSpace =
   | 'consumption'
   | 'settings'
   | `project:${string}`
+  | RemoteSpace
 
 /**
  * Spaces that own a list get the column, the settings theirs included: their categories. Tool pages (services, resources,
@@ -24,7 +26,11 @@ export type NavSpace =
  * automations list theirs on a page: opened now and then, one at a time, each needs all the width for its columns.
  */
 export function hasColumn(space: NavSpace): boolean {
-  return space === 'activity' || space === 'notifications' || space === 'discussions' || space === 'pulls' || space === 'settings' || space.startsWith('project:')
+  return space === 'activity' || space === 'notifications' || space === 'discussions' || space === 'pulls' || space === 'settings' || space.startsWith('project:') || space.startsWith('remote:')
+}
+
+export function isDiscussionSpace(space: NavSpace | null): boolean {
+  return space === 'discussions' || remoteLocation(space)?.projectId === null
 }
 
 export function projectOfSpace(space: NavSpace): string | null {
@@ -40,6 +46,8 @@ export const NEW_PROJECT_PATH = '/projects/new'
 export function routeSpace(pathname: string): NavSpace | null {
   const project = /^\/p\/([\w-]+)/.exec(pathname)?.[1]
   if (project) return `project:${project}`
+  const remote = remoteLocation(pathname)
+  if (remote) return remote.space
   const head = pathname.split('/')[1]
   if (head === 'notifications' || head === 'discussions' || head === 'pulls' || head === 'benchmarks' || head === 'automations' || head === 'services' || head === 'resources' || head === 'consumption') return head
   // The skill editor is opened from the settings library and returns to it.

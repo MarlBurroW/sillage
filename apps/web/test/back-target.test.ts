@@ -53,3 +53,15 @@ test('it never leads nowhere, to the same page, nor down again', () => {
   assert.equal(chevronPops('/notifications/n1', '/notifications'), false, 'the message that was just left')
   assert.equal(chevronPops('/', '/p/p1/c/c1'), false, 'the address that only redirects')
 })
+
+test('leaving a remote thread returns to its own machine, then to the right tab', () => {
+  const project = '/machines/mac/p/nimbus'
+  assert.equal(isRoot(project), true)
+  assert.deepEqual(backTarget(project + '/c/test'), { to: project })
+  assert.deepEqual(backTarget(project + '/new'), { to: project })
+  assert.equal(depthOf(project + '/c/test'), 1)
+  const personal = '/machines/mac/discussions'
+  assert.deepEqual(backTarget(personal + '/c/test'), { to: personal })
+  assert.deepEqual(backTarget(personal), { to: '/discussions' })
+  assert.equal(depthOf(personal + '/c/test'), 2)
+})

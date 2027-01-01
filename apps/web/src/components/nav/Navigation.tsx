@@ -23,6 +23,9 @@ import { ActivityColumn } from './ActivityColumn'
 import { AddToRailPopover } from './AddToRailPopover'
 import { ColumnHead, NavChromeContext } from './chrome'
 import { DiscussionsColumn } from './DiscussionsColumn'
+import type { RemoteProject } from '../../lib/machines'
+import { remoteLocation } from '../../lib/remote-path'
+import { RemoteColumn } from '../machines/RemoteColumn'
 import { useNavModel } from './nav-model'
 import { NavRail } from './NavRail'
 import { NotificationsColumn } from './NotificationsColumn'
@@ -50,7 +53,7 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
   const t = useTranslate()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const { user, projects, projectsPending, reloadProjects, conversations, visits, activity, countsOf, total, cutSessions, notifications, benchmarks, automations, pulls, runningBenchmarks, waitingRuns, pathOf, reorder } = useNavModel()
+  const { user, projects, remote, projectsPending, reloadProjects, conversations, visits, activity, countsOf, total, cutSessions, notifications, benchmarks, automations, pulls, runningBenchmarks, waitingRuns, pathOf, reorder } = useNavModel()
   const unreadable = useUnreadableNotice('conversations')
   const toggleFavorite = useToggleFavorite()
   const logout = useLogout()
@@ -76,12 +79,13 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
   const rail = useRailProjects(projects, visits, currentProject?.id ?? null)
   const recent = visits.map((visit) => visit.projectId)
   const unseen = (projects ?? []).filter((project) => !rail.isKept(project.id) && project.id !== rail.visiting?.id).map((project) => countsOf(project.id))
+  unseen.push(...remote.projects.filter(p => !p.kept && p.space !== space).map(p => p.counts))
   // Running work elsewhere is not a reason to look: only waits and unread reach the entry that lists them.
   const hidden: ActivityCounts = { awaiting: unseen.reduce((sum, counts) => sum + counts.awaiting, 0), running: 0, unread: unseen.reduce((sum, counts) => sum + counts.unread, 0) }
 
   const select = (target: NavSpace) => {
     const projectId = projectOfSpace(target)
-    const root = projectId ? `/p/${projectId}` : `/${target}`
+    const root = projectId ? `/p/${projectId}` : remoteLocation(target)?.root ?? `/${target}`
     // Already inside: keep the place (a settings section, a wall view) rather than reset it.
     const inside = target === 'activity' ? routeSpace(pathname) === 'activity' && pathname !== HOME_PATH : pathname === root || pathname.startsWith(`${root}/`)
     // Pressing the current space again puts its column away, like an editor's activity bar.
@@ -92,8 +96,13 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
 
   // Lists of projects open one without folding it: there, choosing the open project changes nothing.
   const openProject = (id: string) => { if (space !== `project:${id}`) select(`project:${id}`) }
+  const openRemote = (project: RemoteProject) => {
+    if (space !== project.space) select(project.space)
+    else setNavColumnFolded(false)
+  }
   const createProject = () => navigate(NEW_PROJECT_PATH)
 
+  const distant = remoteLocation(listed)
   const listedProject = listed ? projectOfSpace(listed) : null
   const project = listedProject ? projects?.find((entry) => entry.id === listedProject) : undefined
 
@@ -124,11 +133,11 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
           onLogout={() => logout.mutate()}
           addProject={(trigger, zone) => (
             <AddToRailPopover trigger={trigger} zone={zone} projects={projects ?? []} rail={rail} recent={recent} countsOf={countsOf}
-              onOpenProject={(chosen) => openProject(chosen.id)} onCreate={createProject} onManage={() => setManaging(true)} />
+              onOpenProject={(chosen) => openProject(chosen.id)} onOpenRemote={openRemote} onCreate={createProject} onManage={() => setManaging(true)} />
           )}
         />
         <ProjectsDialog open={managing} onOpenChange={setManaging} projects={projects ?? []} rail={rail} currentId={currentProject?.id} recent={recent} countsOf={countsOf}
-          onOpenProject={(chosen) => openProject(chosen.id)} onCreate={createProject}
+          onOpenProject={(chosen) => openProject(chosen.id)} onOpenRemote={openRemote} onCreate={createProject}
           onSettings={(chosen) => navigate(`/p/${chosen.id}`)} />
         {listed || awaited ? (
           <nav ref={slide} className="nav-column" aria-label={t(listed === 'settings' ? 'settings.title' : 'shell.nav.label')} data-nav-column={listed ?? ''} {...tourAnchor('column')}>
@@ -149,6 +158,8 @@ export function Navigation({ onSearch }: { onSearch: () => void }) {
               <PullsColumn />
             ) : listed === 'settings' ? (
               <SettingsColumn />
+            ) : distant ? (
+              <RemoteColumn key={distant.root} location={distant} />
             ) : project ? (
               // Keyed: the filter and open archives belong to one project.
               <ProjectColumn key={project.id} project={project} rail={rail} toggleFavorite={toggleFavorite} />

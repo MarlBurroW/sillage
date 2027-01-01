@@ -1,6 +1,6 @@
 import { useCliSignInLabel } from '../../lib/account-name'
 import { cloneElement, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react'
-import { builtinRow, configAccount, DEFAULT_CLI_OPTIONS, isAcpConfig, type AcpOption, type AgentConfig, type AgentConfigOf, type BuiltinAgent, type McpServerStatus } from '@sillage/protocol'
+import { builtinRow, configAccount, DEFAULT_CLI_OPTIONS, isAcpConfig, resolveModel, type AcpOption, type AgentConfig, type AgentConfigOf, type BuiltinAgent, type McpServerStatus } from '@sillage/protocol'
 import { agentLabel } from '../../lib/agent-identities'
 import { useAgentModels, useRefreshAgentModels } from '../../lib/agents'
 import { useClaudeSandboxSupport, useRefreshClaudeSandboxSupport } from '../../lib/claude-sandbox'
@@ -24,7 +24,6 @@ import {
   CLI_DEFAULT_CHOICE,
   effortChoices,
   modelChoices,
-  resolveModel,
   type SettingsContext,
   type SettingsModel,
 } from './cli-settings/shared'
@@ -138,6 +137,14 @@ export function useModelCatalog({ config, agentOptions, probeModels = true }: Pi
   }
 }
 
+// Keep the latest editor behind a stable callback. Typing in the message field should never
+// rebuild the CLI's settings or a catalog of thousands of models.
+export function useSettingHandler<Args extends unknown[]>(handler: (...args: Args) => void) {
+  const latest = useRef(handler)
+  useLayoutEffect(() => { latest.current = handler })
+  return useCallback((...args: Args) => latest.current(...args), [])
+}
+
 export function useAgentSettings({
   config,
   onConfigChange,
@@ -158,13 +165,7 @@ export function useAgentSettings({
   const { catalog, error: catalogError, refresh: refreshCatalog, refreshing: catalogRefreshing } = useModelCatalog({ config, agentOptions, probeModels })
   const catalogRefresh = useMemo(() => ({ run: refreshCatalog, busy: catalogRefreshing }), [refreshCatalog, catalogRefreshing])
 
-  // Choices write through the caller's latest callback. Callers often pass an inline function: as
-  // a dependency it would rebuild every category on each render of the composer.
-  const latestChange = useRef(onConfigChange)
-  useLayoutEffect(() => {
-    latestChange.current = onConfigChange
-  })
-  const change = useCallback((next: AgentConfig) => latestChange.current(next), [])
+  const change = useSettingHandler(onConfigChange)
 
   const isAdmin = useCurrentUser().data?.isAdmin === true
 
@@ -179,24 +180,7 @@ export function useAgentSettings({
   const sillageAvailable = mcpRegistry?.sillageServer === true
 
   const cliSignIn = useCliSignInLabel(config.agent)
-  const accountOptions = useMemo((): SettingChoice<string>[] => {
-    if (!isExtraAccountAgent(config.agent)) return []
-    const chosen = configAccount(config)
-    // Only connected accounts are selectable because empty homes would reject turns.
-    const accounts = (accountList ?? []).filter((account) => account.ready)
-    if (accounts.length === 0 && !chosen) return []
-    const known: SettingChoice<string>[] = [
-      { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint', { cli: agentLabel(config.agent) }) },
-      ...accounts.map((account) => ({ value: account.id, label: account.label })),
-    ]
-    // For deleted accounts still referenced by conversations, the server falls back to CLI login;
-    // explain that rather than showing an empty selector.
-    if (chosen && !accounts.some((account) => account.id === chosen)) {
-      // Not deleted before the list says so: it is still being read, and its name comes with it.
-      known.push(accountList ? { value: chosen, label: t('composer.account.missing'), hint: t('composer.select.saved') } : { value: chosen, label: t('composer.skills.loading') })
-    }
-    return known
-  }, [accountList, config, cliSignIn, t])
+  const accountOptions = useMemo(() => accountChoices(config, accountList, cliSignIn, t), [accountList, config, cliSignIn, t])
 
   // Only a configuration with a Bash sandbox setting (Claude's) asks whether the host can run one.
   const sandboxSupport = useClaudeSandboxSupport('bashSandbox' in config)
@@ -224,58 +208,80 @@ export function useAgentSettings({
     [neverAsked, savingCliOptions, cliOptionsError, updateCliOptions],
   )
 
-  // Built once per change of what it reads, not on every composer render.
-  const model = useMemo(() => {
-    const resolvedModel = resolveModel(config, catalog)
-    return settingsFor({
-      config,
-      // A configuration received during a CLI switch may describe the previous session.
-      applied: appliedConfig?.agent === config.agent ? appliedConfig : null,
-      change,
-      t,
-      catalog,
-      agentOptions,
-      resolvedModel,
-      modelStandIn,
-      modelOptions: modelChoices(catalog, config.model, t),
-      effortOptions: effortChoices(catalog, config, resolvedModel, t),
-      accountOptions,
-      libraryAvailable,
-      catalogRefresh,
-      isAdmin,
-      bashSandbox,
-      neverAsk,
-    })
-  }, [config, appliedConfig, modelStandIn, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh, isAdmin, bashSandbox, neverAsk])
+  return useMemo(() => buildComposerSettings({
+    config, applied: appliedConfig, modelStandIn, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh,
+    isAdmin, bashSandbox, neverAsk, catalogError, mcpServers, mcpInventory, sillageAvailable, disabled,
+  }), [config, appliedConfig, modelStandIn, change, t, catalog, agentOptions, accountOptions, libraryAvailable, catalogRefresh,
+    isAdmin, bashSandbox, neverAsk, catalogError, mcpServers, mcpInventory, sillageAvailable, disabled])
+}
 
-  const strictMcp = model?.strictMcp ?? null
-  const mcp = useMemo(
-    (): ReactElement<McpControlProps> | null =>
-      model ? (
-        <McpControl
-          servers={mcpServers}
-          inventory={mcpInventory}
-          selected={config.mcpServers}
-          onSelectedChange={(ids) => change({ ...config, mcpServers: ids })}
-          sillage={sillageAvailable ? config.sillageMcp : null}
-          onSillageChange={(sillageMcp) => change({ ...config, sillageMcp })}
-          strict={strictMcp?.value ?? null}
-          onStrictChange={strictMcp?.onChange ?? (() => {})}
-          unconfirmed={model.mcpUnconfirmed}
-          disabled={disabled}
-        />
-      ) : null,
-    [model, strictMcp, mcpServers, mcpInventory, config, change, sillageAvailable, disabled],
-  )
-  const mcpPanel = useMemo(() => (mcp ? cloneElement(mcp, { presentation: 'panel' }) : null), [mcp])
+export function accountChoices(
+  config: AgentConfig,
+  accountList: readonly { id: string; label: string; ready: boolean }[] | undefined,
+  cliSignIn: string,
+  t: SettingsContext<AgentConfig>['t'],
+): SettingChoice<string>[] {
+  if (!isExtraAccountAgent(config.agent)) return []
+  const chosen = configAccount(config)
+  // Only connected accounts are selectable because empty homes would reject turns.
+  const accounts = (accountList ?? []).filter((account) => account.ready)
+  if (accounts.length === 0 && !chosen) return []
+  const known: SettingChoice<string>[] = [
+    { value: CLI_DEFAULT_CHOICE, label: cliSignIn, hint: t('composer.account.cli.hint', { cli: agentLabel(config.agent) }) },
+    ...accounts.map((account) => ({ value: account.id, label: account.label })),
+  ]
+  // For deleted accounts still referenced by conversations, the server falls back to CLI login;
+  // explain that rather than showing an empty selector.
+  if (chosen && !accounts.some((account) => account.id === chosen)) {
+    // Not deleted before the list says so: it is still being read, and its name comes with it.
+    known.push(accountList ? { value: chosen, label: t('composer.account.missing'), hint: t('composer.select.saved') } : { value: chosen, label: t('composer.skills.loading') })
+  }
+  return known
+}
 
+/** The local hooks and the linked-machine adapter supply this same host-specific input.
+ * No setting builder can implicitly read a credential, model or permission from this browser. */
+type ComposerEnvironment = Omit<SettingsContext<AgentConfig>, 'modelOptions' | 'effortOptions' | 'resolvedModel'> & {
+  mcpServers: McpControlProps['servers']
+  mcpInventory?: McpServerStatus[]
+  sillageAvailable: boolean
+  disabled: boolean
+  remote?: boolean
+  catalogError: Error | null
+}
+
+export function buildComposerSettings({
+  mcpServers, mcpInventory = NO_INVENTORY, sillageAvailable, disabled, remote, catalogError, ...ctx
+}: ComposerEnvironment): AgentSettings {
+  const { config, change, catalog, catalogRefresh, t } = ctx
+  const resolvedModel = resolveModel(config, catalog)
+  const model = settingsFor({
+    ...ctx,
+    applied: ctx.applied?.agent === config.agent ? ctx.applied : null,
+    resolvedModel,
+    modelOptions: modelChoices(catalog, config.model, t),
+    effortOptions: effortChoices(catalog, config, resolvedModel, t),
+  })
+  const strict = model?.strictMcp
+  const mcp: AgentSettings['mcp'] = model ? (
+    <McpControl
+      remote={remote}
+      servers={mcpServers}
+      inventory={mcpInventory}
+      selected={config.mcpServers}
+      onSelectedChange={(ids) => change({ ...config, mcpServers: ids })}
+      sillage={sillageAvailable ? config.sillageMcp : null}
+      onSillageChange={(sillageMcp) => change({ ...config, sillageMcp })}
+      strict={strict?.value ?? null}
+      onStrictChange={strict?.onChange ?? (() => {})}
+      unconfirmed={model.mcpUnconfirmed}
+      disabled={disabled}
+    />
+  ) : null
   return {
     groups: model?.groups ?? NO_GROUPS,
     summary: model?.summary ?? NO_SUMMARY,
-    mcp,
-    mcpPanel,
-    catalogError,
-    refreshCatalog,
-    catalogRefreshing,
+    mcp, mcpPanel: mcp ? cloneElement(mcp, { presentation: 'panel' }) : null,
+    catalogError, refreshCatalog: catalogRefresh.run, catalogRefreshing: catalogRefresh.busy,
   }
 }

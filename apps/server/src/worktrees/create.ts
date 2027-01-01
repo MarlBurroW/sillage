@@ -15,11 +15,14 @@ export async function createWorktree(
   baseRef: string,
   /** The pull request whose commit `baseRef` is: someone else's code, checked out without running a hook. */
   pull: string | null = null,
+  /** A linked request may lose access while waiting on Git. Its base can include third-party hooks. */
+  remote?: { check: () => void },
 ): Promise<WorktreeRow> {
   if (!(await readGitStatus(project.workspacePath))) {
     throw badRequest('not_a_repository', 'This project is not a git repository.')
   }
 
+  remote?.check()
   const existing = ctx.db
     .select()
     .from(worktrees)
@@ -56,7 +59,7 @@ export async function createWorktree(
     throw err
   }
   try {
-    const { reusedBranch } = await addWorktree(project.workspacePath, path, name, baseRef, { hooks: pull === null })
+    const { reusedBranch } = await addWorktree(project.workspacePath, path, name, baseRef, { hooks: pull === null && !remote, check: remote?.check })
     if (reusedBranch) {
       row.baseRef = name
       ctx.db.update(worktrees).set({ baseRef: name }).where(eq(worktrees.id, row.id)).run()

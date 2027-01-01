@@ -3,15 +3,13 @@ import { memo, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { ProjectDto } from '@sillage/protocol'
 import { useConversationTools, type ConversationToolsProps } from '../../routes/conversation/use-conversation-tools'
 import { readContext } from '../../lib/context-usage'
-import { formatClock } from '../../lib/format'
 import { useTranslate } from '../../lib/i18n'
-import { useNow } from '../../lib/now'
 import { lineState, toolsThatFit } from '../../lib/session-line'
 import type { Signal } from '../../lib/signals'
 import type { StatusStream } from '../../lib/status-data'
 import { splitToolbar, useConversationToolbar } from '../../lib/toolbars'
 import { CRITICAL_RATIO, GaugeRingArcs, WARN_RATIO } from '../chat/ContextMeter'
-import { SIGNAL_DOT, SIGNAL_ICONS, SIGNAL_TEXT } from '../chat/Signals'
+import { SessionActivity } from './SessionActivity'
 import { useSessionWatch } from '../pull-requests/WatchButton'
 import { WatchIcon } from '../pull-requests/watch-marks'
 import { TooltipButton } from '../ui/Tooltip'
@@ -43,7 +41,6 @@ export const SessionLine = memo(function SessionLine({ project, signals, stream,
   const watch = useSessionWatch(conversation, place?.tree?.pullRequest)?.watch
   const { lead, figures } = lineState(signals)
   const { turnStartedAt } = stream.state
-  const clock = lead?.kind === 'running' && turnStartedAt != null ? turnStartedAt : null
   const context = readContext(stream.state.context)
   const percent = context ? Math.round(context.ratio * 100) : null
   const rest = lead || place || stream.warm === null ? null : t(stream.warm ? 'composer.status.warm.label' : 'composer.status.cold.label')
@@ -59,16 +56,7 @@ export const SessionLine = memo(function SessionLine({ project, signals, stream,
           place?.branch, place?.state, place?.warning, watch ? `#${watch.number}` : null,
           percent === null ? null : `${t('statusBar.item.context.name')} ${percent} %`,
         ].filter(Boolean).join(', ')}>
-        {lead ? (
-          <span className={cx('session-line-lead', clock === null && SIGNAL_TEXT[lead.family])} data-signals={lead.kind}>
-            <i className={cx('session-line-dot', SIGNAL_DOT[lead.family])} data-working={lead.family === 'working' ? '' : undefined} />
-            {clock === null ? <span className="truncate">{lead.label}</span> : <Clock since={clock} />}
-          </span>
-        ) : rest ? <span className="truncate text-ink-faint">{rest}</span> : null}
-        {figures.map((signal) => {
-          const Icon = SIGNAL_ICONS[signal.kind]
-          return <span key={signal.kind} data-signals={signal.kind} className={cx('session-line-figure', SIGNAL_TEXT[signal.family])}><Icon size={13} aria-hidden />{signal.count}</span>
-        })}
+        <SessionActivity {...{ lead, figures, rest, turnStartedAt }} />
         {place ? (
           <span className="session-line-place">
             {place.icon(14)}
@@ -106,12 +94,6 @@ export const SessionLine = memo(function SessionLine({ project, signals, stream,
     </div>
   )
 })
-
-/** Ticks by itself, so that the line around it is drawn once per change and not once per second. */
-function Clock({ since }: { since: number }) {
-  const now = useNow(1000)
-  return <span className="tabular-nums">{formatClock(now - since)}</span>
-}
 
 function useToolCapacity(line: RefObject<HTMLDivElement | null>): number {
   const [capacity, setCapacity] = useState(1)

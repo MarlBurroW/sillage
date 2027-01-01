@@ -145,6 +145,13 @@ try {
     await question.waitFor({ state: 'detached' })
     assert.equal(await field.inputValue(), 'JETON', 'the answer keeps what was typed')
 
+    // Escape on a hardware keyboard is possible even in the phone layout.
+    await page.keyboard.press('Escape')
+    await question.waitFor({ timeout: 2500 })
+    await page.keyboard.press('Escape')
+    await question.waitFor({ state: 'detached' })
+    assert.equal(await field.inputValue(), 'JETON', 'Escape returns to the form without losing its contents')
+
     await back()
     await question.waitFor()
     assert.equal(new URL(page.url()).pathname, '/settings/secrets', 'Back asks too, on the same page')

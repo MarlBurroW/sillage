@@ -1,7 +1,8 @@
-import { lookup } from 'node:dns/promises'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import ipaddr from 'ipaddr.js'
+import { checkedAddress, isPublicAddress } from '../net/checked-address.js'
+
+export { isPublicAddress }
 
 export class FeedError extends Error {
   constructor(readonly code: string) { super(code) }
@@ -16,22 +17,10 @@ export function feedUrl(value: string, base?: string): URL {
   return url
 }
 
-export function isPublicAddress(address: string): boolean {
-  try { return ipaddr.process(address).range() === 'unicast' } catch { return false }
-}
-
-/** Connect to the validated address: resolving again would allow DNS rebinding. */
-export async function publicAddress(hostname: string): Promise<{ address: string; family: number }> {
-  const host = hostname.replace(/^\[|\]$/g, '')
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    const addresses = await Promise.race([
-      lookup(host, { all: true }),
-      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new FeedError('news_fetch')), 4000) }),
-    ])
-    if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) throw new FeedError('news_url')
-    return addresses[0]!
-  } finally { clearTimeout(timer) }
+export async function publicAddress(hostname: string) {
+  const address = await checkedAddress(hostname, isPublicAddress).catch(() => { throw new FeedError('news_fetch') })
+  if (!address) throw new FeedError('news_url')
+  return address
 }
 
 const MAX_BYTES = 2 * 1024 * 1024

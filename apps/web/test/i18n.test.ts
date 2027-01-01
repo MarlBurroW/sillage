@@ -6,7 +6,18 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { en, type MessageKey } from '../src/lib/i18n/catalog-en'
 import { fr } from '../src/lib/i18n/catalog-fr'
-import { translate, translateError } from '../src/lib/i18n'
+import { initLocale, translate, translateError } from '../src/lib/i18n'
+import { installPage } from './helpers/page'
+import { resetStorage } from './helpers/storage'
+
+test('the document language follows the preloaded English catalog on first load', async t => {
+  installPage()
+  t.after(() => { resetStorage(); Reflect.deleteProperty(globalThis, 'document') })
+  document.documentElement.lang = 'fr'
+  localStorage.setItem('sillage.locale', 'en')
+  await initLocale()
+  assert.equal(document.documentElement.lang, 'en')
+})
 
 /** `{name}` markers of a template, sorted: a translation may move them but not rename or drop them. */
 function placeholders(template: string): string[] {
@@ -166,7 +177,7 @@ const FAMILIES: readonly Family[] = [
   { keys: 'skills.problem.*.detail', file: `${WEB}routes/SkillEditorPage.tsx`, source: '`skills.problem.${skill.problem}.detail`', reason: 'skill problem details' },
   { keys: 'skills.desk.why.*', file: `${WEB}components/skills/SkillList.tsx`, source: '`skills.desk.why.${skill.problem}`', reason: 'why a library skill is not delivered, or not as written', values: { in: ['packages/protocol/src/skill-library.ts'] } },
   { keys: 'statusBar.item.*.description', file: `${WEB}components/chat/status-bar/StatusBarSettings.tsx`, source: '`statusBar.item.${item.key}.description`', reason: 'one line per status bar item' },
-  { keys: 'toolbar.tool.*', file: `${WEB}routes/conversation/ConversationHeader.tsx`, source: '`toolbar.tool.${entry}`', reason: 'one name per movable conversation button', values: { in: [`${WEB}lib/toolbars.ts`] } },
+  { keys: 'toolbar.tool.*', file: `${WEB}routes/conversation/use-pinned-conversation-tools.tsx`, source: '`toolbar.tool.${entry}`', reason: 'one name per movable conversation button', values: { in: [`${WEB}lib/toolbars.ts`] } },
   { keys: 'toolcall.workflow.ended.*', file: `${WEB}components/chat/WorkflowStrip.tsx`, source: '`toolcall.workflow.ended.${task.outcome', reason: 'how a workflow ended' },
   { keys: 'usage.resets.outcome.*', file: `${WEB}components/chat/UsagePanel.tsx`, source: '`usage.resets.outcome.${outcome.outcome}`', reason: 'usage reset outcome' },
   { keys: 'userBrowser.install.*Text', file: `${WEB}components/user-browser/InstallBrowserDialog.tsx`, source: '`userBrowser.install.${about}Text`', reason: 'install option texts', values: { in: [`${WEB}components/user-browser/InstallBrowserDialog.tsx`] } },

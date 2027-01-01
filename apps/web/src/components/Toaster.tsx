@@ -1,12 +1,13 @@
-import { FileText } from 'lucide-react'
+import { FileText, Monitor } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { showOverWall } from '../lib/activity'
 import type { InAppNotification, NotificationRecordRef } from '@sillage/protocol'
 import { useDecisions } from '../lib/decisions'
 import { useTranslate } from '../lib/i18n'
 import { lessMotion } from '../lib/less-motion'
-import { dismissDecisionToasts, dismissSaidBy, dismissToast, pushToast, saidBy, sessionOnScreen, useToasts } from '../lib/toasts'
+import { type MachineRequest, dismissDecisionToasts, dismissSaidBy, dismissToast, pushToast, saidBy, sessionOnScreen, useToasts } from '../lib/toasts'
 import { closeLayers } from '../lib/overlay-history'
 import { useJump } from '../lib/phone-nav'
 import { usePhoneLayout } from '../lib/viewport'
@@ -88,7 +89,9 @@ function Tray({ phone = false, passing = false, toasts, children }: { phone?: bo
       {children}
       <ToastPlaceContext.Provider value={place}>
         {shown.map((toast) =>
-          toast.notification.kind === 'actionRun' ? (
+          toast.notification.kind === 'machineRequest' ? (
+            <MachineToast key={toast.id} id={toast.id} notice={toast.notification} />
+          ) : toast.notification.kind === 'actionRun' ? (
             <ActionRunToast key={toast.id} id={toast.id} notice={toast.notification} />
           ) : toast.notification.kind === 'cardLaunch' ? (
             <CardLaunchToast key={toast.id} id={toast.id} notice={toast.notification} />
@@ -233,6 +236,25 @@ function useClosingUp(tray: RefObject<HTMLElement | null>, phone: boolean) {
     }
     places.current = next
   })
+}
+
+function MachineToast({ id, notice }: { id: string; notice: MachineRequest }) {
+  const jump = useJump()
+  const t = useTranslate()
+  const label = t(notice.readOnly ? 'notifications.notice.session' : 'signal.awaiting.go')
+  const phone = usePhoneLayout()
+  const navigate = useNavigate()
+  const onWall = useLocation().pathname === '/wall' && !phone
+  const status = notice.readOnly ? t('signal.awaiting') + ' · ' + t('machines.authorized') : t('signal.awaiting.you')
+  const title = phone ? notice.device + ' · ' + status : status
+  const open = () => leaveWith(id, () => {
+    if (onWall) showOverWall(notice.conversationId, navigate)
+    else jump(notice.path)
+  }, { page: true })
+  return <ToastFrame id={id} icon={<Monitor size={18} />} title={title} headline={notice.title}
+    detail={[notice.device, notice.project].filter(Boolean).join(' · ')} open={{ label, run: open }}>
+    <div className="desk-toast-keys"><Button size="low" variant="secondary" onClick={open}>{label}</Button></div>
+  </ToastFrame>
 }
 
 function ToastCard({ id, notification, record }: { id: string; notification: InAppNotification; record?: NotificationRecordRef }) {

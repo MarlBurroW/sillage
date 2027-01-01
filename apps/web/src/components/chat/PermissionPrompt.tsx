@@ -2,7 +2,7 @@ import { ShieldQuestion } from 'lucide-react'
 import { useMemo } from 'react'
 import { offeredApprovals } from '@sillage/protocol'
 import type { PermissionItem } from '../../lib/chat-fold'
-import { decidePermission } from '../../lib/conversations'
+import { useThreadActions } from '../../lib/thread-host'
 import { proposedFiles } from '../../lib/edit-files'
 import { useTranslate } from '../../lib/i18n'
 import { ownChoices } from '../../lib/permission-choices'
@@ -25,9 +25,10 @@ export function PermissionPrompt({
   canDecide,
 }: {
   conversationId: string
-  permission: PermissionItem
+  permission: PermissionItem & { position?: number }
   canDecide: boolean
 }) {
+  const { decidePermission } = useThreadActions(permission.position)
   const t = useTranslate()
   const { answer, button, error } = useRequestAnswer<string>()
   const pending = permission.status === 'pending'

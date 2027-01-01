@@ -1,5 +1,5 @@
 ---
-source: a94df38d0cc9
+source: 0b5128d1d83d
 title: Savoir quand Sillage a besoin de toi
 nav: Activité et notifications
 summary: Vois quelles sessions t’attendent, réponds aux questions et aux décisions depuis une seule liste, lis les messages qui n’appellent pas de réponse, et choisis comment Sillage t’alerte sur chaque appareil.
@@ -41,6 +41,8 @@ Quand rien n’attend, la colonne le dit ({{ui:shell.activity.quiet}}).
 L’entrée Activité du rail affiche une pastille avec le nombre de sessions et de décisions qui
 t’attendent : tu la vois depuis n’importe quel projet. L’entrée Notifications affiche un point tant
 que des messages ne sont pas lus.
+
+Activité suit aussi les [machines liées](remote-access.md). Un petit écran identifie chaque session distante. Une question sur un autre ordinateur peut déclencher une alerte tant que Sillage reste ouvert. Utilise {{ui:machines.incomplete}} pour vérifier la connexion si une machine manque. Les notifications push du téléphone et l’historique des notifications restent sur leur Sillage d’origine.
 
 ## Répondre à une décision
 

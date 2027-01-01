@@ -42,3 +42,35 @@ export interface QuotasDto {
 
 /** CLIs whose accounts have plan limits to watch. OpenCode bills whatever provider it points at. */
 export const QUOTA_AGENTS: BuiltinAgent[] = ['claude', 'codex', 'copilot', 'grok', 'antigravity']
+
+export function hasPlanLimits(agent: AgentKind): boolean {
+  return QUOTA_AGENTS.some(kind => kind === agent)
+}
+
+/** A little past the server's own cache (5 min): earlier, a read would only get the same figure back. */
+const STALE_MS = 6 * 60_000
+/** A login that failed to answer is not asked again at each refresh: a broken CLI would spawn in a loop. */
+const RETRY_AFTER_FAILURE_MS = 15 * 60_000
+
+/**
+ * A free read is due when the account was never read, or its last read is older than the cache: a
+ * session's figure covers only the window it draws on, so it does not replace a read.
+ */
+export function quotaReadDue(subject: Pick<QuotaSubject, 'readCost' | 'failedAt' | 'readAt'>, now: number, failedHere?: number): boolean {
+  if (subject.readCost !== 'free') return false
+  const failedAt = Math.max(subject.failedAt ?? 0, failedHere ?? 0)
+  if (now - failedAt < RETRY_AFTER_FAILURE_MS) return false
+  return subject.readAt === null || now - subject.readAt > STALE_MS
+}
+
+/** CLIs whose additional accounts each get a private home. A login billed per request
+ * has no subscription window to query, whichever machine displays the account. */
+export type HomeAccountAgent = 'codex' | 'grok' | 'copilot' | 'antigravity'
+type Billing = (authMode?: string | null) => 'apiKey' | 'plan'
+const planOrKey: Billing = mode => mode === 'apiKey' ? 'apiKey' : 'plan'
+export const accountBilling: Record<HomeAccountAgent, Billing> = {
+  codex: planOrKey,
+  grok: planOrKey,
+  copilot: () => 'plan',
+  antigravity: mode => mode?.startsWith('oauth-') ? 'plan' : 'apiKey',
+}

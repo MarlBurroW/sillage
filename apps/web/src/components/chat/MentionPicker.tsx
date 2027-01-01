@@ -6,7 +6,7 @@ import { cx, IconButton } from '../ui'
 import { TooltipButton } from '../ui/Tooltip'
 import { useTranslate } from '../../lib/i18n'
 import { usePhoneLayout } from '../../lib/viewport'
-import { SuggestionList } from './SuggestionList'
+import { pickSuggestion, SUGGESTIONS_ID, SuggestionList, suggestionOption } from './SuggestionList'
 
 /**
  * Mention suggestions above the input because phone keyboards would hide lists beneath it.
@@ -54,7 +54,8 @@ export function MentionPicker({
           key: mentionPath(file), icon: file.isDirectory ? <Folder size={16} /> : <FileCode size={16} />,
           name: file.isDirectory ? `${file.name}/` : file.name, detail: mentionPath(file), mono: 'detail' as const,
           aside: file.isDirectory ? (
-            <IconButton size="sm" tabIndex={-1} label={t('mention.picker.open')} onMouseDown={(event) => { event.preventDefault(); onOpen(file) }}><ChevronRight size={14} /></IconButton>
+            <IconButton size="sm" tabIndex={-1} role="option" aria-selected={false} aria-keyshortcuts="Tab"
+              label={t('mention.picker.open')} {...pickSuggestion(() => onOpen(file))}><ChevronRight size={14} /></IconButton>
           ) : undefined,
         })),
       ]} />
@@ -70,7 +71,7 @@ export function MentionPicker({
 
   return (
     <ul
-      ref={list}
+      ref={list} id={SUGGESTIONS_ID}
       role="listbox"
       aria-label={t(agents.length ? 'mention.picker.ariaAgents' : 'mention.picker.aria')}
       className="surface mb-1.5 max-h-[min(14rem,calc(var(--sg-app-height,100dvh)-14rem))] overflow-y-auto overscroll-contain rounded-lg border border-line p-1 shadow-float"
@@ -78,22 +79,19 @@ export function MentionPicker({
       {agents.map((agent, index) => (
         <li
           key={`agent:${agent.name}`}
+          role="presentation"
           className={cx('flex items-center rounded-md', index === active ? 'bg-accent-wash text-ink' : 'text-ink-soft')}
         >
           <button
             type="button"
-            role="option"
-            aria-selected={index === active}
-            onMouseDown={(event) => {
-              event.preventDefault()
-              onPickAgent?.(agent)
-            }}
+            {...suggestionOption(index, active)}
+            {...pickSuggestion(() => onPickAgent?.(agent))}
             onMouseEnter={() => onHover(index)}
             className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm"
           >
             <Bot size={13} className="shrink-0 text-ink-faint" />
             <span className="shrink-0">@{agent.name}</span>
-            <span className="min-w-0 flex-1 truncate text-right text-[0.6875rem] text-ink-faint">
+            <span className="min-w-0 flex-1 truncate text-right text-11 text-ink-soft">
               {agent.description || t('mention.picker.agent')}
             </span>
           </button>
@@ -105,23 +103,20 @@ export function MentionPicker({
         return (
           <li
             key={mentionPath(file)}
+            role={file.isDirectory ? 'group' : 'presentation'}
+            aria-label={file.isDirectory ? mentionPath(file) : undefined}
             className={cx('flex items-center rounded-md', index === active ? 'bg-accent-wash text-ink' : 'text-ink-soft')}
           >
             <button
               type="button"
-              role="option"
-              aria-selected={index === active}
-              // Use mousedown: click blurs input and closes suggestions before selection.
-              onMouseDown={(event) => {
-                event.preventDefault()
-                onPick(file)
-              }}
+              {...suggestionOption(index, active)}
+              {...pickSuggestion(() => onPick(file))}
               onMouseEnter={() => onHover(index)}
               className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm"
             >
               <Icon size={13} className="shrink-0 text-ink-faint" />
               <span className="shrink-0">{file.isDirectory ? `${file.name}/` : file.name}</span>
-              <span className="min-w-0 flex-1 truncate text-right font-mono text-[0.6875rem] text-ink-faint">
+              <span className="min-w-0 flex-1 truncate text-right font-mono text-11 text-ink-soft">
                 {mentionPath(file)}
               </span>
             </button>
@@ -129,13 +124,13 @@ export function MentionPicker({
               <TooltipButton
                 type="button"
                 tabIndex={-1}
+                role="option"
+                aria-selected={false}
+                aria-keyshortcuts="Tab"
                 aria-label={t('mention.picker.open')}
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  onOpen(file)
-                }}
+                {...pickSuggestion(() => onOpen(file))}
                 onMouseEnter={() => onHover(index)}
-                className="mr-0.5 grid size-7 shrink-0 place-items-center rounded text-ink-faint hover:text-ink"
+                className="mr-0.5 grid size-10 shrink-0 place-items-center rounded text-ink-faint hover:text-ink"
               >
                 <ChevronRight size={14} />
               </TooltipButton>

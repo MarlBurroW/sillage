@@ -2,6 +2,9 @@ import { agentConfigSchema, agentKindSchema, type AgentConfig, type AgentKind } 
 import { useState } from 'react'
 import { persistedMap } from './persisted-map'
 
+/** Initial suggestion for a new project with no previous sessions. */
+export const DEFAULT_DRAFT_AGENT: AgentKind = 'claude'
+
 /** Where the agent will work. */
 export type DraftTree =
   /** The project's own directory. */

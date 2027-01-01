@@ -135,6 +135,10 @@ export const editorTheme = EditorView.theme({
   '.cm-deletedChunk .cm-deletedText, .cm-deletedText': {
     background: 'color-mix(in srgb, var(--sg-critical) 28%, transparent) !important',
   },
+  // Syntax accents designed for the editor background can disappear on a highlighted diff.
+  '.cm-deletedChunk :is(.cm-deletedText, .cm-deletedText *), .cm-changedText, .cm-changedText *': {
+    color: 'var(--sg-ink) !important',
+  },
   '.cm-changedLineGutter, .cm-insertedLineGutter': { background: 'var(--sg-positive) !important' },
   '.cm-deletedLineGutter': { background: 'var(--sg-critical) !important' },
   '.cm-deletedChunk .cm-chunkButtons': {

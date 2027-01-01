@@ -1,18 +1,22 @@
 import { desktopFileAction, isNativeOpenHost, isNativeOpenPath } from '@sillage/protocol'
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useRemoteFiles } from '../../lib/remote-file-space'
+import { useLinkedThread } from '../../lib/thread-host'
 import { useCardRefs } from '../../lib/card-refs'
 import { useOpenPanelFile } from '../../lib/editor-focus'
 import { lineTarget } from '../../lib/editor-reveal'
 import { citedFile, FileLinkContext, useKnownFiles } from '../../lib/file-links'
 import { useLiveHtml } from '../../lib/live-html'
-import { parseMarkdown, type MessageResources } from '../../lib/markdown'
+import { parseMarkdown, type MarkdownSegment, type MessageResources } from '../../lib/markdown'
 import { useCardRefPreview } from '../board/CardRefPreview'
 import { CodeBlock } from './CodeBlock'
 import { CodeExcerpt } from './CodeExcerpt'
 import { useFileRefPreview } from './FileRefPreview'
 import { ImageViewer } from '../windows'
 import type { ViewerImage } from './ImageViewer'
-import { useSessionReferencePortals } from './SessionReferencePortals'
+import { RemoteReferences } from '../../lib/machine-follow'
+import { RemoteSessionRef } from '../machines/RemoteSessionRef'
+import { useReferenceSlots, useSessionReferencePortals } from './SessionReferencePortals'
 import { useSessionReferences } from '../../lib/session-references'
 import { MarkdownTable } from './MarkdownTable'
 import { MockupCard } from './MockupCard'
@@ -28,7 +32,39 @@ import { OpenWithMenu, type OpenWithRequest } from './OpenWithMenu'
  * base is the rendered file's directory when available, resolving relative links there instead of
  * at workspace root.
  */
-export function Markdown({ text, base, resources }: { text: string; base?: string; resources?: MessageResources }) {
+type MarkdownProps = { text: string; base?: string; resources?: MessageResources }
+export function Markdown(props: MarkdownProps) {
+  return useLinkedThread() ? <LinkedMarkdown {...props} /> : <LocalMarkdown {...props} />
+}
+
+function LinkedMarkdown({ text, resources }: MarkdownProps) {
+  const remote = useRemoteFiles()
+  const root = useRef<HTMLDivElement>(null)
+  const projectId = useContext(RemoteReferences)?.projectId
+  const linkedFiles = !!remote
+  const options = useMemo(() => ({ linked: true, projectId, linkedFiles, origin: window.location.origin,
+    resources: linkedFiles ? resources : undefined }), [projectId, linkedFiles, resources])
+  const found = useMemo(() => parseMarkdown(text, options), [text, options])
+  const known = useKnownFiles(found.candidates, remote?.lookup ?? null)
+  const segments = useMemo(() => linkedFiles && [...found.candidates].some(path => known.has(path))
+    ? parseMarkdown(text, { ...options, knownFiles: known }).segments
+    : found.segments, [found, known, linkedFiles, text, options])
+  const open = useCallback((event: MouseEvent<HTMLDivElement>) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>('button[data-sg-path]')
+    const path = target?.dataset.sgPath
+    if (!remote || !path || !known.has(path)) return
+    event.preventDefault()
+    const spec = target.dataset.sgLine
+    remote.open({ source: 'reference', path, reveal: spec ? lineTarget(spec) : null })
+  }, [known, remote])
+  const references = useReferenceSlots(root, segments, id => <RemoteSessionRef id={id} />)
+  return <div ref={root} className="sg-reading flex flex-col gap-3">
+    {segments.map((segment, index) => renderSegment(segment, index, open))}
+    {references}
+  </div>
+}
+
+function LocalMarkdown({ text, base, resources }: MarkdownProps) {
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; index: number } | null>(null)
   const [openWith, setOpenWith] = useState<OpenWithRequest | null>(null)
   const conversationId = useContext(FileLinkContext)
@@ -143,12 +179,7 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
       {fileRefs.preview}
       {sessionRefs}
       {segments.map((segment, index) => {
-        // Use indices as keys: segments have no independent identity and rebuild fully whenever text changes.
         const key = `${segment.kind}-${index}`
-
-        if (segment.kind === 'code') {
-          return <CodeBlock key={key} language={segment.language} code={segment.code} />
-        }
         if (segment.kind === 'excerpt') {
           return (
             <CodeExcerpt
@@ -170,15 +201,20 @@ export function Markdown({ text, base, resources }: { text: string; base?: strin
             />
           )
         }
-        if (segment.kind === 'table') {
-          return <MarkdownTable key={key} html={segment.html} rows={segment.rows} onClick={onClick} />
-        }
-        return (
-          <MarkdownHtml key={key} html={segment.html} onClick={onClick} />
-        )
+        return renderSegment(segment, index, onClick)
       })}
     </div>
   )
+}
+
+function renderSegment(segment: MarkdownSegment, index: number, onClick: (event: MouseEvent<HTMLDivElement>) => void) {
+  const key = `${segment.kind}-${index}`
+  switch (segment.kind) {
+    case 'code': return <CodeBlock key={key} language={segment.language} code={segment.code} />
+    case 'table': return <MarkdownTable key={key} html={segment.html} rows={segment.rows} onClick={onClick} />
+    case 'html': return <MarkdownHtml key={key} html={segment.html} onClick={onClick} />
+    default: return null
+  }
 }
 
 /** Both previews listen on the same container; each ignores events outside its own links. */

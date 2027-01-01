@@ -29,6 +29,8 @@ import { publicUrlOf } from '../settings/app-settings.js'
 import { INSTANCE_PROFILE, instanceCapabilities } from '../instance/profile.js'
 import { RemoteAccessService } from '../remote-access/service.js'
 import { SystemTailscaleCli } from '../remote-access/tailscale.js'
+import { registerMachineRoutes, registerMachineChannels } from './routes/machines.js'
+import { ACTIVITY, CHANNEL, CLAIM } from '../machines/transport.js'
 import { registerRemoteAccessRoutes } from './routes/remote-access.js'
 import { registerApiTokenRoutes } from './routes/api-tokens.js'
 import { registerV1Routes } from './v1/index.js'
@@ -36,7 +38,6 @@ import { registerBenchmarkRoutes } from './routes/benchmarks.js'
 import { registerBenchmarkPresetRoutes } from './routes/benchmark-presets.js'
 import { registerConsumptionRoutes } from './routes/consumption.js'
 import { registerQuotaRoutes } from './routes/quotas.js'
-import { QuotaBoard } from '../quotas/board.js'
 import { registerScheduleRoutes } from './routes/schedules.js'
 import { registerActionRoutes } from './routes/actions.js'
 import { HOOKS_PREFIX, registerAutomationRoutes } from './routes/automations.js'
@@ -61,7 +62,6 @@ import { WelcomeConversations } from '../welcome/cards.js'
 import { GitAccessRequests } from '../git-credentials/access-requests.js'
 import { registerClaudeAccountRoutes } from './routes/claude-accounts.js'
 import { registerClaudeSandboxRoutes } from './routes/claude-sandbox.js'
-import { ClaudeSandboxSupport } from '../agents/claude/sandbox-support.js'
 import { registerAllHomeAccountRoutes } from './routes/home-accounts.js'
 import { CloneJobs } from '../clone-jobs.js'
 import { detach } from '../detach.js'
@@ -119,7 +119,7 @@ import { registerWorktreeRoutes } from './routes/worktrees.js'
  * This includes the instance profile: the interface needs it before rendering
  * anything, including the login page.
  */
-const PUBLIC_ROUTES = new Set(['/api/auth/login', '/api/auth/setup', '/api/health', '/api/system/instance'])
+const PUBLIC_ROUTES = new Set([CLAIM, ACTIVITY, CHANNEL, '/api/auth/login', '/api/auth/setup', '/api/health', '/api/system/instance'])
 
 /**
  * Public API reserved for tokens.
@@ -137,14 +137,14 @@ import { registerPreviewRoutes } from '../previews/routes.js'
 
 /**
  * The HTTP application over the daemon's services (`composition.ts`). Each registration takes what
- * it uses from `services` by name; what only HTTP needs (installers, quotas, release checks) is
+ * it uses from `services` by name; what only HTTP needs (installers, release checks) is
  * built here and registered in `app.lifecycle`, last of which the server itself: `startServices`
  * starts them once the daemon's services run, and `stopServices` stops them in reverse once the
  * daemon's have stopped, the server first, so no request reaches what has stopped.
  */
 export async function buildApp(services: Services): Promise<FastifyInstance> {
   const {
-    log, sessions, registry, attachments, terminals, push, secrets, gitCredentials, accounts, scheduler, relay, tasks,
+    log, sessions, registry, quotas, attachments, terminals, push, secrets, gitCredentials, accounts, scheduler, relay, tasks,
     actions, automations, board, notifications, decisions, worktreeStatus, worktreeCleanup, benchmarkRunner, prices,
     turnUsage, browsers, parakeet, previews, storage, mcpOAuth: oauth, userBrowsers, userBrowserOffers, acpAgents,
   } = services
@@ -277,8 +277,6 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
     })
   }
   lifecycle.add({ name: 'cliInstaller', stop: () => cliInstaller.close() })
-  const quotas = new QuotaBoard(ctx.db, log)
-  lifecycle.add({ name: 'quotas', start: () => quotas.start(), stop: () => quotas.stop() })
   registerAgentRoutes(app, ctx, { registry, installer: cliInstaller, acpAgents, accounts, prices, quotas })
   registerAcpAgentRoutes(app, acpAgents)
   registerAcpSignInRoutes(app, acpAgents)
@@ -310,7 +308,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   claude.login.onHostSignedIn(async () => { await claudeHostStatus.read(true) })
   registerClaudeAccountRoutes(app, claude.store, claude.login, claudeHostStatus)
   // Disabled Claude launches nothing, a sandbox check included.
-  registerClaudeSandboxRoutes(app, ctx.config.agents.claude.enabled ? new ClaudeSandboxSupport(() => registry.adapter('claude').cli.executable()) : null)
+  registerClaudeSandboxRoutes(app, ctx.config.agents.claude.enabled ? services.sandboxSupport : null)
   registerAllHomeAccountRoutes(app, accounts.kits)
   registerHostLoginRoutes(app, HostLogins.of(accounts))
   // The adapter reads both stores from `createServices` on: these routes only write them.
@@ -360,6 +358,9 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   registerSystemRoutes(app, ctx, releases)
   const updateNotices = new UpdateNotices(ctx.db, releases, notifications, detectChannel(), child('updates'))
   lifecycle.add({ name: 'updateNotices', start: () => updateNotices.start(), stop: () => updateNotices.stop() })
+  lifecycle.add(services.machines.lan)
+  lifecycle.add({ name: 'machine-channels', stop: () => services.machines.stopChannels() })
+  registerMachineRoutes(app, ctx, services.machines)
   if (remoteAccess) registerRemoteAccessRoutes(app, remoteAccess)
   // Agents' background shells stop through their CLI, which then does not wake the agent.
   const stopCliTask = (conversationId: string, taskId: string) => sessions.stopBackgroundTask(conversationId, taskId)
@@ -375,6 +376,7 @@ export async function buildApp(services: Services): Promise<FastifyInstance> {
   await registerWebSocketHub(app, ctx, services)
   // After the hub, which registers the websocket plugin required by terminals.
   registerTerminalHub(app, ctx, terminals)
+  registerMachineChannels(app, services.machines)
   registerListenHub(app, ctx, secrets)
   registerBrowserRoutes(app, ctx, { browsers, browserSignins: services.browserSignins, sessions })
   registerUserBrowserRoutes(app, userBrowsers)

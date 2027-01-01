@@ -61,11 +61,13 @@ export function sessionHref(session: Pick<ConversationDto, 'projectId' | 'id'>):
   return conversationPath(session)
 }
 
-export function matchSessions(sessions: Map<string, ConversationDto>, query: string, excludeId?: string): ConversationDto[] {
+export function matchSessions<T extends Pick<ConversationDto, 'id' | 'updatedAt' | 'title' | 'agent'> & { archivedAt?: number | null }>(
+  sessions: ReadonlyMap<string, T>, query: string, excludeId?: string,
+): T[] {
   const words = typedWords(query)
   return [...sessions.values()]
     .filter(session => session.id !== excludeId &&
-      (words.length > 0 || session.archivedAt === null) &&
+      (words.length > 0 || session.archivedAt == null) &&
       hasWords(words, session.title, session.agent, session.id))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 12)

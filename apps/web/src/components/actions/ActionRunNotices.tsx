@@ -104,9 +104,13 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
   const { mutate: run } = useRunAction()
   const ok = notice.outcome === 'succeeded' || notice.outcome === 'serviceStarted'
   const stopped = notice.outcome === 'interrupted' || notice.outcome === 'serviceStopped'
-  const outputLabel = t(notice.terminalId ? 'actions.notice.output' : 'actions.notice.logs')
+  const outputLabel = t(notice.remote || notice.terminalId ? 'actions.notice.output' : 'actions.notice.logs')
 
   const open = () => leaveWith(id, () => {
+    if (notice.remote) {
+      navigate(notice.remote.path)
+      return
+    }
     // The panel shows the current project's terminals.
     if (projectRoute?.params.projectId !== notice.projectId) {
       navigate(projectViewPath(notice.projectId, projectViewOf(notice.projectId)))
@@ -138,7 +142,7 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
       tone={ok ? 'positive' : stopped ? 'neutral' : 'critical'}
       icon={ok ? <CircleCheck size={18} /> : stopped ? <CircleSlash size={18} /> : <CircleX size={18} />}
       title={t(TITLES[notice.outcome], { code: notice.exitCode ?? '' })}
-      headline={notice.label}
+      headline={notice.remote ? notice.remote.device + ' · ' + notice.label : notice.label}
       detail={notice.durationMs >= SHOWN_DURATION_MS
         ? t('actions.notice.after', { duration: formatDuration(Math.round(notice.durationMs / 1000) * 1000) })
         : null}
@@ -155,7 +159,7 @@ export function ActionRunToast({ id, notice }: { id: string; notice: ActionRunNo
         <Button
           size="low"
           variant={ok || notice.href ? 'ghost' : 'secondary'}
-          icon={notice.terminalId ? <SquareTerminal size={14} /> : <ScrollText size={14} />}
+          icon={notice.remote || notice.terminalId ? <SquareTerminal size={14} /> : <ScrollText size={14} />}
           onClick={open}
         >
           {outputLabel}

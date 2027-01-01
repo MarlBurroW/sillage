@@ -7,6 +7,7 @@ import { AGENT_MARKS, builtinAgentSchema, NO_CAPABILITIES, type AgentAvailabilit
 import './helpers/storage'
 import { AgentIcon } from '../src/components/AgentIcon'
 import { agentLabel, agentMeta, rememberAgents, useAgentList } from '../src/lib/agent-identities'
+import { locale, setLocale, translate } from '../src/lib/i18n'
 import { TOKEN_AGENTS } from '../src/lib/api-tokens'
 import { adoptQuery } from '../src/lib/local-store'
 import { queryKeys } from '../src/lib/query-keys'
@@ -57,6 +58,7 @@ test('an agent this build does not know shows its key and a neutral mark', () =>
   assert.deepEqual(agentMeta(UNKNOWN), { label: 'acp-goose' })
   const html = icon(UNKNOWN)
   assert.match(html, /^<span aria-label="acp-goose" class="[^"]*rounded-full[^"]*"/)
+  assert.match(html, /^<span [^>]*role="img"/, 'the accessible name belongs to an image')
   assert.ok(!html.includes('<svg'))
 })
 
@@ -125,8 +127,39 @@ test('without a mark its initials stand in, two at most, and one where two would
   assert.deepEqual([drawn('acp-goose'), drawn('acp-long'), drawn('acp-emoji')], ['G', 'AO', '🪿G'])
   assert.deepEqual([drawn('acp-long', 14), drawn('acp-emoji', 14)], ['A', '🪿'])
   assert.match(icon('acp-long'), new RegExp(`^<span aria-label="${long}"`))
+  assert.match(icon('acp-long'), /^<span [^>]*role="img"/)
 })
 
 test('the forms of an API token list every built-in CLI', () => {
   assert.deepEqual([...TOKEN_AGENTS].sort(), [...builtinAgentSchema.options].sort())
+})
+
+test('built-in descriptions in both pickers follow the locale loaded after module import', async () => {
+  const prior = locale()
+  const previous = globalThis.document
+  Object.assign(globalThis, { document: { documentElement: {} } })
+  try {
+    for (const language of ['fr', 'en'] as const) {
+      await setLocale(language)
+      for (const agent of builtinAgentSchema.options) {
+        const blurb = translate(`agent.blurb.${agent}`)
+        assert.equal(agentMeta(agent).blurb, blurb)
+        assert.equal(agentMeta(agent, []).blurb, blurb)
+      }
+    }
+  } finally {
+    await setLocale(prior)
+    if (previous) Object.assign(globalThis, { document: previous })
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
+})
+
+test('linked agents never pick up the local name or mark of a matching custom key', () => {
+  rememberAgents({ agents: [added(UNKNOWN, { label: 'Local agent', mark: AGENT_MARKS.claude })] })
+  assert.equal(agentMeta(UNKNOWN).label, 'Local agent')
+  assert.equal(agentMeta(UNKNOWN, []).label, UNKNOWN)
+  const remote = agentMeta(UNKNOWN, [{ agent: UNKNOWN, label: 'Studio agent' }])
+  assert.equal(remote.label, 'Studio agent')
+  assert.equal(remote.mark, undefined)
+  assert.equal(agentMeta('codex', []).label, agentLabel('codex'))
 })
