@@ -141,7 +141,7 @@ export function conversationToDto(
     updatedAt: row.updatedAt,
     isOwner: row.userId === userId,
     origin: row.originLabel
-      ? { tokenId: row.createdByTokenId, label: row.originLabel }
+      ? { tokenId: row.createdByTokenId, label: row.originLabel, transport: row.originTransport }
       : null,
     scheduleId: row.scheduleId,
     benchmarkId: row.benchmarkId,

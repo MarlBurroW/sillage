@@ -1,5 +1,12 @@
-import type { MessageKey } from './i18n'
+import type { ConversationOrigin } from '@sillage/protocol'
+import type { MessageKey, translate } from './i18n'
 import { createPreference } from './preference'
+
+export function sessionOriginLabel(t: typeof translate, origin: ConversationOrigin): string {
+  // The local stdio label already names MCP. Older keys may have no transport on record.
+  if (!origin.tokenId || !origin.transport) return t('shell.conversation.origin', { label: origin.label })
+  return t(origin.transport === 'mcp' ? 'shell.conversation.origin.mcp' : 'shell.conversation.origin.api', { label: origin.label })
+}
 
 /**
  * What each session row says in the navigation, from the least to the most. A preset is a set of

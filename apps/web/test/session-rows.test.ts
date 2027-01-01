@@ -2,12 +2,22 @@ import { resetStorage } from './helpers/storage'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  sessionOriginLabel,
   sessionRows,
   SESSION_ROW_FIELDS,
   SESSION_ROW_PRESETS,
   sessionRowFields,
   sessionRowLines,
 } from '../src/lib/session-rows'
+
+test('session origin names the launch channel once and never guesses it from a label', () => {
+  const key = (message: string) => message
+  const origin = { tokenId: 'key', label: 'OAuth · chatgpt.com' }
+  assert.equal(sessionOriginLabel(key, { ...origin, transport: 'mcp' }), 'shell.conversation.origin.mcp')
+  assert.equal(sessionOriginLabel(key, { ...origin, transport: 'rest' }), 'shell.conversation.origin.api')
+  assert.equal(sessionOriginLabel(key, { ...origin, transport: null }), 'shell.conversation.origin')
+  assert.equal(sessionOriginLabel(key, { tokenId: null, label: 'MCP (stdio)', transport: 'mcp' }), 'shell.conversation.origin')
+})
 
 test('accounts that never chose keep the standard row, and the default is not stored', () => {
   resetStorage()

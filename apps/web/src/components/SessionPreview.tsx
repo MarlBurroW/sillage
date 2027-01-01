@@ -13,6 +13,7 @@ import { toolLabel } from '../lib/tool-presentation'
 import { CRITICAL_RATIO, GaugeRingArcs, WARN_RATIO, contextDetail } from './chat/ContextMeter'
 import { readContext, type ContextReading } from '../lib/context-usage'
 import { useProjects } from '../lib/projects'
+import { sessionOriginLabel } from '../lib/session-rows'
 import type { Signal } from '../lib/signals'
 import { formatBytes, formatCompactCount, formatTokens, formatUsd } from '../lib/format'
 import { useConversationWorktree } from '../lib/worktrees'
@@ -150,7 +151,7 @@ export function SessionDetails({ conversation, metrics, signals }: {
       <footer className="session-preview-foot">
         {metrics.model && <span className="font-mono">{metrics.model}</span>}
         <span>{formatBytes(metrics.journalBytes)}</span>
-        {conversation.origin && <span>{t('shell.conversation.origin', { label: conversation.origin.label })}</span>}
+        {conversation.origin && <span className="wrap-anywhere">{sessionOriginLabel(t, conversation.origin)}</span>}
       </footer>
     </div>
   </div>

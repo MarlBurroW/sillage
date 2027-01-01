@@ -9,6 +9,7 @@ import { SESSION_ROW_FIELDS, SESSION_ROW_HINTS, SESSION_ROW_LABELS, SESSION_ROW_
 import { presentSignal } from '../lib/signals'
 import { useConversationWorktree } from '../lib/worktrees'
 import { AgentIcon } from './AgentIcon'
+import { SessionOriginBadge } from './SessionOriginBadge'
 import { SignalDot } from './chat/Signals'
 import { useSessionState } from './nav/session-state'
 import { SessionRowLines } from './nav/SessionRowLines'
@@ -100,6 +101,7 @@ function RowSample({ conversation }: { conversation: ConversationDto }) {
       <span className={cx('sidebar-session-details', !treeShown && 'sidebar-session-info')}>
         {treeShown ? <WorktreeStateIcon state={tree} className="roomy:size-4" /> : <Info size={14} />}
       </span>
+      {conversation.origin ? <SessionOriginBadge origin={conversation.origin} /> : null}
     </li>
   )
 }

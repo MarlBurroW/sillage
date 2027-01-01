@@ -73,6 +73,12 @@ Point at a row to see a preview of the session's details, or open its `…` menu
 
 ### Choose what each row shows
 
+Every preset, including {{ui:sessionRows.minimal}}, shows a badge at the right of sessions started
+by an external client. {{ui:sessionRows.badge.mcp}} means the Sillage MCP server started it and
+{{ui:sessionRows.badge.api}} means a REST call did. A lightning bolt marks an older external session
+whose launch method is unknown. The phone list uses the same badges. Open the session details
+to see which connection started it.
+
 1. Open {{ui:settings.title > settings.section.appearance}} and the {{ui:appearance.category.interface}} category.
 2. Under {{ui:sessionRows.title}}, pick a preset. A preview below shows your latest sessions drawn with it.
 

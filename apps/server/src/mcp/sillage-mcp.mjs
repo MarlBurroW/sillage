@@ -3582,12 +3582,17 @@ function renderMcpServers(servers) {
 /** Deposits daemon requests and waits for responses. The daemon polls every half-second; this process rereads rows through its read-only connection until handled. */
 async function requestDaemon(kind, payload) {
   const id = randomUUID()
+  // The HTTP bridge assigns one transport per worker. Neither field comes from tool arguments.
+  const body = JSON.stringify({
+    ...payload, __apiTokenId: API_TOKEN_ID || undefined,
+    __transport: kind === 'start_session' && API_TOKEN_ID ? process.env.SILLAGE_MCP_TRANSPORT : undefined,
+  })
   writeDb()
     .prepare(
       `INSERT INTO agent_requests (id, project_id, conversation_id, user_id, kind, payload, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, callScope().projectId || null, CURRENT_CONVERSATION, USER?.id ?? null, kind, JSON.stringify({ ...payload, __apiTokenId: API_TOKEN_ID || undefined }), Date.now())
+    .run(id, callScope().projectId || null, CURRENT_CONVERSATION, USER?.id ?? null, kind, body, Date.now())
 
   const read = db.prepare('SELECT settled_at, result, is_error FROM agent_requests WHERE id = ?')
   const deadline = Date.now() + (REQUEST_WAIT_OVERRIDE_MS ?? REQUEST_WAIT_MS[kind])

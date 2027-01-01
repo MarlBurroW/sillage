@@ -102,6 +102,16 @@ may need to select an allowed value explicitly if a project's default is denied.
 `GET /agents` and `list_models` filter their catalogs to the key's permissions.
 If a CLI's catalog is unavailable, configured restrictions still apply.
 
+### Session origin
+
+The session list marks launches through `POST /api/v1/projects/:id/tasks` and
+`POST /api/v1/tools/:name` as **API**. The same tools called through `/api/v1/mcp`
+and external stdio launches show **MCP**. Sillage records the transport and
+connection label at creation. Reusing the key on another transport, renaming
+or deleting it, and sending follow-up messages leave that snapshot unchanged.
+Old MCP OAuth identities and local stdio launches can be identified on upgrade.
+An older external launch of unknown transport shows a lightning bolt.
+
 ### Tool approvals in external sessions
 
 Sessions started by the task API, `create_task` or `start_session` answer CLI tool

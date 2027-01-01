@@ -1,5 +1,5 @@
 ---
-source: 30d593ca2ec4
+source: b0882ef16c25
 title: Piloter Sillage depuis tes propres outils
 nav: API et MCP externe
 summary: Crée des jetons d’API, appelle l’API des tâches ou le catalogue d’outils partagé depuis des scripts, et connecte un CLI ou une application externe au serveur MCP de Sillage.
@@ -27,6 +27,12 @@ La référence complète se trouve dans le dépôt : la
 [guide MCP](https://github.com/MarlBurroW/sillage/blob/main/docs/mcp.md). Sur Desktop, l’app
 n’écoute que sur l’adresse de bouclage : les clés connectent des clients de cet ordinateur et
 n’exposent pas l’app.
+
+La liste des sessions affiche {{ui:sessionRows.badge.mcp}} pour les lancements MCP en HTTP ou stdio
+et {{ui:sessionRows.badge.api}} pour les appels REST, y compris ceux du catalogue d’outils REST.
+Une même clé peut donc donner les deux badges. La session conserve le nom de la connexion et le
+badge même si tu supprimes la clé. Un éclair apparaît quand Sillage ne peut plus déterminer comment
+une ancienne session externe a été lancée.
 
 ## Créer un jeton
 

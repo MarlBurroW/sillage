@@ -5,7 +5,7 @@
  * holds. Scoped to navigation: pages and dialogs keep their presentation.
  */
 /* Root-level: the desktop title bar lines its mark up with the rail (index.css). */
-:root { --nav-rail-width: 52px; --nav-rail-key: 40px; }
+:root { --nav-rail-width: 52px; --nav-rail-key: 40px; --session-origin-width: 2.25rem; }
 .sidebar-layout { display: flex; height: 100%; min-height: 0; }
 
 /* Rail: every entry behaves alike, so they share one shape. */
@@ -195,6 +195,27 @@ img.nav-project-mark { background: none; }
 .topic-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 11rem; color: var(--sg-ink-faint); font-size: 0.59375rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .sidebar-account-avatar { display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid var(--sg-line-strong); border-radius: 50%; font-size: 11px; }
 .sidebar-session { @variant hover { background-color: var(--sg-surface-high); } }
+
+/* The mark always closes the first line. Leave its place clear when the row actions appear. */
+.session-origin {
+  display: inline-flex;
+  order: 2;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--session-origin-width);
+  height: 1.125rem;
+  border: 1px solid color-mix(in oklch, var(--sg-accent) 36%, var(--sg-line));
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--sg-accent-wash) 70%, var(--sg-surface));
+  color: color-mix(in oklch, var(--sg-accent-text) 72%, var(--sg-ink));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+}
+.session-origin[data-session-origin='unknown'] { border-color: var(--sg-line-strong); color: var(--sg-ink-soft); background: transparent; }
+.desk-side-row:has(.session-origin) > .desk-side-actions { right: calc(var(--session-origin-width) + 6px); }
+.sidebar-session-multiline > .session-origin { align-self: flex-start; margin-top: 13px; }
 /* Not the name of a line, whose ring goes round the line. */
 .sidebar-session :focus-visible, .sidebar-layout :is(button, a:not(.desk-open)):focus-visible { outline: 2px solid var(--sg-accent); outline-offset: -2px; }
 

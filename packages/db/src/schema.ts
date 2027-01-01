@@ -23,6 +23,7 @@ import type {
   ReviewGuideState,
   ReviewStep,
   ReviewTarget,
+  SessionTransport,
   UsageLimitResumeReason,
   UsageLimitResumeStatus,
   RestartResumeReason,
@@ -1090,6 +1091,8 @@ export const conversations = sqliteTable(
      * deleted.
      */
     originLabel: text('origin_label'),
+    /** A key can launch through either endpoint. Unknown for older key-based launches. */
+    originTransport: text('origin_transport').$type<SessionTransport>(),
     /**
      * Scheduled task whose run opened this conversation, if any.
      *

@@ -1664,6 +1664,12 @@ Point at a row to see a preview of the session's details, or open its `…` menu
 
 #### Choose what each row shows
 
+Every preset, including **Minimal**, shows a badge at the right of sessions started
+by an external client. **MCP** means the Sillage MCP server started it and
+**API** means a REST call did. A lightning bolt marks an older external session
+whose launch method is unknown. The phone list uses the same badges. Open the session details
+to see which connection started it.
+
 1. Open **Settings › Appearance** and the **Interface** category.
 2. Under **Session list**, pick a preset. A preview below shows your latest sessions drawn with it.
 
@@ -4142,6 +4148,11 @@ The full reference lives in the repository: the
 [MCP guide](https://github.com/MarlBurroW/sillage/blob/main/docs/mcp.md). On Desktop the app
 listens on the loopback address only: keys connect clients on that computer and do not expose
 the app.
+
+The session list shows **MCP** for MCP launches over HTTP or stdio and
+**API** for REST calls, including the REST tool catalog. One key can produce
+both badges. The session keeps the connection name and badge even if you delete the key. An older
+external session shows a lightning bolt if Sillage cannot determine how it started.
 
 ### Create a token
 

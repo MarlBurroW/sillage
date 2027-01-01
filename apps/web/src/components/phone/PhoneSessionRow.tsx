@@ -21,6 +21,7 @@ import { ConversationMenuItems, type FavoriteMutation } from '../nav/SessionRow'
 import { useSessionState } from '../nav/session-state'
 import { RenameInput } from '../nav/shared'
 import { SessionDetails } from '../SessionPreview'
+import { SessionOriginBadge } from '../SessionOriginBadge'
 import { WorktreeStateIcon } from '../WorktreeTag'
 import { ContextMenu, cx } from '../ui'
 import * as Sheet from '../ui/Sheet'
@@ -118,6 +119,7 @@ export function PhoneSessionLine({ conversation, project, current = false, marke
         {waiting ? <i role="img" aria-label={t('signal.awaiting')} className="list-line-dot" data-waiting="" />
           : unread && !working ? <i role="img" aria-label={t('sessionRows.unread')} className="list-line-dot" /> : null}
       </span>
+      {conversation.origin ? <SessionOriginBadge origin={conversation.origin} /> : null}
     </Link>
   )
 }

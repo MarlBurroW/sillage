@@ -71,6 +71,7 @@ export async function forkConversation(
     // would incorrectly attribute them to an unrelated token.
     createdByTokenId: null,
     originLabel: null,
+    originTransport: null,
     scheduleId: null,
     benchmarkId: null,
     welcome: false,

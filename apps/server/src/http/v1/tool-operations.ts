@@ -1,6 +1,6 @@
 import { IncomingMessage } from 'node:http'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { builtinAgentSchema, instructionsModeSchema, memoryModeSchema, type AcpAgentKey, type ApiScope } from '@sillage/protocol'
+import { MCP_HTTP_PATH, builtinAgentSchema, instructionsModeSchema, memoryModeSchema, type AcpAgentKey, type ApiScope } from '@sillage/protocol'
 import { badRequest } from '../errors.js'
 
 /** REST operations offered by both tool transports. Execution always uses the original route. */
@@ -44,8 +44,12 @@ export function operationTools(scopes: string[], added: AcpAgentKey[]) {
   }))
 }
 
-/** Only in-process tool dispatch may carry an MCP access token to the underlying REST handler. */
-export class ToolOperationRequest extends IncomingMessage {}
+/** Only an in-process dispatch from the MCP endpoint may carry its identity to a REST handler. */
+class McpOperationRequest extends IncomingMessage {}
+
+export function isMcpRequest(request: FastifyRequest): boolean {
+  return request.routeOptions.url === MCP_HTTP_PATH || request.raw instanceof McpOperationRequest
+}
 
 export async function callOperation(app: FastifyInstance, request: FastifyRequest, operation: Operation, args: Record<string, unknown>) {
   const body = { ...args }
@@ -65,7 +69,7 @@ export async function callOperation(app: FastifyInstance, request: FastifyReques
   delete body.idempotencyKey
   // Forward only credentials and public host information; caller-controlled paths never enter here.
   const response = await app.inject({
-    Request: ToolOperationRequest,
+    ...(isMcpRequest(request) ? { Request: McpOperationRequest } : {}),
     method: operation.method, url,
     headers: {
       authorization: request.headers.authorization!, host: request.host,

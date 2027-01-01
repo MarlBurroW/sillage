@@ -71,6 +71,12 @@ Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son 
 
 ### Choisir ce que chaque ligne montre
 
+Dans tous les préréglages, même **Minimale**, un badge à droite identifie les sessions
+lancées depuis un outil externe. **MCP** indique un lancement par le serveur MCP
+de Sillage et **API** un appel REST. Un éclair signale une ancienne session
+externe dont le mode de lancement est inconnu. Tu retrouves ces repères sur téléphone. Ouvre la
+fiche de la session pour voir quelle connexion l’a lancée.
+
 1. Ouvre **Réglages › Apparence** et la catégorie **Interface**.
 2. Sous **Liste des sessions**, choisis un préréglage. Un aperçu en dessous montre tes dernières sessions dessinées avec lui.
 

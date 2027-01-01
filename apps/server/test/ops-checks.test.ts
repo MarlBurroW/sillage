@@ -33,6 +33,46 @@ test('migration journal dates strictly increase, or Drizzle skips the out-of-ord
   }
 })
 
+async function migrationSteps(dir: string) {
+  const folder = join(dir, 'migrations')
+  await cp(migrations, folder, { recursive: true, filter: path => !path.endsWith('_snapshot.json') })
+  const journalPath = join(folder, 'meta', '_journal.json')
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { idx: number }[] }
+  const through = (idx: number) => writeFile(journalPath, JSON.stringify({
+    ...journal, entries: journal.entries.filter(entry => entry.idx <= idx),
+  }))
+  return { folder, through }
+}
+
+test('0112 recognizes old MCP grants and local stdio without guessing from a personal key label', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'sillage-origin-upgrade-'))
+  const { db, sqlite } = openDatabase(join(dir, 'test.db'))
+  t.after(async () => {
+    sqlite.close()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const { folder, through } = await migrationSteps(dir)
+  await through(111)
+  runPendingMigrations(db, folder)
+  sqlite.exec(`
+    INSERT INTO users (id, username, password_hash, display_name, created_at) VALUES ('u', 'alice', '', 'Alice', 1);
+    INSERT INTO api_tokens (id, token_hash, hint, label, user_id, scopes, project_ids, agent, config, created_at) VALUES
+      ('grant', 'oauth:grant', '', 'Renamed', 'u', '[]', '[]', 'codex', '{}', 1),
+      ('key', 'ordinary', '', 'MCP (stdio)', 'u', '[]', '[]', 'codex', '{}', 1);
+  `)
+  const insert = sqlite.prepare(`INSERT INTO conversations (id, user_id, title, agent, config, status, created_at, updated_at, created_by_token_id, origin_label)
+    VALUES (?, 'u', 'Test', 'codex', '{}', 'idle', 1, 1, ?, ?)`)
+  insert.run('oauth', 'grant', 'Client')
+  insert.run('stdio', null, 'MCP (stdio)')
+  insert.run('key', 'key', 'MCP (stdio)')
+  insert.run('deleted', 'gone', 'OAuth · chatgpt.com')
+  insert.run('manual', null, null)
+  await through(112)
+  runPendingMigrations(db, folder)
+  assert.deepEqual(sqlite.prepare("SELECT id FROM conversations WHERE origin_transport = 'mcp' ORDER BY id").pluck().all(), ['oauth', 'stdio'])
+  assert.deepEqual(sqlite.prepare('SELECT id FROM conversations WHERE origin_transport IS NULL ORDER BY id').pluck().all(), ['deleted', 'key', 'manual'])
+})
+
 test('upgrading a populated 0083 database preserves legacy messages and keeps new receipts on restart', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'sillage-delivery-upgrade-'))
   const file = join(dir, 'test.db')
@@ -41,13 +81,7 @@ test('upgrading a populated 0083 database preserves legacy messages and keeps ne
     if (connection.sqlite.open) connection.sqlite.close()
     await rm(dir, { recursive: true, force: true })
   })
-  const folder = join(dir, 'migrations')
-  await cp(migrations, folder, { recursive: true, filter: path => !path.endsWith('_snapshot.json') })
-  const journalPath = join(folder, 'meta', '_journal.json')
-  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { idx: number }[] }
-  const through = (idx: number) => writeFile(journalPath, JSON.stringify({
-    ...journal, entries: journal.entries.filter(entry => entry.idx <= idx),
-  }))
+  const { folder, through } = await migrationSteps(dir)
   const { db, sqlite } = connection
   await through(83)
   runPendingMigrations(db, folder)

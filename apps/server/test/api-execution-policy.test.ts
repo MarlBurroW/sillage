@@ -17,6 +17,7 @@ import { TOOL_OPERATIONS } from '../src/http/v1/tool-operations.js'
 import { registerV1Routes } from '../src/http/v1/index.js'
 import { LifecycleRegistry } from '../src/lifecycle/registry.js'
 import { registerApiTokenRoutes } from '../src/http/routes/api-tokens.js'
+import { conversationToDto } from '../src/http/routes/conversations.js'
 import { registerErrorHandler } from '../src/http/errors.js'
 import { EventLog } from '../src/events/event-log.js'
 import { AgentRequests } from '../src/sessions/agent-requests.js'
@@ -149,6 +150,33 @@ test('REST and MCP publish the same complete tool catalog and execute both famil
   assert.equal(h.sent.length, 3)
 })
 
+test('one key keeps the original transport of each launch, even after the key is gone', async (t) => {
+  const h = await harness(t)
+  // A label, a forwarded argument and an HTTP header are not evidence of an MCP launch.
+  const label = 'OAuth · chatgpt.com'
+  h.db.update(apiTokens).set({ label }).run()
+  const session = await h.initialize()
+  const task = { projectId: 'project', prompt: 'Check the catalog' }
+  const start = { project: 'project', prompt: task.prompt }
+  const direct = await h.app.inject({ method: 'POST', url: '/api/v1/projects/project/tasks',
+    headers: { ...h.headers, 'mcp-session-id': session }, payload: { prompt: task.prompt } })
+  assert.equal(direct.statusCode, 201, direct.body)
+  const keyed = { ...task, idempotencyKey: 'same-launch' }
+  assert.equal((await h.call(session, 'create_task', keyed)).isError, undefined)
+  const replay = await h.post('/api/v1/tools/create_task', keyed)
+  assert.equal(replay.json().structuredContent.data.id, h.sent[1], replay.body)
+  assert.equal((await h.post('/api/v1/tools/create_task', task)).json().isError, undefined)
+  assert.equal((await h.call(session, 'start_session', { ...start, __transport: 'rest' })).isError, undefined)
+  assert.equal((await h.post('/api/v1/tools/start_session', { ...start, __transport: 'mcp' })).json().isError, undefined)
+
+  h.db.delete(apiTokens).where(eq(apiTokens.id, h.token.id)).run()
+  const origins = h.sent.map(id => {
+    const row = h.db.select().from(conversations).where(eq(conversations.id, id)).get()!
+    return conversationToDto(row, 'owner', 0, null, false).origin
+  })
+  assert.deepEqual(origins, ['rest', 'mcp', 'rest', 'mcp', 'rest'].map(transport => ({ tokenId: h.token.id, label, transport })))
+})
+
 test('an OAuth connection can follow the project model without importing its permissions, effort or budget', async (t) => {
   const h = await harness(t)
   const client = h.db.insert(mcpClients).values({ id: 'external', issuer: 'https://example.test', redirectUris: ['https://client.test/'],
@@ -189,6 +217,7 @@ test('an OAuth connection can follow the project model without importing its per
   const explicit = await call('create_task', { projectId: 'project', prompt: 'Allowed override', model: 'alpha' })
   assert.equal(explicit.isError, undefined, JSON.stringify(explicit))
   assert.equal(config(h.sent[1]!).model, 'alpha')
+  assert.deepEqual(h.db.select().from(conversations).all().map(row => row.originTransport), ['mcp', 'mcp'])
   assert.equal((await edit(false, 'alpha')).statusCode, 200)
   assert.equal((await list()).model, 'alpha')
   assert.equal(config(h.sent[0]!).model, 'beta')

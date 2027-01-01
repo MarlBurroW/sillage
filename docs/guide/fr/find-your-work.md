@@ -1,5 +1,5 @@
 ---
-source: 29b69b1b75e2
+source: 947e2155eba5
 title: Retrouver conversations, fichiers et commandes
 nav: Recherche et palette
 summary: Cherche des messages, projets, cartes et fichiers depuis la palette, cherche dans un fil, filtre la liste des sessions et déplace-toi au clavier.
@@ -73,6 +73,12 @@ Dans la colonne d'un projet :
 Survole une ligne pour voir un aperçu des détails de la session, ou ouvre son menu `…` pour renommer, mettre en favori, classer dans un topic ou archiver (vois les [conversations](conversations.md)). Sur un écran tactile, garde le doigt posé sur la ligne pour ouvrir ce menu ; sa première entrée, {{ui:shell.conversation.details}}, montre l’aperçu.
 
 ### Choisir ce que chaque ligne montre
+
+Dans tous les préréglages, même {{ui:sessionRows.minimal}}, un badge à droite identifie les sessions
+lancées depuis un outil externe. {{ui:sessionRows.badge.mcp}} indique un lancement par le serveur MCP
+de Sillage et {{ui:sessionRows.badge.api}} un appel REST. Un éclair signale une ancienne session
+externe dont le mode de lancement est inconnu. Tu retrouves ces repères sur téléphone. Ouvre la
+fiche de la session pour voir quelle connexion l’a lancée.
 
 1. Ouvre {{ui:settings.title > settings.section.appearance}} et la catégorie {{ui:appearance.category.interface}}.
 2. Sous {{ui:sessionRows.title}}, choisis un préréglage. Un aperçu en dessous montre tes dernières sessions dessinées avec lui.

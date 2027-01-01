@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { ApiTokenRow, UserRow } from '@sillage/db'
-import { MCP_HTTP_PATH } from '@sillage/protocol'
+import { MCP_HTTP_PATH, type SessionTransport } from '@sillage/protocol'
 import { offeredAgents } from '../../acp-agents/known.js'
 import type { LifecycleRegistry } from '../../lifecycle/registry.js'
 import { resolveEntry } from '../../agents/mcp-builtin.js'
@@ -59,7 +59,7 @@ class McpSession {
 
   constructor(
     readonly tokenId: string,
-    readonly transport: 'mcp' | 'rest',
+    readonly transport: SessionTransport,
     private readonly child: ChildProcess,
     onExit: (session: McpSession) => void,
     log: FastifyInstance['log'],
@@ -152,7 +152,7 @@ export class McpBridge {
    * Global-mode server process running as the token owner. Allowed projects come
    * from the token; the server also checks what that account can see.
    */
-  open(token: ApiTokenRow, user: UserRow, transport: 'mcp' | 'rest' = 'mcp'): McpSession {
+  open(token: ApiTokenRow, user: UserRow, transport: SessionTransport = 'mcp'): McpSession {
     // One reusable REST worker per key avoids process churn and never evicts an MCP client.
     const existing = transport === 'rest' ? this.restSessions.get(token.id) : undefined
     if (existing?.alive) return existing
@@ -167,6 +167,7 @@ export class McpBridge {
         SILLAGE_MCP_DB: this.ctx.config.paths.database,
         SILLAGE_MCP_USER: user.username,
         SILLAGE_MCP_TOKEN_ID: token.id,
+        SILLAGE_MCP_TRANSPORT: transport,
         SILLAGE_MCP_MEMORY: this.ctx.config.paths.memory,
         SILLAGE_MCP_PROJECTS: allowedProjectIds(token).join(','),
       },

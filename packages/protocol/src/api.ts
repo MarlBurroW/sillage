@@ -584,6 +584,17 @@ export interface ConversationStatsDto {
   tools: { name: string; count: number }[]
 }
 
+export type SessionTransport = 'mcp' | 'rest'
+
+/** Snapshot at launch. A key can use both transports, and may since have been deleted. */
+export interface ConversationOrigin {
+  /** Local stdio has no API token. */
+  tokenId: string | null
+  label: string
+  /** Unknown for older launches with no reliable transport record. */
+  transport: SessionTransport | null
+}
+
 export interface ConversationDto {
   id: string
   projectId: string | null
@@ -645,13 +656,8 @@ export interface ConversationDto {
   createdAt: number
   updatedAt: number
   isOwner: boolean
-  /**
-   * API token that launched the conversation; null when created in the UI.
-   *
-   * The label is frozen at creation rather than resolved on read: cleaning up tokens must not
-   * erase a conversation's origin.
-   */
-  origin: { tokenId: string | null; label: string } | null
+  /** Null unless launched by an external client. */
+  origin: ConversationOrigin | null
   /**
    * Scheduled task whose run opened this thread; null for ordinary conversations. The sidebar
    * uses it to group the thread under its task rather than in the main list.

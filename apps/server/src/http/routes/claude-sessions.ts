@@ -145,6 +145,7 @@ export function registerClaudeSessionRoutes(
       handoffFromId: null,
       createdByTokenId: null,
       originLabel: null,
+      originTransport: null,
       scheduleId: null,
       benchmarkId: null,
       welcome: false,

@@ -60,6 +60,7 @@ export class SessionLaunches {
     const title =
       typeof payload.title === 'string' && payload.title.trim() ? payload.title.trim().slice(0, 200) : undefined
 
+    const transport = payload.__transport === 'mcp' || payload.__transport === 'rest' ? payload.__transport : null
     const row = await createConversation({ db: this.ctx.db, sessions: this.sessions, events: this.events }, {
       projectId: project.id,
       userId: requester.userId,
@@ -70,8 +71,8 @@ export class SessionLaunches {
       topicId: topic.id,
       title,
       titleSource: prompt,
-      origin: requester.apiToken ? { tokenId: requester.apiToken.id, label: requester.apiToken.label }
-        : requester.id ? null : { tokenId: null, label: 'MCP (stdio)' },
+      origin: requester.apiToken ? { tokenId: requester.apiToken.id, label: requester.apiToken.label, transport }
+        : requester.id ? null : { tokenId: null, label: 'MCP (stdio)', transport: 'mcp' },
       firstMessage: {
         clientMessageId: randomUUID(),
         // Account-launched missions arrive bare like user input,

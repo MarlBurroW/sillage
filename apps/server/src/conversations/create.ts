@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createPersonalWorkspace, personalWorkspace } from './personal-workspaces.js'
 import { and, eq, isNull, min } from 'drizzle-orm'
 import { conversationHandoffs, conversations, type ConversationRow, type Db } from '@sillage/db'
-import type { AgentConfig, AgentKind } from '@sillage/protocol'
+import type { AgentConfig, AgentKind, ConversationOrigin } from '@sillage/protocol'
 import type { OutgoingAttachment } from '../agents/types.js'
 import { conversationChange, type ListEvents } from '../events/app-events.js'
 import type { SessionManager } from '../sessions/session-manager.js'
@@ -40,8 +40,7 @@ export interface CreateConversationInput {
   title?: string
   /** Text for provisional titles when the first message is unsuitable: delegated missions start with a tagged envelope. */
   titleSource?: string
-  /** External launch. Local stdio has a label but no token. */
-  origin: { tokenId: string | null; label: string } | null
+  origin: ConversationOrigin | null
   /** Scheduled task whose run this conversation represents; absent otherwise. */
   scheduleId?: string
   /** Benchmark whose run this conversation measures; absent otherwise. Personal only. */
@@ -115,6 +114,7 @@ export async function createConversation(
     handoffFromId: input.handoff?.fromConversationId ?? null,
     createdByTokenId: input.origin?.tokenId ?? null,
     originLabel: input.origin?.label ?? null,
+    originTransport: input.origin?.transport ?? null,
     scheduleId: input.scheduleId ?? null,
     benchmarkId: input.benchmarkId ?? null,
     welcome: input.welcome ?? false,

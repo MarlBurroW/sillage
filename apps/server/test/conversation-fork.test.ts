@@ -61,7 +61,7 @@ async function harness(t: TestContext) {
 
 test('a native fork belongs to the member who forks, keeps the journal up to the cut and nothing of its origin', async (t) => {
   const h = await harness(t)
-  h.create('source', 'codex', { agentSessionId: 'native', pinned: true, position: 3, archivedAt: 5, originLabel: 'CI', createdByTokenId: 'token' })
+  h.create('source', 'codex', { agentSessionId: 'native', pinned: true, position: 3, archivedAt: 5, originLabel: 'CI', originTransport: 'mcp', createdByTokenId: 'token' })
   h.create('neighbor', 'codex', { position: -2 })
   const cut = h.seqs('source')[0]!
 
@@ -79,6 +79,7 @@ test('a native fork belongs to the member who forks, keeps the journal up to the
   assert.equal(fork.pinned, false)
   assert.equal(fork.archivedAt, null)
   assert.equal(fork.originLabel, null)
+  assert.equal(fork.originTransport, null)
   assert.equal(fork.createdByTokenId, null)
   // Below every conversation of the project, so it opens at the top of the list.
   assert.equal(fork.position, -3)

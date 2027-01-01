@@ -392,6 +392,7 @@ test('start_session launches a session with the requested CLI, model and effort'
   const launched = db.select().from(conversations).where(eq(conversations.id, request.launchedConversationId!)).get()!
   assert.equal(launched.agent, 'codex')
   assert.equal(launched.title, 'Corriger le titre tronqué dans la sidebar.')
+  assert.equal(launched.originTransport, null)
   assert.equal(launched.titleSetByUser, false)
   const config = JSON.parse(launched.config) as AgentConfig
   assert.equal(config.model, 'astra-1')
@@ -474,6 +475,7 @@ test('a global MCP client launches sessions and opens cards in the name of its a
   assert.equal(launched.userId, 'owner')
   assert.equal(launched.agent, 'codex')
   assert.equal(launched.originLabel, 'MCP (stdio)')
+  assert.equal(launched.originTransport, 'mcp')
   assert.equal(launched.createdByTokenId, null)
   // Without source sessions, missions arrive bare rather than with dangling envelopes.
   assert.equal(sent[0]!.text, 'Relire la doc.')

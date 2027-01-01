@@ -18,6 +18,7 @@ import { projectViewPath, useProjectView } from '../../lib/project-view'
 import { isUnread } from '../../lib/reads'
 import { presentSignal, type SignalFamily } from '../../lib/signals'
 import { AgentIcon } from '../AgentIcon'
+import { SessionOriginBadge } from '../SessionOriginBadge'
 import { ProjectAvatar } from '../ProjectAvatar'
 import { useSessionDetails } from '../SessionPreview'
 import { ContextMenuItem, ContextMenuSeparator, ContextMenuSub, IconButton, Menu, MenuItem, MenuLabel, MenuSeparator, MenuSub, SideDot, SideRow, type SideRowProps } from '../ui'
@@ -85,6 +86,7 @@ function useSessionLine(conversation: ConversationDto, project: ProjectDto | nul
     // With its branch under the title, it is there already.
     tree: tree && !fields.has('branch') ? <span role="img" aria-label={t(`worktrees.state.${tree}`)} className="flex"><WorktreeStateIcon state={tree} size={16} /></span> : null,
     age: fields.has('age') ? conversation.updatedAt : undefined,
+    tail: conversation.origin ? <SessionOriginBadge origin={conversation.origin} /> : null,
   } satisfies Partial<SideRowProps>
   return { line, signals, metrics, treeInRow: fields.has('branch'), preset }
 }

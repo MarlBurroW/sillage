@@ -23,6 +23,11 @@ The full reference lives in the repository: the
 listens on the loopback address only: keys connect clients on that computer and do not expose
 the app.
 
+The session list shows **MCP** for MCP launches over HTTP or stdio and
+**API** for REST calls, including the REST tool catalog. One key can produce
+both badges. The session keeps the connection name and badge even if you delete the key. An older
+external session shows a lightning bolt if Sillage cannot determine how it started.
+
 ## Create a token
 
 1. Open **Settings › API & MCP**.

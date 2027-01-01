@@ -43,6 +43,7 @@ import {
 } from './access.js'
 import { resolveTaskConfig } from './config.js'
 import { taskToDto, taskToSummaryDto } from './task-view.js'
+import { isMcpRequest } from './tool-operations.js'
 
 const NOISY = new Set<string>(V1_NOISY_EVENT_TYPES)
 
@@ -185,7 +186,7 @@ export function registerTaskRoutes(
         // The board belongs to the interface: the machine API does not attach cards.
         cardId: null,
         title: body.title,
-        origin: { tokenId: token.id, label: token.label },
+        origin: { tokenId: token.id, label: token.label, transport: isMcpRequest(request) ? 'mcp' : 'rest' },
         firstMessage: {
           clientMessageId,
           text: body.prompt,

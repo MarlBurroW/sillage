@@ -110,6 +110,11 @@ les consignes et la mémoire d’un projet par le serveur MCP de Sillage. Les de
 <a href="https://github.com/MarlBurroW/sillage/blob/main/docs/mcp.md">guide MCP</a>. Sur Desktop, l’app
 n’écoute que sur l’adresse de bouclage : les clés connectent des clients de cet ordinateur et
 n’exposent pas l’app.</p>
+<p>La liste des sessions affiche <span class="ui-path"><span class="ui">MCP</span></span> pour les lancements MCP en HTTP ou stdio
+et <span class="ui-path"><span class="ui">API</span></span> pour les appels REST, y compris ceux du catalogue d’outils REST.
+Une même clé peut donc donner les deux badges. La session conserve le nom de la connexion et le
+badge même si tu supprimes la clé. Un éclair apparaît quand Sillage ne peut plus déterminer comment
+une ancienne session externe a été lancée.</p>
 <h2 id="creer-un-jeton" data-alternate="create-a-token">Créer un jeton<a class="anchor" href="#creer-un-jeton" aria-label="Lien vers cette section">#</a></h2>
 <ol>
 <li>
@@ -399,12 +404,12 @@ comme serveur. Les outils sont filtrés par les portées du jeton et limités à
 réglages pour une clé d’API : le transport (streamable HTTP, pas stdio ni SSE), l’URL,
 <code>https://&lt;ton-adresse&gt;/api/v1/mcp</code>, et l’authentification, un en-tête
 <code>Authorization: Bearer &lt;jeton&gt;</code>. Sur un ordinateur, choisis ton client pour avoir ses lignes prêtes à copier. Pour Claude Code :</p>
-<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-486" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-486"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
+<div class="guide-snippet"><div><span>bash</span><button class="copy-button" type="button" data-copy="#guide-snippet-489" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-489"><code class="language-bash">claude mcp add --transport http sillage https://&lt;ton-adresse&gt;/api/v1/mcp \
   --header &quot;Authorization: Bearer &lt;jeton&gt;&quot;
 </code></pre>
 </div>
 <p>Pour Codex, dans <code>~/.codex/config.toml</code> :</p>
-<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-490" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-490"><code class="language-toml">[mcp_servers.sillage]
+<div class="guide-snippet"><div><span>toml</span><button class="copy-button" type="button" data-copy="#guide-snippet-493" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span data-copy-label>Copier</span></button></div><pre id="guide-snippet-493"><code class="language-toml">[mcp_servers.sillage]
 url = &quot;https://&lt;ton-adresse&gt;/api/v1/mcp&quot;
 bearer_token_env_var = &quot;SILLAGE_TOKEN&quot;
 </code></pre>

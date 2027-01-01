@@ -13,6 +13,7 @@ export { Refusal }
 export type Requester = Pick<ConversationRow, 'id' | 'userId' | 'agent' | 'worktreeId' | 'topicId' | 'scheduleId' | 'title'> & { projectId: string; personal?: boolean; apiToken?: ApiTokenRow; fromProject?: string }
 
 export interface StartSessionPayload {
+  __transport?: unknown
   prompt?: unknown
   title?: unknown
   agent?: unknown

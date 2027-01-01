@@ -23,6 +23,12 @@ La référence complète se trouve dans le dépôt : la
 n’écoute que sur l’adresse de bouclage : les clés connectent des clients de cet ordinateur et
 n’exposent pas l’app.
 
+La liste des sessions affiche **MCP** pour les lancements MCP en HTTP ou stdio
+et **API** pour les appels REST, y compris ceux du catalogue d’outils REST.
+Une même clé peut donc donner les deux badges. La session conserve le nom de la connexion et le
+badge même si tu supprimes la clé. Un éclair apparaît quand Sillage ne peut plus déterminer comment
+une ancienne session externe a été lancée.
+
 ## Créer un jeton
 
 1. Ouvre **Réglages › API et MCP**.

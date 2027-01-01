@@ -12,6 +12,7 @@ import { agentLabel } from '../../lib/agent-identities'
 import { cardHref } from '../../lib/card-refs'
 import { formatDateTime } from '../../lib/dates'
 import { useTranslate } from '../../lib/i18n'
+import { sessionOriginLabel } from '../../lib/session-rows'
 import { useProjects } from '../../lib/projects'
 import { sessionVersionGap } from '../../lib/session-version'
 
@@ -72,7 +73,7 @@ export function SessionFacts({ conversation, state, worktree, origin, continued,
         {origin ? <Fact label={t('session.fact.fork')}><Link to={conversationPath(origin)} className="facts-link">{origin.title}</Link></Fact> : null}
         {continued ? <Fact label={t('session.fact.continues')}><Link to={conversationPath(continued)} className="facts-link">{continued.title}</Link><span className="text-ink-faint">, {agentLabel(continued.agent)}</span></Fact> : null}
         {/* One can write in it as in any other, but something else drives it too: an unasked turn must have a known sender. */}
-        {conversation.origin ? <Fact label={t('session.fact.origin')}>{t('conversation.meta.apiControlled', { label: conversation.origin.label })}</Fact> : null}
+        {conversation.origin ? <Fact label={t('session.fact.origin')}>{sessionOriginLabel(t, conversation.origin)}</Fact> : null}
         <Fact label={t('session.fact.created')}>{formatDateTime(conversation.createdAt, { dateStyle: 'long', timeStyle: 'short' })}</Fact>
         <Fact label={t('session.fact.reference')} copy={sessionReference(conversation.id)}><CutText text={sessionReference(conversation.id)} className="block font-mono text-xs" /></Fact>
       </dl>

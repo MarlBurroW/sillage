@@ -14,6 +14,7 @@ import * as Sheet from '../../components/ui/Sheet'
 import { agentLabel } from '../../lib/agent-identities'
 import { sessionVersionGap } from '../../lib/session-version'
 import { useTranslate } from '../../lib/i18n'
+import { sessionOriginLabel } from '../../lib/session-rows'
 import { usePhoneLayout } from '../../lib/viewport'
 import { SessionFacts } from './SessionFacts'
 
@@ -150,7 +151,7 @@ export function ConversationDetailsDialog({
             {conversation.origin ? (
               <span className="flex min-w-0 items-center gap-1 rounded-full bg-accent-wash px-1.5 py-0.5 text-accent">
                 <Terminal size={10} />
-                {t('conversation.meta.apiControlled', { label: conversation.origin.label })}
+                {sessionOriginLabel(t, conversation.origin)}
               </span>
             ) : null}
 
