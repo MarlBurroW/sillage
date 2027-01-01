@@ -1,3 +1,4 @@
+import { runStatusGit } from './platform/status-git.js'
 import type { FileState } from '@sillage/protocol'
 import { GitRunError, runGit, spawnGit, type GitMode } from './platform/git-runner.js'
 
@@ -28,18 +29,28 @@ export interface GitStatus {
   isDirty: boolean
 }
 
-/** Returns null outside git repositories, a normal case because projects may target arbitrary directories. */
-export async function readGitStatus(cwd: string): Promise<GitStatus | null> {
+const pendingStatus = new Map<string, Promise<GitStatus | null>>()
+
+/** The project list and worktree picker often open together, or in several tabs. */
+export function readGitStatus(cwd: string): Promise<GitStatus | null> {
+  const pending = pendingStatus.get(cwd)
+  if (pending) return pending
+  const started = readStatus(cwd).finally(() => pendingStatus.delete(cwd))
+  pendingStatus.set(cwd, started)
+  return started
+}
+
+async function readStatus(cwd: string): Promise<GitStatus | null> {
   try {
-    const inside = (await git(cwd, ['rev-parse', '--is-inside-work-tree'], 'read')).trim()
-    if (inside !== 'true') return null
-
-    const [branch, porcelain] = await Promise.all([
-      git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'], 'read'),
-      git(cwd, ['status', '--porcelain'], 'read'),
-    ])
-
-    return { branch: branch.trim(), isDirty: porcelain.trim().length > 0 }
+    // One porcelain read gives both the branch and the changes. As with rev-parse HEAD,
+    // a repository without a first commit cannot be used to create worktrees yet.
+    const { code, stdout } = await runStatusGit(cwd, ['status', '--porcelain=v2', '--branch', '--no-ahead-behind'], {
+      mode: 'read', timeout: GIT_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024,
+    })
+    if (code !== 0 || stdout.startsWith('# branch.oid (initial)')) return null
+    const branch = /^# branch\.head (.+)$/m.exec(stdout)?.[1]
+    if (!branch) return null
+    return { branch: branch === '(detached)' ? 'HEAD' : branch, isDirty: /^[^#\n]/m.test(stdout) }
   } catch {
     return null
   }

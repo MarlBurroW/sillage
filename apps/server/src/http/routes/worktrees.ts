@@ -73,10 +73,7 @@ export function registerWorktreeRoutes(
     const user = requireUser(request)
     const { id } = request.params as { id: string }
     const project = loadProject(id, user.id)
-    if (!(await readGitStatus(project.workspacePath))) {
-      return { base: null, computedAt: Date.now(), fresh: true, worktrees: [] }
-    }
-    return worktreeStatus.get(project)
+    return worktreeStatus.forDisplay(project)
   })
 
   /** Previews what 'Clean up' would do for confirmation. Returns 404 when the path is not a project worktree. */

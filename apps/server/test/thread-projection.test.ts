@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { conversations, openDatabase, projects, runMigrations, users } from '@sillage/db'
+import { drizzle } from 'drizzle-orm/better-sqlite3'
+import { conversations, openDatabase, projects, runMigrations, users, schema, type Db } from '@sillage/db'
 import { applyEvent, autoReviewDenialStale, emptyChatState, deserializeChatState, serializeChatState, type AutoReviewDenialState, type ChatState } from '@sillage/protocol/chat-state'
 import { AUTO_REVIEW_ALLOWED_NOTICE, AUTO_REVIEW_DENIED_NOTICE, sillageEventSchema, type SillageEvent } from '@sillage/protocol'
 import { EventLog } from '../src/events/event-log.js'
@@ -217,4 +218,23 @@ test('a projection stored before the fold knew an added agent’s options is reb
     assert.equal(projection.page('c').building, true)
     assert.deepEqual(wire(all(f.build()).state), wire(f.reference()))
   } finally { f.sqlite.close() }
+})
+
+test('opening a thread and applying new events never scan every row of the conversation', (t) => {
+  const f = fixture()
+  t.after(() => f.sqlite.close())
+  f.add(message('ask', 'user', 'Hello'))
+  f.build()
+  f.add(message('answer', 'assistant', 'Hi'))
+  const plans: string[] = []
+  const db = drizzle(f.sqlite, { schema, logger: { logQuery(query, params) {
+    if (!/^select/i.test(query.trim()) || !query.includes('thread_projection_rows')) return
+    const plan = f.sqlite.prepare(`EXPLAIN QUERY PLAN ${query}`).all(...params as never[])
+    for (const row of plan) plans.push((row as { detail: string }).detail)
+  } } }) as unknown as Db
+  const projection = new ThreadProjection(db, f.log)
+  assert.ok(projection.advance('c'))
+  assert.equal(projection.page('c').building, false)
+  assert.ok(plans.some((line) => line.includes('idx_thread_projection_key')))
+  assert.deepEqual(plans.filter((line) => /SCAN thread_projection_rows|SEARCH thread_projection_rows .*\(conversation_id=\?\)$/.test(line)), [])
 })

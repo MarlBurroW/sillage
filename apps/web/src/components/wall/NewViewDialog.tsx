@@ -1,6 +1,7 @@
-import { evaluateSessionQuery, type ProjectDto, type SessionFacts } from '@sillage/protocol'
+import { evaluateSessionQuery, type ConversationDto, type ProjectDto, type SessionFacts } from '@sillage/protocol'
 import { useMemo, useState } from 'react'
 import { useTranslate } from '../../lib/i18n'
+import { useWorktreeFacts } from '../../lib/session-wall'
 import { usePhoneLayout } from '../../lib/viewport'
 import { FormDialog } from '../settings/SettingsKit'
 import { ConfirmDialog, Field, InfoHint } from '../ui'
@@ -14,12 +15,13 @@ const PREVIEW = 4
  * back in plain words with the sessions it would show right now. The query text stays visible as
  * what gets saved; editing it by hand belongs to the view itself.
  */
-export function NewViewDialog({ open, onOpenChange, seed, facts, now, projects, onCreate }: {
+export function NewViewDialog({ open, onOpenChange, seed, facts, conversations, now, projects, onCreate }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Where the view starts from: what the wall shows when the dialog opens. */
   seed: string
-  facts: readonly SessionFacts[]
+  facts: SessionFacts[]
+  conversations: ReadonlyMap<string, ConversationDto>
   now: number
   projects: readonly ProjectDto[]
   onCreate: (name: string, query: string) => void
@@ -34,7 +36,8 @@ export function NewViewDialog({ open, onOpenChange, seed, facts, now, projects, 
     setWasOpen(open)
     if (open) { setName(''); setQuery(seed) }
   }
-  const result = useMemo(() => evaluateSessionQuery(query, facts, now), [query, facts, now])
+  const candidates = useWorktreeFacts(facts, conversations, open ? [query] : [])
+  const result = useMemo(() => evaluateSessionQuery(query, candidates, now), [query, candidates, now])
   const titles = useMemo(() => {
     const byId = new Map(facts.map((fact) => [fact.id, fact]))
     return result.ids.slice(0, PREVIEW).flatMap((id) => byId.get(id) ?? [])

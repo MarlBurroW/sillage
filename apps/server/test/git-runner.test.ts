@@ -3,6 +3,7 @@ import { mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { runStatusGit } from '../src/platform/status-git.js'
 import { GitRunError, gitEnv, runGit, runGitSync } from '../src/platform/git-runner.js'
 
 async function repository(t: import('node:test').TestContext): Promise<string> {
@@ -64,4 +65,21 @@ test('no exit code is a GitRunError that says why: the clock, the output size, a
   assert.equal(await reason(runGit(repo, ['-c', 'alias.big=!head -c 100000 /dev/zero', 'big'], { mode: 'read', timeout: 10_000, maxBuffer: 1000 })), 'too_large')
   assert.equal(await reason(runGit(join(repo, 'missing'), ['status'], { mode: 'read', timeout: 10_000 })), 'unavailable')
   assert.equal(runGitSync(join(repo, 'missing'), ['status'], { mode: 'read', timeout: 10_000 }).code, null)
+})
+
+test('background Git checks keep each result, stdin, environment and failure with its own caller', async (t) => {
+  const repo = await repository(t)
+  const options = { mode: 'read', timeout: 10_000 } as const
+  const calls = Array.from({ length: 10 }, (_, index) => {
+    const input = String(index)
+    return runStatusGit(repo, ['hash-object', '--stdin'], { ...options, input })
+  })
+  const results = await Promise.all(calls)
+  for (const [index, result] of results.entries()) {
+    assert.deepEqual(result, await runGit(repo, ['hash-object', '--stdin'], { ...options, input: String(index) }))
+  }
+  assert.equal((await runStatusGit(repo, ['rev-parse', '--verify', '--quiet', 'refs/heads/nope'], options)).code, 1)
+  await assert.rejects(runStatusGit(repo, ['status'], { ...options, env: { PATH: repo } }), { reason: 'unavailable' })
+  await assert.rejects(runStatusGit(repo, ['log'], { ...options, maxBuffer: 8 }), { reason: 'too_large' })
+  assert.equal((await runStatusGit(repo, ['status', '--porcelain'], options)).stdout, '')
 })

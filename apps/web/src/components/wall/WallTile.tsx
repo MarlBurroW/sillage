@@ -1,4 +1,4 @@
-import { conversationPath, worktreeDisplayState, type ConversationDto, type DecisionDto, type ProjectDto, type SessionFacts, type WorktreeStatusDto } from '@sillage/protocol'
+import { conversationPath, worktreeDisplayState, type ConversationDto, type DecisionDto, type ProjectDto, type SessionFacts } from '@sillage/protocol'
 import { EyeOff, FlaskConical, MessageCircleQuestion, MessageSquare, Pin, PinOff, X } from 'lucide-react'
 import { memo, useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,6 +21,7 @@ import { useThinkingShown } from '../../lib/thinking-display'
 import { useTurnStep } from '../../lib/turn-now'
 import { useChatStream } from '../../lib/use-chat-stream'
 import { usePhoneLayout } from '../../lib/viewport'
+import { useConversationWorktree } from '../../lib/worktrees'
 import { WorkflowTasksContext, workflowTasksByToolCall } from '../../lib/workflows'
 import { AgentIcon } from '../AgentIcon'
 import { ChatThread } from '../chat/ChatThread'
@@ -86,7 +87,6 @@ interface WallTileProps {
   conversation: ConversationDto
   facts: SessionFacts
   project: ProjectDto | null
-  tree: WorktreeStatusDto | null
   decision: DecisionDto | null
   /** The benchmark run that waits in this conversation: it is then told by its benchmark and its configuration. */
   run: WaitingRun | null
@@ -108,9 +108,10 @@ interface WallTileProps {
  * end of its answer, drawn by the conversation's own components. It only shows; a click opens the
  * session in the foreground, where everything can be answered.
  */
-export const WallTile = memo(function WallTile({ conversation, facts, project, tree, decision, run, index, span, opened, away, pinned, onOpen, onPin, onDismiss }: WallTileProps) {
+export const WallTile = memo(function WallTile({ conversation, facts, project, decision, run, index, span, opened, away, pinned, onOpen, onPin, onDismiss }: WallTileProps) {
   const t = useTranslate()
   const phone = usePhoneLayout()
+  const tree = useConversationWorktree(conversation)
   const stream = useChatStream(conversation.id, conversation.status, conversation.lastNotableSeq)
 
   const { items, turnRunning, checkpoints, tasks } = stream.state

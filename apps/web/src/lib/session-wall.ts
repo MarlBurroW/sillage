@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
-import { worktreeDisplayState, type ConversationDto, type ConversationStatus, type ProjectDto, type SessionFacts, type SessionState, type WorktreeStatusDto, type WorktreeStatusListDto } from '@sillage/protocol'
+import { parseSessionQuery, worktreeDisplayState, type ConversationDto, type ConversationStatus, type ProjectDto, type SessionFacts, type SessionState, type WorktreeStatusListDto } from '@sillage/protocol'
 import { useAllConversations } from './conversations'
 import { liveActivityAt, liveBackground, liveSeq, liveStatus, subscribeStatus } from './conversation-status'
 import { useProjects } from './projects'
@@ -30,8 +30,6 @@ interface WallSources {
   facts: SessionFacts[]
   conversations: Map<string, ConversationDto>
   projects: Map<string, ProjectDto>
-  /** Each session's tree, as the sidebar picks it; absent while its project's trees load. */
-  trees: Map<string, WorktreeStatusDto | null>
   /** The server has not told yet: a list kept on the device (lib/local-store.ts) has no session at work. */
   loading: boolean
 }
@@ -41,7 +39,7 @@ interface WallSources {
  * cursors and worktree states. Archived sessions only count while they still work, as in the
  * activity overview.
  */
-export function useWallSources(now: number): WallSources {
+export function useWallSources(now: number, queries: string[]): WallSources {
   const { data: list } = useAllConversations()
   const loading = !useAnswered(queryKeys.conversations.visible())
   const { data: projectList } = useProjects()
@@ -57,7 +55,52 @@ export function useWallSources(now: number): WallSources {
   ].join(':')).join('|')
   const live = useSyncExternalStore(subscribeStatus, snapshot, snapshot)
 
-  const projectIds = useMemo(() => [...new Set(conversations.flatMap((entry) => entry.projectId ? [entry.projectId] : []))], [conversations])
+  const sources = useMemo(() => {
+    const projects = new Map((projectList ?? []).map((project) => [project.id, project]))
+    const states = live ? live.split('|') : []
+    const facts: SessionFacts[] = []
+    conversations.forEach((conversation, index) => {
+      const [status, background, unread, pushedAt] = (states[index] ?? '').split(':')
+      const state = sessionState((status ?? conversation.status) as ConversationStatus, background === '1')
+      // Stopped, cleanly or on an error: nothing is going on in it any more.
+      const stopped = state === 'idle' || state === 'error'
+      if (conversation.archivedAt && stopped) return
+      const projectName = conversation.projectId ? projects.get(conversation.projectId)?.name ?? null : null
+      facts.push({
+        id: conversation.id,
+        title: conversation.title,
+        projectName,
+        agent: conversation.agent,
+        state,
+        unread: unread === '1',
+        favorite: conversation.favorite,
+        worktree: conversation.projectId ? undefined : null,
+        // A session working right now is active now, even inside a long silent tool call.
+        activityAt: stopped ? Math.max(conversation.updatedAt, Number(pushedAt) || 0) : now,
+        createdAt: conversation.createdAt,
+      })
+    })
+    return { facts, conversations: new Map(conversations.map((entry) => [entry.id, entry])), projects, loading }
+  }, [conversations, projectList, live, now, loading])
+  const facts = useWorktreeFacts(sources.facts, sources.conversations, queries)
+  return { ...sources, facts }
+}
+const EMPTY: ConversationDto[] = []
+
+/** A tile reads its own tree. Only worktree filters (including other tabs' counts
+ * and a view being composed) need the rest of the projects on the wall. */
+export function useWorktreeFacts(facts: SessionFacts[], conversations: ReadonlyMap<string, ConversationDto>, queries: string[]): SessionFacts[] {
+  const needed = queries.some((query) => parseSessionQuery(query).some((token) => token.key === 'worktree' && !token.problem))
+  const projectIds = useMemo(() => {
+    if (!needed) return []
+    const ids = new Set<string>()
+    for (const fact of facts) {
+      if (fact.worktree !== undefined) continue
+      const projectId = conversations.get(fact.id)?.projectId
+      if (projectId) ids.add(projectId)
+    }
+    return [...ids]
+  }, [needed, facts, conversations])
   // The same query as the sidebar rows, so both share one cache per project.
   const trees = useQueries({ queries: projectIds.map((id) => worktreeStatusQuery(id)) })
   // Query results are new arrays each render: key the map on when each one last changed.
@@ -70,35 +113,14 @@ export function useWallSources(now: number): WallSources {
   }, [projectIds, treesVersion])
 
   return useMemo(() => {
-    const projects = new Map((projectList ?? []).map((project) => [project.id, project]))
-    const states = live ? live.split('|') : []
-    const facts: SessionFacts[] = []
-    const trees = new Map<string, WorktreeStatusDto | null>()
-    conversations.forEach((conversation, index) => {
-      const [status, background, unread, pushedAt] = (states[index] ?? '').split(':')
-      const state = sessionState((status ?? conversation.status) as ConversationStatus, background === '1')
-      // Stopped, cleanly or on an error: nothing is going on in it any more.
-      const stopped = state === 'idle' || state === 'error'
-      if (conversation.archivedAt && stopped) return
-      const projectName = conversation.projectId ? projects.get(conversation.projectId)?.name ?? null : null
-      const data = conversation.projectId ? treesByProject.get(conversation.projectId) : null
-      const tree = data ? conversationWorktree(data, conversation.id) : null
-      if (data !== undefined) trees.set(conversation.id, tree)
-      facts.push({
-        id: conversation.id,
-        title: conversation.title,
-        projectName,
-        agent: conversation.agent,
-        state,
-        unread: unread === '1',
-        favorite: conversation.favorite,
-        worktree: data === undefined ? undefined : tree ? worktreeDisplayState(tree) : null,
-        // A session working right now is active now, even inside a long silent tool call.
-        activityAt: stopped ? Math.max(conversation.updatedAt, Number(pushedAt) || 0) : now,
-        createdAt: conversation.createdAt,
-      })
+    if (!treesByProject.size) return facts
+    return facts.map((fact) => {
+      const session = conversations.get(fact.id)
+      if (!session?.projectId) return fact
+      const data = treesByProject.get(session.projectId)
+      if (!data) return fact
+      const tree = conversationWorktree(data, session.id, session.worktreeId)
+      return { ...fact, worktree: tree ? worktreeDisplayState(tree) : null }
     })
-    return { facts, conversations: new Map(conversations.map((entry) => [entry.id, entry])), projects, trees, loading }
-  }, [conversations, projectList, live, treesByProject, now, loading])
+  }, [facts, conversations, treesByProject])
 }
-const EMPTY: ConversationDto[] = []

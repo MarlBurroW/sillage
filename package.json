@@ -121,6 +121,7 @@
     "test:workspace-label-ui": "node scripts/workspace-label-ui-check.mjs",
     "test:palette-ui": "node scripts/palette-ui-check.mjs",
     "test:wall-ui": "node scripts/wall-ui-check.mjs",
+    "test:session-latency-ui": "node scripts/session-latency-ui-check.mjs",
     "test:actions-ui": "node scripts/actions-ui-check.mjs",
     "test:terminal-ui": "node scripts/terminal-ui-check.mjs",
     "test:automations-ui": "node scripts/automations-ui-check.mjs",

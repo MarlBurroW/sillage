@@ -21,7 +21,7 @@ export function useAllConversations(enabled = true) {
   return useQuery({
     queryKey: queryKeys.conversations.visible(),
     enabled,
-    queryFn: () => api.list<ConversationDto>('/api/conversations', (count) => setUnreadable('conversations', count)),
+    queryFn: ({ signal }) => api.list<ConversationDto>('/api/conversations', (count) => setUnreadable('conversations', count), signal),
     staleTime: 10_000,
   })
 }
@@ -198,7 +198,7 @@ export function useToggleFavorite() {
 export function useConversations(projectId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.conversations.ofProject(projectId),
-    queryFn: () => api.get<ConversationDto[]>(`/api/projects/${projectId}/conversations`),
+    queryFn: ({ signal }) => api.get<ConversationDto[]>(`/api/projects/${projectId}/conversations`, signal),
     enabled: Boolean(projectId),
     staleTime: 15_000,
   })
@@ -212,6 +212,23 @@ export function useConversation(conversationId: string | undefined, listed?: Con
     // A list's row holds the same fields: enough to lay the page out while its own read is on the way.
     placeholderData: listed?.id === conversationId ? listed : undefined,
   })
+}
+
+/** The creation receipt is enough for the sidebar. A first list still on its way must
+ * not be replaced with a single row, nor a newer row from a simultaneous refresh lost. */
+export function showCreatedConversation(client: QueryClient, created: ConversationDto) {
+  client.setQueryData<ConversationDto>(queryKeys.conversation.detail(created.id), (existing) => existing ?? created)
+  // Invalidation reuses a pending first fetch. It may have taken its snapshot before
+  // the POST, so cancel it before starting the authoritative read below.
+  void client.cancelQueries({ queryKey: queryKeys.conversations.root(), predicate: (query) => query.state.data === undefined })
+  const insert = (rows: ConversationDto[] | undefined) => {
+    if (!rows || rows.some((row) => row.id === created.id)) return undefined
+    const index = rows.findIndex((row) => !row.pinned)
+    return index < 0 ? [...rows, created] : [...rows.slice(0, index), created, ...rows.slice(index)]
+  }
+  client.setQueryData(queryKeys.conversations.visible(), insert)
+  if (created.projectId) client.setQueryData(queryKeys.conversations.ofProject(created.projectId), insert)
+  void client.invalidateQueries({ queryKey: queryKeys.conversations.root() })
 }
 
 export function useCreateConversation(projectId: string | null) {
@@ -243,9 +260,7 @@ export function useCreateConversation(projectId: string | null) {
         ...input,
       }),
     onSuccess: (created) => {
-      // The page opening next has it already: no loading screen between a draft and its conversation.
-      queryClient.setQueryData(queryKeys.conversation.detail(created.id), created)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      showCreatedConversation(queryClient, created)
       void queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() })
       // Starting from a card adds a session and may move its column: reread or the board behind would be stale.
       void queryClient.invalidateQueries({ queryKey: queryKeys.cards.root() })

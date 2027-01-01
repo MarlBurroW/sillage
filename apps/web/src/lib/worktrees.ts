@@ -43,10 +43,11 @@ export function useWorktreeStatuses(projectId: string | null | undefined) {
  * to its latest work. Null for main-tree sessions, which need no extra label: contrast identifies
  * others.
  */
-export function useConversationWorktree(conversation: Pick<ConversationDto, 'id' | 'projectId'> & { worktreeId?: string | null }): WorktreeStatusDto | null {
-  const { data } = useWorktreeStatuses(conversation.projectId)
-  const own = conversation.worktreeId
-  return useMemo(() => (data ? conversationWorktree(data, conversation.id, own) : null), [data, conversation.id, own])
+export function useConversationWorktree(conversation: (Pick<ConversationDto, 'id' | 'projectId'> & { worktreeId?: string | null }) | null): WorktreeStatusDto | null {
+  const { data } = useWorktreeStatuses(conversation?.projectId)
+  const id = conversation?.id
+  const own = conversation?.worktreeId
+  return useMemo(() => (data && id ? conversationWorktree(data, id, own) : null), [data, id, own])
 }
 
 /**

@@ -3,7 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { worktrees, type ConversationRow, type Db, type ProjectRow } from '@sillage/db'
 import { findSessionMarkers, watchPullRequestSchema, type JournalEntry } from '@sillage/protocol'
 import { githubRepoFromRemote } from '../git-credentials/github.js'
-import { runGit } from '../platform/git-runner.js'
+import { runStatusGit } from '../platform/status-git.js'
 import { isShellCommand } from '../services/command-line.js'
 import { listWorktrees } from '../worktrees/assess.js'
 import { linkedWorktreePaths } from '../worktrees/linked.js'
@@ -19,7 +19,7 @@ export function pullUrl({ repo, number }: { repo: string; number: number }) {
 }
 
 async function gitRead(cwd: string, args: string[]): Promise<string | null> {
-  const result = await runGit(cwd, args, { mode: 'read', timeout: 5000, maxBuffer: 1024 * 1024 }).catch(() => null)
+  const result = await runStatusGit(cwd, args, { mode: 'read', timeout: 5000, maxBuffer: 1024 * 1024 }).catch(() => null)
   return result?.code === 0 ? result.stdout.trim() : null
 }
 

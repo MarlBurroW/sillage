@@ -113,7 +113,7 @@ export function useWall({ gap, inset = 0, openPage }: {
 
   const now = useNow()
   const list = useAllConversations()
-  const { facts: rawFacts, conversations, projects, trees, loading: listing } = useWallSources(now)
+  const { facts: rawFacts, conversations, projects, loading: listing } = useWallSources(now, tabViews.map((entry) => entry.id === view?.id ? query : entry.query))
   const projectList = useMemo(() => [...projects.values()], [projects])
   const all = useFollowedActivity(undefined)
   // Where a tile is a page of its own, a benchmark's run is answered from its benchmark.
@@ -280,7 +280,7 @@ export function useWall({ gap, inset = 0, openPage }: {
     section, view, views, tabs, tab: view ? `view:${view.id}` : `section:${section ?? 'live'}`, openTab, scope,
     placed, away, tidy: () => away.forEach((id) => dismissTile(id)), pinned, layout, layoutMode, setLayout, loading, list,
     // What its tiles read.
-    facts, factsById, conversations, projects, projectList, trees, decisions, waitingRuns, now, togglePin, dismissTile, openSession,
+    facts, factsById, conversations, projects, projectList, decisions, waitingRuns, now, togglePin, dismissTile, openSession,
     // The query of a saved view.
     query, setQuery, modified, queryInput, total: result.total,
     revert: () => { if (view) setQuery(view.query) },

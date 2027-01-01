@@ -130,6 +130,7 @@ export const CHECKS = {
   'test:workspace-label-ui': { tier: 'local' },
   'test:palette-ui': { tier: 'ci' },
   'test:wall-ui': { tier: 'local' },
+  'test:session-latency-ui': { tier: 'local' },
   'test:actions-ui': { tier: 'local' },
   'test:terminal-ui': { tier: 'local' },
   'test:automations-ui': { tier: 'local' },

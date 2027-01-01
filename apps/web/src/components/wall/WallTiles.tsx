@@ -57,7 +57,7 @@ export function WallTiles({ wall, gap }: { wall: Wall; gap: number }) {
         return (
           <WallTile key={id} conversation={conversation} facts={facts} index={index} span={tileSpan(layout, index)}
             project={conversation.projectId ? wall.projects.get(conversation.projectId) ?? null : null}
-            tree={wall.trees.get(id) ?? null} decision={wall.decisions.get(id) ?? null} run={wall.waitingRuns.get(id) ?? null}
+            decision={wall.decisions.get(id) ?? null} run={wall.waitingRuns.get(id) ?? null}
             opened={windows.some((one) => one.id === id && one.phase !== 'left')} away={away.has(id)} pinned={view?.pinned.includes(id) ?? false}
             onOpen={wall.openSession} onPin={view ? wall.togglePin : undefined} onDismiss={wall.dismissTile} />
         )

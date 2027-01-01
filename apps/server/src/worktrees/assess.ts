@@ -3,7 +3,8 @@ import { cp, lstat, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, posix, resolve, win32 } from 'node:path'
 import type { WorktreeFileDto, WorktreeState } from '@sillage/protocol'
-import { runGit, type GitMode, type GitRunResult } from '../platform/git-runner.js'
+import { runStatusGit } from '../platform/status-git.js'
+import type { GitMode, GitRunResult } from '../platform/git-runner.js'
 
 /** Worktree progress against the repository default branch. Ask whether anything remains absent from the base, rather than whether the branch is an ancestor of main: squash, cherry-pick and manual copying can merge content without ancestry, while never-committed worktrees can look merged despite holding all the work. Compare content through `git merge-tree`, which calculates merges without touching worktrees or refs. All operations are reads except temporary objects left by `merge-tree` and `stash create`, later collected by `gc`; `stash create` writes a private copy of the index, never the worktree's own. */
 
@@ -28,7 +29,7 @@ const MAX_FILES_FINGERPRINTED = 2_000
  * The assessment polls while agents commit, so reads must not take `index.lock` (card:309).
  */
 function git(cwd: string, args: string[], mode: GitMode, input?: string, env?: NodeJS.ProcessEnv): Promise<GitRunResult> {
-  return runGit(cwd, args, { mode, timeout: READ_TIMEOUT_MS, input, env })
+  return runStatusGit(cwd, args, { mode, timeout: READ_TIMEOUT_MS, input, env })
 }
 
 /** For reads only: a nonzero exit is a failure here, not state. */
@@ -120,10 +121,14 @@ export async function defaultBase(repo: string): Promise<string | null> {
 }
 
 /** A fetched default branch supplements local merges without changing the checkout. */
-export async function remoteBase(repo: string, base: string | null): Promise<string | null> {
+export async function remoteBase(repo: string, base: string | null): Promise<{ ref: string; ahead: boolean } | null> {
   if (!base || base.startsWith('origin/')) return null
   const ref = `refs/remotes/origin/${base}`
-  return (await git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], 'read')).code === 0 ? ref : null
+  if ((await git(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], 'read')).code !== 0) return null
+  // Compare the bases once per list. Equal tips need neither a second assessment of every
+  // dirty tree nor a per-tree check for local commits still waiting to be pushed.
+  const [ahead, behind] = (await line(repo, ['rev-list', '--left-right', '--count', `${base}...${ref}`])).split('\t')
+  return ahead === '0' && behind === '0' ? null : { ref, ahead: ahead !== '0' }
 }
 
 /** `merge-tree --merge-base` requires git 2.40. Debian 12 and therefore the Docker image use 2.39, as Apple's Command Line Tools have for a long time. Read once per process: versions do not change without restarting. */
@@ -309,9 +314,7 @@ async function ownCommits(repo: string, branch: string | null | undefined): Prom
  * Whether merged commits are still missing from the remote base. Compares content like
  * `assessWorktree`, so work squashed or cherry-picked before the push counts as pushed.
  */
-export async function missingFromRemote(repo: string, base: string, remote: string, head: string): Promise<boolean> {
-  // Nothing waits in the local base: the usual case, settled without looking at the branch.
-  if ((await line(repo, ['rev-list', '--count', `${remote}..${base}`])) === '0') return false
+export async function missingFromRemote(repo: string, remote: string, head: string): Promise<boolean> {
   if ((await git(repo, ['merge-base', '--is-ancestor', head, remote], 'read')).code === 0) return false
   const [remoteTree, merged] = await Promise.all([
     line(repo, ['rev-parse', `${remote}^{tree}`]),

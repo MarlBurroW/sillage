@@ -579,13 +579,18 @@ test('le service réconcilie git et la base, et rattache les sessions', async (t
   // Serve cached lists until invalidated; completed turns mark them stale,
   // then return stale lists immediately while refreshing.
   write(known, 'src/app.ts', 'changed\n')
-  assert.equal((await service.get(projectRow)).worktrees.find((w) => w.id === 'wt-known')?.state, 'merged')
+  const path = process.env.PATH
+  process.env.PATH = isolation
+  try {
+    assert.equal(await service.forDisplay(projectRow), first, 'a sidebar cache hit does not need git')
+  } finally {
+    process.env.PATH = path
+  }
   log.append('c-direct', { type: 'turn.completed', costUsd: 0, inputTokens: 0, outputTokens: 0, durationMs: 0 } as never)
   const stale = await service.get(projectRow)
   assert.equal(stale.fresh, false)
   assert.equal((await service.get(projectRow)).fresh, false, 'a second reader does not take the list being replaced for a fresh one')
-  await new Promise((done) => setTimeout(done, 300))
-  const next = await service.get(projectRow)
+  const next = await service.current(projectRow)
   assert.equal(next.fresh, true)
   assert.equal(next.worktrees.find((w) => w.id === 'wt-known')?.state, 'dirty')
 })

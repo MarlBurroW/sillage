@@ -19,6 +19,7 @@ function resolveVersion(): string {
 export default defineConfig({
   entry: [
     'src/main.ts',
+    'src/platform/status-worker.ts',
     'src/cli/migrate.ts',
     'src/cli/user-create.ts',
     'src/cli/search-reindex.ts',

@@ -24,9 +24,9 @@ export function WallDialogs({ wall, shown, onShow }: { wall: Wall; shown: WallWi
   return (
     <>
       <WallIndicatorSettings {...given('indicators')} />
-      <WallCardSettings {...given('cards')} sample={sample} tree={sample ? wall.trees.get(sample.id) ?? null : null} />
+      <WallCardSettings {...given('cards')} sample={sample} />
 
-      <NewViewDialog {...given('create')} seed={wall.seedQuery} facts={wall.facts} now={wall.now} projects={wall.projectList}
+      <NewViewDialog {...given('create')} seed={wall.seedQuery} facts={wall.facts} conversations={wall.conversations} now={wall.now} projects={wall.projectList}
         onCreate={(name, query) => {
           onShow(null)
           wall.addView(name, query)

@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { conversationPaths, conversations, projects, worktreeKeptFiles, worktrees, type Db, type ProjectRow, type WorktreeRow } from '@sillage/db'
 import type { WorktreeLink, WorktreeStatusDto, WorktreeStatusListDto } from '@sillage/protocol'
+import { readGitStatus } from '../git.js'
 import { mapLimited } from '../lifecycle/map-limited.js'
 import type { EventLog } from '../events/event-log.js'
 import { assessWorktree, defaultBase, listWorktrees, missingFromRemote, remoteBase, type WorktreeAssessment } from './assess.js'
@@ -115,6 +116,16 @@ export class WorktreeStatusService {
     }
   }
 
+  /** A sidebar poll should reach the cache without running git status on the main tree.
+   * Keep the initial repository check for plain directories and missing workspaces. */
+  async forDisplay(project: ProjectRow): Promise<WorktreeStatusListDto> {
+    const entry = this.cache.get(project.id)
+    if (!entry?.value && !entry?.pending && !(await readGitStatus(project.workspacePath))) {
+      return { base: null, computedAt: Date.now(), fresh: true, worktrees: [] }
+    }
+    return this.get(project)
+  }
+
   async get(project: ProjectRow): Promise<WorktreeStatusListDto> {
     const entry = this.cache.get(project.id) ?? { value: null, stale: false, pending: null }
     this.cache.set(project.id, entry)
@@ -226,7 +237,7 @@ export class WorktreeStatusService {
 
     const list = [...unified.values()]
     const pulls = this.remote?.get(project, list.flatMap((tree) => tree.branch ? [tree.branch] : []))
-    const fetchedBase = await remoteBase(repo, base)
+    const remoteBaseInfo = list.length ? await remoteBase(repo, base) : null
     const assessed = await mapLimited(list, CONCURRENCY, async (tree) => {
       if (!base) return { ...(await assessWorktree(repo, 'HEAD', { ...tree, head: null })), unpushed: false }
       const pull = tree.branch ? pulls?.get(tree.branch) : undefined
@@ -234,10 +245,10 @@ export class WorktreeStatusService {
         pull.base === base.replace(/^(refs\/remotes\/)?origin\//, '')
       const local = await assessWorktree(repo, base, tree, { mergedHead })
       // A merged pull request proves the remote has it, even when later edits hide the content.
-      const unpushed = fetchedBase !== null && tree.head !== null && local.commitsInBase && !mergedHead &&
-        await missingFromRemote(repo, base, fetchedBase, tree.head)
-      if (!fetchedBase || local.state === 'merged' || local.state === 'missing') return { ...local, unpushed }
-      const remote = await assessWorktree(repo, fetchedBase, tree, { mergedHead })
+      const unpushed = remoteBaseInfo?.ahead === true && tree.head !== null && local.commitsInBase && !mergedHead &&
+        await missingFromRemote(repo, remoteBaseInfo.ref, tree.head)
+      if (!remoteBaseInfo || local.state === 'merged' || local.state === 'missing') return { ...local, unpushed }
+      const remote = await assessWorktree(repo, remoteBaseInfo.ref, tree, { mergedHead })
       // Prefer either proof of delivery; retain local progress when neither base contains it.
       return remote.state === 'merged' || (!local.commitsInBase && remote.commitsInBase) ? { ...remote, unpushed: false } : { ...local, unpushed }
     })

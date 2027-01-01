@@ -1,4 +1,4 @@
-import { benchmarkPath, conversationPath, evaluateSessionQuery, offeredApprovals, worktreeDisplayState, type BenchmarkDto, type ConversationDto, type DecisionDto, type ProjectDto, type SessionFacts, type WorktreeStatusDto } from '@sillage/protocol'
+import { benchmarkPath, conversationPath, evaluateSessionQuery, offeredApprovals, worktreeDisplayState, type BenchmarkDto, type ConversationDto, type DecisionDto, type ProjectDto, type SessionFacts } from '@sillage/protocol'
 import { Activity, CheckCheck, ChevronRight, CircleHelp, Ellipsis, FlaskConical, History, LayoutGrid, RotateCcw } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
@@ -21,6 +21,7 @@ import { useSessionDoing } from '../../lib/session-doing'
 import { useWallSources } from '../../lib/session-wall'
 import { shadowedBySection, useSessionViews, viewName } from '../../lib/session-views'
 import { useAnswered } from '../../lib/use-answered'
+import { useConversationWorktree } from '../../lib/worktrees'
 import { useChatStream } from '../../lib/use-chat-stream'
 import { AgentIcon } from '../AgentIcon'
 import { HighlightedCode } from '../chat/HighlightedCode'
@@ -60,7 +61,6 @@ export function ActivityScreen() {
   const model = useNavModel()
   const { activity, cutSessions, waitingRuns, runningBenchmarks } = model
   const now = useNow()
-  const { facts, conversations, projects, trees } = useWallSources(now)
   const { views } = useSessionViews()
   const toggleFavorite = useToggleFavorite()
   const markRead = useMarkRead()
@@ -70,6 +70,7 @@ export function ActivityScreen() {
 
   const decided = useMemo(() => new Set(activity.decisions.map((decision) => decision.conversationId)), [activity.decisions])
   const shownViews = views.filter((view) => !shadowedBySection(view))
+  const { facts, conversations, projects } = useWallSources(now, shownViews.map((entry) => entry.query))
   const view = shownViews.find((entry) => entry.id === params.get('view')) ?? null
   const section = activitySectionOf(params)
   // What runs is the heart of the first list: an address that asks for it alone gets that one.
@@ -109,7 +110,7 @@ export function ActivityScreen() {
       {cutSessions > 0 ? <CutSessions count={cutSessions} /> : null}
       {activity.decisions.map((decision) => <WaitingDecision key={decision.id} decision={decision} />)}
       {waitingRuns.map((run) => <WaitingBenchmarkRun key={run.run.id} {...run} />)}
-      {awaiting.map((conversation) => <WaitingSession key={conversation.id} conversation={conversation} project={projectOf(conversation)} tree={trees.get(conversation.id) ?? null} />)}
+      {awaiting.map((conversation) => <WaitingSession key={conversation.id} conversation={conversation} project={projectOf(conversation)} />)}
     </Group>
   ) : null
   const nothing = known && waitingCount === 0 && model.total.running === 0 && finished.length === 0
@@ -202,7 +203,8 @@ function WaitingCard({ icon, title, detail, to, onOpen, children, ...data }: {
   )
 }
 
-function WaitingSession({ conversation, project, tree }: { conversation: ConversationDto; project: ProjectDto | null; tree: WorktreeStatusDto | null }) {
+function WaitingSession({ conversation, project }: { conversation: ConversationDto; project: ProjectDto | null }) {
+  const tree = useConversationWorktree(conversation)
   const t = useTranslate()
   const { state, loading } = useChatStream(conversation.id, conversation.status, conversation.lastNotableSeq)
   const { metrics } = useSessionState(conversation)

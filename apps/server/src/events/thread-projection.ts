@@ -94,10 +94,11 @@ export class ThreadProjection {
     // Last user/edit supply turn attribution, and the checkpoints of that last message tell a
     // marker without a message ID whether it is still free. Live rows include nonblocking
     // questions, unfinished checkpoints and tools; targeted historical rows handle late/reused
-    // native identifiers.
+    // native identifiers. Specify every category so SQLite can seek on the full
+    // (conversation_id, category, entry_key) index even for a single incoming token.
     const rows = this.db.all<Row>(sql`
       select * from thread_projection_rows where conversation_id=${id} and live=1
-      union select * from thread_projection_rows where conversation_id=${id} and entry_key in (select value from json_each(${wanted}))
+      union select * from thread_projection_rows where conversation_id=${id} and category in ('item','task','edit','checkpoint') and entry_key in (select value from json_each(${wanted}))
       union select * from thread_projection_rows where conversation_id=${id} and category='task' and related in (select value from json_each(${wanted}))
       union select * from (select * from thread_projection_rows where conversation_id=${id} and category='item' order by position desc limit 1)
       union select * from (select * from thread_projection_rows where conversation_id=${id} and item_kind='user' order by position desc limit 1)
@@ -171,9 +172,9 @@ export class ThreadProjection {
     const rows = new Map([...page, ...updates].map((row) => [`${row.category}:${row.position}`, row]))
     const add = (entries: Row[]) => { for (const row of entries) rows.set(`${row.category}:${row.position}`, row) }
     add(this.db.all<Row>(sql`select * from thread_projection_rows where conversation_id=${id} and live=1`))
-    // Metadata follows the loaded slice. Completed history is fetched with older turns.
+    // Enumerate the metadata categories so the index skips the entire item history.
     const keys = JSON.stringify([...rows.values()].filter((row) => row.category === 'item').map((row) => row.entry_key))
-    add(this.db.all<Row>(sql`select * from thread_projection_rows where conversation_id=${id} and category!='item' and (position>=${first} or entry_key in (select value from json_each(${keys})) or related in (select value from json_each(${keys})))`))
+    add(this.db.all<Row>(sql`select * from thread_projection_rows where conversation_id=${id} and category in ('task','edit','checkpoint') and (position>=${first} or entry_key in (select value from json_each(${keys})) or related in (select value from json_each(${keys})))`))
     const scalar = deserializeChatState(JSON.parse(header.state) as SerializedChatState)
     const contextKeys = JSON.stringify([scalar.planId, scalar.diffId])
     add(this.db.all<Row>(sql`select * from thread_projection_rows where conversation_id=${id} and category='item' and entry_key in (select value from json_each(${contextKeys}))`))

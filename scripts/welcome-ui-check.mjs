@@ -9,8 +9,9 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
+import { t } from './checks/harness.mjs'
 import { hasToolbarAction, railOffers } from './checks/toolbar.mjs'
 
 // The welcome conversation (card 285) on a disposable server. Claude is a fake CLI written below:
@@ -20,7 +21,10 @@ import { hasToolbarAction, railOffers } from './checks/toolbar.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const serverDir = join(root, 'apps/server')
 const webDir = join(root, 'apps/web')
-const Database = createRequire(join(serverDir, 'package.json'))('better-sqlite3')
+const require = createRequire(join(serverDir, 'package.json'))
+const Database = require('better-sqlite3')
+const { tsImport } = await import(pathToFileURL(require.resolve('tsx/esm/api')).href)
+const { FEATURE_IDS, presetOn } = await tsImport('../packages/protocol/src/features.ts', import.meta.url)
 const data = await mkdtemp(join(tmpdir(), 'sillage-welcome-check-'))
 const shots = process.env.SILLAGE_UI_SHOTS || '/var/tmp/sillage-welcome-shots'
 const processes = []
@@ -283,7 +287,11 @@ try {
   await featuresCard.getByText('Ce que Sillage sait faire').waitFor()
   assert.equal(await featuresCard.locator('[role="switch"]').count(), 0, 'an overview, without switches')
   const shownOn = async (id) => featuresCard.locator(`[data-welcome-feature="${id}"]`).getAttribute('data-on')
-  await featuresCard.getByText('17 sur 27 activées pour ton profil.', { exact: false }).waitFor()
+  const total = FEATURE_IDS.length
+  const on = FEATURE_IDS.filter((id) => presetOn('technical', id)).length
+  const detail = t('welcome.features.detail', { on, total })
+  await featuresCard.getByText(detail).waitFor()
+  assert.equal(await shownOn('threadGoals'), 'true', 'the technical profile includes session goals')
   assert.equal(await shownOn('consumption'), 'true', 'the technical preset')
   assert.equal(await shownOn('pullRequestWatch'), 'true', 'GitHub watches are on for all profiles')
   assert.equal(await featuresCard.locator('[data-on="false"]').count(), 0, 'what is off waits behind its line')
@@ -304,7 +312,7 @@ try {
   pocketPage.on('pageerror', (error) => errors.push(error.message))
   await pocketPage.goto(`${base}/discussions/${conversationId}`)
   const pocketCard = pocketPage.locator('[data-welcome-card="features"]')
-  await pocketCard.getByText('17 sur 27 activées pour ton profil.', { exact: false }).waitFor()
+  await pocketCard.getByText(detail).waitFor()
   await delay(700)
   await pocketPage.screenshot({ path: join(shots, 'phone-5-features-card.png') })
   await pocketCard.locator('[data-welcome-features-off]').tap()
@@ -323,7 +331,7 @@ try {
   await pocket.close()
 
   const offLine = featuresCard.locator('[data-welcome-features-off]')
-  assert.equal(await offLine.textContent(), '10 autres, désactivées')
+  assert.equal(await offLine.textContent(), t('welcome.features.offCount', { count: total - on }))
   await offLine.click()
   assert.deepEqual({ benchmarks: await shownOn('benchmarks'), voice: await shownOn('voice'), worktrees: await shownOn('worktrees') },
     { benchmarks: 'false', voice: 'false', worktrees: 'false' }, 'the technical preset')
@@ -350,7 +358,8 @@ try {
   assert.ok(await afterVoice.evaluate((text, card) => Boolean(text.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING), await voiceCard.elementHandle()),
     'the proposal under what the agent wrote after it')
   await until('the overview to follow', async () => (await shownOn('voice')) === 'true')
-  await featuresCard.getByText('18 sur 27 activées pour ton profil.', { exact: false }).waitFor()
+  const withVoice = { on: on + 1, total }
+  await featuresCard.getByText(t('welcome.features.detail', withVoice)).waitFor()
   await voiceCard.scrollIntoViewIfNeeded()
   await delay(500)
   await page.screenshot({ path: join(shots, 'desktop-6-asked.png') })
@@ -364,7 +373,7 @@ try {
   await page.keyboard.press('Escape')
   await voiceSetup.waitFor({ state: 'detached' })
   await featuresCard.locator('[data-welcome-confirm]').click()
-  await page.getByText('Compris : 18 fonctionnalités sur 27 sont activées pour moi.').first().waitFor()
+  await page.getByText(t('welcome.features.message', withVoice)).first().waitFor()
   assert.deepEqual((await (await context.request.get(`${base}/api/me/settings`)).json()).features, { voice: true }, 'only what was asked is stored')
 
   // An agent offers what the preset left out, from a card: declined, it stays off for good;
@@ -393,7 +402,7 @@ try {
   // Behind the line that an answered request leaves in the thread.
   await featuresCard.getByRole('button', { name: /Ce que Sillage sait faire/ }).click()
   await featuresCard.getByText('Tout se change dans Réglages › Fonctionnalités.').waitFor()
-  assert.equal(await featuresCard.getByText(/sur 27 activées/).count(), 0)
+  assert.equal(await featuresCard.getByText(/sur \d+ activées/).count(), 0)
 
   // The address and the phone: the administrator confirms the address there. An untouched local
   // one is not saved, and the agent learns how it is reached, to explain what HTTPS would change.

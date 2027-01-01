@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { conversationPath, type BuiltinAgent, type ConversationDto, type ResolveWelcomeCardBody, type UserSettingsDto, type WelcomeProfile } from '@sillage/protocol'
 import { api } from './api'
 import { builtinEntries, useAgentAvailability } from './agents'
-import { useAllConversations } from './conversations'
+import { showCreatedConversation, useAllConversations } from './conversations'
 import { useCurrentUser } from './session'
 import { useTranslate } from './i18n'
 import { useAgentsUsage } from './usage'
@@ -87,8 +87,7 @@ export function useStartWelcome({ firstRun = false }: { firstRun?: boolean } = {
   return useMutation({
     mutationFn: (agent: BuiltinAgent) => api.post<ConversationDto>('/api/welcome', { agent, title: t('welcome.title') }),
     onSuccess: (created) => {
-      queryClient.setQueryData(queryKeys.conversation.detail(created.id), created)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations.root() })
+      showCreatedConversation(queryClient, created)
       if (firstRun) {
         // The first run's router sends every address back to it: write the conversation's
         // address first, then end the first run, and the application's router opens there (see
