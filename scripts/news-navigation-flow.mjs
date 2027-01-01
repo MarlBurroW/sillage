@@ -93,8 +93,8 @@ export async function checkNewsNavigation(context, origin, width, profile) {
   await page.getByText('Ce flux est déjà dans tes sources.', { exact: true }).waitFor()
   assert.equal(await page.getByRole('button', { name: 'Tester le flux', exact: true }).isDisabled(), true)
   await page.getByRole('button', { name: 'Annuler', exact: true }).click()
-  // A window asks in its own foot before it loses an address; a phone's Cancel leaves at once.
-  if (width >= 768) await page.getByRole('alertdialog', { name: 'Abandonner ta saisie ?', exact: true }).getByRole('button', { name: 'Abandonner', exact: true }).click()
+  // Both ask before discarding the URL. On a phone the question opens its own sheet.
+  await page.getByRole(phone ? 'dialog' : 'alertdialog', { name: 'Abandonner ta saisie ?', exact: true }).getByRole('button', { name: 'Abandonner', exact: true }).click()
   await go('Articles récents')
   await search.fill('')
   await page.screenshot({ path: join('/var/tmp', `sillage-${profile}-${width}-news-articles.png`), animations: 'disabled' })

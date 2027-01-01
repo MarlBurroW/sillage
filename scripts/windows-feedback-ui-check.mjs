@@ -110,16 +110,37 @@ try {
   await agents.and(page.locator('[data-choice=codex]')).click()
   assert.equal(await agents.count(), 6, 'All six CLIs are offered')
   await page.screenshot({ path: '/tmp/sillage-wf-install-rows.png', fullPage: true })
+  // The missing CLI disappears optimistically. A reload before the PATCH reaches
+  // the server can cancel it. Keep the second write pending to check both states.
+  let releasePreference
+  const preference = new Promise(resolve => { releasePreference = resolve })
+  await page.route('**/api/me/settings', async route => {
+    const request = route.request()
+    if (request.method() === 'PATCH' && request.postDataJSON()?.hiddenAgents?.includes('grok')) {
+      await preference
+    }
+    await route.continue()
+  })
+  const saving = () => page.waitForResponse(response => {
+    const request = response.request()
+    return new URL(response.url()).pathname === '/api/me/settings' && request.method() === 'PATCH'
+      && Array.isArray(request.postDataJSON()?.hiddenAgents)
+  })
+  const codexSaved = saving()
   await page.getByRole('button', { name: 'Ne plus proposer' }).click()
   await page.getByText(/Codex n'est pas installé/).waitFor({ state: 'detached' })
   await page.getByText(/Masqués tant qu’ils ne sont pas installés : Codex\./).waitFor()
   assert.equal(await agents.count(), 5, 'Codex is hidden')
   // The field goes back to an agent that can answer.
   assert.equal(await agents.and(page.locator('[data-choice=claude]')).isChecked(), true)
+  assert.deepEqual((await (await codexSaved).json()).hiddenAgents, ['codex'])
   await agents.and(page.locator('[data-choice=grok]')).click()
+  const grokSaved = saving()
   await page.getByRole('button', { name: 'Ne plus proposer' }).click()
   await page.getByText(/Masqués tant qu’ils ne sont pas installés : Codex, Grok Build\./).waitFor()
   assert.equal(await agents.count(), 4, 'Claude, OpenCode, Antigravity and Copilot remain')
+  releasePreference()
+  assert.deepEqual((await (await grokSaved).json()).hiddenAgents, ['codex', 'grok'])
   // Hiding belongs to the account and survives reload.
   await page.reload()
   await page.getByText(/Masqués tant qu’ils ne sont pas installés : Codex, Grok Build\./).waitFor()

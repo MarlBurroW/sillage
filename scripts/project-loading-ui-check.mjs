@@ -176,6 +176,9 @@ try {
       await page.locator('h1').waitFor()
     }
 
+    // A row from the list is enough to open the conversation. Hold both reads to
+    // see a cold start, then let the list alone replace the loading screen.
+    sessionsGate = new Promise(resolve => { releaseSessions = resolve })
     let releaseThread
     const threadGate = new Promise(resolve => { releaseThread = resolve })
     await page.route('**/api/conversations/' + threadPath.split('/').at(-1), async route => {
@@ -185,8 +188,10 @@ try {
     await page.goto(base + threadPath)
     await page.locator('[data-page-loading]').waitFor()
     await page.screenshot({ path: join(shots, viewport.name + '-thread-loading.png') })
-    releaseThread()
+    releaseSessions()
+    await page.locator(phone ? '[data-session-line]' : '[data-conversation-toolbar]').first().waitFor()
     await page.locator('[data-page-loading]').waitFor({ state: 'hidden' })
+    releaseThread()
 
     failProjects = true
     await page.goto(base + '/p/' + projectId)
@@ -235,6 +240,13 @@ try {
   console.log('Project loading check passed (Server wide/phone + Desktop). Screenshots: ' + shots)
 } finally {
   await browser?.close()
-  for (const child of processes) child.kill()
-  await rm(data, { recursive: true, force: true })
+  // A last Git refresh can still be writing into the disposable repository.
+  await Promise.all(processes.map(async child => {
+    if (child.exitCode !== null || child.signalCode !== null) return
+    const exited = once(child, 'exit')
+    child.kill()
+    const timer = setTimeout(() => child.kill('SIGKILL'), 10_000)
+    try { await exited } finally { clearTimeout(timer) }
+  }))
+  await rm(data, { recursive: true, force: true, maxRetries: 3 })
 }

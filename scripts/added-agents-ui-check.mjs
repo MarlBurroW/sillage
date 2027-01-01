@@ -143,7 +143,8 @@ try {
   reader.setDefaultTimeout(30_000)
   reader.on('pageerror', (error) => stack.errors.push(error.message))
   await reader.goto('/wall?show=unread')
-  const cards = (name) => reader.getByRole('img', { name, exact: true })
+  // The unread list and its open thread can carry the same icon as the card.
+  const cards = (name) => reader.getByRole('img', { name, exact: true }).and(reader.locator('article.wall-tile .wall-tile-cli'))
   await cards('acp-goose').waitFor()
   member.release()
   for (const name of ['Goose', 'Kimi']) await cards(name).waitFor()
